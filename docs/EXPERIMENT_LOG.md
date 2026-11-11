@@ -43,3 +43,14 @@ Cause: confirmed / hypothesis:
 Unverified points:
 Next safe action:
 ```
+
+## DOC-002: 강의자료 원문 확보 및 현재 하드웨어 상태 확인
+
+- 날짜: 2026-11-11 (KST)
+- 유형: 자료 접근 및 준비 상태 재확인
+- 접근 가능해진 자료: `E850_Linux.Bringup.Realtime.Vision.v01.20261102 (1).html` (31장), `DVS_Exynos850_김임환교수_수정본 (1).html` (34장), `E850-96 Software User Guide.pdf`, `E850-96 Mainline Kernel Guide.pdf`, `2025311372_김형인_U-Boot리포트.pdf`
+- GitHub 상태: 교수님 공식 `main`과 개인 DVS Fork `main`의 커밋 `ff875bb8` 동일 확인
+- 현재 물리적 보드: 수정된 U-Boot 설치, OV5647 모듈 미연결(사용자 확인)
+- 계획: 기존에 검증한 1.8 V UART 배선을 연결하고 U-Boot `=>` 프롬프트에서 읽기 전용 `mmc part` 실행
+- 신규 실험 로그: **없음**
+- 판정: **자료 접근 확인 PASS / 보드 실행 NOT TESTED**
