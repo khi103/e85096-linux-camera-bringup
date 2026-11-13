@@ -1,0 +1,18 @@
+User screenshot transcription: E850-96 U-Boot bootflow scan, 2026-11-13 (KST)
+
+=> bootflow scan -l
+Scanning for bootflows in all bootdevs
+Seq  Method       State   Uclass    Part  Name                    Filename
+---  -----------  ------  --------  ----  ----------------------  ----------------
+Scanning global bootmeth 'efi_mgr':
+  0  efi_mgr      ready   (none)       0  <NULL>
+Scanning bootdev 'mmc@12100000.bootdev':
+Hunting with: ethernet
+No more bootdevs
+---  -----------  ------  --------  ----  ----------------------  ----------------
+(1 bootflow, 1 valid)
+=>
+
+Observation: only global efi_mgr is listed as ready; scan did not report a separate MMC filesystem bootflow.
+Interpretation limit: ready/valid describes the U-Boot bootflow state, not a successful Linux boot.
+Screenshot transcription, not an independently obtained original UART capture.
