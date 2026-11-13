@@ -1,0 +1,255 @@
+# Original pasted UART text from E850-96, 2026-11-13 (KST)
+# User pasted the following content verbatim. This is NOT a fresh independent UART retrieval.
+
+bootflow scan -ale
+Scanning for bootflows in all bootdevs
+Seq  Method       State   Uclass    Part  Name                      Filename
+---  -----------  ------  --------  ----  ------------------------  ----------------
+Scanning global bootmeth 'efi_mgr':
+  0  efi_mgr      ready   (none)       0  <NULL>
+Scanning bootdev 'mmc@12100000.bootdev':
+  1  extlinux     media   mmc          0  mmc@12100000.bootdev.whol
+     ** No partition found, err=-2
+  2  script       media   mmc          0  mmc@12100000.bootdev.whol
+     ** No partition found, err=-2
+  3  efi          media   mmc          0  mmc@12100000.bootdev.whol
+     ** No partition found, err=-2
+  4  pxe          base    mmc          0  mmc@12100000.bootdev.whol
+     ** No media/partition found, err=-524
+  5  extlinux     fs      mmc          1  mmc@12100000.bootdev.part /boot/extlinux/exf
+     ** File not found, err=-1
+  6  script       fs      mmc          1  mmc@12100000.bootdev.part /boot/boot.scr
+     ** File not found, err=-1
+  7  efi          fs      mmc          1  mmc@12100000.bootdev.part /EFI/BOOT/BOOTAA6I
+     ** File not found, err=-1
+  8  pxe          base    mmc          1  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+  9  extlinux     media   mmc          2  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+  a  script       media   mmc          2  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+  b  efi          media   mmc          2  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+  c  pxe          base    mmc          2  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+  d  extlinux     media   mmc          3  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+  e  script       media   mmc          3  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+  f  efi          media   mmc          3  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 10  pxe          base    mmc          3  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 11  extlinux     media   mmc          4  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 12  script       media   mmc          4  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 13  efi          media   mmc          4  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 14  pxe          base    mmc          4  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 15  extlinux     media   mmc          5  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 16  script       media   mmc          5  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 17  efi          media   mmc          5  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 18  pxe          base    mmc          5  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 19  extlinux     media   mmc          6  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 1a  script       media   mmc          6  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 1b  efi          media   mmc          6  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 1c  pxe          base    mmc          6  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 1d  extlinux     media   mmc          7  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 1e  script       media   mmc          7  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 1f  efi          media   mmc          7  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 20  pxe          base    mmc          7  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 21  extlinux     media   mmc          8  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 22  script       media   mmc          8  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 23  efi          media   mmc          8  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 24  pxe          base    mmc          8  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 25  extlinux     media   mmc          9  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 26  script       media   mmc          9  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 27  efi          media   mmc          9  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 28  pxe          base    mmc          9  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 29  extlinux     media   mmc          a  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 2a  script       media   mmc          a  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 2b  efi          media   mmc          a  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 2c  pxe          base    mmc          a  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 2d  extlinux     media   mmc          b  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 2e  script       media   mmc          b  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 2f  efi          media   mmc          b  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 30  pxe          base    mmc          b  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 31  extlinux     media   mmc          c  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 32  script       media   mmc          c  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 33  efi          media   mmc          c  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 34  pxe          base    mmc          c  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 35  extlinux     media   mmc          d  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 36  script       media   mmc          d  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 37  efi          media   mmc          d  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 38  pxe          base    mmc          d  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 39  extlinux     media   mmc          e  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 3a  script       media   mmc          e  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 3b  efi          media   mmc          e  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 3c  pxe          base    mmc          e  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 3d  extlinux     media   mmc          f  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 3e  script       media   mmc          f  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 3f  efi          media   mmc          f  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 40  pxe          base    mmc          f  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 41  extlinux     media   mmc         10  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 42  script       media   mmc         10  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 43  efi          media   mmc         10  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 44  pxe          base    mmc         10  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 45  extlinux     media   mmc         11  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 46  script       media   mmc         11  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 47  efi          media   mmc         11  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 48  pxe          base    mmc         11  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 49  extlinux     media   mmc         12  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 4a  script       media   mmc         12  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 4b  efi          media   mmc         12  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 4c  pxe          base    mmc         12  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 4d  extlinux     media   mmc         13  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 4e  script       media   mmc         13  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 4f  efi          media   mmc         13  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 50  pxe          base    mmc         13  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 51  extlinux     media   mmc         14  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 52  script       media   mmc         14  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 53  efi          media   mmc         14  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 54  pxe          base    mmc         14  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 55  extlinux     media   mmc         15  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 56  script       media   mmc         15  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 57  efi          media   mmc         15  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 58  pxe          base    mmc         15  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 59  extlinux     media   mmc         16  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 5a  script       media   mmc         16  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 5b  efi          media   mmc         16  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 5c  pxe          base    mmc         16  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 5d  extlinux     media   mmc         17  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 5e  script       media   mmc         17  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 5f  efi          media   mmc         17  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 60  pxe          base    mmc         17  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 61  extlinux     media   mmc         18  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 62  script       media   mmc         18  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 63  efi          media   mmc         18  mmc@12100000.bootdev.part
+     ** No partition found, err=-22
+ 64  pxe          base    mmc         18  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 65  extlinux     media   mmc         19  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 66  script       media   mmc         19  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 67  efi          media   mmc         19  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 68  pxe          base    mmc         19  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 69  extlinux     media   mmc         1a  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 6a  script       media   mmc         1a  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 6b  efi          media   mmc         1a  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 6c  pxe          base    mmc         1a  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 6d  extlinux     media   mmc         1b  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 6e  script       media   mmc         1b  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 6f  efi          media   mmc         1b  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 70  pxe          base    mmc         1b  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 71  extlinux     media   mmc         1c  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 72  script       media   mmc         1c  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 73  efi          media   mmc         1c  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 74  pxe          base    mmc         1c  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+ 75  extlinux     media   mmc         1d  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 76  script       media   mmc         1d  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 77  efi          media   mmc         1d  mmc@12100000.bootdev.part
+     ** No partition found, err=-2
+ 78  pxe          base    mmc         1d  mmc@12100000.bootdev.part
+     ** No media/partition found, err=-524
+Hunting with: ethernet
+No more bootdevs
+---  -----------  ------  --------  ----  ------------------------  ----------------
+(121 bootflows, 1 valid)
+=>
