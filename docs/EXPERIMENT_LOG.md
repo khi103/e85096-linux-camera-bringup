@@ -192,3 +192,19 @@ Next safe action:
 - 한계: `-l`은 완성되지 않은 bootflow와 실패 원인을 모두 보여 주는 옵션이 아니므로, 각 파일/파티션의 존재 유무나 Linux 부팅 이미지 부재를 확정할 수 없음.
 - 다음 후보: `bootflow scan -ale` (공식 U-Boot에서 `-a`: 실패 항목도 수집, `-l`: 스캔 도중 목록, `-e`: 실패 상세 표시; `-b` 제외). 읽기 위주 진단, 실행 전 스크립트/환경 변경이나 저장장치 플래시 명령 금지.
 - 보고서: 3.2. U-Boot 부팅 방식 및 장치 확인 끝부분에 부팅 구성 검색 결과 추가, 그림 5.
+
+## EXP-009: 전체 Bootflow 후보 및 실패 원인 확인 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 명령: `bootflow scan -ale`. U-Boot가 검색 결과 출력 후 `=>`로 정상 복귀. `-a`는 실패 후보도 수집, `-l`은 검색 목록 출력, `-e`는 실패 정보 출력. `-b`가 없어 부팅 시도하지 않음.
+- **사용자 붙여넣기 로그 원문 전체 보존:** [20261113-bootflow-scan-ale.txt](logs/20261113-bootflow-scan-ale.txt) (원문 252줄; 사용자가 채팅에 붙여넣은 텍스트, 실제 PC UART 로그와의 별도 대조는 미실시)
+- 최종 요약: `(121 bootflows, 1 valid)`. 121개는 부팅 시도 조합/후보 수이지 부팅 가능한 OS 수 또는 eMMC 파티션 수가 아님.
+- 로그 항목 상태별 수: efi_mgr `ready` 1건, extlinux `fs` 1건 및 `media` 29건, script `fs` 1건 및 `media` 29건, efi `fs` 1건 및 `media` 29건, pxe `base` 30건. 합계 121건.
+- 유일한 `ready` 항목은 전역 EFI Boot Manager `efi_mgr`, 파티션과 연결되지 않은 `(none)`/`<NULL>` 상태. 이는 성공적인 Linux 부팅을 입증하지 않음.
+- MMC의 part 1에서는 extlinux, script, EFI 방식이 `fs` 단계까지 진행한 뒤 각각 설정/스크립트/EFI 파일의 `File not found, err=-1` 메시지로 실패. 화면에 표시된 일부 파일 이름은 열 너비로 잘려 있으므로 정확한 파일명 전체를 확정하지 않음.
+- 다수 다른 탐색 항목은 `No partition found, err=-2/-22` 또는 `No media/partition found, err=-524`를 기록. 이는 해당 Bootflow 방식의 탐색 실패 표시이지 `mmc part`에서 이미 확인한 GPT 파티션(예: boot 15, userdata 24)이 실제로 없어졌다는 뜻은 아님.
+- **중요 구조적 차이:** 교수님 LK 기반 강의 실습은 Android boot.img Header v2를 사용하며, 현 U-Boot Standard Boot 검색에서 extlinux/script/EFI 파일이 확인되지 않은 것만으로 raw Android boot 파티션 내용 유무를 판단할 수 없음.
+- 판정: **모든 후보 진단 완료 PASS**, eMMC/부팅 장치 탐색은 수행, **Linux 자동 부팅은 FAIL/커널 미도달**, **OV5647/CSI/DMA/HDMI는 NOT TESTED**.
+- 보고서 위치: 3.2절 `U-Boot 부팅 방식 및 장치 확인` 말미에 탐색/실패 패턴 요약 추가. 121행 전체를 그림으로 넣지 않고 주요 줄만 코드/표로 인용, 원문은 실험 로그로 보존.
+- 다음 안전 진단 후보: U-Boot 프롬프트 `help abootimg`로 Android Boot Image 도구 탑재 여부 조회 (조회만 수행, 장치/메모리 변경 없음). 해당 명령이 없더라도 U-Boot의 `CONFIG_ANDROID_BOOT_IMAGE` 지원 부재를 증명하지는 않음.
+- 공식 U-Boot 문서: https://docs.u-boot.org/en/latest/usage/cmd/bootflow.html 및 https://docs.u-boot.org/en/stable/android/boot-image.html
