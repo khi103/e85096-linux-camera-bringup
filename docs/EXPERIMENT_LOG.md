@@ -232,3 +232,17 @@ Next safe action:
 - 공식 U-Boot Android Boot Image 문서에 의하면 적절한 빌드 설정(CONFIG_ANDROID_BOOT_IMAGE), 메모리에 적재된 이미지, 필요한 DTB 구성 조건에서 `bootm`을 사용할 수 있음. 현재 보드 적용은 미검증.
 - 다음 점검(읽기 전용, 이미지 로딩 전): `bdinfo`로 DRAM bank, relocaddr, FDT, U-Boot 예약 메모리 범위를 확인. 그다음 `printenv loadaddr` 및 선택한 주소 안전성 검토 후 **1블록(512B) 헤더 읽기 등 최소한의 RAM 전용 진단**을 별도 설계. 현재까지 eMMC 쓰기 금지.
 - 참조: https://docs.u-boot.org/en/latest/usage/cmd/bootm.html , https://docs.u-boot.org/en/latest/android/boot-image.html , https://docs.u-boot.org/en/latest/usage/cmd/bdinfo.html
+
+## EXP-012: bdinfo 기반 DRAM 맵 및 적재 안전성 1차 확인
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 직접 실행: `bdinfo` (읽기 전용 U-Boot 명령, eMMC 쓰기/부팅 시도 없음)
+- 실제 사용자 제공 출력 원문: [docs/logs/20261113-bdinfo.txt](logs/20261113-bdinfo.txt)
+- DRAM bank 0: 0x80000000 시작, 크기 0x80000000 (2 GiB), LMB 범위 0x80000000-0xffffffff.
+- DRAM bank 1: 0x880000000 시작, 크기 0x80000000 (2 GiB), LMB 범위 0x880000000-0x8ffffffff. 두 bank는 연속하지 않음. 전체 DRAM 4 GiB.
+- U-Boot relocaddr 0xfff06000, FDT fdt_blob 0xfdeede10, SP 0xfdeede00.
+- LMB reserved[0]: 0xbab00000-0xbfffffff (no-map). reserved[1]: 0xf0000000-0xf01fffff. reserved[2..5]: 0xfcc00000..0xffffffff 일부 (no-overwrite). reserved[6]은 두 번째 DRAM bank 전체 (no-overwrite).
+- 판정: **bdinfo 및 DRAM/LMB 구성 확인 PASS**. 가능한 RAM load address는 아직 미확정: LMB에 표기되지 않은 펌웨어/플랫폼 점유도 추가 검토 필요.
+- 다음 읽기 전용 점검은 `printenv loadaddr` 하나. 실제 `mmc read`, `md.b`, `abootimg addr`, `bootm` 실행은 주소 안전성 검증 뒤 단계별로 결정.
+- 목표: 현재 eMMC `boot` 파티션 #15의 데이터(기존 GPT 시작 LBA 0x0080f390)의 첫 섹터를 추후 안전한 RAM에 **읽기만** 하여 Android boot image header 여부 식별. eMMC 파티션 재기록/포맷은 금지.
+- 공식 U-Boot memory docs: https://docs.u-boot.org/en/latest/develop/memory.html 및 bdinfo: https://docs.u-boot.org/en/latest/usage/cmd/bdinfo.html
