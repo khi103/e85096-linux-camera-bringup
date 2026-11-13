@@ -261,3 +261,14 @@ Next safe action:
 - **판정:** loadaddr 조회 PASS. 주소가 실제 펌웨어와 부팅 이미지에 대해 안전하다는 판정은 **NOT TESTED**. U-Boot 메모리 예약 영역, RAM 이미지 크기, 임시 버퍼 등을 검토하기 전 `mmc read`, `bootm` 등을 실행하지 않음.
 - 교수님 Linux 강의자료의 실습 순서: 슬라이드 4~6 LK 기반 Linux 5.10 실행, 20 Linux CPU 상태 확인, 23 OV5647 전원/I2C/Chip ID 검증, 24~25 CSIS/DMA RAW 수집, 27 HDMI 출력. 이는 교수님 보드 기준이며 현재 U-Boot 보드가 Linux를 부팅한 것은 아님.
 - 다음 작업: 직접 이미지 로딩보다 교수님 boot.img 및 U-Boot 호환성과 안전한 이미지 조회 방법을 먼저 분석한다.
+
+## EXP-014: 기존 Android boot 파티션 첫 블록 RAM 읽기 성공
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 직접 수행 U-Boot 명령: `mmc read 0x81000000 0x80f390 1`.
+- 실제 UART 화면 출력: `MMC read: dev # 0, block # 8450960, count 1 ... 1 blocks read: OK` 및 `=>` 복귀.
+- 근거: 앞서 `mmc part`에서 eMMC 파티션 #15 `boot`의 시작 LBA `0x0080f390` 확인, `bdinfo`에서 bank0 및 LMB 예약 범위 확인.
+- 내용: eMMC 장치 0의 시작 LBA 8450960에서 블록 1개(일반적인 MMC 512B 블록)를 RAM 주소 0x81000000에 읽음. eMMC 자체에는 기록하지 않음.
+- **판정:** MMC→RAM 1블록 읽기 PASS. RAM 데이터 내용, Android magic `ANDROID!`, 이미지 헤더 버전/커널 정보, Linux 부팅 가능 여부는 **NOT TESTED**.
+- 다음: `md.b 0x81000000 0x40`으로 이미 RAM에 읽은 64바이트만 조회하여 Android boot image magic `41 4e 44 52 4f 49 44 21` 확인. 이미지 실행, 저장장치 쓰기, 플래싱 금지.
+- 보고서: 3.3절 말미에 RAM 읽기와 헤더 검증을 이어서 기록. 실험 전체 결론은 보류.
