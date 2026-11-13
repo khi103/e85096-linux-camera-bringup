@@ -1,0 +1,15 @@
+User screenshot transcription: E850-96 U-Boot, 2026-11-13 (KST)
+
+=> bootmeth list
+Order  Seq  Name                Description
+-----  ---  ------------------  -----------------------------
+    0    0  extlinux            Extlinux boot from a block device
+    1    1  script              Script boot from a block device
+ glob    2  efi_mgr             EFI bootmgr flow
+    3    3  efi                 EFI boot from an .efi file
+    4    4  pxe                 PXE boot from a network device
+-----  ---  ------------------  -----------------------------
+(5 bootmeths)
+=>
+
+Note: transcribed from user-supplied Minicom screenshot, not from original UART log.
