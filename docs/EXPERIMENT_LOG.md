@@ -107,3 +107,25 @@ Next safe action:
 - **v2.1 수정 후 실보드 재검증 미실시**
 - 기록 목적: 실행 프로그램을 재현 가능하게 유지하고, 사용자 실험과 교수님 수행 결과를 분리
 - 현재 전체 상태: [STATUS_20261113.md](STATUS_20261113.md)
+
+
+## EXP-004: U-Boot 자동 부팅 명령 확인 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 목적: 기존 수정 U-Boot가 OS 자동 부팅 시 수행하는 명령 파악
+- 보드 명령: `printenv bootcmd` (U-Boot 콘솔, 읽기 전용)
+- **사용자 제공 실제 출력:**
+  
+  ```text
+  => printenv bootcmd
+  bootcmd=bootflow scan -lb
+  ```
+
+- 확인 사실: U-Boot 환경변수 `bootcmd`가 `bootflow scan -lb`로 설정되어 있다. 현재 자동 부팅 경로는 U-Boot Standard Boot의 bootflow 검색 방식이다.
+- 공식 U-Boot 문서 해석: `-l`은 검색된 bootflow 출력, `-b`는 유효한 bootflow의 부팅 시도를 의미한다. 참고: https://docs.u-boot.org/en/latest/usage/cmd/bootflow.html
+- 이전 EXP-002 부팅 실패와의 관계: EFI manager가 이미지를 찾지 못했고 파일 `/EFI/firmware/ldfw.bin`도 없었다는 로그와 부합한다. 특정 한 가지 원인이 확정된 것은 아니다.
+- 판정: **`bootcmd` 읽기 및 현재 Standard Boot 명령 확인 [U/PASS] / Linux 진입 [U/FAIL/미도달]**.
+- 미검증: 부팅 방법 목록, 실제 파일시스템/부팅 이미지, `booti` 실행 가능 경로, LDFW 의존성, 복구 방안, Linux/OV5647 동작.
+- 안전 조건: `setenv`, `saveenv`, `bootflow scan -b`, `mmc write`, `fastboot flash` 등 설정 변경/강제 부팅/저장장치 기록 명령은 아직 실행하지 않는다.
+- 다음 읽기 전용 후보: `bootmeth list` (지원되는 부팅 방법 목록 확인, 실행 결과를 보고 다음 단계 결정).
+- 호스트 원클릭 실행기: 이미 실기기 검증된 v2를 계속 쓸 수 있으며 v2.1 설치는 다음에 Minicom을 종료하고 보드를 끈 뒤 실행 가능. v2.1은 여전히 미검증.
