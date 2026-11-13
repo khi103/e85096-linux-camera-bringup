@@ -14,9 +14,9 @@
 - 판정: **문서 검토 PASS / 실제 보드 Bring-Up NOT TESTED**
 - 다음 단계: EXP-001의 읽기 전용 파티션 확인
 
-## EXP-001: U-Boot GPT 구조 관찰 (예정)
+## EXP-001: U-Boot GPT 구조 관찰 (초기 계획, 실제 실행은 EXP-003 참조)
 
-- 상태: **NOT TESTED**
+- 상태(최초 계획 시점): **NOT TESTED**. 2026-11-13 EXP-003에서 실행 및 출력 수집
 - 목적: ESP 존재 여부와 현 eMMC 파티션 구성을 확인
 - 연결: 기존 검증된 1.8 V UART (115200 8N1), 콘솔 `=>`
 - 실행 예정 명령: `mmc part` (읽기 전용)
@@ -81,3 +81,29 @@ Next safe action:
 - 판정: **UART 자동화 및 U-Boot 실행 PASS / Linux 부팅 FAIL(미도달) / OV5647 I²C와 MIPI/RAW 모두 NOT TESTED**
 - 안전 유의: 센서 케이블 변경은 보드 전원 OFF 상태에서만 수행. 복구 경로가 검증되기 전까지 eMMC 쓰기, flash, erase, env save 금지.
 - 다음 명령(미실행): U-Boot `=>` 프롬프트에서 `mmc part` 하나만 실행하고 출력 원문 공유.
+
+
+## EXP-003: U-Boot eMMC GPT 파티션 읽기 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 이전 연결: EXP-002에서 검증한 e850/Minicom UART 연결
+- 목적: 현재 보드의 MMC 0 GPT 파티션 구성을 읽기 전용으로 확인
+- 보드 명령: 'mmc part' (사용자 직접 입력)
+- 원시 결과: [docs/logs/20261113-mmc-part.txt](logs/20261113-mmc-part.txt). 사용자가 이번 대화에 붙여 넣은 출력 원문을 옮겼으며 PC에서 UART 로그 원본 파일 자체를 열어 검증한 것은 아님
+- 사용자 결과: 'Partition Map for mmc device 0 -- Partition Type: EFI', efs(1), dtbo(5), super(12), cache(13), modem(14), boot(15), persist(16), recovery(17), misc(18), mnv(19), frp(20), vbmeta(21), metadata(22), userdata(24) 14개 파티션 정보 출력
+- 주요 Type GUID: '4e595845-534f-4150-5254-4954494f4e00' (출력된 항목에서 공통)
+- 표준 ESP Type GUID 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b': **출력에서 발견되지 않음**. 'Partition Type: EFI'는 GPT 포맷 표시로 해석
+- 판정: **U-Boot MMC/GPT 파티션 열람 PASS. 부팅 이미지 내용 및 ESP/파일시스템 검증 NOT TESTED.**
+- 주의: boot(15), userdata(24)가 존재한다는 것은 내용물이나 Linux 설치 상태를 입증하지 않음
+- 다음: 읽기 전용 'printenv bootcmd' 등을 한 단계씩 검토. eMMC 쓰기 및 LK 복구 미검증 플래싱 금지
+
+## DOC-004: 원클릭 UART 프로그램 소스와 현재 상태 공개 범위 정리
+
+- 날짜: 2026-11-13 (KST)
+- 경로: [tools/uart-oneclick](../tools/uart-oneclick/README_KO.md)
+- GitHub에 자체 작성한 Windows CMD, PowerShell, WSL2 Bash 스크립트 및 한글 설치 설명 등록
+- 실보드 검증: 이전 버전 v2의 원클릭 WSL2/UART/Minicom 시작 및 U-Boot 로그 수신 PASS (EXP-002)
+- v2.1 변경: Minicom config line 8 경고의 원인으로 추정한 'pu local_echo' 필드를 'pu localecho'로 변경
+- **v2.1 수정 후 실보드 재검증 미실시**
+- 기록 목적: 실행 프로그램을 재현 가능하게 유지하고, 사용자 실험과 교수님 수행 결과를 분리
+- 현재 전체 상태: [STATUS_20261113.md](STATUS_20261113.md)
