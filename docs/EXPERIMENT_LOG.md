@@ -54,3 +54,16 @@ Next safe action:
 - 계획: 기존에 검증한 1.8 V UART 배선을 연결하고 U-Boot `=>` 프롬프트에서 읽기 전용 `mmc part` 실행
 - 신규 실험 로그: **없음**
 - 판정: **자료 접근 확인 PASS / 보드 실행 NOT TESTED**
+
+## DOC-003: Windows UART one-command launcher 준비
+
+- 날짜: 2026-11-13 (KST)
+- 유형: 호스트 실행 보조 도구 작성 (실제 보드 시험 **미실행**)
+- 작업: 관리자 PowerShell에서 `e850` 입력만으로 WSL2 시작, usbipd-win USB-UART 검색 및 연결, WSL2 UART 포트 확인, Minicom 시작, 로그 저장까지 이어지는 Windows용 스크립트와 설치용 ZIP 작성.
+- 설치 위치: `C:\\E850-UART`; 현 사용자 PATH에 설치 폴더를 등록. System32 변경 없음.
+- 권한: 관리자 PowerShell이면 재승격 없이 실행. 일반 PowerShell은 최초 `usbipd bind` 시 UAC 승인 요청.
+- 안전 범위: 보드 U-Boot 명령, eMMC 변경, 플래싱, 카메라 제어는 자동 실행하지 않음.
+- 소스: 이번 채팅에서 전달한 `E850-96_UART_e850_Command_Setup.zip` (로컬 PC에 설치 후 사용). 공개 저장소에 벤더 소스 및 강의자료 업로드 없음.
+- 정적 점검: ZIP 무결성 확인 및 Bash `bash -n` 검사 통과.
+- 실제 Windows 11/WSL2 USB-UART 및 Minicom 동작 검증: **NOT TESTED**.
+- 다음: 사용자 PC에서 설치 및 첫 `e850` 실행 결과 수집.
