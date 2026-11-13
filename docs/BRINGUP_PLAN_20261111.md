@@ -1,5 +1,8 @@
 # E850-96 Linux 5.10 and OV5647 Bring-Up: Initial Analysis and Safety Plan
 
+> **2026-11-13 현재 상태 갱신:** 이 문서는 2026-11-11 작성 당시 계획을 보존한 역사적 기준 문서입니다. 이후 DVS Fork 동기화, 사용자 보드 U-Boot 재연결, 'mmc part' 실측이 완료되었습니다. 최신 판정 및 실행 파일은 [STATUS_20261113.md](STATUS_20261113.md)와 [tools/uart-oneclick](../tools/uart-oneclick/README_KO.md)를 참고하세요. 아래의 과거 '미실행' 서술은 당시 기록이지 11-13 현재 판정이 아닙니다.
+
+
 기준일: 2026-11-11 (KST)  
 상태: **Desktop review 완료, 사용자 보드 신규 검증 미실행**
 
