@@ -299,3 +299,13 @@ Next safe action:
 - 판정: **해당 경로 내 세 파일명 검색 완료 PASS / `~/soc-project` 아래의 해당 이름을 가진 빌드 산출물 발견되지 않음**.
 - 한계: 소스 트리 존재 여부, 다른 경로의 이미지 파일, 압축 아카이브 및 교수님 저장소 소스 보유 여부는 이 명령으로 확인하지 못함. 보드 eMMC의 Android boot 파티션 헤더 실측(EXP-015)은 별개.
 - 다음 읽기 전용 점검: WSL2에서 `ls -la ~/soc-project` 한 줄로 프로젝트 폴더 구성 확인. 커널 빌드 및 이미지 플래싱은 소스/툴체인/호환성 확인 전 보류.
+
+## EXP-017: WSL2 ~/soc-project 작업 폴더 구성 확인 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 명령: `ls -la ~/soc-project` (읽기 전용, Windows PowerShell에서 WSL Ubuntu 실행 후 입력).
+- 실제 화면 확인: 폴더 `e850-96-dltool/`, `e85096-uboot/`, `logs/`, `midterm/`, `u-boot/`; 파일 `e850-96-name.patch`, `e850-boot-full.log`, `e850-uart.log`, `u-boot-firstboot.log`, `u-boot-original.bin` 등이 존재.
+- EXP-016 `find` 결과와 결합해 **이 프로젝트 폴더 아래에서는 Linux 커널 `Image`, Android `boot.img`, `rootfs.simg`가 발견되지 않음**. 소스 트리 자체 및 다른 위치의 빌드 산출물 존재 여부는 확인되지 않음.
+- `u-boot-original.bin`은 U-Boot 부트로더 바이너리로 확인 가능한 명칭이며 Linux Image 또는 Android boot.img로 간주해서는 안 됨.
+- 판정: 현재 호스트 소스/로그 구성 확인 PASS, Linux 5.10 빌드 환경과 산출물 준비 여부 NOT TESTED.
+- 다음 권장: 사용자의 개인 fork `https://github.com/khi103/e85096-dvs-bringup`의 `tools/linux510` 소스를 WSL2에 clone하여 문서 및 빌드 의존성부터 점검. 이 clone은 호스트 파일 생성만 하며 보드/eMMC 변경 없음.
