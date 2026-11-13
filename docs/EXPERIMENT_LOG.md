@@ -222,3 +222,13 @@ Next safe action:
 - 별도의 보드 공식 문서 [E850-96](https://docs.u-boot.org/en/latest/board/samsung/e850-96.html)는 U-Boot Standard Boot에서 ESP+rootfs, `/EFI/firmware/ldfw.bin`을 설명. 현재 UART은 파일 부재 및 표준 ESP 미확인을 보여 줌.
 - 결론: Android boot.img를 즉시 재패키징/플래싱할 이유 없음. 먼저 현재 U-Boot의 명령 지원과 이미지 및 복구 경로를 읽기 전용으로 검증하고, 필요 이미지 빌드 계획을 별도로 결정.
 - 다음 U-Boot 안전 명령 후보: `help bootm` (읽기 전용, bootm 탑재/사용법 확인).
+
+## EXP-011: U-Boot bootm 명령 지원 확인 및 안전한 Android boot.img 검사 준비
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 직접 실행: `help bootm` (읽기 전용, 실행/플래싱 없음)
+- 사용자 제공 Minicom 스크린샷: `bootm - boot application image from memory`, `Usage: bootm [addr [arg ...]]`, Linux 커널용 initrd/FDT 인자 안내 및 `start`, `loados`, `ramdisk`, `fdt`, `cmdline`, `bdt`, `prep`, `go` 서브커맨드 표시.
+- 직접 관찰 판정: **현재 U-Boot에 bootm 명령 포함 PASS**. 이 결과만으로 Android Boot Image v2 호환, 현재 MMC `boot` 이미지 내용, DTB/DTBO/ramdisk 유효성 및 커널 부팅 성공을 입증하지는 않음.
+- 공식 U-Boot Android Boot Image 문서에 의하면 적절한 빌드 설정(CONFIG_ANDROID_BOOT_IMAGE), 메모리에 적재된 이미지, 필요한 DTB 구성 조건에서 `bootm`을 사용할 수 있음. 현재 보드 적용은 미검증.
+- 다음 점검(읽기 전용, 이미지 로딩 전): `bdinfo`로 DRAM bank, relocaddr, FDT, U-Boot 예약 메모리 범위를 확인. 그다음 `printenv loadaddr` 및 선택한 주소 안전성 검토 후 **1블록(512B) 헤더 읽기 등 최소한의 RAM 전용 진단**을 별도 설계. 현재까지 eMMC 쓰기 금지.
+- 참조: https://docs.u-boot.org/en/latest/usage/cmd/bootm.html , https://docs.u-boot.org/en/latest/android/boot-image.html , https://docs.u-boot.org/en/latest/usage/cmd/bdinfo.html
