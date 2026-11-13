@@ -67,3 +67,17 @@ Next safe action:
 - 정적 점검: ZIP 무결성 확인 및 Bash `bash -n` 검사 통과.
 - 실제 Windows 11/WSL2 USB-UART 및 Minicom 동작 검증: **NOT TESTED**.
 - 다음: 사용자 PC에서 설치 및 첫 `e850` 실행 결과 수집.
+
+## EXP-002: e850 자동 UART 연결과 U-Boot 재부팅 검증 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 증거: 이번 대화에서 사용자가 제출한 Windows PowerShell/Minicom 화면 이미지. **스크린샷 파일은 저장소에 업로드하지 않음**
+- 장비: Windows 11 관리자 PowerShell, WSL2 Ubuntu 24.04, USB-UART 장치 `0403:6001`, E850-96 보드 (이미지 센서 모듈 물리적 연결 상태)
+- 실행: 호스트 `e850` 명령으로 WSL2/usbipd 연결 및 Minicom 자동 실행 후, 사용자가 보드 전원 ON
+- 관찰: [OK] WSL distro Ubuntu-24.04, USB-UART Shared, usbipd WSL attach info, `/dev/ttyUSB0`, UART 115200 8N1 and flow control OFF, Minicom 2.9 구동, U-Boot v2026.01-dirty 식별 문자열 표시, `Model: WinLink E850-96 board`, `MMC: mmc@12100000: 0` 출력
+- UART 로그 저장 경로 (개인 사용자명 제외): `~/soc-project/logs/uart/e850-uart-20261113_145300.log` (도구에 기록된 경로, 파일 내용의 별도 검사는 미실행)
+- 경고: Minicom `Line 8 of the personal config file is unparseable` 출력. Minicom은 실행되고 UART 출력 수신. 추후 설정 파일 확인 필요.
+- U-Boot 부팅 장애: `/EFI/firmware/ldfw.bin` 없음, `LDFW loading failed (-2)`, EFI boot manager 이미지 탐색 실패, `Boot failed (err=-14)`; 이전 기록과 동일한 증상
+- 판정: **UART 자동화 및 U-Boot 실행 PASS / Linux 부팅 FAIL(미도달) / OV5647 I²C와 MIPI/RAW 모두 NOT TESTED**
+- 안전 유의: 센서 케이블 변경은 보드 전원 OFF 상태에서만 수행. 복구 경로가 검증되기 전까지 eMMC 쓰기, flash, erase, env save 금지.
+- 다음 명령(미실행): U-Boot `=>` 프롬프트에서 `mmc part` 하나만 실행하고 출력 원문 공유.
