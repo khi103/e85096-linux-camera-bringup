@@ -246,3 +246,18 @@ Next safe action:
 - 다음 읽기 전용 점검은 `printenv loadaddr` 하나. 실제 `mmc read`, `md.b`, `abootimg addr`, `bootm` 실행은 주소 안전성 검증 뒤 단계별로 결정.
 - 목표: 현재 eMMC `boot` 파티션 #15의 데이터(기존 GPT 시작 LBA 0x0080f390)의 첫 섹터를 추후 안전한 RAM에 **읽기만** 하여 Android boot image header 여부 식별. eMMC 파티션 재기록/포맷은 금지.
 - 공식 U-Boot memory docs: https://docs.u-boot.org/en/latest/develop/memory.html 및 bdinfo: https://docs.u-boot.org/en/latest/usage/cmd/bdinfo.html
+
+## EXP-013: U-Boot 이미지 기본 적재 주소 조회 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 직접 실행: `printenv loadaddr` (읽기 전용)
+- 실제 출력:
+  ```text
+  => printenv loadaddr
+  loadaddr=0x80000000
+  =>
+  ```
+- 이전 EXP-012 `bdinfo`와 대조: 값 `0x80000000`은 첫 번째 DRAM bank 시작 주소와 동일함.
+- **판정:** loadaddr 조회 PASS. 주소가 실제 펌웨어와 부팅 이미지에 대해 안전하다는 판정은 **NOT TESTED**. U-Boot 메모리 예약 영역, RAM 이미지 크기, 임시 버퍼 등을 검토하기 전 `mmc read`, `bootm` 등을 실행하지 않음.
+- 교수님 Linux 강의자료의 실습 순서: 슬라이드 4~6 LK 기반 Linux 5.10 실행, 20 Linux CPU 상태 확인, 23 OV5647 전원/I2C/Chip ID 검증, 24~25 CSIS/DMA RAW 수집, 27 HDMI 출력. 이는 교수님 보드 기준이며 현재 U-Boot 보드가 Linux를 부팅한 것은 아님.
+- 다음 작업: 직접 이미지 로딩보다 교수님 boot.img 및 U-Boot 호환성과 안전한 이미지 조회 방법을 먼저 분석한다.
