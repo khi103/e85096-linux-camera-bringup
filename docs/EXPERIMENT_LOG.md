@@ -180,3 +180,15 @@ Next safe action:
 - 보고서 배치: 3.2절 `U-Boot 부팅 방식 및 장치 확인`에 앞서 측정된 5 bootmeth와 함께 기록하고 부팅 장치 출력 스크린샷 그림 4로 배치.
 - 다음 읽기 전용 후보: `bootflow scan -l` (`-b` 옵션 없이 bootflow 재검색 및 출력. 일부 하드웨어 탐색/파일 읽기가 발생하지만 저장장치 쓰기 및 OS 실행은 시도하지 않음).
 - 공식 U-Boot 명령 문서: https://docs.u-boot.org/en/latest/usage/cmd/bootdev.html
+
+## EXP-008: U-Boot 부팅 구성 검색 결과 확인 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 명령: `bootflow scan -l` (사용자 직접 입력, `-b` 없음, 저장장치 쓰기나 실제 부팅 시도 없음)
+- 증거: 사용자 Minicom 스크린샷. 화면에 표시된 명령과 결과를 [docs/logs/20261113-bootflow-scan-l.txt](logs/20261113-bootflow-scan-l.txt)에 전사.
+- 관찰: `Scanning global bootmeth 'efi_mgr':`, `0 efi_mgr ready (none) 0 <NULL>`, `Scanning bootdev 'mmc@12100000.bootdev':`, `Hunting with: ethernet`, `No more bootdevs`, `(1 bootflow, 1 valid)` 후 U-Boot `=>` 복귀.
+- 판정: **Bootflow 스캔 및 목록 확인 PASS.** 전역 efi_mgr가 ready로 발견된 반면 MMC 저장장치 자체에 연결된 extlinux/script/EFI 파일 기반의 추가 bootflow는 화면 목록에 표시되지 않음.
+- 중요: `valid`/`ready`는 Linux 커널 부팅 성공이 아니며, 앞서 EFI manager의 이미지 로딩 실패 기록을 뒤집지 않음.
+- 한계: `-l`은 완성되지 않은 bootflow와 실패 원인을 모두 보여 주는 옵션이 아니므로, 각 파일/파티션의 존재 유무나 Linux 부팅 이미지 부재를 확정할 수 없음.
+- 다음 후보: `bootflow scan -ale` (공식 U-Boot에서 `-a`: 실패 항목도 수집, `-l`: 스캔 도중 목록, `-e`: 실패 상세 표시; `-b` 제외). 읽기 위주 진단, 실행 전 스크립트/환경 변경이나 저장장치 플래시 명령 금지.
+- 보고서: 3.2. U-Boot 부팅 방식 및 장치 확인 끝부분에 부팅 구성 검색 결과 추가, 그림 5.
