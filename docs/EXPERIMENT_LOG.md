@@ -157,3 +157,14 @@ Next safe action:
 - Minicom 상태창 Offline은 UART 출력 수신과 별개인 모뎀 carrier 표시일 수 있음. 화면 스크롤/상태줄 반복 현상은 재현 원인 미확정.
 - 개인정보가 포함될 수 있는 화면 이미지는 저장소에 게시하지 않고 사용자가 제출한 로그 내용을 요약하여 기록함.
 - 다음 안전한 읽기 전용 후보: U-Boot 프롬프트에서 bootmeth list. 쓰기/erase/flash 명령은 실행하지 않음.
+
+## EXP-006: U-Boot Standard Boot 방법 목록 확인 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 직접 실행한 U-Boot 명령: `bootmeth list` (읽기 전용, OS 부팅/저장장치 쓰기 없음)
+- 증거: 사용자 Minicom 캡처의 출력 전사 [docs/logs/20261113-bootmeth-list.txt](logs/20261113-bootmeth-list.txt)
+- 관찰한 5개 방법: extlinux (Order 0 Seq 0), script (Order 1 Seq 1), efi_mgr (glob Seq 2), efi (Order 3 Seq 3), pxe (Order 4 Seq 4)
+- `glob`는 EFI Boot Manager의 전역 부팅 방식임을 의미하며 부팅 성공 여부를 뜻하지 않음. 설명서: https://docs.u-boot.org/en/latest/usage/cmd/bootmeth.html
+- 판정: **등록된 bootmeth 조회 PASS**. Linux 이미지/DTB/initramfs 존재 여부 및 유효한 OS 부팅 경로는 여전히 **NOT TESTED**. 기존 EFI 부팅 실패 상태도 변함없음.
+- 보고서 적용: 3.2. U-Boot 부팅 방식 확인, 그림 3에 이번 캡처 사용
+- 다음 읽기 전용 후보: `bootdev list`로 현재 U-Boot가 인식하는 부팅 장치의 목록을 확인. U-Boot 설정/파티션/이미지 변경 금지.
