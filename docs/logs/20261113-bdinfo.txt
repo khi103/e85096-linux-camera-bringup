@@ -1,0 +1,38 @@
+bdinfo
+boot_params = 0x0000000000000000
+DRAM bank   = 0x0000000000000000
+-> start    = 0x0000000080000000
+-> size     = 0x0000000080000000
+DRAM bank   = 0x0000000000000001
+-> start    = 0x0000000880000000
+-> size     = 0x0000000080000000
+flashstart  = 0x0000000000000000
+flashsize   = 0x0000000000000000
+flashoffset = 0x0000000000000000
+baudrate    = 115200 bps
+relocaddr   = 0x00000000fff06000
+reloc off   = 0x0000000007706000
+Build       = 64-bit
+current eth = unknown
+eth-1addr   = (not set)
+IP addr     = <NULL>
+fdt_blob    = 0x00000000fdeede10
+lmb_dump_all:
+ memory.count = 0x2
+ memory[0]      [0x80000000-0xffffffff], 0x80000000 bytes, flags: none
+ memory[1]      [0x880000000-0x8ffffffff], 0x80000000 bytes, flags: none
+ reserved.count = 0x7
+ reserved[0]    [0xbab00000-0xbfffffff], 0x5500000 bytes, flags: no-map
+ reserved[1]    [0xf0000000-0xf01fffff], 0x200000 bytes, flags: no-overwrite
+ reserved[2]    [0xfcc00000-0xfcc00fff], 0x1000 bytes, flags: no-notify, no-overwrite
+ reserved[3]    [0xfcea4000-0xfcea4fff], 0x1000 bytes, flags: no-notify, no-overwrite
+ reserved[4]    [0xfcea6000-0xfceecfff], 0x47000 bytes, flags: no-notify, no-overwrite
+ reserved[5]    [0xfceede00-0xffffffff], 0x3112200 bytes, flags: no-overwrite
+ reserved[6]    [0x880000000-0x8ffffffff], 0x80000000 bytes, flags: no-overwrite
+devicetree  = separate
+arch_number = 0x0000000000000000
+TLB addr    = 0x00000000ffff0000
+irq_sp      = 0x00000000fdeede00
+sp start    = 0x00000000fdeede00
+Early malloc usage: 3b48 / 4000
+=>
