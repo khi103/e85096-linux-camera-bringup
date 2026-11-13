@@ -208,3 +208,17 @@ Next safe action:
 - 보고서 위치: 3.2절 `U-Boot 부팅 방식 및 장치 확인` 말미에 탐색/실패 패턴 요약 추가. 121행 전체를 그림으로 넣지 않고 주요 줄만 코드/표로 인용, 원문은 실험 로그로 보존.
 - 다음 안전 진단 후보: U-Boot 프롬프트 `help abootimg`로 Android Boot Image 도구 탑재 여부 조회 (조회만 수행, 장치/메모리 변경 없음). 해당 명령이 없더라도 U-Boot의 `CONFIG_ANDROID_BOOT_IMAGE` 지원 부재를 증명하지는 않음.
 - 공식 U-Boot 문서: https://docs.u-boot.org/en/latest/usage/cmd/bootflow.html 및 https://docs.u-boot.org/en/stable/android/boot-image.html
+
+## EXP-010: U-Boot Android Boot Image 명령 지원 확인 및 교수님 LK/UEFI 경로 비교
+
+- 날짜: 2026-11-13 (KST)
+- 직접 보드 명령: `help abootimg` (읽기 전용 U-Boot 도움말 출력)
+- 관찰: `abootimg - manipulate Android Boot Image`; subcommands: `addr`, `dump dtb`, `get ver`, `get recovery_dtbo`, `get dtb_load_addr`, `get dtb --index=<num>`.
+- 판정: **Android Boot Image 메타데이터/DTB 분석 명령의 빌드 포함 PASS**, 현재 eMMC boot 파티션의 이미지 존재/헤더 버전/호환성 및 `bootm` 부팅 가능 여부 **NOT TESTED**.
+- 근거(직접 검토한 교수님 강의자료): `E850_Linux.Bringup.Realtime.Vision.v01.20261102` slide 4-6 = LK 유지 → boot.img v2 (vendor Linux 5.10 Image, initramfs, DTB) → Debian 12 userdata. Slide 10은 eMMC boot p15, userdata p24, 백업 및 복구 경로 선행, 실제 flash 담당자 원칙을 설명.
+- 근거(교수님 GitHub): [E85096-LINUX510-BOOT.md](https://github.com/philipdekim-OnD01/e85096-dvs-bringup/blob/main/docs/E85096-LINUX510-BOOT.md)에서 LK 부트로더를 유지한 boot.img v2 실험, tools/linux510/build-bootimg.sh / mkbootimg_v2.py / build-rootfs.sh 제공. 교수님 실험에서는 LK fastboot boot 실패 후 백업과 복구 설비를 마련하고 Android boot 파티션에 기록해 Linux 커널 진입 확인.
+- 교수님 저장소의 별도 [E85096-ANDROID-TO-LINUX.md](https://github.com/philipdekim-OnD01/e85096-dvs-bringup/blob/main/docs/E85096-ANDROID-TO-LINUX.md)는 LK→U-Boot + ESP/rootfs 일반 경로를 소개하나, 실습 기기의 Android GPT 14 파티션에 무변경 적용되는 검증된 절차가 아님.
+- 공식 U-Boot 문서 [Android Boot Image](https://docs.u-boot.org/en/latest/android/boot-image.html)는 기존 Android boot.img를 RAM으로 읽어 DTB/DTBO 준비 후 `bootm`으로 실행하는 예시를 소개함. 현재 보드에서 사용 가능성, 주소, 안전성은 확인 필요. **이 예시의 mmc 번호/주소/DTB 인덱스 등을 무작정 복사하지 않음**.
+- 별도의 보드 공식 문서 [E850-96](https://docs.u-boot.org/en/latest/board/samsung/e850-96.html)는 U-Boot Standard Boot에서 ESP+rootfs, `/EFI/firmware/ldfw.bin`을 설명. 현재 UART은 파일 부재 및 표준 ESP 미확인을 보여 줌.
+- 결론: Android boot.img를 즉시 재패키징/플래싱할 이유 없음. 먼저 현재 U-Boot의 명령 지원과 이미지 및 복구 경로를 읽기 전용으로 검증하고, 필요 이미지 빌드 계획을 별도로 결정.
+- 다음 U-Boot 안전 명령 후보: `help bootm` (읽기 전용, bootm 탑재/사용법 확인).
