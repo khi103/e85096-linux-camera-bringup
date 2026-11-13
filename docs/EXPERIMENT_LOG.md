@@ -272,3 +272,20 @@ Next safe action:
 - **판정:** MMC→RAM 1블록 읽기 PASS. RAM 데이터 내용, Android magic `ANDROID!`, 이미지 헤더 버전/커널 정보, Linux 부팅 가능 여부는 **NOT TESTED**.
 - 다음: `md.b 0x81000000 0x40`으로 이미 RAM에 읽은 64바이트만 조회하여 Android boot image magic `41 4e 44 52 4f 49 44 21` 확인. 이미지 실행, 저장장치 쓰기, 플래싱 금지.
 - 보고서: 3.3절 말미에 RAM 읽기와 헤더 검증을 이어서 기록. 실험 전체 결론은 보류.
+
+## EXP-015: 기존 boot 파티션 Android Boot Image 헤더 64B 확인
+
+- 날짜: 2026-11-13 (KST)
+- 선행: EXP-014에서 eMMC 0, boot GPT 파티션 #15의 시작 LBA 0x80f390에서 1블록(512B)을 RAM 0x81000000으로 읽음
+- 사용자 직접 U-Boot 명령: `md.b 0x81000000 0x40` (RAM 64바이트 조회, eMMC 쓰기 없음)
+- 사용자 제공 화면의 처음 48바이트 전사:
+  ```text
+  81000000: 41 4e 44 52 4f 49 44 21 0c 60 66 01 00 80 00 10
+  81000010: 2c 21 0c 00 00 00 00 10 00 00 00 00 00 00 f0 10
+  81000020: 00 00 00 10 00 08 00 00 02 00 00 00 3c 01 00 14
+  ```
+- 이미지 헤더 해석(리틀 엔디언): magic `ANDROID!`, kernel_size=0x0166600C, kernel_addr=0x10008000, ramdisk_size=0x000C212C, ramdisk_addr=0x10000000, page_size=0x800(2048), header_version=2.
+- **판정:** 기존 eMMC boot 파티션 시작 부분에 Android Boot Image v2 형식의 헤더가 있음을 실측 확인 PASS. 전체 이미지 무결성, 내부 커널 종류/버전, U-Boot와의 호환성 및 실제 Linux 구동은 **NOT TESTED**.
+- 교수님 출처 비교: [E85096-LINUX510-BOOT.md 2.1 및 7.3](https://github.com/philipdekim-OnD01/e85096-dvs-bringup/blob/main/docs/E85096-LINUX510-BOOT.md): 기존 Android 10 stock header v2, kernel_size 0x0166600c, ramdisk_size 0x000c212c 값과 **정확히 일치**. 따라서 stock Android 10 이미지일 가능성이 높지만 동일한 이미지라는 증거로는 부족(전체 SHA256/커널 식별 미확인). 교수님 Linux 5.10 첫 빌드의 kernel_size 46926148 B와도 다름.
+- 다음 보드 단계 후보: 현재 이미지만으로 Linux 5.10 구동을 결정하지 않고 교수님 build-bootimg.sh, initramfs, DTB 및 U-Boot Android Boot Image v2 호환 경로를 분석. 추가 eMMC read나 bootm, flash는 별도 안전성 검토 전 실행하지 않음.
+- 보고서: 3.3 `부팅 이미지 적재를 위한 메모리 구성 확인` 뒤에 `3.4 기존 boot 파티션의 Android Boot Image 확인` 절로 이어서 기술 가능.
