@@ -1,0 +1,11 @@
+User screenshot transcription: E850-96 U-Boot, 2026-11-13 (KST)
+
+=> bootdev list
+Seq  Probed  Status  Uclass  Name
+---  ------  ------  ------  -----------------------
+0    [ + ]   OK      mmc     mmc@12100000.bootdev
+---  ------  ------  ------  -----------------------
+(1 bootdev)
+=>
+
+Note: transcribed from user-supplied Minicom screenshot, not from original UART log.
