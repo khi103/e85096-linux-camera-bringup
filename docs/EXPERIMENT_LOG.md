@@ -318,3 +318,13 @@ Next safe action:
 - 판정: **개인 Fork 저장소 WSL2 복제 성공 PASS**. 이번 단계에서 Linux 5.10 커널 자체 빌드, Android boot.img, Debian rootfs 이미지 생성은 미실시.
 - 다음 호스트 전용 읽기 명령: `ls -la ~/soc-project/e85096-dvs-bringup/tools/linux510`로 Linux 부팅 도구 구성 확인.
 - 안전: 본 작업은 호스트 Git clone만 수행했으며 보드 eMMC, U-Boot 설정, 파티션에는 변경 없음.
+
+## EXP-019: WSL2 Linux 5.10 boot/rootfs 보조도구 확인
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 직접 실행: `ls -la ~/soc-project/e85096-dvs-bringup/tools/linux510`
+- 실측: 사용자 WSL2 화면에 `build-bootimg.sh`, `build-rootfs.sh`, `mkbootimg_v2.py`, `init`, `modules.stage1`, `autoload.deny`, `vendor_boot_module_order_s5e3830.cfg`, `ov5647-cap.py`, `raw10-view.py` 등 존재.
+- 판정: **개인 Fork의 Linux 5.10 보조 도구 복제 및 파일 존재 확인 PASS**. 이 단계에서 kernel Image, .ko 모듈, Device Tree 바이너리, Debian rootfs, 완성된 boot.img 생성/복구는 미수행.
+- 교수님 `tools/linux510/build-bootimg.sh` 실제 코드 확인: LK용 Android boot.img header v2 빌더이며 컨테이너 `/o`에 `include/config/kernel.release`, `modules.order`, `arch/arm64/boot/Image`, `arch/arm64/boot/dts/exynos/s5e3830.dtb` 및 `board/erd/s5e3830-erd3830.dtbo` 같은 선행 커널 빌드 산출물을 요구함. `/b/mmcblk0p15.img.gz` 백업이 없으면 `restore-android` 기능을 제공하지 못함.
+- 현재 학생 장비는 이미 U-Boot이므로 LK에서 부팅되는 교수님 이미지 빌더를 변경 없이 적용하거나 eMMC boot/userdata 파티션에 기록해서는 안 됨.
+- 다음 호스트 안전 점검: `docker --version`으로 WSL2에 Docker CLI가 있는지 확인(호스트 상태만 조회). 이후 Docker daemon과 커널 소스 확보, 빌드 도구 체계 검증 필요.
