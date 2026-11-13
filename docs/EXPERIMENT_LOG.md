@@ -289,3 +289,13 @@ Next safe action:
 - 교수님 출처 비교: [E85096-LINUX510-BOOT.md 2.1 및 7.3](https://github.com/philipdekim-OnD01/e85096-dvs-bringup/blob/main/docs/E85096-LINUX510-BOOT.md): 기존 Android 10 stock header v2, kernel_size 0x0166600c, ramdisk_size 0x000c212c 값과 **정확히 일치**. 따라서 stock Android 10 이미지일 가능성이 높지만 동일한 이미지라는 증거로는 부족(전체 SHA256/커널 식별 미확인). 교수님 Linux 5.10 첫 빌드의 kernel_size 46926148 B와도 다름.
 - 다음 보드 단계 후보: 현재 이미지만으로 Linux 5.10 구동을 결정하지 않고 교수님 build-bootimg.sh, initramfs, DTB 및 U-Boot Android Boot Image v2 호환 경로를 분석. 추가 eMMC read나 bootm, flash는 별도 안전성 검토 전 실행하지 않음.
 - 보고서: 3.3 `부팅 이미지 적재를 위한 메모리 구성 확인` 뒤에 `3.4 기존 boot 파티션의 Android Boot Image 확인` 절로 이어서 기술 가능.
+
+## EXP-016: WSL2 호스트의 Linux/boot/rootfs 빌드 이미지 검색 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 실행 환경: Windows PowerShell에서 WSL2 Ubuntu 셸 진입. 현재 작업 디렉터리 `/mnt/c/WINDOWS/system32`; `~`는 Ubuntu 사용자 홈 디렉터리.
+- 사용자 직접 실행 명령: `find ~/soc-project -type f \( -name 'Image' -o -name 'boot.img' -o -name 'rootfs.simg' \) -print`.
+- 실제 관찰: 명령이 오류 메시지 없이 종료되어 셸 프롬프트로 복귀했고, 매칭되는 파일 경로는 출력되지 않았음.
+- 판정: **해당 경로 내 세 파일명 검색 완료 PASS / `~/soc-project` 아래의 해당 이름을 가진 빌드 산출물 발견되지 않음**.
+- 한계: 소스 트리 존재 여부, 다른 경로의 이미지 파일, 압축 아카이브 및 교수님 저장소 소스 보유 여부는 이 명령으로 확인하지 못함. 보드 eMMC의 Android boot 파티션 헤더 실측(EXP-015)은 별개.
+- 다음 읽기 전용 점검: WSL2에서 `ls -la ~/soc-project` 한 줄로 프로젝트 폴더 구성 확인. 커널 빌드 및 이미지 플래싱은 소스/툴체인/호환성 확인 전 보류.
