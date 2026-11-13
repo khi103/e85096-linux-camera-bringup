@@ -1,39 +1,71 @@
 # E850-96 Linux and OV5647 Camera Bring-Up
 
-Exynos850 기반 WinLink E850-96 보드에서 Linux 부팅과 OV5647 이미지 센서 구동을 단계적으로 검증하는 실습 저장소입니다.
+Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> 기준일: 2026-11-11. **현재 보드의 Linux 부팅, OV5647 동작 및 영상 캡처는 아직 사용자 실험으로 검증되지 않았습니다.**
-> 현재 보드에는 수정된 U-Boot v2026.01이 설치되어 있습니다. 기존 LK를 전제로 한 절차를 그대로 실행하지 않습니다.
+> **최종 갱신: 2026-11-13 (KST)**. 현 보드에는 수정된 U-Boot v2026.01이 설치되어 있습니다. **Linux 5.10 / Debian 12 부팅과 OV5647 영상 수집은 아직 학생 보드에서 성공하지 않았습니다.** 교수님 LK 기반 실험 성공을 학생 실험과 혼동하지 않습니다.
 
-## 저장소 역할
-- 본 저장소: 개인 실험 절차, 직접 작성한 소스 및 스크립트, 하드웨어 로그, 최종 보고서
-- [교수님 공식 소스](https://github.com/philipdekim-OnD01/e85096-dvs-bringup): 참고 문서와 구현 코드
-- [DVS Fork](https://github.com/khi103/e85096-dvs-bringup): 필요시 별도 브랜치에서 upstream 기여
-- [이전 U-Boot 실습](https://github.com/khi103/e85096-uboot): 완료된 실험 기록. 변경하지 않음
+## 지금까지의 학생 실험 결과
 
-## 현재 확인 사항과 출처 구분
-| 항목 | 상태 | 증거 유형 |
+| 항목 | 상태 | 근거 |
 | --- | --- | --- |
-| 수정된 U-Boot 버전 문자열 및 `=>` 프롬프트 | 확인됨 | 사용자 이전 실험, U-Boot 저장소 UART 로그 |
-| LDFW `/EFI/firmware/ldfw.bin` 누락 및 EFI 부팅 실패 | 이전 UART 로그에서 확인 | 사용자 이전 실험 로그 |
-| Linux 5.10 / Debian 12 / OV5647 RAW 캡처 / HDMI | 교수님 저장소의 실행 기록 존재 | 교수님 기록, **사용자 검증 아님** |
-| 현재 보드 Linux 부팅 | 미검증 | 추가 검증 필요 |
-| 현재 보드 OV5647 I²C Chip ID, CSI-2, DMA, HDMI | 미검증 | 추가 검증 필요 |
+| Windows 관리자 PowerShell의 **e850** 명령 | **PASS** | WSL2 Ubuntu-24.04, usbipd, /dev/ttyUSB0 및 Minicom 2.9 연결 확인 |
+| 변경된 U-Boot v2026.01 | **PASS** | UART에 식별 문자열과 E850-96 Model 표시 |
+| eMMC MMC 0 / GPT 파티션 표 | **PASS** | 2026-11-13 U-Boot 'mmc part' 실제 출력 |
+| 표준 EFI System Partition | **출력에서 확인되지 않음** | 출력된 14개 파티션 모두 비표준 Type GUID, ESP GUID 미표시 |
+| LDFW 로딩과 U-Boot 자동 OS 부팅 | **FAIL** | /EFI/firmware/ldfw.bin 미발견, EFI Boot Manager가 이미지 로딩 실패 |
+| Linux 커널 실행 / Debian 12 | **NOT TESTED(미도달)** | 커널 로그 또는 Linux 셸 없음 |
+| OV5647 센서의 물리적 연결 | **사용자 확인** | 보드에 이미 연결한 상태. I2C/전원 및 데이터는 미검증 |
+| OV5647 I2C Chip ID, MIPI CSI-2, RAW10, HDMI, fps | **NOT TESTED** | 실제 사용자 실험 로그 없음 |
+| 원래 LK 복구 | **NOT TESTED** | 검증된 복구 방법 확보되지 않음 |
 
-## 진행 문서
-- [안전한 Bring-Up 분석 및 계획](docs/BRINGUP_PLAN_20261111.md)
-- [실험 로그 및 증거 관리](docs/EXPERIMENT_LOG.md)
+전체 현황 및 원인 구분은 **[docs/STATUS_20261113.md](docs/STATUS_20261113.md)**를 확인하세요.
 
-## 첫 번째 하드웨어 검증
-기존 UART 연결에서 U-Boot `=>` 프롬프트에 **`mmc part`** 하나만 실행하여 eMMC 파티션 구성을 읽기 전용으로 확인합니다. 출력 원본을 보존한 뒤 다음 단계로 넘어갑니다.
+## e850 UART 자동 실행 프로그램
 
-**금지:** 검증된 복구 경로를 확보하기 전에 `gpt write`, `mmc write`, `mmc erase`, `fastboot flash`, `env save` 및 미검증 부트로더 기록을 수행하지 않습니다.
+소스 및 설치 안내: **[tools/uart-oneclick/README_KO.md](tools/uart-oneclick/README_KO.md)**
 
-## 업로드 제한
-배포 권한이 확인되지 않은 강의자료, 벤더 커널 원본, 바이너리 펌웨어, OS 이미지, 인증 정보 및 개인 식별 정보를 저장소에 올리지 않습니다. 교수님 자료는 링크와 출처만 인용합니다.
+### 최초 설치
 
-## 2026-11-11 재연결 준비 상태
-- GitHub 교수님 공식 저장소와 개인 DVS Fork `main`이 같은 커밋 `ff875bb8`임을 확인했다.
-- 요청했던 강의자료 HTML 2개(31장 Linux 강의, 34장 DVS 강의)와 보드 가이드 PDF 2개, 이전 실습 PDF 1개를 이번 대화 첨부로 읽을 수 있게 되었다. 자료 원본은 이 저장소에 업로드하지 않는다.
-- **OV5647 모듈은 아직 보드에 연결하지 않았다.** 현재 첫 하드웨어 작업은 UART를 다시 연결하고 U-Boot의 `mmc part` 출력만 읽기 전용으로 확보하는 것이다.
-- 현 시점 신규 보드 시험은 여전히 **NOT TESTED**이다.
+1. GitHub 저장소에서 **Code > Download ZIP**을 누르거나 저장소를 Clone합니다.
+2. 압축을 푼 폴더에서 **tools/uart-oneclick/**로 이동합니다.
+3. **Install-E850-UART.cmd**를 더블클릭해 설치합니다.
+4. 설치기는 **C:\E850-UART**에 소스 파일을 복사하고 사용자 PATH를 설정합니다. Windows System32는 수정하지 않습니다.
+
+### 매번 UART 연결
+
+보드 전원 OFF에서 1.8 V USB-UART를 연결한 다음 Windows 관리자 PowerShell에서:
+
+~~~powershell
+e850
+~~~
+
+명령은 WSL2 및 USB-UART 전달을 준비하고 Minicom을 실행합니다. **Minicom이 열린 후 사용자가 직접 보드 전원을 켭니다.** 이 프로그램이 보드 전원을 켜거나 Linux를 자동 부팅하는 것은 아닙니다.
+
+- Windows 실행기 로그: C:\E850-UART\logs\
+- WSL2 UART 캡처: ~/soc-project/logs/uart/
+- Minicom 종료: Ctrl+A 후 X
+- 기존 v2는 실보드에서 통신 성공. GitHub의 v2.1은 Minicom 설정 경고를 수정했으며 **변경 후 재시험은 아직 없음**.
+
+## 실험 기록과 계획
+
+- [현재 기능별 상태](docs/STATUS_20261113.md)
+- [mmc part 원문](docs/logs/20261113-mmc-part.txt)
+- [실험 로그](docs/EXPERIMENT_LOG.md)
+- [초기 분석 및 안전한 Bring-Up 계획](docs/BRINGUP_PLAN_20261111.md)
+- [교수님 공식 소스](https://github.com/philipdekim-OnD01/e85096-dvs-bringup)
+- [학생 DVS Fork](https://github.com/khi103/e85096-dvs-bringup) (2026-11-11 확인 시 교수님 main과 동일 SHA ff875bb8)
+- [이전 U-Boot 과제](https://github.com/khi103/e85096-uboot) (변경하지 않음)
+
+## 향후 검증 순서
+
+1. U-Boot 자동 부팅 환경을 읽기 전용으로 확인하고 Linux Image/DTB/Initramfs의 안전한 경로 분석
+2. WSL2에서 vendor Linux 5.10 소스, 커널 구성 및 카메라 드라이버 검토
+3. 검증된 복구 경로를 확보한 뒤 Linux 실행 단계 검증
+4. Linux CPU, IRQ, timer와 OV5647 전원 및 I2C Chip ID 확인
+5. MIPI CSI-2 / CSIS DMA RAW10, Bayer 변환, HDMI 실시간 출력 및 fps 측정
+
+**현재 U-Boot를 원래 LK로 되돌리는 검증된 방법이 없으므로, 미검증 파티션 수정, eMMC 쓰기, 플래싱, 환경변수 저장은 하지 않습니다.**
+
+## 저작권과 공개 제한
+
+허락받지 않은 강의자료, 벤더 소스, 펌웨어, Android 및 Linux 시스템 이미지, 인증 정보는 GitHub에 업로드하지 않습니다. 원본 실험 로그를 공개할 때는 개인/장치 식별 정보 포함 여부를 검토합니다. 이 저장소는 학생의 자체 실험 기록과 직접 만든 호스트 스크립트를 관리합니다.
