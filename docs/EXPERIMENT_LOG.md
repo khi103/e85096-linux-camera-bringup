@@ -309,3 +309,12 @@ Next safe action:
 - `u-boot-original.bin`은 U-Boot 부트로더 바이너리로 확인 가능한 명칭이며 Linux Image 또는 Android boot.img로 간주해서는 안 됨.
 - 판정: 현재 호스트 소스/로그 구성 확인 PASS, Linux 5.10 빌드 환경과 산출물 준비 여부 NOT TESTED.
 - 다음 권장: 사용자의 개인 fork `https://github.com/khi103/e85096-dvs-bringup`의 `tools/linux510` 소스를 WSL2에 clone하여 문서 및 빌드 의존성부터 점검. 이 clone은 호스트 파일 생성만 하며 보드/eMMC 변경 없음.
+
+## EXP-018: 개인 DVS Fork 소스 WSL2 clone 완료
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 실행: `git clone https://github.com/khi103/e85096-dvs-bringup.git ~/soc-project/e85096-dvs-bringup`
+- 사용자 스크린샷 결과: `Receiving objects: 100% (909/909)`, `Resolving deltas: 100% (449/449), done.` 이후 WSL 셸 프롬프트 복귀.
+- 판정: **개인 Fork 저장소 WSL2 복제 성공 PASS**. 이번 단계에서 Linux 5.10 커널 자체 빌드, Android boot.img, Debian rootfs 이미지 생성은 미실시.
+- 다음 호스트 전용 읽기 명령: `ls -la ~/soc-project/e85096-dvs-bringup/tools/linux510`로 Linux 부팅 도구 구성 확인.
+- 안전: 본 작업은 호스트 Git clone만 수행했으며 보드 eMMC, U-Boot 설정, 파티션에는 변경 없음.
