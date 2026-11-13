@@ -1,0 +1,6 @@
+# Automatically collected host-side launcher logs: review before intentional upload.
+tools/uart-oneclick/logs/
+*.swp
+*.swo
+.DS_Store
+__pycache__/
