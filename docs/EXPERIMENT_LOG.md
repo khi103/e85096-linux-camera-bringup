@@ -168,3 +168,15 @@ Next safe action:
 - 판정: **등록된 bootmeth 조회 PASS**. Linux 이미지/DTB/initramfs 존재 여부 및 유효한 OS 부팅 경로는 여전히 **NOT TESTED**. 기존 EFI 부팅 실패 상태도 변함없음.
 - 보고서 적용: 3.2. U-Boot 부팅 방식 확인, 그림 3에 이번 캡처 사용
 - 다음 읽기 전용 후보: `bootdev list`로 현재 U-Boot가 인식하는 부팅 장치의 목록을 확인. U-Boot 설정/파티션/이미지 변경 금지.
+
+## EXP-007: U-Boot 부팅 장치 목록 확인 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 명령: `bootdev list` (읽기 전용, 사용자 U-Boot 콘솔에서 실행)
+- 증거: 사용자 스크린샷의 출력 전사 [docs/logs/20261113-bootdev-list.txt](logs/20261113-bootdev-list.txt)
+- 실제 출력: `Seq 0`, `Probed [ + ]`, `Status OK`, `Uclass mmc`, `Name mmc@12100000.bootdev`, `(1 bootdev)`
+- 의미: U-Boot Standard Boot가 사용 가능한 부팅 장치로 MMC 계열 컨트롤러 `mmc@12100000`의 bootdev 하나를 표시. `[ + ]`는 probe 수행, `OK`는 U-Boot가 장치를 정상적으로 인식함을 표시.
+- 주의: 정상 인식과 Linux 커널/DTB/initramfs 존재 및 부팅 성공은 별개. 사용자 보드 Linux 5.10, Debian 12 및 OV5647 검증 상태는 변경 없음.
+- 보고서 배치: 3.2절 `U-Boot 부팅 방식 및 장치 확인`에 앞서 측정된 5 bootmeth와 함께 기록하고 부팅 장치 출력 스크린샷 그림 4로 배치.
+- 다음 읽기 전용 후보: `bootflow scan -l` (`-b` 옵션 없이 bootflow 재검색 및 출력. 일부 하드웨어 탐색/파일 읽기가 발생하지만 저장장치 쓰기 및 OS 실행은 시도하지 않음).
+- 공식 U-Boot 명령 문서: https://docs.u-boot.org/en/latest/usage/cmd/bootdev.html
