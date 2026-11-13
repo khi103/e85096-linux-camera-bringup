@@ -129,3 +129,31 @@ Next safe action:
 - 안전 조건: `setenv`, `saveenv`, `bootflow scan -b`, `mmc write`, `fastboot flash` 등 설정 변경/강제 부팅/저장장치 기록 명령은 아직 실행하지 않는다.
 - 다음 읽기 전용 후보: `bootmeth list` (지원되는 부팅 방법 목록 확인, 실행 결과를 보고 다음 단계 결정).
 - 호스트 원클릭 실행기: 이미 실기기 검증된 v2를 계속 쓸 수 있으며 v2.1 설치는 다음에 Minicom을 종료하고 보드를 끈 뒤 실행 가능. v2.1은 여전히 미검증.
+
+## EXP-005: v2.1 UART 연결 후 U-Boot 부팅 재검증 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST), 사용자가 제출한 Windows Terminal 화면 기준
+- 실험: 업데이트된 e850 호스트 실행기로 WSL2 Ubuntu-24.04 및 usbipd 연결, Minicom을 먼저 실행한 뒤 사용자가 E850-96 보드 전원 ON
+- 환경 관찰: USB-UART 0403:6001, BUSID 1-12, 상태 Attached, /dev/ttyUSB0, 115200 8N1, flow control OFF, Minicom 2.9, UART 로그 경로 ~/soc-project/logs/uart/e850-uart-20261113_162137.log
+- 기존 Minicom 설정 파일 8행 오류는 이번 시작 화면에서 관찰되지 않았음. 실제 로그 파일 내용의 별도 검증은 미실행.
+- 사용자 UART 캡처에서 확인:
+
+    U-Boot 2026.01-dirty (Oct 15 2026 - 18:19:33 +0900) - Hyung In Kim
+    Model: WinLink E850-96 board
+    DRAM: 2 GiB (total 4 GiB)
+    MMC: mmc@12100000: 0
+    Loading Environment from MMC... *** Warning - bad CRC, using default environment
+    ** File not found /EFI/firmware/ldfw.bin **
+    ERROR: LDFW loading failed (-2)
+    Cannot persist EFI variables without system partition
+    EFI boot manager: Cannot load any image
+    Boot failed (err=-14)
+    No USB controllers found
+    (1 bootflow, 1 valid)
+    =>
+
+- 판정: **v2.1 UART/Minicom 연결과 U-Boot 실행 PASS. Linux 자동 부팅 FAIL, Linux 커널 진입 없음. OV5647 I2C/CSI/DMA/HDMI NOT TESTED.**
+- '1 valid bootflow'는 Linux 커널/OS가 부팅되었다는 의미가 아님.
+- Minicom 상태창 Offline은 UART 출력 수신과 별개인 모뎀 carrier 표시일 수 있음. 화면 스크롤/상태줄 반복 현상은 재현 원인 미확정.
+- 개인정보가 포함될 수 있는 화면 이미지는 저장소에 게시하지 않고 사용자가 제출한 로그 내용을 요약하여 기록함.
+- 다음 안전한 읽기 전용 후보: U-Boot 프롬프트에서 bootmeth list. 쓰기/erase/flash 명령은 실행하지 않음.
