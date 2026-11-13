@@ -328,3 +328,13 @@ Next safe action:
 - 교수님 `tools/linux510/build-bootimg.sh` 실제 코드 확인: LK용 Android boot.img header v2 빌더이며 컨테이너 `/o`에 `include/config/kernel.release`, `modules.order`, `arch/arm64/boot/Image`, `arch/arm64/boot/dts/exynos/s5e3830.dtb` 및 `board/erd/s5e3830-erd3830.dtbo` 같은 선행 커널 빌드 산출물을 요구함. `/b/mmcblk0p15.img.gz` 백업이 없으면 `restore-android` 기능을 제공하지 못함.
 - 현재 학생 장비는 이미 U-Boot이므로 LK에서 부팅되는 교수님 이미지 빌더를 변경 없이 적용하거나 eMMC boot/userdata 파티션에 기록해서는 안 됨.
 - 다음 호스트 안전 점검: `docker --version`으로 WSL2에 Docker CLI가 있는지 확인(호스트 상태만 조회). 이후 Docker daemon과 커널 소스 확보, 빌드 도구 체계 검증 필요.
+
+## EXP-020: WSL2 Docker CLI 상태 확인 (사용자 실험)
+
+- 날짜: 2026-11-13 (KST)
+- 사용자 직접 실행: `docker --version` (WSL2 Ubuntu 셸).
+- 실제 화면: `Command 'docker' not found, but can be installed with:`와 `sudo apt install docker.io`, `sudo apt install podman-docker` 설치 후보 출력.
+- 판정: **현재 WSL2 Ubuntu 셸에서 Docker CLI 사용 불가**. Docker daemon, Docker Desktop의 설치 여부 및 WSL integration 상태는 이 한 명령으로 확정할 수 없음.
+- 아직 하지 않은 작업: Docker 설치, vendor Linux 5.10 kernel 소스 확보/빌드, initramfs/DTB/boot.img/rootfs 작성 및 보드 플래싱.
+- 안전한 종료: 현재 보드는 U-Boot `=>`에서 대기하고 기록 작업이 없으므로 Minicom을 Ctrl+A, X, Yes로 닫은 뒤 보드 전원 분리 가능. 별도 Ubuntu 셸 `exit`, PowerShell 종료. 다음 실습에 환경 확인부터 이어서 진행.
+- 용어: 보고서 및 안내에서는 특정 개인을 반복 지칭하지 않고 `실습 참고 저장소`, `제공된 Linux 5.10 소스`를 사용한다.
