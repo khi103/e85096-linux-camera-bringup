@@ -378,3 +378,11 @@ Next safe action:
 - 판정: Docker 패키지 설치 완료 확인. Docker 데몬의 실제 실행, Docker API 및 컨테이너 구동은 아직 미검증. 설치된 docker 그룹에 사용자를 추가하는 설정은 수행하지 않음.
 - 다음 호스트 검증 명령: `docker --version`, `systemctl is-active docker`, `sudo docker run --rm hello-world`. hello-world 이미지는 호스트에 다운로드될 수 있으며, 컨테이너는 종료 후 삭제됨.
 - Linux 5.10 빌드, ARM64 컨테이너 실행 및 실제 보드 부팅/OV5647 구동은 아직 미완료. 보드는 전원 OFF 유지.
+
+## EXP-025: Docker 서비스 및 AMD64 컨테이너 실행 검증 (2026-11-27)
+
+- 사용자 실행: `docker --version`, `systemctl is-active docker`, `sudo docker run --rm hello-world`.
+- 사용자 제공 화면: `active`, `hello-world:latest` 이미지 다운로드 성공, `Hello from Docker!`, 설치 정상 동작 안내 및 `(amd64)` 표시, 셸 프롬프트 복귀. 이번 화면의 상단에는 CLI 버전 출력이 보이지 않으므로 29.1.3은 EXP-024의 설치 패키지 버전 근거로 기록함.
+- 판정: Docker 서비스 실행, Docker Hub 연결/이미지 다운로드, AMD64 테스트 컨테이너 실행 PASS. ARM64 에뮬레이션, ARM64 크로스 컴파일, Linux 5.10 및 보드 부팅은 미검증.
+- 다음 호스트 검증: `sudo docker run --rm --platform linux/arm64 ubuntu:22.04 uname -m`. 실습 참고 저장소의 이미지 제작 스크립트가 사용하는 Ubuntu 22.04 ARM64 사용자 공간 실행 여부를 먼저 확인. `aarch64`가 예상 결과이며 `exec format error` 발생 시 ARM64 에뮬레이션 환경을 추가 구성할 예정. 아직 ARM64 지원을 성공으로 기록하지 않음. 참고: https://docs.docker.com/build/building/multi-platform/
+- 커널 빌드는 가능한 한 x86-64 호스트에서 ARM64 크로스 컴파일을 사용하고, QEMU는 ARM64 사용자 공간 구성에 필요한 경우 활용하는 방향. 보드 전원 OFF, eMMC 변경 없음.
