@@ -604,3 +604,11 @@ Next safe action:
 - 이후 HDMI apply.sh 출력: DSIM panel NULL 검사, cfb_fillrect/copyarea/imageblit, screen_base=vaddr, decon_fb_users 참조 계수와 fb_open, TRUECOLOR, decon_setcolreg 출력, Kconfig의 FB_CFB_FILLRECT select, LT8912B 패널 Makefile/extern/panel_list 등록 확인. Kconfig 출력 범위상 나머지 FB_CFB select의 실제 반영은 추가 확인 필요.
 - `DPU Device Tree enabled.` 출력, SoC DTS 37행의 DPU include 활성화 및 보드 DTS 15~17행 common/OV5647/HDMI include 확인. Git status에서 dpu30 기존 7개 파일(Kconfig, Makefile, decon_core.c, decon_dsi.c, dsim_drv.c, panels/exynos_panel_drv.c, panels/exynos_panel_drv.h) 수정, SoC DTS와 기존 보드 DTS 수정, 신규 HDMI DTSI/C 파일 2개 미추적 상태. OV5647 신규 5개는 intent-to-add 상태로 관찰됨. tracked 변경 diff check 출력 없음.
 - 판정: HDMI 소스 변경 반영 확인, 초기 셸 오류가 있었으므로 적용 전체 검증은 보류. 스크립트 재실행 금지. 다음: 로컬 apply.sh 구문/hash 재확인, 제공 신규 2개 파일과 실제 복사본 cmp, HDMI 관련 scoped git diff 전체 확인 및 FB_CFB_* select 검사. 신규 파일 intent-to-add 및 diff check는 파일 일치 확인 후 수행. 이후 olddefconfig로 FB_CFB_* 의존성 반영/확인. 기존 OV5647/ISP bypass 변경 유지. 실제 빌드, DT 병합 및 메모리 충돌 검증, 보드 구동 미수행. 보드/eMMC 쓰기 작업 없음.
+
+## EXP-053: HDMI 적용 후 소스 일치 및 실제 diff 검증 (2026-11-27 KST)
+
+- 사용자 실행: `sh -n "$HDMI/apply.sh"`, `git hash-object`, 신규 패널 C와 HDMI DTSI의 원본/복사본 `cmp`, DPU와 SoC/board DTS 범위의 `git --no-pager diff`.
+- 실측: `Script syntax OK`, blob SHA `50b74959133b916f0fa6da46a9b367be5c7a5e4b`, `HDMI panel source OK`, `HDMI Device Tree OK`. 이전 Bash 명령 치환 오류의 정확한 원인은 미확정이나 적용 스크립트 자체의 구문 및 신규 파일 일치 확인.
+- 실제 diff: 보드 overlay는 common/OV5647/HDMI include 모두 유지; SoC DTS DPU include 주석 해제. DPU Kconfig에 FB_CFB_FILLRECT/COPYAREA/IMAGEBLIT select 모두 추가. Makefile의 EXYNOS_COMMON_PANEL 조건부 오브젝트 목록에 LT8912B 추가; panel_list[2] 등록 및 extern 선언 확인. DECON에 atomic 참조 계수/fb_open, cfb_* fb_ops, screen_base 매핑 유지, TRUECOLOR 설정 추가. decon_setcolreg에서 OFF 상태 조기 반환과 printk 제거, DSIM IRQ에서 panel NULL 검사 추가 확인.
+- 판정: **HDMI 소스 적용 및 지정 범위 검증 PASS**. 커널 컴파일, .ko의 실제 구성, 메모리 매핑 수명/참조 계수 동작, DT 병합, U-Boot 예약 메모리 호환성 및 실제 HDMI 출력은 미검증. 스크립트 재실행 불필요.
+- 다음: 신규 HDMI C/DTSI를 git add -N으로 diff에 포함하고 전체 변경의 diff --check 및 통합 patch 보존. `.config.before-hdmi` 백업 후 동일 ARM64 LLVM 빌드 변수로 olddefconfig, diffconfig 및 EXYNOS_DPU30/EXYNOS_COMMON_PANEL/FB/FRAMEBUFFER_CONSOLE/FB_CFB_* 최종 설정 조회. 현재 EXYNOS_COMMON_PANEL 값은 미확인. FB_CFB_*는 Kconfig select에 따라 결정되므로 직접 강제 변경하지 않음. 이후 CPU hotplug/USB VBUS 외부 모듈 검토와 전체 빌드 준비. 보드 OFF, U-Boot/eMMC 변경 없음.
