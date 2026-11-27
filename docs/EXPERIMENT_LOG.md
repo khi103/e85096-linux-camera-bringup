@@ -504,3 +504,13 @@ Next safe action:
 - 판정: EXP-035/037에서 누락된 5개 주요 설정의 벤더 기본 설정 파일 확인 PASS. 초기 병합에서 이 파일을 제외한 것이 해당 옵션을 명시하지 않았던 직접적 원인. 실제 Kconfig 적용 결과와 나머지 부팅/카메라 기능은 재검증 필요. build.config 검색만으로 공식 전체 빌드 시스템의 병합 순서를 확정하지 않음.
 - 다음: 기존 `~/soc-project/linux510-out`은 변경하지 않고, 별도 `~/soc-project/linux510-out-base`에 `gki_defconfig` → `s5e3830-base_defconfig` → `erd3830_t_defconfig` → `erd3830_t_mali.cfg` 순서로 후보 설정을 병합. 이 순서는 공통→SoC→보드→GPU 설정에 기반한 실험 선택. `config.requested`, `merge-config.log`, `olddefconfig.log` 보존, 기존/신규 .config 상태 비교. 지정 Android Clang r450784e 및 ARM64 빌드 변수 유지. 기존 출력 및 소스 수정 없음. DEVTMPFS/카메라 추가 설정은 결과 확인 후 별도 적용.
 - 현재 보드 전원 OFF, 커널 빌드와 Linux/OV5647 실제 동작 미검증. 보고서 4.4절은 재병합 검증 후 수정 전후 표로 정리.
+
+## EXP-040: Exynos3830 기본 설정 추가 및 Kconfig 재검증 (2026-11-27 KST)
+
+- 사용자 실행: 별도 `~/soc-project/linux510-out-base`에서 `gki_defconfig` → `s5e3830-base_defconfig` → `erd3830_t_defconfig` → `erd3830_t_mali.cfg` 병합 후 Android Clang r450784e/ARM64 환경의 `make O=... olddefconfig` 수행. 초기 `linux510-out` 유지.
+- 실제 로그: PRINTK_CALLER=y가 base fragment에서 not set으로 재정의됨. Kconfig 경고 `override: reassigning to symbol EXYNOS_FLEXPMU_DBG`, `override: LTO_CLANG_THIN changes choice state`. 종료 시 `configuration written to .config`, 결과 크기 202K. 경고는 설정 생성을 중단시키지 않았지만 최종 선택값 및 빌드 호환성 확인 필요.
+- 실제 수정 전→후: ARCH_EXYNOS n→y; PINCTRL_SAMSUNG n→m; PINCTRL_EXYNOS undef→y; I2C_EXYNOS5 undef→m; MMC_DW n→m; MMC_DW_EXYNOS undef→m; EXYNOS_DEVICE_CAMERA_MODULE undef→y; CAMERA_CIS_SELECT undef→y. DEVTMPFS n→n, DEVTMPFS_MOUNT undef→undef, CAMERA_CIS_OV5647_OBJ undef→undef.
+- 판정: **SoC 기본 설정 추가 및 주요 설정 반영 PASS**. Kconfig 수준의 활성화 확인이며 실제 모듈 컴파일/적재, 하드웨어 제어 및 Linux 부팅은 미검증. 공식 벤더 전체 병합 순서와 일치 여부 역시 미확정.
+- 제공된 `tools/linux510/init` 및 `docs/E85096-LINUX510-BOOT.md` 7.5~7.9 확인: 초기 /dev 관리를 위해 DEVTMPFS=y, DEVTMPFS_MOUNT=y를 사용한 구성 기록이 있으며 initramfs init은 devtmpfs를 직접 마운트하고 실패 시 tmpfs/mdev 대체 경로를 사용함. DEVTMPFS_MOUNT만으로 initramfs에서 /dev가 자동 마운트된다고 가정하지 않음.
+- 다음 호스트 작업: `linux510-out-base/.config`를 `.config.before-devtmpfs`로 보존한 후 `scripts/config -e DEVTMPFS -e DEVTMPFS_MOUNT`, 동일한 ARM64 LLVM 환경에서 `olddefconfig` 수행. 변경 전후 diffconfig 및 DEVTMPFS/DEVTMPFS_MOUNT와 EXYNOS_FLEXPMU_DBG, PRINTK_CALLER, LTO_NONE/LTO_CLANG_THIN/LTO_CLANG_FULL 최종값 검토. 아직 수행하지 않음. OV5647 소스와 DT 패치는 이후 별도 적용 예정.
+- 보고서 4.4절: 초기 설정에서 누락된 SoC base를 발견하고 추가한 원인 분석 및 실제 전후 비교 기록. 보드 전원 OFF, U-Boot/eMMC 변경 없음.
