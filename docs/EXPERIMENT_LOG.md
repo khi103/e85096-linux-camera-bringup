@@ -529,3 +529,10 @@ Next safe action:
 - 제공된 참고 저장소의 `ff875bb8fa31bfece6f6b1e937374761fea31170`에서 apply.sh(blob dc66cac2e42f75ba62abd56c52f6e4683e0a94fa)와 bypass.sh(blob 91ea54f91d441a6ce4fdbc8b88d958db74c25a71)를 확인. apply.sh는 OV5647 소스/DT 복사, 센서 ID 219 등록, CIS Kconfig/Makefile 및 ERD3830 fragment/보드 include 수정. bypass.sh는 별도의 Pablo ISP 우회 수정. 로컬 실제 파일 hash와 전체 동작은 미검증.
 - 판정: 적용 전 소스 트리 상태 및 필요한 파일 존재 확인 PASS. 기존 공통 DTSI의 카메라 설정과 센서 ID 중복 여부는 아직 미확인. 다음 단계에서 로컬 apply.sh의 hash, 두 센서 ID 헤더 및 board common의 include/카메라 정의를 읽기 전용으로 확인한 후 적용. bypass.sh는 아직 실행하지 않음.
 - 보드 전원 OFF 유지. 로컬 커널 소스, .config, eMMC 변경 없음.
+
+## EXP-043: OV5647 센서 ID 및 보드 DTS 적용 전 점검 (2026-11-27 KST)
+
+- 사용자 실행: `grep -nE 'SENSOR_NAME_OV32A1Q|SENSOR_NAME_OV5647|[[:space:]]219([[:space:]]|$)'`를 두 exynos_is_dt.h에 적용. 두 헤더 모두 366행 `#define SENSOR_NAME_OV32A1Q 218`만 출력. 검사 범위에서 OV5647 정의 및 십진수 219 중복 출력 없음.
+- board common DTSI 검색 결과: 17행 interrupt-controller/s5e3830.h, 18행 erd3830-pmic.dtsi, 19행 주석 처리된 CP sit dtsi, 20행 univ3830 CP sipc dtsi, 21행 gpio/gpio.h. 요청한 검색 패턴에서 직접적인 카메라 설정/카메라 include는 출력되지 않음. 전체 재귀 include와 phandle 충돌 여부는 DT 빌드 시 확인 필요.
+- 로컬 `git hash-object .../modules/ov5647-pablo/apply.sh` 결과 `dc66cac2e42f75ba62abd56c52f6e4683e0a94fa`. 이전 직접 검토한 참고 저장소 파일의 blob SHA와 일치.
+- 판정: 적용 전 지정 범위 점검 PASS. 다음은 변경 없는 벤더 트리에서 기존 커밋 유지 상태를 재확인하고 로컬 `apply.sh`를 실행, `git status --short`, `git diff --stat`, `git diff --check`, tracked 파일의 실제 diff 및 추가 파일 목록 확인. 기존 커밋을 보존하고 별도 로컬 작업 브랜치를 사용. 스크립트는 호스트 커널 소스만 변경하며 실제 보드에 접근하지 않음. 적용 자체와 새 Kconfig 심볼 활성화는 아직 미수행. 이후 별도 `.config` 백업, CAMERA_CIS_OV5647_OBJ=m 및 olddefconfig 검증 예정. bypass.sh 미적용, 보드 전원 OFF, U-Boot/eMMC 변경 없음.
