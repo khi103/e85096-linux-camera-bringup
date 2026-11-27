@@ -695,3 +695,10 @@ Next safe action:
 - 사용자 실행: WSL2 Ubuntu에서 `sudo docker run --rm --platform linux/arm64 ubuntu:22.04`를 사용하여 ARM64 busybox-static 패키지를 설치하고 컨테이너의 /bin/busybox 바이트를 `linux510-out-base/stage0-initramfs/busybox`로 저장. sudo 비밀번호 입력 후 진행.
 - 사용자 화면 실측: busybox-static 패키지 버전 `1:1.30.1-7ubuntu3.1`, ARM64 패키지 설치 완료. file 결과 ELF 64-bit LSB executable, ARM aarch64, statically linked, stripped, GNU/Linux 3.7.0. ls 표시 약 1.8M, 실행 권한 부여 확인. readelf 결과 Class ELF64, Machine AArch64. **ARM64 정적 BusyBox 확보 PASS**. `debconf: delaying package configuration, since apt-utils is not installed`는 설치 실패가 아님. 실제 E850-96 실행은 미검증.
 - 다음: 동일 stage0 디렉터리에 최소 PID1 `/init` 작성. /proc, /sys, /dev 마운트 및 /dev/kmsg 진단 로그로 PID, uname, cmdline, CPU online, 주기적 생존 메시지 출력. 모듈 자동 적재, eMMC 마운트/쓰기, USB gadget, watchdog 구동, root 전환 제외. 커널 소스의 usr/gen_init_cpio.c를 호스트 도구로 컴파일하여 manifest 기반 newc cpio 및 gzip 생성. archive 목록, gzip 무결성 및 해시 검증 예정. 실제 U-Boot의 이미지 전달/적재 주소 및 커널 초기화 미검증. 보드 전원 OFF 유지.
+
+## EXP-066: Stage 0 진단 initramfs 생성 및 아카이브 확인 (2026-11-27 KST)
+
+- 사용자 화면: 최소 PID1 스크립트 작성, 호스트 gen_init_cpio 빌드 및 manifest 기반 newc/gzip 이미지 생성 후 cpio -itv 출력. ls에서 `stage0-initramfs/initramfs.cpio.gz` 943K(16:23) 확인. 명령의 set -e/pipefail 및 gzip -t 후 후속 출력으로 호스트 생성/압축 무결성 검사 성공 판단.
+- 실제 archive 목록: bin, dev, proc, sys (0755), tmp (1777), bin/busybox 1794520 bytes (0755), init 514 bytes (0755), dev/console c 5:1 (0600), dev/null c 1:3 (0666), dev/kmsg c 1:11 (0600), root:root. cpio 3509 blocks. SHA256 출력 확인. 화면에서 읽은 해시 `203d60de8524eb89c6ab0deb55e4f219c52e1d889673b9ec997c0783dd4ade8d` (추후 로컬 sha256sum으로 재확인).
+- **Stage0 initramfs 호스트 제작 PASS**, E850-96 실행 미검증. 스크립트는 사용자 공간 저장장치 마운트/쓰기, 모듈 자동 적재, USB gadget, root 전환을 수행하지 않음. 현재 mount 반환값을 검사하지 않으므로 STAGE0 INIT SUCCESS 문자열만으로 proc/sys/dev 마운트 성공까지 확정하지 않음. 실제 /proc/cmdline, CPU online, 주기적 alive 로그와 함께 판단.
+- 다음: 실제 커널 .config의 BLK_DEV_INITRD/RD_GZIP/BINFMT_ELF/BINFMT_SCRIPT/PROC_FS/SYSFS/DEVTMPFS/PRINTK/EARLYCON 관련 설정 확인, archive 내부 /init 원문 대조 및 부팅 산출물 크기/해시 확인. 이후 U-Boot 콘솔의 booti/bootm 및 호스트 이미지 수신 수단 지원 여부를 help로 읽기 전용 조회. 보드 부팅/RAM 적재/eMMC 쓰기 아직 없음. 현재 4.10절은 생성 결과 기준 작성 가능.
