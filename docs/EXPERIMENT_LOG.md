@@ -449,3 +449,11 @@ Next safe action:
 - 판정: **소스 지정 Android LLVM 리비전 확보 및 호스트 실행 PASS**. ARM64 대상 커널 컴파일 및 링크 자체는 아직 미검증. 기존 GCC/U-Boot 환경과 별도 경로 사용, 영구 PATH 변경 미수행.
 - 다음: WSL2에서 `sudo apt install build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves device-tree-compiler cpio kmod rsync gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi`로 커널 빌드용 호스트 패키지 및 ARM32 호환 도구를 확보. 이후 실제 로컬 config fragment와 merge_config.sh를 확인하고 별도 O= 출력 디렉터리에서 후보 .config 생성 및 의존성 검증. 정확한 벤더 병합 순서/참조 .config 재현 여부는 미확인. 일반 Kbuild 방식은 https://docs.kernel.org/5.18/kbuild/llvm.html 참조.
 - 보고서: 4.3절의 Clang 선정 근거 문장을 도구 확보 및 버전 확인 완료로 갱신. 단순 설치 캡처는 생략. 보드 전원 OFF 유지, eMMC 변경 없음.
+
+## EXP-033: 커널 빌드 의존성 설치 및 초기 설정 병합 준비 (2026-11-27 KST)
+
+- 사용자 실행: `sudo apt install build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves device-tree-compiler cpio kmod rsync gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi`.
+- 사용자 제공 화면에서 cpio, ARM32 binutils/GCC 및 관련 라이브러리, libelf-dev, pahole, dwarves 등의 패키지 설정 완료와 셸 프롬프트 복귀를 확인. 화면에 설치 오류는 나타나지 않음. 모든 의존성의 실제 빌드 호환성은 아직 미검증.
+- 다음 단계: `~/soc-project/linux510-out`을 별도 출력 디렉터리로 사용하고, 기존 .config가 있는 경우 덮어쓰지 않음. 커널 트리의 `scripts/kconfig/merge_config.sh -m -O`에 `gki_defconfig`, `erd3830_t_defconfig`, `erd3830_t_mali.cfg`를 순서대로 입력해 후보 .config를 생성한 뒤 요청 설정을 `config.requested`로 보존하고, Android Clang r450784e를 해당 작업의 PATH 앞에 추가하여 ARM64/LLVM/LLVM_IAS/CROSS_COMPILE/TARGET_SOC/KCFLAGS 설정으로 `make O=... olddefconfig`를 수행할 예정. 병합 및 Kconfig 로그 보존.
+- 이 병합 순서는 확인된 빌드 변수에 기반한 초기 검증용 구성 방안이며 원래 벤더 전체 빌드 시스템의 정확한 병합 구현을 재현했다고 단정하지 않음. 실제 최종 설정 및 커널 빌드 성공은 아직 미검증.
+- 생성 후 MODULES, BLK_DEV_INITRD, DEVTMPFS, DEVTMPFS_MOUNT, MMC, MMC_BLOCK, MMC_DW, MMC_DW_EXYNOS, EXT4_FS, I2C, MEDIA_SUPPORT 설정값 조회 예정. 보드 전원 OFF 유지. 소스 패치, 플래싱 및 eMMC 변경 없음.
