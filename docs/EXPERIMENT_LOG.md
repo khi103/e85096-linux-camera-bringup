@@ -423,3 +423,12 @@ Next safe action:
 - Android 기본 빌드 설정에 `BOARD_BOOT_HEADER_VERSION=4`, `BOOT_IMAGE_HEADER_VERSION=4`, AVB 및 Android 전용 initramfs 관련 변수가 포함됨. 이는 원래 Android BSP 패키징 설정으로, 실습에서 사용할 v2 이미지 패키징과 구분. v4 빌드/플래싱 또는 해당 변수를 변경하지 않음.
 - 참고 저장소의 `docs/E85096-LINUX510-BOOT.md`에는 Android Clang 14.0.7 (`clang-r450784e`), `ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- TARGET_SOC=s5e3830 KCFLAGS=-D__ANDROID_COMMON_KERNEL__` 등이 기록되어 있음. 해당 도구 확보 및 일치 여부 미검증.
 - 다음: `cat build.config.common build.config.aarch64`, `ls -l build.config.gki*`, `ls -l arch/arm64/configs/{gki_defconfig,erd3830_gki_defconfig,erd3830_t_defconfig,erd3830_t_mali.cfg}`로 상위 빌드 설정과 실제 파일을 확인하여 GKI 설정 병합 및 툴체인 준비 방안을 결정. 커널 빌드/패치 적용 및 이미지 제작은 아직 미실행. 보드 전원 OFF, eMMC 변경 없음.
+
+## EXP-030: 공통 ARM64 빌드 설정과 GKI fragment 파일 확인 (2026-11-27)
+
+- 사용자 실행: `cat build.config.common build.config.aarch64`, `ls -l build.config.gki*`, `ls -l arch/arm64/configs/{gki_defconfig,erd3830_gki_defconfig,erd3830_t_defconfig,erd3830_t_mali.cfg}`.
+- 실제 출력: `LLVM=1`, `ARCH=arm64`, `KMI_GENERATION=4`, `KCFLAGS="${KCFLAGS} -D__ANDROID_COMMON_KERNEL__"`, `CLANG_PREBUILT_BIN=prebuilts/clang/host/linux-x86/clang-${CLANG_VERSION}/bin`, `HERMETIC_TOOLCHAIN=${HERMETIC_TOOLCHAIN:-1}`, `MAKE_GOALS`에 Image/modules. 이전 ERD3830 설정에서 dtbs 추가. 공통 설정은 별도 `build.config.constants`를 참조.
+- `gki_defconfig`(18188 bytes), `erd3830_t_defconfig`(1048 bytes), `erd3830_t_mali.cfg`(1951 bytes) 존재. `erd3830_gki_defconfig`는 현재 checkout의 해당 경로에서 찾지 못함. `USE_MERGE_CONFIG=1` 및 GKI/FRAGMENT/MALI 설정으로 보아 빌드 시 통합 설정을 생성할 가능성이 높으나, 벤더 빌드 스크립트의 실제 병합 순서와 생성 절차는 아직 확인되지 않음. 누락을 소스 복제 오류로 단정하지 않음.
+- Android 공통 커널은 config fragment 병합 도구를 제공함: https://android.googlesource.com/kernel/configs/ . 이는 특정 벤더 병합 순서를 입증하지 않음.
+- 다음 호스트 조회: `cat build.config.constants build.config.gki build.config.gki.aarch64`, `git grep -n -E 'USE_MERGE_CONFIG|FRAGMENT_CONFIG|MALI_CONFIG|erd3830_gki_defconfig' -- '*.sh' AndroidKernel.mk Makefile | head -n 60`, `command -v clang clang-14 ld.lld llvm-strip aarch64-linux-gnu-gcc arm-linux-gnueabi-gcc`로 구체적인 도구 버전, 병합 구현과 기존 설치 도구 확인. 출력이 없으면 해당 범위에 일치 항목이 없다는 뜻이며 외부 Android 빌드 저장소 의존 여부를 별도로 검토.
+- 판정: 공통 설정 및 fragment 존재 확인 PASS. 최종 `.config`, 정확한 컴파일러 버전, 빌드 및 Linux 부팅 미검증. 소스 수정, 보드 전원 인가, eMMC 기록 없음. 보고서 4.3절에 기술적 설정 구조를 추가하되 실제 병합 전 완료로 표현하지 않음.
