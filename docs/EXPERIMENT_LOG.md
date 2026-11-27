@@ -736,3 +736,11 @@ Next safe action:
 - 사용자 화면: WSL `/usr/bin/sb`, lrzsz 0.12.21rc 확인. U-Boot `loady 0x8c000000`에서 115200 bps YMODEM 대기 및 C 출력 확인. Minicom Ctrl+A S 업로드 메뉴/디렉터리 탐색으로 boot-stage0.dtb 선택 시도. `Timed out`, `## Binary (ymodem) download aborted`, 업로드 창의 `Unknown command 'B00000000000000'` 계열 출력 확인. 전송 성공/수신 크기/CRC 미확인. 시간 초과 후 바이너리 프로토콜 신호가 U-Boot CLI로 전달됐을 가능성, 송신 프로토콜 설정 오류 가능성도 배제하지 않음.
 - 다음: 송신 중단 후 U-Boot 프롬프트 확인, `printenv loadxy_timeout`으로 기존 값 기록, RAM 환경에만 `setenv loadxy_timeout 0` 설정(공식 loady 문서상 초기 수신 대기 무제한; saveenv 금지). Minicom Ctrl+A O File transfer protocols의 ymodem upload 설정 `/usr/bin/sb -vv`, U/D=U, IO-Red.=Y 확인 후 loady 재시도. 성공 시 filesize=27650 및 CRC32=6fd1c9db 대조. 이번 시점에서는 timeout 변경/재전송은 아직 사용자 실행 미확인. 실패 시 기존 serial 상태 및 프로토콜 설정 추가 진단. eMMC 쓰기/booti 없음.
 - 참고: https://docs.u-boot.org/en/v2026.10/usage/cmd/loady.html ; https://man7.org/linux/man-pages/man1/minicom.1.html
+
+## EXP-072: YMODEM 기반 DTB RAM 적재 및 CRC32 검증 성공 (2026-11-27 KST)
+
+- 사용자 Minicom File transfer protocols 화면 확인: ymodem upload B 항목 `sb -vv`, Name Y, U/D U, FullScr N, IO-Red Y, Multi Y로 정상. 기존 `loadxy_timeout` 미정의 상태에서 RAM 환경에 `setenv loadxy_timeout 0` 적용, 파일 선택 창 대신 파일 경로 직접 입력 방식으로 변경 후 재시험 안내. 사용자 성공 화면에서 `loadxy_timeout=0` 확인. 두 변경의 개별 효과는 분리 검증하지 않음.
+- 사용자 실제 U-Boot `loady 0x8c000000` 출력: Ready for binary (ymodem) download to 0x8C000000 at 115200 bps, Total Size=0x00027650=161360 Bytes, Start Addr=0x8C000000. `printenv filesize`: 27650. `crc32 0x8c000000 0x27650`: CRC32 for 8c000000 ... 8c02764f ==> 6fd1c9db. 호스트 EXP-070 값과 일치.
+- **DTB UART YMODEM 전송 및 CRC32 검증 PASS**. 실제 저장 매체 쓰기 없이 DRAM 적재 확인. FDT 구조 해석 및 Linux 실행은 아직 미검증. 전송 CRC 일치는 오류 검출 결과이며 암호학적 인증 아님.
+- 다음: `fdt addr 0x8c000000` (working FDT, -c 금지), `fdt header`, `fdt print /chosen bootargs`로 수신 DTB 확인. 정상인 경우 initramfs.cpio.gz를 `loady 0x8c300000`으로 동일 방식 전송, filesize=ebaf6 (965366 bytes), `crc32 0x8c300000 0xebaf6` 기대값 36378745 대조. 보드 전원 유지, reset/saveenv/flash/booti 미실행. 대용량 Image 전송은 별도 경로/압축 검토 후 결정.
+- 보고서 그림 13: 사용자가 제공한 DTB 수신 완료 및 CRC32 검증 화면을 (a), (b)로 묶어 사용 가능. 실제 Linux 부팅 성공과 구분.
