@@ -536,3 +536,12 @@ Next safe action:
 - board common DTSI 검색 결과: 17행 interrupt-controller/s5e3830.h, 18행 erd3830-pmic.dtsi, 19행 주석 처리된 CP sit dtsi, 20행 univ3830 CP sipc dtsi, 21행 gpio/gpio.h. 요청한 검색 패턴에서 직접적인 카메라 설정/카메라 include는 출력되지 않음. 전체 재귀 include와 phandle 충돌 여부는 DT 빌드 시 확인 필요.
 - 로컬 `git hash-object .../modules/ov5647-pablo/apply.sh` 결과 `dc66cac2e42f75ba62abd56c52f6e4683e0a94fa`. 이전 직접 검토한 참고 저장소 파일의 blob SHA와 일치.
 - 판정: 적용 전 지정 범위 점검 PASS. 다음은 변경 없는 벤더 트리에서 기존 커밋 유지 상태를 재확인하고 로컬 `apply.sh`를 실행, `git status --short`, `git diff --stat`, `git diff --check`, tracked 파일의 실제 diff 및 추가 파일 목록 확인. 기존 커밋을 보존하고 별도 로컬 작업 브랜치를 사용. 스크립트는 호스트 커널 소스만 변경하며 실제 보드에 접근하지 않음. 적용 자체와 새 Kconfig 심볼 활성화는 아직 미수행. 이후 별도 `.config` 백업, CAMERA_CIS_OV5647_OBJ=m 및 olddefconfig 검증 예정. bypass.sh 미적용, 보드 전원 OFF, U-Boot/eMMC 변경 없음.
+
+## EXP-044: OV5647 센서 드라이버 및 Device Tree 소스 통합 (2026-11-27 KST)
+
+- 사용자 실행: 깨끗한 벤더 커널 트리에서 로컬 브랜치 `e85096-ov5647-bringup` 생성 및 제공된 `modules/ov5647-pablo/apply.sh` 실행, git status/diff/stat/check 확인.
+- 실제 출력: apply.sh 성공 메시지, 두 센서 헤더 367행 `SENSOR_NAME_OV5647 219`, 보드 DTS 16행 `#include "camera/s5e3830-e850-ov5647-camera.dtsi"`. 기존 6개 파일 수정, 신규 5개 파일(untracked) 추가. 추적 파일의 diff stat 14 insertions, 삭제 없음. `git diff --check` 출력 없음(신규 미추적 파일은 검사 범위 밖).
+- 실제 diff: `s5e3830-erd3830.dts`는 `/plugin/;` 선언이 있는 보드 overlay이며 common include 뒤 카메라 include 추가. `erd3830_t_defconfig`에 `CONFIG_CAMERA_CIS_OV5647_OBJ=m`; 두 exynos_is_dt.h에 센서 ID 219; CIS Kconfig에 tristate/depends on CAMERA_CIS_SELECT/default n; CIS Makefile에 `obj-$(CONFIG_CAMERA_CIS_OV5647_OBJ) += is-cis-ov5647.o` 추가. 신규 C/H/setA 및 두 DTSI 파일 존재 확인.
+- 판정: **소스 통합 PASS**, 아직 실제 .config에 새 설정 반영, 컴파일, DTB/DTBO 및 하드웨어 검증 미수행. 센서 ID 219는 Pablo 내부 식별 번호이며 Chip ID 0x5647 및 I2C 7-bit 주소 0x36과 다름.
+- 참고 저장소의 `ff875bb8fa31bfece6f6b1e937374761fea31170`에서 `is-cis-ov5647.c` (blob e0d6d69224891897cc68dfe09dd996e1f788fd75) 직접 검토: I2C probe, Chip ID 로깅, global setfile, mode change, VC0/VTS, AEC/AGC 및 test_pattern, stream on/off 구현. init의 Chip ID 실패는 로그만 기록하고 반환 0이며 probe 성공만으로 센서 통신을 확인할 수 없음. 로컬 신규 파일 일치 여부 추가 검증 예정.
+- 다음: 신규 5개 파일을 제공 파일과 cmp 비교, git add -N으로 diff 검사/통계에 포함(실제 커밋 아님), 통합 patch를 로컬 출력 디렉터리에 보존. 기존 `.config`를 `.config.before-ov5647`로 백업, scripts/config -m CAMERA_CIS_OV5647_OBJ 및 동일 ARM64 LLVM olddefconfig, diffconfig/상위 옵션 검증. bypass.sh는 별도 코드 분석 후 적용 여부 결정. 보드 전원 OFF, U-Boot 및 eMMC 변경 없음.
