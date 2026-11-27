@@ -568,3 +568,10 @@ Next safe action:
 - 최종 조회: VT/VT_CONSOLE/HW_CONSOLE/VT_HW_CONSOLE_BINDING/DUMMY_CONSOLE/FRAMEBUFFER_CONSOLE/FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y, FB=m 유지. **VT/fbcon Kconfig 반영 PASS**. 실제 fbcon 코드는 FB 모듈 빌드 구조에 따라 포함되며 HDMI 동작 자체는 미검증.
 - 참고 `modules/e850-hdmi/apply.sh` (blob 50b74959133b916f0fa6da46a9b367be5c7a5e4b) 검토: LT8912B 패널 등록/DT include, DSIM NULL 검사, DECON fb_ops 및 버퍼 매핑/열기 닫기/팔레트 수정, FB_CFB_* select 추가. 아직 적용하지 않음. `modules/ov5647-pablo/bypass.sh`도 검토하였으나 미적용.
 - 다음: 초기 부팅용 modules.stage1을 기준으로 로컬 Makefile 및 .config에서 SoC clock/PMIC/watchdog/USB gadget ACM/ECM 관련 설정 대응을 확인. 이름이 일치하지 않는 옵션은 실제 소스 매핑으로 판단. 이후 카메라 ISP 우회 및 HDMI 소스/DT 패치 검토, 전체 Image/modules/dtbs 빌드. 기존 OV5647 신규 파일 검증/패치 보존 결과는 미확인. 보고서 4.4절에 전체 기능 감사 및 VT 설정 보완 추가. 보드 전원 OFF, eMMC/U-Boot 변경 없음.
+
+## EXP-048: 초기 부팅 드라이버 설정 및 실제 빌드 심볼 매핑 확인 (2026-11-27 KST)
+
+- 사용자 .config 조회: COMMON_CLK_SAMSUNG=y, EXYNOS_CHIPID_V2/EXYNOS_ACPM/EXYNOS_ACPM_MFD_BUS/EXYNOS_PMU/MFD_S2MPU12/REGULATOR_S2MPU12/I2C_S3C2410/MMC_DW_EXYNOS/S3C2410_WATCHDOG=m, WATCHDOG=y, USB_CONFIGFS_ACM/ECM/NCM=y, EXYNOS_MCT=undef, CLKSRC_EXYNOS_MCT=m.
+- 실제 Makefile 출력: CONFIG_COMPOSITE_CLK_SAMSUNG → clk_exynos.o, CONFIG_CLKSRC_EXYNOS_MCT → exynos_mct.o, CONFIG_VIDEO_EXYNOS_PABLO_ISP → fimc-is.o, CONFIG_VIDEO_EXYNOS4_FIMC_IS → exynos-fimc-is.o(다른 드라이버), CONFIG_MMC_DW_EXYNOS → dw_mmc-exynos.o, CONFIG_RTC_DRV_S2MPU12 → rtc-s2mpu12.o. 검색에 없는 PMIC/USB 빌드 항목은 비활성화라고 단정하지 않음.
+- 판정: 주요 초기 부팅 및 USB gadget 설정 조회 PASS. COMMON_CLK_SAMSUNG=y만으로 clk_exynos.ko의 생성은 확정할 수 없으며 COMPOSITE_CLK_SAMSUNG과 VIDEO_EXYNOS_PABLO_ISP 실제값 추가 확인 필요. stage1 목록의 .ko 존재 및 의존성은 빌드 후 검증. CLKSRC_EXYNOS_MCT=m 유지; 참고 환경의 MCT 자동 적재 제외는 boot 이미지 및 U-Boot/펌웨어 호환 검토 시 고려.
+- 다음: COMPOSITE_CLK_SAMSUNG/VIDEO_EXYNOS_PABLO_ISP 및 주요 카메라 설정 조회. 제공된 OV5647 ISP bypass 스크립트(참고 blob 91ea54f91d441a6ce4fdbc8b88d958db74c25a71)와 세 include(각 blob f120e37c0d97bac47200b93667f5cd3261e70ecc, 097969aadd9299cc2195fa82324a1a9776701d7f, 1c53b6e31d4e7f18f7ca9bba96420c8ce2567f09) 검토. 기존 OV5647 통합 상태 보존, 대상 카메라 프레임워크 4개 파일의 변경 전 상태 확인 후 ISP 우회 코드 적용 예정. 적용/빌드는 아직 미수행. 보드 전원 OFF, eMMC/U-Boot 변경 없음.
