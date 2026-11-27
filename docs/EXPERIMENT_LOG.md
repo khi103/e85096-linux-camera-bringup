@@ -360,3 +360,13 @@ Next safe action:
 - WSL 내부 953G 여유는 물리 디스크 여유가 아님. 이번 작업을 위한 여유 공간 권장치 50G 이상(가능하면 80~100G)은 계획 추정치이지 공식 최소 요구 사항이 아님.
 - 다음: Windows PowerShell에서 `Get-PSDrive -PSProvider FileSystem` 및 `Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss\*' | Select-Object DistributionName,BasePath`로 다른 드라이브와 Ubuntu VHD 저장 위치를 조회. 파일 삭제, WSL 이동, Docker 설치는 아직 하지 않음.
 - 보드 전원 OFF 유지. eMMC/부트로더 변경 없음.
+
+## EXP-023: D 드라이브 저장 공간 확인 및 Docker 설치 방안 결정
+
+- 날짜: 2026-11-27 (KST)
+- 사용자 직접 실행: `df -h /mnt/d` (WSL2 Ubuntu).
+- 실제 출력: D: 586G total, 23G used, 564G available, 4% used.
+- 사용자는 기존 WSL 환경이 D 드라이브에서 실행 중이라고 설명함. VHDX의 실제 등록 경로는 이번 출력만으로 확인된 것이 아님.
+- 판정: D 드라이브 공간 충분. WSL VHDX가 D에 있는 경우 기존 배포판을 이동할 필요 없음. C: 21G 여유라는 이유만으로 빌드를 보류하지 않음.
+- 다음 단계: 기존 Ubuntu 배포판의 `docker.io` 패키지를 APT로 설치 (`sudo apt update && sudo apt install docker.io`). 별도 Docker Desktop 설치 또는 Docker 공식 저장소 추가는 이번 단계에서 하지 않음. 설치 후 Docker daemon 및 컨테이너 실행을 별도로 검증할 예정. Ubuntu 패키지 참조: https://packages.ubuntu.com/noble/docker.io
+- 보드 전원 OFF 유지. 설치 성공, ARM64 컨테이너 실행, 커널 빌드, 보드 부팅 및 OV5647은 아직 미검증.
