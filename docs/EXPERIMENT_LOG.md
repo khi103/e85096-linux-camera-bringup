@@ -396,3 +396,12 @@ Next safe action:
 - 다음: WSL2 Ubuntu에 APT로 `qemu-user-static` 설치 후 `cat /proc/sys/fs/binfmt_misc/qemu-aarch64`로 등록 상태 확인, 같은 ARM64 컨테이너 명령을 재실행. `enabled`, flags에 `F` 포함 여부와 `aarch64` 출력 검증 예정. 성공 전까지 ARM64 환경 미검증으로 유지.
 - 참고: https://docs.docker.com/build/building/multi-platform/ 및 https://packages.ubuntu.com/noble-updates/qemu-user-static
 - QEMU 사용자 모드 에뮬레이션은 ARM64 사용자 공간 이미지 제작에 활용하며 커널은 별도의 ARM64 크로스 컴파일로 빌드할 계획. 보드 전원 OFF 유지, eMMC 변경 없음.
+
+## EXP-027: QEMU 및 ARM64 컨테이너 실행 재검증 (2026-11-27)
+
+- 사용자 실행: `sudo apt install qemu-user-static`, `cat /proc/sys/fs/binfmt_misc/qemu-aarch64`, `sudo docker run --rm --platform linux/arm64 ubuntu:22.04 uname -m`.
+- 화면에서 qemu-user-static 패키지 `1:8.2.2+ds-0ubuntu1.18` 설치 완료, binfmt_misc `enabled`, interpreter `/usr/libexec/qemu-binfmt/aarch64-binfmt-P`, flags `POF` 확인. 재실행 출력 `aarch64`.
+- 판정: **ARM64 사용자 공간 에뮬레이션/테스트 컨테이너 실행 PASS**. EXP-026의 exec format error 해결. 실제 이미지 제작 스크립트 전체 실행, ARM64 커널 크로스 컴파일, Linux 부팅, 센서 구동은 미검증.
+- 제공된 부팅 환경 구성 파일의 `E85096-OV5647-VENDOR510-DEBIAN-PLAN.md`에는 Android 13 기반 vendor Linux 5.10 및 `erd3830_t_defconfig`, `E85096-LINUX510-BOOT.md`에는 Image, DTB, DTBO 및 모듈 산출물 요구 사항이 기록되어 있음. 공개 Linaro E850-96 커널 GitLab의 `android-exynos-5.10-linaro` 브랜치를 후보로 확인(실제 사용자 PC에서의 clone과 참조 커밋 일치 여부 미검증).
+- 다음 호스트 작업: `cd ~/soc-project && git clone --depth 1 --single-branch --branch android-exynos-5.10-linaro https://gitlab.com/Linaro/96boards/e850-96/kernel.git linux510-vendor` 후 커밋, 커널 버전, defconfig 및 빌드 설정을 확인. 기존 U-Boot/참고 저장소 파일은 변경하지 않음. 정확한 Clang 버전 및 빌드 의존성은 해당 소스의 설정을 확인한 뒤 결정.
+- 보고서: 4.2절에 QEMU 기반 ARM64 사용자 공간 실행 환경 구성 내용만 추가하고 단순 설치/테스트 화면은 생략. 보드 전원 OFF, eMMC 변경 없음.
