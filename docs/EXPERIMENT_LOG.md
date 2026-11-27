@@ -496,3 +496,11 @@ Next safe action:
 - 검색 결과: `arch/arm64/configs/defconfig`, `arch/arm64/configs/hikey960_gki.fragment`, `arch/arm64/configs/s5e3830-base_defconfig`. 이 중 s5e3830-base_defconfig는 대상 SoC에 해당하는 기본 설정 후보로 선정. grep -l 결과만으로 어느 옵션이 포함되는지 전부 확정할 수 없음.
 - 다음 읽기 전용 확인: `wc -l arch/arm64/configs/s5e3830-base_defconfig`; `grep -nE '^(CONFIG_|# CONFIG_)(ARCH_EXYNOS|SOC_EXYNOS3830|COMMON_CLK_SAMSUNG|OF|OF_GPIO|PINCTRL|PINCTRL_EXYNOS|PINCTRL_SAMSUNG|MMC_DW|MMC_DW_EXYNOS|I2C_EXYNOS5|EXYNOS_DEVICE_CAMERA_MODULE|CAMERA_CIS_SELECT|DEVTMPFS|DEVTMPFS_MOUNT)(=| is not set)' arch/arm64/configs/s5e3830-base_defconfig`; `git --no-pager grep -n 's5e3830-base_defconfig' -- 'build.config*'`.
 - 기존 초기 설정의 원인 후보를 좁혔으나 실제 base 내용 및 공식 병합 순서는 미확인. 다음 출력 확인 후 별도 후보 설정 병합 및 olddefconfig, 전후 비교 진행. 보드 전원 OFF, 커널 빌드/플래싱 미수행.
+
+## EXP-039: 누락된 Exynos3830 기본 설정 확인 및 수정 후보 구성 계획 (2026-11-27 KST)
+
+- 사용자 실행: `wc -l arch/arm64/configs/s5e3830-base_defconfig`, 주요 CONFIG 항목 grep, `git --no-pager grep -n 's5e3830-base_defconfig' -- 'build.config*'`.
+- 실제 출력: base 파일 237줄, line 3 `CONFIG_ARCH_EXYNOS=y`, line 7 `CONFIG_PINCTRL_SAMSUNG=m`, line 23 `CONFIG_I2C_EXYNOS5=m`, line 45 `CONFIG_MMC_DW=m`, line 46 `CONFIG_MMC_DW_EXYNOS=m`. build.config* 검색 출력 없음.
+- 판정: EXP-035/037에서 누락된 5개 주요 설정의 벤더 기본 설정 파일 확인 PASS. 초기 병합에서 이 파일을 제외한 것이 해당 옵션을 명시하지 않았던 직접적 원인. 실제 Kconfig 적용 결과와 나머지 부팅/카메라 기능은 재검증 필요. build.config 검색만으로 공식 전체 빌드 시스템의 병합 순서를 확정하지 않음.
+- 다음: 기존 `~/soc-project/linux510-out`은 변경하지 않고, 별도 `~/soc-project/linux510-out-base`에 `gki_defconfig` → `s5e3830-base_defconfig` → `erd3830_t_defconfig` → `erd3830_t_mali.cfg` 순서로 후보 설정을 병합. 이 순서는 공통→SoC→보드→GPU 설정에 기반한 실험 선택. `config.requested`, `merge-config.log`, `olddefconfig.log` 보존, 기존/신규 .config 상태 비교. 지정 Android Clang r450784e 및 ARM64 빌드 변수 유지. 기존 출력 및 소스 수정 없음. DEVTMPFS/카메라 추가 설정은 결과 확인 후 별도 적용.
+- 현재 보드 전원 OFF, 커널 빌드와 Linux/OV5647 실제 동작 미검증. 보고서 4.4절은 재병합 검증 후 수정 전후 표로 정리.
