@@ -432,3 +432,12 @@ Next safe action:
 - Android 공통 커널은 config fragment 병합 도구를 제공함: https://android.googlesource.com/kernel/configs/ . 이는 특정 벤더 병합 순서를 입증하지 않음.
 - 다음 호스트 조회: `cat build.config.constants build.config.gki build.config.gki.aarch64`, `git grep -n -E 'USE_MERGE_CONFIG|FRAGMENT_CONFIG|MALI_CONFIG|erd3830_gki_defconfig' -- '*.sh' AndroidKernel.mk Makefile | head -n 60`, `command -v clang clang-14 ld.lld llvm-strip aarch64-linux-gnu-gcc arm-linux-gnueabi-gcc`로 구체적인 도구 버전, 병합 구현과 기존 설치 도구 확인. 출력이 없으면 해당 범위에 일치 항목이 없다는 뜻이며 외부 Android 빌드 저장소 의존 여부를 별도로 검토.
 - 판정: 공통 설정 및 fragment 존재 확인 PASS. 최종 `.config`, 정확한 컴파일러 버전, 빌드 및 Linux 부팅 미검증. 소스 수정, 보드 전원 인가, eMMC 기록 없음. 보고서 4.3절에 기술적 설정 구조를 추가하되 실제 병합 전 완료로 표현하지 않음.
+
+## EXP-031: Android Clang 리비전 및 기존 툴체인 확인 (2026-11-27)
+
+- 사용자 실행: `cat build.config.constants build.config.gki build.config.gki.aarch64`, `git grep -n -E 'USE_MERGE_CONFIG|FRAGMENT_CONFIG|MALI_CONFIG|erd3830_gki_defconfig' -- '*.sh' AndroidKernel.mk Makefile | head -n 60`, `command -v clang clang-14 ld.lld llvm-strip aarch64-linux-gnu-gcc arm-linux-gnueabi-gcc`.
+- 실측: `BRANCH=android13-5.10`, `CLANG_VERSION=r450784e`, GKI 기본 설정과 KMI/ABI 및 GKI 이미지 패키징 관련 설정. 지정한 검색 범위의 병합 구현 출력 없음. `command -v`의 유일한 출력 `/usr/bin/aarch64-linux-gnu-gcc`.
+- 판정: 소스가 요구하는 Android Clang 리비전 확인 PASS. 기존 ARM64 GCC 경로 확인 PASS. Clang/LLD/llvm-strip/ARM32 GCC가 현재 검색 경로에 없음; 시스템 전체 미설치라고 단정하지 않음. 실제 defconfig 병합 방식, LLVM 실행 및 커널 빌드는 미검증.
+- AOSP 공식 도구 소스의 커밋 `5538393cf30cb39da6d53730a9b85f36958230da`는 `clang-r450784e` (Android Clang 14.0.7, build 8508608)를 추가한 기록: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+/5538393cf30cb39da6d53730a9b85f36958230da . 다운로드 후보는 해당 커밋의 단일 Clang 디렉터리 Gitiles archive. 실제 압축 파일 다운로드 및 실행은 미검증.
+- 다음: 호스트 Linux 홈의 `~/soc-project/toolchains/clang-r450784e`에 정확한 x86-64 실행용 Android LLVM 툴체인을 별도로 확보하고 `bin/clang --version`, `bin/ld.lld --version`, `bin/llvm-strip --version` 확인. 기존 U-Boot/GCC/PATH의 영구 변경 없음. 다운로드 실패 또는 런타임 의존성 오류 시 결과 확인 후 다른 공식 확보 방식 또는 호환 컨테이너를 검토.
+- 보고서: 4.3절에 BRANCH와 Clang 리비전 선정 근거를 포함하되 실제 도구 확보 성공/빌드 성공은 이후 기록. 보드 전원 OFF 및 eMMC 쓰기 금지 유지.
