@@ -338,3 +338,15 @@ Next safe action:
 - 아직 하지 않은 작업: Docker 설치, vendor Linux 5.10 kernel 소스 확보/빌드, initramfs/DTB/boot.img/rootfs 작성 및 보드 플래싱.
 - 안전한 종료: 현재 보드는 U-Boot `=>`에서 대기하고 기록 작업이 없으므로 Minicom을 Ctrl+A, X, Yes로 닫은 뒤 보드 전원 분리 가능. 별도 Ubuntu 셸 `exit`, PowerShell 종료. 다음 실습에 환경 확인부터 이어서 진행.
 - 용어: 보고서 및 안내에서는 특정 개인을 반복 지칭하지 않고 `실습 참고 저장소`, `제공된 Linux 5.10 소스`를 사용한다.
+
+## EXP-021: WSL2 호스트 빌드 환경 재확인
+
+- 날짜: 2026-11-27 (KST)
+- 사용자 직접 실행: `uname -m`, `df -h "$HOME"`, `free -h`, `docker --version`.
+- 실제 화면: `x86_64`; `/dev/sdd` mounted on `/`, size 1007G, used 3.3G, avail 953G, use 1%; RAM 7.7Gi total, 7.3Gi available; swap 2.0Gi total, unused; `Command 'docker' not found`.
+- 로그인 안내에 WSL kernel headers 경로의 96 MB 영역 사용률 100%가 표시됨. 전체 WSL 루트 파일시스템의 공간 부족을 뜻하지 않음.
+- 판정: 호스트 환경 조회 PASS; Docker CLI 사용 불가. Docker Desktop/daemon 상태, 실제 Windows VHD 저장 드라이브 여유 공간은 미확인.
+- WSL 가상 디스크의 953G 여유 표시를 실제 Windows 물리 디스크의 여유로 간주하지 않음. 공식 참고: https://learn.microsoft.com/en-us/windows/wsl/disk-space
+- x86_64 호스트와 ARM64 대상의 차이를 고려해 커널은 크로스 컴파일, ARM64 사용자 공간 구성은 필요 시 에뮬레이션을 이용하는 방향을 검토. 실제 빌드 방법은 소스와 도구 확인 후 결정.
+- 다음: WSL에서 `df -h /mnt/c`, `ps -p 1 -o comm=`, `nproc`로 Windows C: 여유 공간, init/systemd 여부, 가용 논리 CPU 수 조회. 필요하면 WSL VHD의 실제 저장 위치도 확인. 설치 및 빌드는 아직 진행하지 않음.
+- 보드는 전원 OFF 유지하도록 안내. eMMC/부트로더 쓰기 없음. Linux/OV5647 실기기 검증 상태 변화 없음.
