@@ -405,3 +405,11 @@ Next safe action:
 - 제공된 부팅 환경 구성 파일의 `E85096-OV5647-VENDOR510-DEBIAN-PLAN.md`에는 Android 13 기반 vendor Linux 5.10 및 `erd3830_t_defconfig`, `E85096-LINUX510-BOOT.md`에는 Image, DTB, DTBO 및 모듈 산출물 요구 사항이 기록되어 있음. 공개 Linaro E850-96 커널 GitLab의 `android-exynos-5.10-linaro` 브랜치를 후보로 확인(실제 사용자 PC에서의 clone과 참조 커밋 일치 여부 미검증).
 - 다음 호스트 작업: `cd ~/soc-project && git clone --depth 1 --single-branch --branch android-exynos-5.10-linaro https://gitlab.com/Linaro/96boards/e850-96/kernel.git linux510-vendor` 후 커밋, 커널 버전, defconfig 및 빌드 설정을 확인. 기존 U-Boot/참고 저장소 파일은 변경하지 않음. 정확한 Clang 버전 및 빌드 의존성은 해당 소스의 설정을 확인한 뒤 결정.
 - 보고서: 4.2절에 QEMU 기반 ARM64 사용자 공간 실행 환경 구성 내용만 추가하고 단순 설치/테스트 화면은 생략. 보드 전원 OFF, eMMC 변경 없음.
+
+## EXP-028: Exynos850 벤더 Linux 5.10 소스 복제 (2026-11-27)
+
+- 사용자 실행: `cd ~/soc-project` 후 `git clone --depth 1 --single-branch --branch android-exynos-5.10-linaro https://gitlab.com/Linaro/96boards/e850-96/kernel.git linux510-vendor`.
+- 사용자 제공 화면: 78,449개 객체 수신 완료(213.13 MiB), 6,389개 델타 처리 완료, 74,117개 파일 업데이트 완료 및 셸 프롬프트 복귀.
+- 판정: 공개 Linaro E850-96 벤더 커널 브랜치의 로컬 복제 PASS. 정확한 HEAD 커밋, 커널 버전, 참조 실습 커밋과의 일치 여부, 빌드 구성 및 도구 요구사항은 미검증. shallow clone이므로 전체 이력은 포함되지 않음.
+- 다음 호스트 조회: `cd ~/soc-project/linux510-vendor`, `git log -1 --format='%H%n%s'`, `make -s kernelversion`, `find arch/arm64/configs -name '*erd3830*' -print`, `cat build.config.erd3830_t`로 버전/구성 확인. 빌드와 소스 수정은 아직 미수행.
+- 보고서: 4.3절에서 벤더 커널 소스와 대상 보드 설정을 다룸. 단순 복제 화면은 생략 가능. 보드 전원 OFF 유지, eMMC 및 U-Boot 변경 없음.
