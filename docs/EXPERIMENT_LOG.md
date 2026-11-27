@@ -473,3 +473,11 @@ Next safe action:
 - 판정: 설정 조회 PASS, 초기 후보 설정의 SoC 드라이버 구성 불충분. 일반 MMC/I2C/미디어 지원과 실제 Exynos 하드웨어 드라이버 지원은 구별해야 함. `undef`는 .config에 해당 항목이 없다는 뜻이며 소스 자체의 부재 또는 하드웨어 실패를 증명하지 않음. OV5647 추가 패치는 아직 적용하지 않음.
 - 정확한 벤더 병합 절차 및 Kconfig 의존성 미확인. 공개 GitLab의 해당 커밋 설정 파일에 대한 웹 직접 조회는 실패했으므로 로컬 소스를 확인해야 함. 임의로 모든 드라이버를 강제로 활성화하지 않음.
 - 다음: `config.requested`와 `.config`의 SoC 및 주요 드라이버 항목을 비교, ERD3830 fragment 실제 내용 및 로컬 Kconfig 정의/의존성 조회, 필요한 설정이 포함된 추가 설정 파일 후보 검색. 그 후 변경할 항목과 y/m 여부 결정. 소스 수정, 커널 빌드, eMMC 쓰기 없음. 보드 전원 OFF 유지.
+
+## EXP-036: Exynos 전용 드라이버의 Kconfig 의존성 확인 (2026-11-27 KST)
+
+- 사용자 제공 `git grep -n -A 8 ...` 실제 출력에서 `arch/arm64/Kconfig.platforms`의 ARCH_EXYNOS 정의 및 COMMON_CLK_SAMSUNG, PINCTRL, PINCTRL_EXYNOS select 확인. ARM32의 별도 ARCH_EXYNOS 정의와 구분함.
+- I2C_EXYNOS5: OF 및 (ARCH_EXYNOS || COMPILE_TEST) 의존, ARCH_EXYNOS에서 default y. MMC_DW_EXYNOS: MMC_DW 의존, MMC_DW_PLTFM select. PINCTRL_SAMSUNG: OF_GPIO 의존. CAMERA_CIS_SELECT: EXYNOS_DEVICE_CAMERA_MODULE 의존.
+- 사용자 터미널 `(END)`는 Git pager 출력 종료 화면으로 판단. `q`로 종료 안내, 이후 `git --no-pager grep` 사용. 앞서 요청한 ERD3830 fragment 원문 및 설정 파일 검색 결과는 이번 사용자 메시지에 포함되지 않음.
+- 판정: 주요 Kconfig 의존성 확인 PASS. 실제 ARCH_EXYNOS 등 상위 설정의 활성화 상태 및 병합 전후 차이는 아직 미확인. 의존성 확인만으로 특정 원인을 확정하지 않음.
+- 다음: `config.requested`와 `.config`에서 ARCH_EXYNOS, OF, OF_GPIO, PINCTRL, PINCTRL_EXYNOS, MMC_DW, MMC_DW_EXYNOS, I2C_EXYNOS5, EXYNOS_DEVICE_CAMERA_MODULE, CAMERA_CIS_SELECT 등의 상태 비교 및 `erd3830_t_defconfig` 원문 확인. 추가 설정 파일 검색은 pager 없이 수행. 커널 설정 변경 및 빌드는 아직 보류. 보드 전원 OFF 유지.
