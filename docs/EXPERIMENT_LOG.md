@@ -465,3 +465,11 @@ Next safe action:
 - 입력 설정과 결과의 비교를 위해 `config.requested`, `merge-config.log`, `olddefconfig.log`를 보존하도록 실행 명령을 구성했음. 이 파일들의 개별 내용은 아직 직접 확인하지 않음.
 - 참고 저장소의 `tools/linux510/modules.stage1` 및 `modules/ov5647-pablo/apply.sh` 검토: 초기 모듈 적재에 eMMC, I2C, PMIC, 핀 제어 등이 필요하며 OV5647 추가 스크립트는 `CONFIG_CAMERA_CIS_OV5647_OBJ=m` 및 `CAMERA_CIS_SELECT` 의존성, 센서 ID, CIS 소스와 보드 DT include를 수정함. 아직 패치 적용하지 않음.
 - 다음: `scripts/config --file "$CFG" --state`를 사용해 생성된 .config의 initramfs/devtmpfs, 저장장치/파일시스템, UART, I2C, 카메라 관련 설정을 읽기 전용으로 조회. `y`, `m`, `n`, `undef` 구분 후 변경 필요 사항 결정. 보고서 4.4절에 실제 설정 생성 과정 기록. 보드 전원 OFF, eMMC/U-Boot 변경 없음.
+
+## EXP-035: 초기 Kconfig의 필수 하드웨어 기능 점검 (2026-11-27 KST)
+
+- 사용자 실행: `scripts/config --file ~/soc-project/linux510-out/.config --state`로 지정된 커널 옵션 조회.
+- 실제 결과 y: MODULES, BLK_DEV_INITRD, RD_GZIP, TMPFS, MMC, MMC_BLOCK, EXT4_FS, SERIAL_SAMSUNG, SERIAL_SAMSUNG_CONSOLE, I2C, MEDIA_SUPPORT, VIDEO_DEV. n: DEVTMPFS, MMC_DW, PINCTRL_SAMSUNG, MODULE_SIG_FORCE, TRIM_UNUSED_KSYMS. undef: DEVTMPFS_MOUNT, MMC_DW_EXYNOS, I2C_EXYNOS5, CAMERA_CIS_SELECT, CAMERA_CIS_OV5647_OBJ.
+- 판정: 설정 조회 PASS, 초기 후보 설정의 SoC 드라이버 구성 불충분. 일반 MMC/I2C/미디어 지원과 실제 Exynos 하드웨어 드라이버 지원은 구별해야 함. `undef`는 .config에 해당 항목이 없다는 뜻이며 소스 자체의 부재 또는 하드웨어 실패를 증명하지 않음. OV5647 추가 패치는 아직 적용하지 않음.
+- 정확한 벤더 병합 절차 및 Kconfig 의존성 미확인. 공개 GitLab의 해당 커밋 설정 파일에 대한 웹 직접 조회는 실패했으므로 로컬 소스를 확인해야 함. 임의로 모든 드라이버를 강제로 활성화하지 않음.
+- 다음: `config.requested`와 `.config`의 SoC 및 주요 드라이버 항목을 비교, ERD3830 fragment 실제 내용 및 로컬 Kconfig 정의/의존성 조회, 필요한 설정이 포함된 추가 설정 파일 후보 검색. 그 후 변경할 항목과 y/m 여부 결정. 소스 수정, 커널 빌드, eMMC 쓰기 없음. 보드 전원 OFF 유지.
