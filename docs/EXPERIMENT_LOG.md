@@ -625,3 +625,10 @@ Next safe action:
 - 사용자 실행: 앞서 안내한 WSL2 ARM64 Android Clang r450784e 환경의 `make O=... -j2 Image modules dtbs` 전체 빌드. 사용자 제공 화면에서 GPU 및 기타 드라이버 컴파일 진행 후 MobiCore 모듈 LTO, drivers/built-in.a 아카이브, `.version`, `include/generated/compile.h`, `.tmp_initcalls.lds` 생성 단계 확인.
 - 실제 실패: `scripts/link-vmlinux.sh: 51: python: not found`, `Makefile:1285: vmlinux Error 127`, 상위 `make: *** [Makefile:185: __sub-make] Error 2`. **첫 전체 빌드 FAIL**, 직접 확인된 실패 원인은 호스트의 `python` 명령어 부재. 컴파일 단계가 상당 부분 진행됐으나 전체 Image/modules/dtbs 완료는 확인되지 않음. 이후 링크/모듈/DT 오류 가능성은 남아 있음.
 - 다음: 로컬 `scripts/link-vmlinux.sh` 43–57행 및 Python 3 버전 확인, Ubuntu의 `python-is-python3` 패키지로 python 명령 제공, `python --version` 확인. 기존 `.config.pre-build`, kernel-build.log 및 빌드 산출물 보존, 같은 O= 및 빌드 변수로 증분 재실행하며 별도 kernel-build-retry1.log 저장. make clean/mrproper 금지. 패키지 설치/재빌드는 아직 미실행. 보드 전원 OFF, U-Boot/eMMC 변경 없음.
+
+## EXP-056: Python 오류 이후 증분 빌드의 모듈 최종 링크 확인 (2026-11-27 KST)
+
+- 사용자 재시도 출력에서 `.tmp_initcalls.lds`, `.tmp_symversions.lds`, `LTO vmlinux.o` 단계 진입 확인. 최초 `python: not found` 오류 지점은 통과. Python 패키지 설치 및 버전 출력 자체는 사용자 메시지에 미포함.
+- 이후 사용자 제공 화면에서 `LD [M]`으로 exynos_thermal.ko, gpu_cooling.ko, exynos_tty.ko, dwc3-exynos-usb.ko, xhci-exynos.ko, usb_notifier.ko, usb_notify_layer.ko, s2m_pdic_module.ko, cfbcopyarea.ko, cfbfillrect.ko, cfbimgblt.ko, fb.ko, dpu.ko, s3c2410_wdt.ko, 오디오 모듈 등 최종 링크 메시지와 make[1] Leaving directory, 셸 프롬프트 복귀 확인. 화면 마지막 구간에 오류 없음.
+- 판정: 증분 재빌드가 정상 종료된 것으로 보이며 모듈 링크 진행 확인. 전체 빌드 성공 확정은 실제 종료 상태(직후라면 `$?`), Image/vmlinux/Module.symvers/modules.order/DTB/DTBO 존재 및 크기, 모듈 목록 및 주요 필수 모듈 실물 확인 이후로 보류. 실제 보드 동작은 아직 미검증.
+- 다음: 출력 디렉터리의 핵심 산출물, kernel.release, modules.order 항목 수 및 실제 .ko 수, 주요 부팅/카메라/Wi-Fi/HDMI 모듈 경로와 vermagic 확인. 이후 동일 빌드 환경에서 외부 모듈 빌드 및 initramfs 구성. 사용자 U-Boot 부팅 경로 검토 전 eMMC 쓰기 없음. 보드는 전원 OFF 유지.
