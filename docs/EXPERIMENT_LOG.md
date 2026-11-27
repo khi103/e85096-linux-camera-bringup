@@ -386,3 +386,13 @@ Next safe action:
 - 판정: Docker 서비스 실행, Docker Hub 연결/이미지 다운로드, AMD64 테스트 컨테이너 실행 PASS. ARM64 에뮬레이션, ARM64 크로스 컴파일, Linux 5.10 및 보드 부팅은 미검증.
 - 다음 호스트 검증: `sudo docker run --rm --platform linux/arm64 ubuntu:22.04 uname -m`. 실습 참고 저장소의 이미지 제작 스크립트가 사용하는 Ubuntu 22.04 ARM64 사용자 공간 실행 여부를 먼저 확인. `aarch64`가 예상 결과이며 `exec format error` 발생 시 ARM64 에뮬레이션 환경을 추가 구성할 예정. 아직 ARM64 지원을 성공으로 기록하지 않음. 참고: https://docs.docker.com/build/building/multi-platform/
 - 커널 빌드는 가능한 한 x86-64 호스트에서 ARM64 크로스 컴파일을 사용하고, QEMU는 ARM64 사용자 공간 구성에 필요한 경우 활용하는 방향. 보드 전원 OFF, eMMC 변경 없음.
+
+## EXP-026: ARM64 컨테이너 최초 실행 및 아키텍처 불일치 확인 (2026-11-27)
+
+- 사용자 실행: `sudo docker run --rm --platform linux/arm64 ubuntu:22.04 uname -m`.
+- 사용자 화면에서 Ubuntu 22.04 이미지 다운로드 성공 이후 `exec /usr/bin/uname: exec format error` 출력, WSL 셸 복귀 확인.
+- 판정: ARM64 이미지 다운로드 PASS, ARM64 컨테이너 실행 FAIL. 앞서 검증한 Docker 서비스와 AMD64 컨테이너 실행은 PASS 유지.
+- 원인 추정: x86-64 WSL 호스트에서 ARM64 사용자 공간 실행을 위한 QEMU/binfmt_misc 등록이 없거나 유효하지 않음. 등록 상태 자체는 아직 확인하지 않았음.
+- 다음: WSL2 Ubuntu에 APT로 `qemu-user-static` 설치 후 `cat /proc/sys/fs/binfmt_misc/qemu-aarch64`로 등록 상태 확인, 같은 ARM64 컨테이너 명령을 재실행. `enabled`, flags에 `F` 포함 여부와 `aarch64` 출력 검증 예정. 성공 전까지 ARM64 환경 미검증으로 유지.
+- 참고: https://docs.docker.com/build/building/multi-platform/ 및 https://packages.ubuntu.com/noble-updates/qemu-user-static
+- QEMU 사용자 모드 에뮬레이션은 ARM64 사용자 공간 이미지 제작에 활용하며 커널은 별도의 ARM64 크로스 컴파일로 빌드할 계획. 보드 전원 OFF 유지, eMMC 변경 없음.
