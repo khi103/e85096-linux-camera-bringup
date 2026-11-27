@@ -744,3 +744,9 @@ Next safe action:
 - **DTB UART YMODEM 전송 및 CRC32 검증 PASS**. 실제 저장 매체 쓰기 없이 DRAM 적재 확인. FDT 구조 해석 및 Linux 실행은 아직 미검증. 전송 CRC 일치는 오류 검출 결과이며 암호학적 인증 아님.
 - 다음: `fdt addr 0x8c000000` (working FDT, -c 금지), `fdt header`, `fdt print /chosen bootargs`로 수신 DTB 확인. 정상인 경우 initramfs.cpio.gz를 `loady 0x8c300000`으로 동일 방식 전송, filesize=ebaf6 (965366 bytes), `crc32 0x8c300000 0xebaf6` 기대값 36378745 대조. 보드 전원 유지, reset/saveenv/flash/booti 미실행. 대용량 Image 전송은 별도 경로/압축 검토 후 결정.
 - 보고서 그림 13: 사용자가 제공한 DTB 수신 완료 및 CRC32 검증 화면을 (a), (b)로 묶어 사용 가능. 실제 Linux 부팅 성공과 구분.
+
+## EXP-073: YMODEM 기반 initramfs DRAM 적재 및 CRC32 검증 성공 (2026-11-27 KST)
+
+- 사용자 실제 화면: `loady 0x8c300000`, 115200 bps, Total Size=0x000ebaf6=965366 Bytes, Start Addr=0x8C300000. `printenv filesize` = ebaf6. `crc32 0x8c300000 0xebaf6` 출력: CRC32 for 8c300000 ... 8c3ebaf5 ==> 36378745. 호스트 EXP-070 값과 일치. **initramfs UART YMODEM 전송 및 CRC32 검증 PASS**. DTB도 EXP-072에서 전송/CRC PASS. DTB fdt header/bootargs 조회 출력은 이번 사용자 화면에 없어 완료로 기록하지 않음.
+- 다음: raw Image 46926148 B를 UART 115200 8N1에서 보내면 이상적 하한도 약 68분이므로 gzip 압축 전송을 우선 검토. U-Boot 실제 `help unzip`, `printenv kernel_comp_addr_r kernel_comp_size`로 지원/설정 조회, `fdt addr 0x8c000000` (working FDT, -c 금지), `fdt header`, `fdt print /chosen bootargs` 확인. 별도 WSL에서 원본 보존하고 stage0-initramfs/Image-stage0.gz 생성, gzip -t 및 gzip -dc | cmp 로 원본 일치 확인, 정확한 압축 파일 크기/CRC32 출력. 아직 압축 이미지 수신/압축 해제 주소 및 방식 확정 전. unzip 지원 시 별도 RAM source에서 kernel_addr_r로 bounded decompress 및 raw Image CRC ffaf7bbe 재확인을 검토; 미지원이면 booti 압축 해제 버퍼 범위를 따로 계산하거나 raw 전송. U-Boot booti v2026.01 문서: https://docs.u-boot.org/en/v2026.01/usage/cmd/booti.html (압축 지원은 빌드별, kernel_comp_size의 최대 10배 해제 범위). 기존 eMMC 쓰기/영구 환경 저장 없음. 보드 전원 유지.
+- 보고서 그림 14 후보: 실제 initramfs 수신 완료 및 CRC32 일치 단일 화면. 최초 Linux 부팅은 아직 미수행.
