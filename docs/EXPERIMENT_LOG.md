@@ -653,3 +653,11 @@ Next safe action:
 - 사용자 실행: 동일 `linux510-out-base` 커널 출력 및 Module.symvers를 사용해 `ext-e850-cpuhp`, `ext-e850-vbus`에 참고 Kbuild/C 파일 복사, ARM64 Android Clang r450784e 환경에서 M= 외부 모듈 빌드. 터미널 명령 표시 일부 뒤섞임에도 두 모듈의 CC/LTO/MODPOST/LD 및 정상 결과 출력 확인.
 - e850-cpuhp.ko: 188K 표시, ELF64 LSB relocatable ARM aarch64, debug_info/not stripped, BuildID SHA1 044446404ffab8aa458ead3f05587669f3fb5897; modinfo depends 빈 문자열. e850-vbus.ko: 390K 표시, 동일 ELF 아키텍처, debug_info/not stripped, BuildID SHA1 8472acfc1f6997d03990a0adc1045a32c20a85a1; depends=dwc3-exynos-usb. 두 모듈 vermagic `5.10.157-g3b6b9ca51034-dirty SMP preempt mod_unload modversions aarch64` 일치. **외부 모듈 빌드 PASS**. 기존 142개 + 외부 2개 = 확보 모듈 144개(전체 재계수는 다음 감사에서 확인).
 - 다음: 별도 staging 디렉터리에서 fdtoverlay로 원본 s5e3830.dtb와 s5e3830-erd3830.dtbo를 병합하고, dtc 역변환 및 fdtget으로 model/compatible/bootargs/CPU reg/메모리/OV5647/HDMI/예약 메모리 조회. 원본 산출물 및 bootargs/CPU ID 변경하지 않음. 참고 LK용 CPU reg 및 bootargs 수정은 현재 U-Boot 환경에서 무검증 적용 금지. fb_handover 40 MiB 예약 범위와 U-Boot LMB/DT 비교 필요. 실제 모듈 적재 및 CPU PMU MMIO 안전성 미검증, 외부 모듈 자동 적재 보류. 보드 전원 OFF, eMMC 쓰기 없음.
+
+## EXP-060: SoC DTB 및 보드 DTBO 병합 확인 (2026-11-27 KST)
+
+- 사용자 실행: 별도 `linux510-out-base/dt-verify`에서 `fdtoverlay`로 s5e3830.dtb + s5e3830-erd3830.dtbo 병합, `dtc -I dtb -O dts` 역변환. `DT Merge Complete` 출력. ls -lh 결과 merged.dtb 158K, merged.dts 193K, dtc-warnings.log 28K. **병합 및 역변환 성공**, 경고 내용/원인 검토 및 실제 보드 호환성은 아직 미검증.
+- 실제 compatible=`samsung,armv8 samsung,exynos3830`; /cpus 아래 cpu-map 및 cpu@0000~cpu@0007 8개 CPU 노드. 8개 노드 존재는 실제 online 상태의 증거가 아님. 원본 bootargs=`maxcpus=1 console=ram s3c2410_wdt.tmr_atboot=1 clocksource=arch_sys_counter clk_ignore_unused printk.devkmsg=on firmware_class.path=/vendor/firmware sec_debug.cp=3 rcupdate.rcu_expedited=1 transparent_hugepage=never loop.max_part=7`. Linux용 bootargs/CPU reg는 아직 변경하지 않음.
+- /reserved-memory에 fb_handover 및 el3mon_reserve, seclog_mem 등 기존 예약 노드 존재. merged.dts에서 lt8912b_1080p60(10행), is_sensor_ov5647@36(37행), ov5647@36(2560행), fb_handover(2830행) 확인. Device Tree 노드 존재 검증이며 status/reg/실제 하드웨어 동작은 별도.
+- 다음: dtc 경고 유형 요약 및 대표 메시지, /cpus 각 reg, /memory 및 fb_handover reg 값 조회. 이전 U-Boot bdinfo의 raw 로그 경로 직접 fetch는 404였으므로 기존 요약만으로 주소 안전성 확정하지 않음. 원본 bootargs 및 CPU ID 수정 전 현재 U-Boot/펌웨어/메모리 배치와 비교. 보드 OFF, eMMC 변경 없음.
+- 보고서 Section 4 그림은 중복 설치 캡처보다 카메라/HDMI 경로 구조도, 실제 커널 링크 완료, 산출물 검증, 통합 DT 확인 화면을 우선 권장. 번호는 최종 문서 순서에 맞춰 조정.
