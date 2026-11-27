@@ -481,3 +481,11 @@ Next safe action:
 - 사용자 터미널 `(END)`는 Git pager 출력 종료 화면으로 판단. `q`로 종료 안내, 이후 `git --no-pager grep` 사용. 앞서 요청한 ERD3830 fragment 원문 및 설정 파일 검색 결과는 이번 사용자 메시지에 포함되지 않음.
 - 판정: 주요 Kconfig 의존성 확인 PASS. 실제 ARCH_EXYNOS 등 상위 설정의 활성화 상태 및 병합 전후 차이는 아직 미확인. 의존성 확인만으로 특정 원인을 확정하지 않음.
 - 다음: `config.requested`와 `.config`에서 ARCH_EXYNOS, OF, OF_GPIO, PINCTRL, PINCTRL_EXYNOS, MMC_DW, MMC_DW_EXYNOS, I2C_EXYNOS5, EXYNOS_DEVICE_CAMERA_MODULE, CAMERA_CIS_SELECT 등의 상태 비교 및 `erd3830_t_defconfig` 원문 확인. 추가 설정 파일 검색은 pager 없이 수행. 커널 설정 변경 및 빌드는 아직 보류. 보드 전원 OFF 유지.
+
+## EXP-037: 병합 전후 설정 비교 및 Exynos 플랫폼 누락 확인 (2026-11-27 KST)
+
+- 사용자 제공 `config.requested`와 `linux510-out/.config` 비교 결과: ARCH_EXYNOS, OF, OF_GPIO, PINCTRL, PINCTRL_EXYNOS, PINCTRL_SAMSUNG, MMC_DW, MMC_DW_EXYNOS, I2C_EXYNOS5, EXYNOS_DEVICE_CAMERA_MODULE, CAMERA_CIS_SELECT 모두 병합 직후 undef. olddefconfig 이후 OF/OF_GPIO/PINCTRL=y, ARCH_EXYNOS/PINCTRL_SAMSUNG/MMC_DW=n, 나머지 undef.
+- 판정: 병합 직후 입력에서 위 옵션을 명시하지 않았고 ARCH_EXYNOS 비활성화가 확인됨. I2C_EXYNOS5 등의 Exynos 전용 Kconfig 의존성 미충족을 설명하는 중요한 근거. 단, MMC_DW 및 카메라 등 모든 옵션의 누락 원인을 ARCH_EXYNOS 하나로 확정하지 않음. 초기 설정 후보는 대상 보드용으로 불충분.
+- 기존 사용자 메시지에 `erd3830_t_defconfig` 원문 및 다른 설정 파일 검색 출력은 미포함. 현재 확보한 벤더 GitLab의 정확한 커밋에서 해당 파일/디렉터리를 직접 웹 조회했으나 응답을 얻지 못함. 참고 저장소의 CONFIG_ARCH_EXYNOS 코드 검색도 결과 없음. 따라서 사용자 로컬 소스에서 추가 설정 조각을 확인해야 함.
+- 다음 읽기 전용 조회: `cat arch/arm64/configs/erd3830_t_defconfig`, `git ls-files fragments`, `git --no-pager grep -n -E '^CONFIG_(ARCH_EXYNOS|MMC_DW_EXYNOS|PINCTRL_SAMSUNG|I2C_EXYNOS5|EXYNOS_DEVICE_CAMERA_MODULE|CAMERA_CIS_SELECT)=[ym]' -- arch/arm64/configs fragments`. 다른 보드 설정이나 원래 Android-Q 절차를 5.10에 임의 적용하지 않음. 확인된 보드용 설정을 우선 병합한 뒤 필요한 추가 옵션 결정.
+- 기존 `.config` 및 `config.requested` 보존. 소스/설정 변경, 커널 빌드 및 보드/eMMC 작업 없음. 보고서 4.4절은 실제 수정과 재검증 후 전후 비교로 정리할 예정.
