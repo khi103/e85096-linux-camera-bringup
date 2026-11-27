@@ -575,3 +575,11 @@ Next safe action:
 - 실제 Makefile 출력: CONFIG_COMPOSITE_CLK_SAMSUNG → clk_exynos.o, CONFIG_CLKSRC_EXYNOS_MCT → exynos_mct.o, CONFIG_VIDEO_EXYNOS_PABLO_ISP → fimc-is.o, CONFIG_VIDEO_EXYNOS4_FIMC_IS → exynos-fimc-is.o(다른 드라이버), CONFIG_MMC_DW_EXYNOS → dw_mmc-exynos.o, CONFIG_RTC_DRV_S2MPU12 → rtc-s2mpu12.o. 검색에 없는 PMIC/USB 빌드 항목은 비활성화라고 단정하지 않음.
 - 판정: 주요 초기 부팅 및 USB gadget 설정 조회 PASS. COMMON_CLK_SAMSUNG=y만으로 clk_exynos.ko의 생성은 확정할 수 없으며 COMPOSITE_CLK_SAMSUNG과 VIDEO_EXYNOS_PABLO_ISP 실제값 추가 확인 필요. stage1 목록의 .ko 존재 및 의존성은 빌드 후 검증. CLKSRC_EXYNOS_MCT=m 유지; 참고 환경의 MCT 자동 적재 제외는 boot 이미지 및 U-Boot/펌웨어 호환 검토 시 고려.
 - 다음: COMPOSITE_CLK_SAMSUNG/VIDEO_EXYNOS_PABLO_ISP 및 주요 카메라 설정 조회. 제공된 OV5647 ISP bypass 스크립트(참고 blob 91ea54f91d441a6ce4fdbc8b88d958db74c25a71)와 세 include(각 blob f120e37c0d97bac47200b93667f5cd3261e70ecc, 097969aadd9299cc2195fa82324a1a9776701d7f, 1c53b6e31d4e7f18f7ca9bba96420c8ce2567f09) 검토. 기존 OV5647 통합 상태 보존, 대상 카메라 프레임워크 4개 파일의 변경 전 상태 확인 후 ISP 우회 코드 적용 예정. 적용/빌드는 아직 미수행. 보드 전원 OFF, eMMC/U-Boot 변경 없음.
+
+## EXP-049: OV5647 RAW 수집용 ISP 우회 패치 적용 (2026-11-27 KST)
+
+- 사용자 확인: COMPOSITE_CLK_SAMSUNG=m, VIDEO_EXYNOS_PABLO_ISP=m. Clock 및 Pablo 프레임워크 모듈 빌드 설정 확인.
+- 사용자 실행: `modules/ov5647-pablo/bypass.sh` hash 검사 및 대상 네 파일의 기존 변경 없음 확인을 포함한 실행 스크립트. 제공 출력에서 is-groupmgr.c의 센서 fallback, is-hw-chain.c의 OTF 경로 생략, is-device-sensor_v2.c의 센서 그룹 연결/head/tail, frame end shot count/semaphore 반환, line IRQ의 미준비 VC0 leader frame 검색, is-device-csi_v4.c의 no-ISP frame-start trigger 및 VC0 DMA subdev/leader 처리 확인.
+- 실제 diff stat: 4 files changed, 52 insertions(+), 6 deletions(-). `git diff --check` 출력 없음. 로컬 `ov5647-bypass.patch` 저장을 포함하는 명령을 실행했으나 파일 크기/hash는 아직 확인하지 않음. **제공 ISP 우회 패치 적용 및 지정 diff 형식 검사 PASS**, 전체 코드 검토/컴파일/RAW 스트리밍은 미검증.
+- 발견 사항: `is_hw_camif_cfg()`의 `if (!ischain)`에서 신규 `return 0;` 뒤 기존 `ret = -ENODEV; return ret;` 두 문장이 남음(사용자 출력 1002–1004행). 도달 불가능한 기존 코드이며 현재 컴파일 오류 발생을 확인한 것은 아님. 해당 분기만 좁은 조건으로 정리하고 함수 주변 및 전체 diff 검증 예정. 참고 스크립트 자체는 변경하지 않으며, 로컬 추가 수정은 원본 패치와 구분하여 보존할 계획.
+- 다음: 위 두 줄만 제거하는 안전한 국소 정리 및 최종 bypass diff 확인. 이후 HDMI 패치 적용 전 대상 소스/DT 및 예약 메모리 검토, 전체 커널/모듈/DT 빌드 준비. 보드 전원 OFF, U-Boot/eMMC 변경 없음.
