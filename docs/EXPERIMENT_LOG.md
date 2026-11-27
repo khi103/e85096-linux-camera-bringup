@@ -590,3 +590,10 @@ Next safe action:
 - 실제 diff: `is_hw_camif_cfg()`의 `if (!ischain)`에서 원본 merr/ret=-ENODEV/return ret 세 줄을 minfo/return 0 두 줄로 변경. `git diff --check` 출력 없음. **국소 코드 정리 PASS**, 실제 컴파일 및 RAW 수집은 미검증.
 - 다음: 기존 bypass patch는 원본 적용 상태 기록으로 보존하고, 정리 완료 네 파일의 최종 diff를 `linux510-out-base/ov5647-bypass-final.patch`로 별도 보존. 이전 patch 파일의 존재/해시는 아직 직접 검증하지 않음.
 - HDMI 적용 전 제공된 `modules/e850-hdmi/apply.sh`(blob 50b74959133b916f0fa6da46a9b367be5c7a5e4b), `s5e3830-e850-hdmi.dtsi`(blob be4b77057a0fcc56397c38014a629a1ec23a991d), `panel-lontium-lt8912b.c`(blob 9241ab102b8db0ed03da196540697b0345329cd9) 검토. 스크립트는 패널 등록, DSIM NULL 검사, DECON fb_ops/매핑/참조 계수/팔레트 및 Kconfig FB_CFB_* select, board DT include를 수정하나 SoC DPU DTSI include 활성화는 별도 확인 필요. HDMI DTSI는 1920x1080@60, DSI 4 lanes, panel ID 0xff, I2C_1 및 GPIO, fb_handover 0xF9800000/0x02800000을 정의. 참고 LK 환경의 메모리 예약을 현재 U-Boot 환경에 안전하다고 단정하지 않음. 로컬 파일/hash, DPU include 상태와 fb_handover/DT 예약 영역을 먼저 조회. 실제 HDMI 패치 미적용, 보드 OFF, eMMC 변경 없음.
+
+## EXP-051: ISP 우회 패치 보존 및 HDMI 적용 전 DT/전압 확인 (2026-11-27 KST)
+
+- 사용자 출력: `ov5647-bypass.patch` 및 `ov5647-bypass-final.patch` 모두 6.1K 표시. 원본 적용 상태와 후속 정리 상태의 로컬 패치 파일 존재 확인. 해시/파일의 전체 내용은 별도 미검증.
+- HDMI 제공 파일: apply.sh 및 신규 C/DTSI 2개 존재. 로컬 apply.sh blob `50b74959133b916f0fa6da46a9b367be5c7a5e4b`가 검토한 참고본과 일치. 실제 SoC DTS 37행 `//#include "s5e3830-dpu.dtsi"` 주석 확인. DPU DTSI의 memory-region 및 rmem DTSI의 fb_handover 노드(0xF9800000, size 0x02800000)도 주석 상태 확인.
+- 사용자 질문에 따라 UART 1.8 V 신호 레벨과 CN4 카메라 모듈 3.3 V 공급 전원을 구분. 참고 `docs/E85096-OV5647-CHIPID-RAW-LOG.md` 13–23, 41행에서 CN4 pin 15 CAM_VDD_33 = PMIC VLDO32, 3.3 V 및 I2C/CAM_GPIO/MCLK 레벨 시프터 기록 확인. 카메라 DTSI는 LDO32 3300000 uV 지정. 이는 참고 보드 회로/실측 기록이며 현재 학생 보드 및 장착 모듈의 전압을 직접 측정한 결과가 아님. 기존 UART 점퍼 1.8 V 유지, 외부 전원 추가 연결 및 전원 변경 금지. 실제 카메라 모듈 정격/배선 및 회로도 대조 후 구동.
+- 판정: 패치 보존 및 지정 범위 HDMI 적용 전 확인 PASS. 다음: 검토한 HDMI apply.sh 및 신규 파일 hash를 확인 후 호스트 소스에 적용, SoC DPU DTSI include 활성화, 카메라/HDMI include 및 변경 파일/diff 검사. 기존 base rmem의 주석 노드는 별도로 활성화하지 않음(HDMI overlay가 해당 노드를 정의). fb_handover 범위 [0xF9800000, 0xFC000000)는 40 MiB; 현재 U-Boot의 적재/LMB 및 병합 DT 예약 영역과 호환성 미검증이므로 실제 이미지 적재/부팅 전 검증 필요. 보드 OFF, eMMC 및 U-Boot 변경 없음.
