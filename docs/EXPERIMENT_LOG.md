@@ -413,3 +413,13 @@ Next safe action:
 - 판정: 공개 Linaro E850-96 벤더 커널 브랜치의 로컬 복제 PASS. 정확한 HEAD 커밋, 커널 버전, 참조 실습 커밋과의 일치 여부, 빌드 구성 및 도구 요구사항은 미검증. shallow clone이므로 전체 이력은 포함되지 않음.
 - 다음 호스트 조회: `cd ~/soc-project/linux510-vendor`, `git log -1 --format='%H%n%s'`, `make -s kernelversion`, `find arch/arm64/configs -name '*erd3830*' -print`, `cat build.config.erd3830_t`로 버전/구성 확인. 빌드와 소스 수정은 아직 미수행.
 - 보고서: 4.3절에서 벤더 커널 소스와 대상 보드 설정을 다룸. 단순 복제 화면은 생략 가능. 보드 전원 OFF 유지, eMMC 및 U-Boot 변경 없음.
+
+## EXP-029: Linux 5.10.157 소스 버전 및 ERD3830 빌드 설정 확인 (2026-11-27)
+
+- 사용자 실행: `git log -1 --format='%H%n%s'`, `make -s kernelversion`, `find arch/arm64/configs -name '*erd3830*' -print`, `cat build.config.erd3830_t` (linux510-vendor).
+- HEAD: `3b6b9ca5103485746684be1921bc01c0c04c8420`, `[FIXES] exynos-ufcc: Fix NULL pointer dereference on init fail`; kernelversion `5.10.157`. 참고 부팅 기록의 `5.10.157-00010-g3b6b9ca51034-dirty`와 커밋 접두사가 일치. 동일 기반 소스로 판단할 강한 근거이나 참조 빌드의 패치 및 최종 .config까지 동일하지는 않음.
+- 발견 파일: `erd3830_t_mali.cfg`, `erd3830_tu_mr_mali.cfg`, `erd3830_tu_mr_defconfig`, `erd3830_t_defconfig`.
+- 빌드 설정: `DEFCONFIG=erd3830_gki_defconfig`, `FRAGMENT_CONFIG=erd3830_t_defconfig`, `GKI_DEFCONFIG=gki_defconfig`, `MALI_CONFIG=erd3830_t_mali.cfg`, `USE_MERGE_CONFIG=1`, `TARGET_SOC=s5e3830`, `BUILD_KERNEL_MODULES=true`, `DTBO_MERGE_OUTPUT=true`, `MAKE_GOALS`에 dtbs 포함. 합성 defconfig 생성 방법 및 실제 .config는 미검증.
+- Android 기본 빌드 설정에 `BOARD_BOOT_HEADER_VERSION=4`, `BOOT_IMAGE_HEADER_VERSION=4`, AVB 및 Android 전용 initramfs 관련 변수가 포함됨. 이는 원래 Android BSP 패키징 설정으로, 실습에서 사용할 v2 이미지 패키징과 구분. v4 빌드/플래싱 또는 해당 변수를 변경하지 않음.
+- 참고 저장소의 `docs/E85096-LINUX510-BOOT.md`에는 Android Clang 14.0.7 (`clang-r450784e`), `ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- TARGET_SOC=s5e3830 KCFLAGS=-D__ANDROID_COMMON_KERNEL__` 등이 기록되어 있음. 해당 도구 확보 및 일치 여부 미검증.
+- 다음: `cat build.config.common build.config.aarch64`, `ls -l build.config.gki*`, `ls -l arch/arm64/configs/{gki_defconfig,erd3830_gki_defconfig,erd3830_t_defconfig,erd3830_t_mali.cfg}`로 상위 빌드 설정과 실제 파일을 확인하여 GKI 설정 병합 및 툴체인 준비 방안을 결정. 커널 빌드/패치 적용 및 이미지 제작은 아직 미실행. 보드 전원 OFF, eMMC 변경 없음.
