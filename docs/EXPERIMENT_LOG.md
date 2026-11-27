@@ -632,3 +632,11 @@ Next safe action:
 - 이후 사용자 제공 화면에서 `LD [M]`으로 exynos_thermal.ko, gpu_cooling.ko, exynos_tty.ko, dwc3-exynos-usb.ko, xhci-exynos.ko, usb_notifier.ko, usb_notify_layer.ko, s2m_pdic_module.ko, cfbcopyarea.ko, cfbfillrect.ko, cfbimgblt.ko, fb.ko, dpu.ko, s3c2410_wdt.ko, 오디오 모듈 등 최종 링크 메시지와 make[1] Leaving directory, 셸 프롬프트 복귀 확인. 화면 마지막 구간에 오류 없음.
 - 판정: 증분 재빌드가 정상 종료된 것으로 보이며 모듈 링크 진행 확인. 전체 빌드 성공 확정은 실제 종료 상태(직후라면 `$?`), Image/vmlinux/Module.symvers/modules.order/DTB/DTBO 존재 및 크기, 모듈 목록 및 주요 필수 모듈 실물 확인 이후로 보류. 실제 보드 동작은 아직 미검증.
 - 다음: 출력 디렉터리의 핵심 산출물, kernel.release, modules.order 항목 수 및 실제 .ko 수, 주요 부팅/카메라/Wi-Fi/HDMI 모듈 경로와 vermagic 확인. 이후 동일 빌드 환경에서 외부 모듈 빌드 및 initramfs 구성. 사용자 U-Boot 부팅 경로 검토 전 eMMC 쓰기 없음. 보드는 전원 OFF 유지.
+
+## EXP-057: Linux 5.10.157 전체 크로스 컴파일 성공 및 산출물 확인 (2026-11-27 KST)
+
+- 사용자 `echo $?` 결과 0. `make O=... -j2 Image modules dtbs` 증분 재빌드 정상 종료 확인. 첫 빌드의 python 명령 누락은 후속 재시도에서 통과했으며 실제 python-is-python3 설치 출력은 미제공.
+- 사용자 `ls -lh` 실측 표시: Module.symvers 917K, arch/arm64/boot/Image 45M, s5e3830-erd3830.dtbo 46K, s5e3830.dtb 127K, modules.order 5.6K, vmlinux 500M. ls -lh의 반올림 표시값이며 정확한 바이트 수 아님. kernel.release=`5.10.157-g3b6b9ca51034-dirty`. `modules.order` 142줄 및 실제 .ko 142개 일치. **커널 Image/modules/dtbs 전체 빌드 PASS**.
+- 사용자 주요 모듈 이름 비교: clk_exynos, exynos_acpm, pinctrl-samsung-core, dw_mmc-exynos, i2c-exynos5, s2mpu12_mfd, s2mpu12-regulator, scsc_mx, scsc_platform_mif, scsc_wlan, fimc-is, is-cis-ov5647, dwc3-exynos-usb, fb, dpu, cfbcopyarea, cfbfillrect, cfbimgblt 모두 OK. `exynos_pmu.ko`만 exact filename NOT FOUND. 19개 조회 중 18개 확인; PMU 실제 이름/Makefile/설정 확인 전 드라이버 누락으로 단정하지 않음. 모듈 파일명 하이픈/밑줄 차이 가능.
+- 다음: CONFIG_EXYNOS_PMU와 실제 Makefile 매핑, *pmu*.ko 및 modules.builtin 조회, 로컬 참고 modules.stage1 목록과 빌드 모듈 목록을 하이픈/밑줄 정규화하여 비교. vmlinux/OV5647 모듈의 ELF 대상 아키텍처 및 vermagic/depends 확인. 모든 필요 모듈이 생성되었다는 최종 판단은 이 감사 이후. 외부 e850-vbus/e850-cpuhp 빌드는 동일 출력의 Module.symvers로 후속 수행.
+- 보고서 4.7절에 실제 빌드 명령, python 오류 및 증분 재시도, 실제 성공/산출물 표를 기록. DT 병합, 외부 모듈, initramfs/rootfs 및 U-Boot 부팅 경로 검증은 남음. 실기기 Linux 및 주변장치 구동 미검증. 보드 전원 OFF, eMMC 변경 없음.
