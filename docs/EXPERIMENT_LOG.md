@@ -521,3 +521,11 @@ Next safe action:
 - 실제 결과: `configuration written to .config`; diffconfig `DEVTMPFS n -> y`, `+DEVTMPFS_MOUNT y` 두 항목만 변경. 최종 DEVTMPFS=y, DEVTMPFS_MOUNT=y, PRINTK_CALLER=n, EXYNOS_FLEXPMU_DBG=m, LTO_NONE=n, LTO_CLANG_THIN=y, LTO_CLANG_FULL=n.
 - 판정: 의도한 devtmpfs 설정 변경 및 Kconfig 반영 PASS. 실제 장치 노드 생성, 모듈 적재, ThinLTO 빌드 호환성은 미검증. 제공된 `tools/linux510/init`는 initramfs에서 devtmpfs를 직접 마운트하고 실패 시 tmpfs/mdev로 대체함. LTO/디버그 설정은 현재 값 유지.
 - 다음: 제공된 `modules/ov5647-pablo/README.md`, `apply.sh`, 두 카메라 DTSI를 직접 검토함. apply.sh는 센서 C/H/setfile, 센서 ID 219, Kconfig/Makefile, ERD3830 DTS include 및 defconfig를 수정함. 실행 전 로컬 커널 트리의 변경 여부, 기존 카메라 include, 센서 ID 및 설정을 확인하여 CN4 중복 구성이나 기존 변경 덮어쓰기를 피함. 실제 OV5647 적용은 미수행. 보드 전원 OFF, U-Boot/eMMC 변경 없음.
+
+## EXP-042: OV5647 통합 전 커널 트리 및 제공 파일 확인 (2026-11-27 KST)
+
+- 사용자 실행: `git status --short`, ERD3830 보드 DTS의 include 조회, `modules/ov5647-pablo` 및 files 목록 조회.
+- 관찰: git status 출력 없음; `s5e3830-erd3830.dts` 15행에서 `s5e3830-board_common.dtsi`만 직접 include. 공통 DTSI 내부의 카메라 구성까지 없다는 뜻은 아님. OV5647 C/H/setA 및 module/board DTSI 5개 존재. apply.sh 2277 bytes, bypass.sh 7691 bytes, Kbuild/build-module.sh 등 제공.
+- 제공된 참고 저장소의 `ff875bb8fa31bfece6f6b1e937374761fea31170`에서 apply.sh(blob dc66cac2e42f75ba62abd56c52f6e4683e0a94fa)와 bypass.sh(blob 91ea54f91d441a6ce4fdbc8b88d958db74c25a71)를 확인. apply.sh는 OV5647 소스/DT 복사, 센서 ID 219 등록, CIS Kconfig/Makefile 및 ERD3830 fragment/보드 include 수정. bypass.sh는 별도의 Pablo ISP 우회 수정. 로컬 실제 파일 hash와 전체 동작은 미검증.
+- 판정: 적용 전 소스 트리 상태 및 필요한 파일 존재 확인 PASS. 기존 공통 DTSI의 카메라 설정과 센서 ID 중복 여부는 아직 미확인. 다음 단계에서 로컬 apply.sh의 hash, 두 센서 ID 헤더 및 board common의 include/카메라 정의를 읽기 전용으로 확인한 후 적용. bypass.sh는 아직 실행하지 않음.
+- 보드 전원 OFF 유지. 로컬 커널 소스, .config, eMMC 변경 없음.
