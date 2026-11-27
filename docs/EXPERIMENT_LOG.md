@@ -514,3 +514,10 @@ Next safe action:
 - 제공된 `tools/linux510/init` 및 `docs/E85096-LINUX510-BOOT.md` 7.5~7.9 확인: 초기 /dev 관리를 위해 DEVTMPFS=y, DEVTMPFS_MOUNT=y를 사용한 구성 기록이 있으며 initramfs init은 devtmpfs를 직접 마운트하고 실패 시 tmpfs/mdev 대체 경로를 사용함. DEVTMPFS_MOUNT만으로 initramfs에서 /dev가 자동 마운트된다고 가정하지 않음.
 - 다음 호스트 작업: `linux510-out-base/.config`를 `.config.before-devtmpfs`로 보존한 후 `scripts/config -e DEVTMPFS -e DEVTMPFS_MOUNT`, 동일한 ARM64 LLVM 환경에서 `olddefconfig` 수행. 변경 전후 diffconfig 및 DEVTMPFS/DEVTMPFS_MOUNT와 EXYNOS_FLEXPMU_DBG, PRINTK_CALLER, LTO_NONE/LTO_CLANG_THIN/LTO_CLANG_FULL 최종값 검토. 아직 수행하지 않음. OV5647 소스와 DT 패치는 이후 별도 적용 예정.
 - 보고서 4.4절: 초기 설정에서 누락된 SoC base를 발견하고 추가한 원인 분석 및 실제 전후 비교 기록. 보드 전원 OFF, U-Boot/eMMC 변경 없음.
+
+## EXP-041: devtmpfs 활성화 및 최종 설정값 확인 (2026-11-27 KST)
+
+- 사용자 실행: `linux510-out-base/.config`를 `.config.before-devtmpfs`로 백업한 뒤 `scripts/config -e DEVTMPFS -e DEVTMPFS_MOUNT`, 동일 ARM64 Android LLVM 환경으로 `make O=... olddefconfig` 실행, `scripts/diffconfig` 비교.
+- 실제 결과: `configuration written to .config`; diffconfig `DEVTMPFS n -> y`, `+DEVTMPFS_MOUNT y` 두 항목만 변경. 최종 DEVTMPFS=y, DEVTMPFS_MOUNT=y, PRINTK_CALLER=n, EXYNOS_FLEXPMU_DBG=m, LTO_NONE=n, LTO_CLANG_THIN=y, LTO_CLANG_FULL=n.
+- 판정: 의도한 devtmpfs 설정 변경 및 Kconfig 반영 PASS. 실제 장치 노드 생성, 모듈 적재, ThinLTO 빌드 호환성은 미검증. 제공된 `tools/linux510/init`는 initramfs에서 devtmpfs를 직접 마운트하고 실패 시 tmpfs/mdev로 대체함. LTO/디버그 설정은 현재 값 유지.
+- 다음: 제공된 `modules/ov5647-pablo/README.md`, `apply.sh`, 두 카메라 DTSI를 직접 검토함. apply.sh는 센서 C/H/setfile, 센서 ID 219, Kconfig/Makefile, ERD3830 DTS include 및 defconfig를 수정함. 실행 전 로컬 커널 트리의 변경 여부, 기존 카메라 include, 센서 ID 및 설정을 확인하여 CN4 중복 구성이나 기존 변경 덮어쓰기를 피함. 실제 OV5647 적용은 미수행. 보드 전원 OFF, U-Boot/eMMC 변경 없음.
