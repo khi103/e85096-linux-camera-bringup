@@ -489,3 +489,10 @@ Next safe action:
 - 기존 사용자 메시지에 `erd3830_t_defconfig` 원문 및 다른 설정 파일 검색 출력은 미포함. 현재 확보한 벤더 GitLab의 정확한 커밋에서 해당 파일/디렉터리를 직접 웹 조회했으나 응답을 얻지 못함. 참고 저장소의 CONFIG_ARCH_EXYNOS 코드 검색도 결과 없음. 따라서 사용자 로컬 소스에서 추가 설정 조각을 확인해야 함.
 - 다음 읽기 전용 조회: `cat arch/arm64/configs/erd3830_t_defconfig`, `git ls-files fragments`, `git --no-pager grep -n -E '^CONFIG_(ARCH_EXYNOS|MMC_DW_EXYNOS|PINCTRL_SAMSUNG|I2C_EXYNOS5|EXYNOS_DEVICE_CAMERA_MODULE|CAMERA_CIS_SELECT)=[ym]' -- arch/arm64/configs fragments`. 다른 보드 설정이나 원래 Android-Q 절차를 5.10에 임의 적용하지 않음. 확인된 보드용 설정을 우선 병합한 뒤 필요한 추가 옵션 결정.
 - 기존 `.config` 및 `config.requested` 보존. 소스/설정 변경, 커널 빌드 및 보드/eMMC 작업 없음. 보고서 4.4절은 실제 수정과 재검증 후 전후 비교로 정리할 예정.
+
+## EXP-038: Exynos SoC 기본 설정 파일 후보 발견
+
+- 사용자 추가 제공: 이전 `cat arch/arm64/configs/erd3830_t_defconfig` 및 `git grep -l` 출력. ERD3830 T fragment는 SOC_EXYNOS3830_ANDROID_VERSION_T=y와 USB, 오디오, 카메라 CIS/ACT/FLASH, MUIC/PDIC/PMIC 관련 추가 설정을 포함. ARCH_EXYNOS, MMC_DW_EXYNOS, PINCTRL_SAMSUNG, I2C_EXYNOS5, CAMERA_CIS_SELECT는 제시된 fragment에서 직접 정의되지 않음.
+- 검색 결과: `arch/arm64/configs/defconfig`, `arch/arm64/configs/hikey960_gki.fragment`, `arch/arm64/configs/s5e3830-base_defconfig`. 이 중 s5e3830-base_defconfig는 대상 SoC에 해당하는 기본 설정 후보로 선정. grep -l 결과만으로 어느 옵션이 포함되는지 전부 확정할 수 없음.
+- 다음 읽기 전용 확인: `wc -l arch/arm64/configs/s5e3830-base_defconfig`; `grep -nE '^(CONFIG_|# CONFIG_)(ARCH_EXYNOS|SOC_EXYNOS3830|COMMON_CLK_SAMSUNG|OF|OF_GPIO|PINCTRL|PINCTRL_EXYNOS|PINCTRL_SAMSUNG|MMC_DW|MMC_DW_EXYNOS|I2C_EXYNOS5|EXYNOS_DEVICE_CAMERA_MODULE|CAMERA_CIS_SELECT|DEVTMPFS|DEVTMPFS_MOUNT)(=| is not set)' arch/arm64/configs/s5e3830-base_defconfig`; `git --no-pager grep -n 's5e3830-base_defconfig' -- 'build.config*'`.
+- 기존 초기 설정의 원인 후보를 좁혔으나 실제 base 내용 및 공식 병합 순서는 미확인. 다음 출력 확인 후 별도 후보 설정 병합 및 olddefconfig, 전후 비교 진행. 보드 전원 OFF, 커널 빌드/플래싱 미수행.
