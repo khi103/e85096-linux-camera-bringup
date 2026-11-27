@@ -561,3 +561,10 @@ Next safe action:
 - `grep -c` 실제 결과: y 2012개, m 160개. bool/tristate 설정 항목 수이며 실제 내장 오브젝트/.ko 개수와 동일하지 않음. **전체 주요 기능의 설정 조회 PASS**, 모듈 빌드/적재/실기기 검증은 아직 미수행.
 - 참고 저장소 docs/E85096-LINUX510-BOOT.md 8.2, 9.1, 10, 11.3, 11.8, 11.13 및 tools/linux510/build-bootimg.sh/build-rootfs.sh 재검토. HDMI는 DPU 모듈 외에 보드 DT/패널/브리지/프레임버퍼 수정 필요. 9.1절에서는 FB=m을 유지하며 VT, VT_CONSOLE, HW_CONSOLE, CONSOLE_TRANSLATIONS, VT_HW_CONSOLE_BINDING, DUMMY_CONSOLE, FRAMEBUFFER_CONSOLE, FRAMEBUFFER_CONSOLE_DETECT_PRIMARY를 활성화. Wi-Fi는 이미 커널 옵션이 m이며 별도의 호환 펌웨어/사용자 공간 필요. CPU는 DT/PSCI 호환성 및 실제 online 검증 필요; EXYNOS_CPUHP와 제공 e850-cpuhp 외부 모듈은 별개. MCT/hardlockup/ecc 자동 적재 제외는 참고 환경에서의 우회이며 현재 U-Boot 보드에 무검증 적용하지 않음.
 - 다음 호스트 작업: .config.before-vt 백업, 변경 전 VT/fbcon 값 조회, 참고 9.1절의 VT/fbcon 설정 적용 및 동일 ARM64 LLVM olddefconfig, diffconfig와 최종값 비교. FB=m 유지. 추가로 stage1 PMIC/USB configfs 및 MCT 빌드 심볼을 읽기 전용으로 확인. HDMI/ISP bypass 및 외부 모듈 소스는 적용 전 검토. 보드 OFF, eMMC 변경 없음. 이전 ov5647-integration.patch 생성 결과는 미확인.
+
+## EXP-047: VT 및 framebuffer 콘솔 설정 반영 (2026-11-27 KST)
+
+- 사용자 `olddefconfig` 정상 종료 및 diffconfig 확인. VT n→y; CONSOLE_TRANSLATIONS, DUMMY_CONSOLE, FONT_8x8, FRAMEBUFFER_CONSOLE, FRAMEBUFFER_CONSOLE_DETECT_PRIMARY, HW_CONSOLE, VT_CONSOLE, VT_CONSOLE_SLEEP, VT_HW_CONSOLE_BINDING 신규 y. DUMMY_CONSOLE_COLUMNS=80, ROWS=25; FONTS/FRAMEBUFFER_CONSOLE_LEGACY_ACCELERATION/FRAMEBUFFER_CONSOLE_ROTATION=n; FONT_AUTOSELECT=y 항목 제거.
+- 최종 조회: VT/VT_CONSOLE/HW_CONSOLE/VT_HW_CONSOLE_BINDING/DUMMY_CONSOLE/FRAMEBUFFER_CONSOLE/FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y, FB=m 유지. **VT/fbcon Kconfig 반영 PASS**. 실제 fbcon 코드는 FB 모듈 빌드 구조에 따라 포함되며 HDMI 동작 자체는 미검증.
+- 참고 `modules/e850-hdmi/apply.sh` (blob 50b74959133b916f0fa6da46a9b367be5c7a5e4b) 검토: LT8912B 패널 등록/DT include, DSIM NULL 검사, DECON fb_ops 및 버퍼 매핑/열기 닫기/팔레트 수정, FB_CFB_* select 추가. 아직 적용하지 않음. `modules/ov5647-pablo/bypass.sh`도 검토하였으나 미적용.
+- 다음: 초기 부팅용 modules.stage1을 기준으로 로컬 Makefile 및 .config에서 SoC clock/PMIC/watchdog/USB gadget ACM/ECM 관련 설정 대응을 확인. 이름이 일치하지 않는 옵션은 실제 소스 매핑으로 판단. 이후 카메라 ISP 우회 및 HDMI 소스/DT 패치 검토, 전체 Image/modules/dtbs 빌드. 기존 OV5647 신규 파일 검증/패치 보존 결과는 미확인. 보고서 4.4절에 전체 기능 감사 및 VT 설정 보완 추가. 보드 전원 OFF, eMMC/U-Boot 변경 없음.
