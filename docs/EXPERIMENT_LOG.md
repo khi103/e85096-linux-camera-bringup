@@ -370,3 +370,11 @@ Next safe action:
 - 판정: D 드라이브 공간 충분. WSL VHDX가 D에 있는 경우 기존 배포판을 이동할 필요 없음. C: 21G 여유라는 이유만으로 빌드를 보류하지 않음.
 - 다음 단계: 기존 Ubuntu 배포판의 `docker.io` 패키지를 APT로 설치 (`sudo apt update && sudo apt install docker.io`). 별도 Docker Desktop 설치 또는 Docker 공식 저장소 추가는 이번 단계에서 하지 않음. 설치 후 Docker daemon 및 컨테이너 실행을 별도로 검증할 예정. Ubuntu 패키지 참조: https://packages.ubuntu.com/noble/docker.io
 - 보드 전원 OFF 유지. 설치 성공, ARM64 컨테이너 실행, 커널 빌드, 보드 부팅 및 OV5647은 아직 미검증.
+
+## EXP-024: WSL2 Ubuntu Docker 패키지 설치 (2026-11-27)
+
+- 사용자 실행: `sudo apt update && sudo apt install docker.io`.
+- 사용자 제공 설치 완료 화면: `Setting up docker.io (29.1.3-0ubuntu3~24.04.2)`, docker 그룹 생성, `docker.service` 및 `docker.socket` systemd 활성화 링크 생성, 패키지 처리 후 셸 프롬프트 복귀. 화면에 설치 오류는 나타나지 않음.
+- 판정: Docker 패키지 설치 완료 확인. Docker 데몬의 실제 실행, Docker API 및 컨테이너 구동은 아직 미검증. 설치된 docker 그룹에 사용자를 추가하는 설정은 수행하지 않음.
+- 다음 호스트 검증 명령: `docker --version`, `systemctl is-active docker`, `sudo docker run --rm hello-world`. hello-world 이미지는 호스트에 다운로드될 수 있으며, 컨테이너는 종료 후 삭제됨.
+- Linux 5.10 빌드, ARM64 컨테이너 실행 및 실제 보드 부팅/OV5647 구동은 아직 미완료. 보드는 전원 OFF 유지.
