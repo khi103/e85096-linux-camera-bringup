@@ -545,3 +545,11 @@ Next safe action:
 - 판정: **소스 통합 PASS**, 아직 실제 .config에 새 설정 반영, 컴파일, DTB/DTBO 및 하드웨어 검증 미수행. 센서 ID 219는 Pablo 내부 식별 번호이며 Chip ID 0x5647 및 I2C 7-bit 주소 0x36과 다름.
 - 참고 저장소의 `ff875bb8fa31bfece6f6b1e937374761fea31170`에서 `is-cis-ov5647.c` (blob e0d6d69224891897cc68dfe09dd996e1f788fd75) 직접 검토: I2C probe, Chip ID 로깅, global setfile, mode change, VC0/VTS, AEC/AGC 및 test_pattern, stream on/off 구현. init의 Chip ID 실패는 로그만 기록하고 반환 0이며 probe 성공만으로 센서 통신을 확인할 수 없음. 로컬 신규 파일 일치 여부 추가 검증 예정.
 - 다음: 신규 5개 파일을 제공 파일과 cmp 비교, git add -N으로 diff 검사/통계에 포함(실제 커밋 아님), 통합 patch를 로컬 출력 디렉터리에 보존. 기존 `.config`를 `.config.before-ov5647`로 백업, scripts/config -m CAMERA_CIS_OV5647_OBJ 및 동일 ARM64 LLVM olddefconfig, diffconfig/상위 옵션 검증. bypass.sh는 별도 코드 분석 후 적용 여부 결정. 보드 전원 OFF, U-Boot 및 eMMC 변경 없음.
+
+## EXP-045: OV5647 Kconfig 반영 확인 및 전체 시스템 구성 범위 재검토 (2026-11-27 KST)
+
+- 사용자 화면: `linux510-out-base/.config`의 OV5647 모듈 설정 반영 및 `olddefconfig` 정상 완료. diffconfig `+CAMERA_CIS_OV5647_OBJ m`, EXYNOS_DEVICE_CAMERA_MODULE=y, CAMERA_CIS_SELECT=y, CAMERA_CIS_OV5647_OBJ=m. **OV5647 Kconfig 설정 반영 PASS**. 사용자 화면에 이전 신규 파일 cmp/git add -N/patch 보존 작업의 출력은 포함되지 않아 해당 검증은 미확인.
+- 사용자 질문에 따라 제공된 `E850_Linux.Bringup.Realtime.Vision.v01.20261102 (1).html` 원문 슬라이드 4–12(부팅), 13–21(SMP/CPU ID/타이머/hotplug/idle), 22–26(OV5647), 27(HDMI), 28(Wi-Fi/SSH), 30(학생 실습 범위) 재확인. 참고 실험은 LK 기반으로 이루어졌으므로 사용자 U-Boot 환경과 동일하지 않음. 10페이지의 학생 읽기 전용 원칙/실제 플래시 담당자 제한 준수.
+- 참고 `tools/linux510/modules.stage1`, `autoload.deny`, `build-bootimg.sh` 확인: modules.order의 모듈을 복사한 뒤 vendor 순서+modules.order에서 중복/deny 항목을 제외해 modules.load 생성, stage1 별도 적재, depmod. Wi-Fi(scsc_), 카메라(fimc-is/is-), 일부 display(dpu/fb/dss), exynos_mct/hardlockup 등 자동 적재 제외. 빌드 여부와 자동 적재 여부 구분.
+- `docs/E85096-LINUX510-BOOT.md` 확인: Wi-Fi scsc_mx/scsc_platform_mif/scsc_wlan 모듈 및 별도 펌웨어/사용자 공간 필요; 8-core 구동은 DT CPU reg/PSCI/bootargs 호환 검증, ARM arch timer 사용; hotplug는 별도 e850-cpuhp 모듈; C2 idle 복귀 문제는 cpuidle.off=1 우회. 특정 구형 LK/BL31 조건의 결과를 사용자 U-Boot에 그대로 적용하지 않음.
+- 다음: OV5647 통합 상태 유지, bypass/전체 빌드 전 현재 .config의 CPU/SMP/PSCI/timer, 부팅 필수 장치, Wi-Fi/BT, USB, display, camera/DMA 주요 항목을 읽기 전용 감사. y/m/n/undef의 구분 및 실제 vendor Makefile/Kconfig/외부 모듈 필요성 확인. 전체 Image/modules/dtbs 빌드 및 stage1 모듈 존재/의존성/DT 검증, 실제 Linux 부팅과 코어 구동 확인 후 카메라 및 주변장치 기능을 순차 검증. 모든 드라이버 강제 활성화/자동 적재하지 않음. 보드 전원 OFF, U-Boot/eMMC 변경 없음.
