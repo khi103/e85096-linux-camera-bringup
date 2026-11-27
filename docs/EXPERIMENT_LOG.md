@@ -441,3 +441,11 @@ Next safe action:
 - AOSP 공식 도구 소스의 커밋 `5538393cf30cb39da6d53730a9b85f36958230da`는 `clang-r450784e` (Android Clang 14.0.7, build 8508608)를 추가한 기록: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+/5538393cf30cb39da6d53730a9b85f36958230da . 다운로드 후보는 해당 커밋의 단일 Clang 디렉터리 Gitiles archive. 실제 압축 파일 다운로드 및 실행은 미검증.
 - 다음: 호스트 Linux 홈의 `~/soc-project/toolchains/clang-r450784e`에 정확한 x86-64 실행용 Android LLVM 툴체인을 별도로 확보하고 `bin/clang --version`, `bin/ld.lld --version`, `bin/llvm-strip --version` 확인. 기존 U-Boot/GCC/PATH의 영구 변경 없음. 다운로드 실패 또는 런타임 의존성 오류 시 결과 확인 후 다른 공식 확보 방식 또는 호환 컨테이너를 검토.
 - 보고서: 4.3절에 BRANCH와 Clang 리비전 선정 근거를 포함하되 실제 도구 확보 성공/빌드 성공은 이후 기록. 보드 전원 OFF 및 eMMC 쓰기 금지 유지.
+
+## EXP-032: 지정된 Android Clang/LLVM 툴체인 확보 및 실행 검증 (2026-11-27)
+
+- 사용자 실행: AOSP 공식 Gitiles archive (commit `5538393cf30cb39da6d53730a9b85f36958230da`, `clang-r450784e` 디렉터리) 다운로드 및 압축 해제. 저장 위치 `~/soc-project/toolchains/clang-r450784e`.
+- 사용자 화면: 535M 다운로드 완료. `bin/clang --version` 출력 Android build 8508608, based on r450784e, clang version 14.0.7, default target x86_64-unknown-linux-gnu. `bin/ld.lld --version`: LLD 14.0.7. `bin/llvm-strip --version`: LLVM 14.0.7git. 세 도구 실행 성공, 셸 복귀.
+- 판정: **소스 지정 Android LLVM 리비전 확보 및 호스트 실행 PASS**. ARM64 대상 커널 컴파일 및 링크 자체는 아직 미검증. 기존 GCC/U-Boot 환경과 별도 경로 사용, 영구 PATH 변경 미수행.
+- 다음: WSL2에서 `sudo apt install build-essential bc bison flex libssl-dev libelf-dev libncurses-dev dwarves device-tree-compiler cpio kmod rsync gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi`로 커널 빌드용 호스트 패키지 및 ARM32 호환 도구를 확보. 이후 실제 로컬 config fragment와 merge_config.sh를 확인하고 별도 O= 출력 디렉터리에서 후보 .config 생성 및 의존성 검증. 정확한 벤더 병합 순서/참조 .config 재현 여부는 미확인. 일반 Kbuild 방식은 https://docs.kernel.org/5.18/kbuild/llvm.html 참조.
+- 보고서: 4.3절의 Clang 선정 근거 문장을 도구 확보 및 버전 확인 완료로 갱신. 단순 설치 캡처는 생략. 보드 전원 OFF 유지, eMMC 변경 없음.
