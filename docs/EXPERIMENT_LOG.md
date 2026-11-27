@@ -661,3 +661,10 @@ Next safe action:
 - /reserved-memory에 fb_handover 및 el3mon_reserve, seclog_mem 등 기존 예약 노드 존재. merged.dts에서 lt8912b_1080p60(10행), is_sensor_ov5647@36(37행), ov5647@36(2560행), fb_handover(2830행) 확인. Device Tree 노드 존재 검증이며 status/reg/실제 하드웨어 동작은 별도.
 - 다음: dtc 경고 유형 요약 및 대표 메시지, /cpus 각 reg, /memory 및 fb_handover reg 값 조회. 이전 U-Boot bdinfo의 raw 로그 경로 직접 fetch는 404였으므로 기존 요약만으로 주소 안전성 확정하지 않음. 원본 bootargs 및 CPU ID 수정 전 현재 U-Boot/펌웨어/메모리 배치와 비교. 보드 OFF, eMMC 변경 없음.
 - 보고서 Section 4 그림은 중복 설치 캡처보다 카메라/HDMI 경로 구조도, 실제 커널 링크 완료, 산출물 검증, 통합 DT 확인 화면을 우선 권장. 번호는 최종 문서 순서에 맞춰 조정.
+
+## EXP-061: 병합 Device Tree 경고 및 CPU 식별값/Framebuffer 예약 주소 확인 (2026-11-27 KST)
+
+- 사용자 dtc 경고 집계: unit_address_vs_reg 102, unit_address_format 38, unique_unit_address 20, avoid_unnecessary_addr_size 2, 총 162개. 대표 경고에서 논리 센서 모듈 노드 `/is_sensor_ov5647@36`에 reg/ranges가 없는 경우와 `/reserved-memory/fb_handover` 및 기존 벤더 예약 노드에 unit address가 없는 경우 확인. 경고만으로 부팅 불가 또는 실제 MMIO 충돌로 판단하지 않음. unique_unit_address의 구체적 경고 및 SoC 기본 DTB와 비교 검토 필요. 이름/속성 임의 수정 금지.
+- 사용자 CPU reg(두 32-bit cell, hex): CPU0~7 각각 `0 0`, `0 100`, `0 200`, `0 300`, `0 10000`, `0 10100`, `0 10200`, `0 10300`. 참고 `docs/E85096-LINUX510-BOOT.md` 11.8의 vendor 5.10 DT 값과 일치. 참고 LK/BL31에서 사용한 수정 값은 0,1,2,3,100,101,102,103(hex)이나 현재 U-Boot 환경에서 동일한 BL31/PSCI 해석인지 미검증. 초기 Linux 부팅은 CPU0으로 제한한 진단 구성을 우선 고려하고 8코어는 별도 검증. 현재 원본 merged.dtb는 수정하지 않음.
+- fb_handover reg=`0 f9800000 2800000`, [0xF9800000,0xFC000000), 40 MiB. 이전 사용자 실제 bdinfo 원문 `docs/logs/20261113-bdinfo.txt`를 이번에 정확한 경로로 재조회 성공. 첫 DRAM bank [0x80000000,0x100000000) 내에 위치하고 당시 LMB 7개 예약 범위와 직접 겹치지 않음(당시 [0xF0000000,0xF0200000) 및 0xFCC00000 이상 예약 등). 이 비교만으로 실제 적재/커널 예약 안전성은 확정 불가. 전체 merged DT의 memory/reg 및 reserved-memory 범위, firmware와 향후 이미지 적재 주소 확인 필요.
+- 다음: 로컬에서 원본 SoC DTB의 역변환 경고를 별도 기록, merged의 unique_unit_address 20개 원문 및 avoid_unnecessary_addr_size 확인, root memory nodes/reg, reserved-memory #address-cells/#size-cells 및 각 하위 노드 reg, PSCI 설정 조회. 추가 파일 작성은 검증 로그만. 실제 DT/bootargs/CPU ID 수정, 보드 구동 및 eMMC 쓰기 없음.
