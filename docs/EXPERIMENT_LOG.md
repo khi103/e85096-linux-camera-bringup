@@ -457,3 +457,11 @@ Next safe action:
 - 다음 단계: `~/soc-project/linux510-out`을 별도 출력 디렉터리로 사용하고, 기존 .config가 있는 경우 덮어쓰지 않음. 커널 트리의 `scripts/kconfig/merge_config.sh -m -O`에 `gki_defconfig`, `erd3830_t_defconfig`, `erd3830_t_mali.cfg`를 순서대로 입력해 후보 .config를 생성한 뒤 요청 설정을 `config.requested`로 보존하고, Android Clang r450784e를 해당 작업의 PATH 앞에 추가하여 ARM64/LLVM/LLVM_IAS/CROSS_COMPILE/TARGET_SOC/KCFLAGS 설정으로 `make O=... olddefconfig`를 수행할 예정. 병합 및 Kconfig 로그 보존.
 - 이 병합 순서는 확인된 빌드 변수에 기반한 초기 검증용 구성 방안이며 원래 벤더 전체 빌드 시스템의 정확한 병합 구현을 재현했다고 단정하지 않음. 실제 최종 설정 및 커널 빌드 성공은 아직 미검증.
 - 생성 후 MODULES, BLK_DEV_INITRD, DEVTMPFS, DEVTMPFS_MOUNT, MMC, MMC_BLOCK, MMC_DW, MMC_DW_EXYNOS, EXT4_FS, I2C, MEDIA_SUPPORT 설정값 조회 예정. 보드 전원 OFF 유지. 소스 패치, 플래싱 및 eMMC 변경 없음.
+
+## EXP-034: GKI/ERD3830/Mali 초기 커널 설정 병합 및 olddefconfig 완료 (2026-11-27 KST)
+
+- 사용자 실행: 별도 `~/soc-project/linux510-out` 출력 디렉터리에서 `scripts/kconfig/merge_config.sh -m -O`로 `gki_defconfig`, `erd3830_t_defconfig`, `erd3830_t_mali.cfg` 순서의 설정을 병합하고, 지정 Android Clang/ARM64 환경에서 `make O=... olddefconfig` 수행.
+- 화면 실측: 세 설정 파일 병합, `configuration written to .config`, make 출력 디렉터리 정상 종료, `ls -lh`에서 `.config` 크기 187K 표시 확인. **초기 커널 설정 생성 PASS.** 전체 커널/모듈/DTB 빌드는 아직 미실행. 원래 벤더 빌드의 최종 설정과 동일하다고 단정하지 않음.
+- 입력 설정과 결과의 비교를 위해 `config.requested`, `merge-config.log`, `olddefconfig.log`를 보존하도록 실행 명령을 구성했음. 이 파일들의 개별 내용은 아직 직접 확인하지 않음.
+- 참고 저장소의 `tools/linux510/modules.stage1` 및 `modules/ov5647-pablo/apply.sh` 검토: 초기 모듈 적재에 eMMC, I2C, PMIC, 핀 제어 등이 필요하며 OV5647 추가 스크립트는 `CONFIG_CAMERA_CIS_OV5647_OBJ=m` 및 `CAMERA_CIS_SELECT` 의존성, 센서 ID, CIS 소스와 보드 DT include를 수정함. 아직 패치 적용하지 않음.
+- 다음: `scripts/config --file "$CFG" --state`를 사용해 생성된 .config의 initramfs/devtmpfs, 저장장치/파일시스템, UART, I2C, 카메라 관련 설정을 읽기 전용으로 조회. `y`, `m`, `n`, `undef` 구분 후 변경 필요 사항 결정. 보고서 4.4절에 실제 설정 생성 과정 기록. 보드 전원 OFF, eMMC/U-Boot 변경 없음.
