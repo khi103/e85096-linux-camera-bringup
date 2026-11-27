@@ -350,3 +350,13 @@ Next safe action:
 - x86_64 호스트와 ARM64 대상의 차이를 고려해 커널은 크로스 컴파일, ARM64 사용자 공간 구성은 필요 시 에뮬레이션을 이용하는 방향을 검토. 실제 빌드 방법은 소스와 도구 확인 후 결정.
 - 다음: WSL에서 `df -h /mnt/c`, `ps -p 1 -o comm=`, `nproc`로 Windows C: 여유 공간, init/systemd 여부, 가용 논리 CPU 수 조회. 필요하면 WSL VHD의 실제 저장 위치도 확인. 설치 및 빌드는 아직 진행하지 않음.
 - 보드는 전원 OFF 유지하도록 안내. eMMC/부트로더 쓰기 없음. Linux/OV5647 실기기 검증 상태 변화 없음.
+
+## EXP-022: Windows 저장 공간 및 WSL 서비스/CPU 확인
+
+- 날짜: 2026-11-27 (KST)
+- 사용자 직접 실행: `df -h /mnt/c`, `ps -p 1 -o comm=`, `nproc` (WSL2 Ubuntu).
+- 실측: C: 222G total, 202G used, 21G available, 91% used; PID 1 `systemd`; 가용 논리 CPU 4개.
+- 판정: 호스트 상태 조회 PASS. systemd 동작 확인, Docker 설치/실행 미검증. Windows C: 여유 공간이 작으므로 WSL VHD 실제 위치 및 다른 드라이브의 공간 확인 전 대규모 패키지 설치/커널 빌드는 보류.
+- WSL 내부 953G 여유는 물리 디스크 여유가 아님. 이번 작업을 위한 여유 공간 권장치 50G 이상(가능하면 80~100G)은 계획 추정치이지 공식 최소 요구 사항이 아님.
+- 다음: Windows PowerShell에서 `Get-PSDrive -PSProvider FileSystem` 및 `Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss\*' | Select-Object DistributionName,BasePath`로 다른 드라이브와 Ubuntu VHD 저장 위치를 조회. 파일 삭제, WSL 이동, Docker 설치는 아직 하지 않음.
+- 보드 전원 OFF 유지. eMMC/부트로더 변경 없음.
