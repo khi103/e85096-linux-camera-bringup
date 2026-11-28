@@ -851,3 +851,11 @@ Next safe action:
 - 실제 생성된 dt-verify/boot-stage1-none.dtb: 161376 B (0x27660), CRC32 3a23b812, SHA256 5c7e95173510e11ead2b54b1ef271dc43eb57c026b55b48aefb6b3e844db41d9. boot-stage1-base.dtb: 161376 B, CRC32 1cf9420c, SHA256 92c419386cfe5559b2fda21fc388389ba346e52680728c381a921e6a24d2e8ec. boot-stage1-usb.dtb: 161376 B, CRC32 0fa1b219, SHA256 9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964. 세 파일 모두 Stage0(161360 B) 대비 16 B 증가.
 - 사용자 출력에서 각 fdtget readback 및 정렬 DTS 비교의 Boot Arguments PASS, Bootargs-only Modification PASS, Original Stage 0 Preservation PASS, Stage 1 DTB Generation PASS 확인. **EXP-087 호스트 사전 점검 및 Stage1 DTB 후보 생성 PASS**. 논리적 Device Tree 비교이며 물리적 하드웨어/런타임 초기화 검증이 아님. 실제 U-Boot/커널 수신 bootargs와 boot mode 전환은 미검증.
 - 다음 EXP-088: 검증된 원본 Image 및 Image-stage0.gz의 크기/CRC 및 gzip 해제 후 바이트 비교, Stage0/Stage1 initramfs와 3 DTB의 기존 해시 재확인, ARM64 Image header 및 초기 RAM 후보 범위/48 MiB unzip 상한 검증. 이전 적재 후보 raw [0x80000000,0x82cc0944), bounded unzip [0x80000000,0x83000000), compressed [0x88000000,0x892443fb), DTB [0x8c000000,0x8c027660), Stage1 initramfs [0x8c300000,0x8c538363), relocation 상한 0x90000000. 상호 중첩 및 이전 확인된 DT/LMB 예약과의 관계를 호스트 기준 검토하되 실제 LMB/relocation은 보드에서 재확인. 아카이브 스크립트와 로컬 파일의 바이트 비교 및 코드 점검 후 실제 none 모드부터 진행. 보드 미연결 호스트 단계, 실제 RAM 전송/부팅/eMMC 쓰기/saveenv 없음.
+
+## EXP-088: 전체 부팅 산출물 및 RAM 메모리 배치 최종 호스트 검증 (2026-11-29 KST)
+
+### STEP 1: Kernel Image 및 압축 파일 검증
+
+- 긴 터미널 붙여넣기 문제 가능성으로 기존 통합 검증을 짧은 단계별 명령으로 분리. 사용자 실제 WSL 출력: arch/arm64/boot/Image 46926148 B, stage0-initramfs/Image-stage0.gz 19153915 B로 기존 EXP-070/074와 일치. 원본 Image SHA256 19ffd7489581c242ddecb06257600ec36ef0d8e80a139e7cc9dbf153efe59fc2로 EXP-067과 일치. 압축 파일 SHA256 940ac5950e0aedb6b715deca60d8625e2b2cb2fdd1cdbd1c43e960d597ef40fc 확보.
+- gzip -t 성공, gzip -dc | cmp 원본 Image 성공. 사용자 GZIP Integrity PASS, Kernel Byte Comparison PASS 확인. **STEP 1 호스트 검증 PASS**. 압축 해제 데이터와 검증된 원본 동일. 재빌드/재압축 불필요. 이번 명령에서 CRC32 및 ARM64 Image header는 재조회하지 않음.
+- 다음 STEP 2: 짧은 Python 명령으로 ARM64 header magic/text_offset/image_size/flags, 원본/압축 CRC32(기존 ffaf7bbe/53753da7) 재검증. 이후 DTB, initramfs, RAM 범위, 스크립트 검증 순차 진행. 전체 EXP-088 및 실제 보드 부팅 미완료. 보드 미연결 호스트 읽기 전용 작업. 보고서 EXP-088 완료 시 6-6절, 그림 19, 표 20부터 작성(제목 한글).
