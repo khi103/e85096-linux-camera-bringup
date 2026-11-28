@@ -879,3 +879,9 @@ Next safe action:
 - Stage1 initramfs-stage1.cpio.gz 2327395 B (0x00238363), CRC32 d50ea3ad, SHA256 be79aedb6241ffd155261713019edadea8bb883bc11824e9d61a9efdeb312f94. GZIP 해제 성공, CPIO 8103424 B. 압축 파일 크기/CRC32/SHA256 EXP-086과 일치.
 - **STEP 4 PASS**: 두 initramfs 압축 산출물의 기존 값 일치 및 GZIP 무결성 확인. 압축 해제 후 CPIO 크기는 별도 기록하며, U-Boot에서 loady/booti 및 CRC32에 사용할 길이는 압축 파일의 실제 크기임. CPIO 해제 성공 자체는 아카이브 내부 스크립트 실행 또는 실제 Linux 초기화 성공을 의미하지 않음. 아카이브 스크립트 바이트 비교는 STEP 6에서 수행 예정.
 - 다음 STEP 5: 호스트 실제 파일 길이를 기준으로 raw Image 및 bounded unzip buffer [0x80000000,0x83000000), compressed kernel [0x88000000,0x892443fb), DTB [0x8c000000,0x8c027660), Stage1 initramfs [0x8c300000,0x8c538363) 배치/중첩 여부 및 0x90000000 상한 확인. 이전 LMB/정적 DT 예약 정보는 참고하며 실제 부팅 시 재확인 필요. STEP 6 초기화 스크립트 최종 검토 이후 전체 EXP-088 판정. 보드 미연결 호스트 읽기 전용 작업, 실제 부팅 및 eMMC 쓰기 없음. 보고서 6-6절, 그림 19, 표 20부터 작성(제목 한글).
+
+### STEP 5: RAM Memory Map 검증
+
+- 사용자 실제 WSL 출력: Kernel unzip buffer [0x80000000,0x83000000), compressed kernel [0x88000000,0x892443fb), Stage1 NONE DTB [0x8c000000,0x8c027660), Stage1 initramfs [0x8c300000,0x8c538363). 각 종료 주소는 미포함(exclusive). 실제 파일 크기 기준 계산 결과가 기존 계획과 일치함. Raw Image 실제 46926148 B(0x02cc0944), 출력 영역 [0x80000000,0x82cc0944), 48 MiB unzip 상한 이내.
+- 사용자 출력 Kernel Unzip Buffer PASS, RAM Address Range PASS, RAM Region Overlap NONE 확인. 명령 입력 텍스트 일부 혼재에도 최종 검증 출력이 정상적으로 제공됨. **STEP 5 호스트 초기 적재 후보 범위 검증 PASS**: 지정 4개 영역 간 중첩 없음, 모든 범위 [0x80000000,0x90000000) 이내. 이전 EXP-069/070 LMB/DT 예약 정보와 정적으로 비교 가능한 후보이며 이번 명령이 실제 U-Boot LMB 또는 전체 reserved-memory를 재검사한 것은 아님. 실제 보드의 DRAM/LMB 및 U-Boot FDT/initrd 재배치 결과는 후속 보드 실험에서 확인.
+- 다음 STEP 6: Stage1 압축 아카이브에서 init/bin/stage1-load/bin/stage1-usb를 stdout으로 추출하여 로컬 boot-root 원본과 바이트 비교하고, ARM64 BusyBox sh -n 재검증 및 소스 출력으로 PID1 mount/부팅 모드 분기/실패 처리/모듈 로더/USB gadget 및 VBUS 조건/셸 실행 흐름 검토. 호스트 읽기 전용, 실제 스크립트 실행·insmod·보드 부팅·eMMC 쓰기 없음. 전체 EXP-088은 STEP 6까지 검토 후 판정. 보고서 6-6절, 그림 19, 표 20부터 작성(한글 제목).
