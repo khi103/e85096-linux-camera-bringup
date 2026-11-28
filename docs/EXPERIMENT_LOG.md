@@ -865,3 +865,10 @@ Next safe action:
 - 사용자 실제 WSL 출력: ARM64 Image magic 41 52 4d 64, text_offset 0x0, image_size 0x2cc0000, flags 0xa. EXP-070 헤더 값과 모두 일치. flags 기준 little-endian, 4 KiB page size 및 physical placement flag 설정. Header image_size와 실제 파일 크기는 구분하며 전송/CRC32에는 실제 파일 크기 46926148 B(0x2cc0944)를 사용.
 - Raw Image CRC32 ffaf7bbe, GZIP Image CRC32 53753da7로 EXP-070/074/075와 일치. **STEP 2 호스트 검증 PASS**. STEP 1의 SHA256 및 압축 해제 후 바이트 비교 결과와 함께 기존 커널 및 압축 산출물 재사용 근거 확보. 실제 Stage1 보드 부팅은 아직 미검증.
 - 다음 STEP 3: Stage0 DTB와 Stage1 none/base/usb DTB 총 4개의 크기/CRC32/SHA256 및 bootargs를 기존 기록과 비교. 이후 STEP 4 initramfs, STEP 5 RAM 후보 배치, STEP 6 초기화 스크립트 검토 순차 수행. 호스트 읽기 전용 작업, eMMC 쓰기/보드 부팅 없음.
+
+### STEP 3: Device Tree 무결성 검증
+
+- 사용자 실제 WSL 출력: boot-stage0.dtb 161360 B(0x27650), CRC32 6fd1c9db, SHA256 ec2403e42b20ae80449eb8224f3f0d9509dfefb9c2a2367b4920fd3e2fab557a. EXP-067/070/087의 기존 값과 일치.
+- boot-stage1-none.dtb 161376 B(0x27660), CRC32 3a23b812, SHA256 5c7e95173510e11ead2b54b1ef271dc43eb57c026b55b48aefb6b3e844db41d9. boot-stage1-base.dtb 161376 B, CRC32 1cf9420c, SHA256 92c419386cfe5559b2fda21fc388389ba346e52680728c381a921e6a24d2e8ec. boot-stage1-usb.dtb 161376 B, CRC32 0fa1b219, SHA256 9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964. 세 파일 모두 EXP-087 STEP 2 생성 결과와 일치.
+- **STEP 3 PASS**: DTB 4개 크기/CRC32/SHA256 기존 기록 일치. 이전 부팅 인자 및 논리적 DT 비교 결과는 EXP-087에서 확인했으며 이번에는 별도로 fdtget/dtc를 재실행하지 않음. 실제 Stage1 RAM 적재 및 부팅은 미검증.
+- 다음 STEP 4: Stage0/Stage1 initramfs의 크기/CRC32/SHA256 및 GZIP 무결성 재확인. 이후 STEP 5 RAM 후보 주소 배치, STEP 6 archive script 바이트 비교/초기화 코드 점검 순차 진행. 기존 산출물 수정 없이 호스트 작업. 보고서는 EXP-088 전체 완료 후 6-6절, 그림 19, 표 20부터 작성(제목 한글).
