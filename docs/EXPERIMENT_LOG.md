@@ -859,3 +859,9 @@ Next safe action:
 - 긴 터미널 붙여넣기 문제 가능성으로 기존 통합 검증을 짧은 단계별 명령으로 분리. 사용자 실제 WSL 출력: arch/arm64/boot/Image 46926148 B, stage0-initramfs/Image-stage0.gz 19153915 B로 기존 EXP-070/074와 일치. 원본 Image SHA256 19ffd7489581c242ddecb06257600ec36ef0d8e80a139e7cc9dbf153efe59fc2로 EXP-067과 일치. 압축 파일 SHA256 940ac5950e0aedb6b715deca60d8625e2b2cb2fdd1cdbd1c43e960d597ef40fc 확보.
 - gzip -t 성공, gzip -dc | cmp 원본 Image 성공. 사용자 GZIP Integrity PASS, Kernel Byte Comparison PASS 확인. **STEP 1 호스트 검증 PASS**. 압축 해제 데이터와 검증된 원본 동일. 재빌드/재압축 불필요. 이번 명령에서 CRC32 및 ARM64 Image header는 재조회하지 않음.
 - 다음 STEP 2: 짧은 Python 명령으로 ARM64 header magic/text_offset/image_size/flags, 원본/압축 CRC32(기존 ffaf7bbe/53753da7) 재검증. 이후 DTB, initramfs, RAM 범위, 스크립트 검증 순차 진행. 전체 EXP-088 및 실제 보드 부팅 미완료. 보드 미연결 호스트 읽기 전용 작업. 보고서 EXP-088 완료 시 6-6절, 그림 19, 표 20부터 작성(제목 한글).
+
+### STEP 2: ARM64 Image Header 및 CRC32 검증
+
+- 사용자 실제 WSL 출력: ARM64 Image magic 41 52 4d 64, text_offset 0x0, image_size 0x2cc0000, flags 0xa. EXP-070 헤더 값과 모두 일치. flags 기준 little-endian, 4 KiB page size 및 physical placement flag 설정. Header image_size와 실제 파일 크기는 구분하며 전송/CRC32에는 실제 파일 크기 46926148 B(0x2cc0944)를 사용.
+- Raw Image CRC32 ffaf7bbe, GZIP Image CRC32 53753da7로 EXP-070/074/075와 일치. **STEP 2 호스트 검증 PASS**. STEP 1의 SHA256 및 압축 해제 후 바이트 비교 결과와 함께 기존 커널 및 압축 산출물 재사용 근거 확보. 실제 Stage1 보드 부팅은 아직 미검증.
+- 다음 STEP 3: Stage0 DTB와 Stage1 none/base/usb DTB 총 4개의 크기/CRC32/SHA256 및 bootargs를 기존 기록과 비교. 이후 STEP 4 initramfs, STEP 5 RAM 후보 배치, STEP 6 초기화 스크립트 검토 순차 수행. 호스트 읽기 전용 작업, eMMC 쓰기/보드 부팅 없음.
