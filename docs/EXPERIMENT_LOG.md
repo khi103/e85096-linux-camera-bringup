@@ -872,3 +872,10 @@ Next safe action:
 - boot-stage1-none.dtb 161376 B(0x27660), CRC32 3a23b812, SHA256 5c7e95173510e11ead2b54b1ef271dc43eb57c026b55b48aefb6b3e844db41d9. boot-stage1-base.dtb 161376 B, CRC32 1cf9420c, SHA256 92c419386cfe5559b2fda21fc388389ba346e52680728c381a921e6a24d2e8ec. boot-stage1-usb.dtb 161376 B, CRC32 0fa1b219, SHA256 9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964. 세 파일 모두 EXP-087 STEP 2 생성 결과와 일치.
 - **STEP 3 PASS**: DTB 4개 크기/CRC32/SHA256 기존 기록 일치. 이전 부팅 인자 및 논리적 DT 비교 결과는 EXP-087에서 확인했으며 이번에는 별도로 fdtget/dtc를 재실행하지 않음. 실제 Stage1 RAM 적재 및 부팅은 미검증.
 - 다음 STEP 4: Stage0/Stage1 initramfs의 크기/CRC32/SHA256 및 GZIP 무결성 재확인. 이후 STEP 5 RAM 후보 주소 배치, STEP 6 archive script 바이트 비교/초기화 코드 점검 순차 진행. 기존 산출물 수정 없이 호스트 작업. 보고서는 EXP-088 전체 완료 후 6-6절, 그림 19, 표 20부터 작성(제목 한글).
+
+### STEP 4: Initramfs 무결성 검증
+
+- 사용자 실제 WSL 출력: Stage0 initramfs.cpio.gz 965366 B (0x000ebaf6), CRC32 36378745, SHA256 203d60de8524eb89c6ab0deb55e4f219c52e1d889673b9ec997c0783dd4ade8d. GZIP 해제 성공, CPIO 1796608 B. 압축 파일 크기/CRC32/SHA256 EXP-066/067/070/086과 일치.
+- Stage1 initramfs-stage1.cpio.gz 2327395 B (0x00238363), CRC32 d50ea3ad, SHA256 be79aedb6241ffd155261713019edadea8bb883bc11824e9d61a9efdeb312f94. GZIP 해제 성공, CPIO 8103424 B. 압축 파일 크기/CRC32/SHA256 EXP-086과 일치.
+- **STEP 4 PASS**: 두 initramfs 압축 산출물의 기존 값 일치 및 GZIP 무결성 확인. 압축 해제 후 CPIO 크기는 별도 기록하며, U-Boot에서 loady/booti 및 CRC32에 사용할 길이는 압축 파일의 실제 크기임. CPIO 해제 성공 자체는 아카이브 내부 스크립트 실행 또는 실제 Linux 초기화 성공을 의미하지 않음. 아카이브 스크립트 바이트 비교는 STEP 6에서 수행 예정.
+- 다음 STEP 5: 호스트 실제 파일 길이를 기준으로 raw Image 및 bounded unzip buffer [0x80000000,0x83000000), compressed kernel [0x88000000,0x892443fb), DTB [0x8c000000,0x8c027660), Stage1 initramfs [0x8c300000,0x8c538363) 배치/중첩 여부 및 0x90000000 상한 확인. 이전 LMB/정적 DT 예약 정보는 참고하며 실제 부팅 시 재확인 필요. STEP 6 초기화 스크립트 최종 검토 이후 전체 EXP-088 판정. 보드 미연결 호스트 읽기 전용 작업, 실제 부팅 및 eMMC 쓰기 없음. 보고서 6-6절, 그림 19, 표 20부터 작성(제목 한글).
