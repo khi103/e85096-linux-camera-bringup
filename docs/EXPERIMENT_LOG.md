@@ -835,3 +835,12 @@ Next safe action:
 - 별도 Python zlib.crc32 실측: Stage0 965366 B (0x000ebaf6, 0.921 MiB), CRC32 36378745로 EXP-070과 일치. Stage1 2327395 B (0x00238363, 2.220 MiB), CRC32 d50ea3ad. Stage1은 Stage0 대비 약 2.411배(+1362029 B). CRC 일치는 전송 오류 확인용이며 암호학적 인증 아님. SHA256은 사용자 출력 기록.
 - **호스트 Stage1 패키징/제공된 무결성 검사 PASS**. 명령 입력 부분이 일부 섞여 있어 실제 전체 manifest 및 cpio 개별 파일 권한, root:root, 정적 /dev/console,/dev/null,/dev/kmsg의 major/minor와 archive 내부 스크립트의 정확한 바이트는 제공 출력만으로 확정하지 않음. 실제 보드에서 PID1/모듈/USB/셸은 아직 미검증. 사용자 이전 보드 연결 해제 상태에서 호스트 작업 수행.
 - 다음: 기존 Stage0 DTB/커널/Stage0 및 Stage1 initramfs의 해시 재확인, Stage1 newc 내부 경로/권한/정적 device node 및 필수 파일 검증. 검증된 Stage0 DTB 복사본에서 /chosen/bootargs만 변경해 e850.stage1=none/base/usb 후보 생성, maxcpus=1/cpuidle.off=1/earlycon 및 기타 기존 안전 인자 유지. 처음 none, 이후 base, 이후 usb(VBUS 기본 비활성, 필요 시 별도 명시적 e850.vbus=1 검토). 새로운 DTB 크기/CRC32와 U-Boot RAM 후보 범위 및 relocation 재검토 후 실제 전송 계획 작성. eMMC/영구 환경 저장/보드 재부팅 미수행. 보고서 Stage1 패키징 결과는 호스트 검증 범위로 작성.
+
+## EXP-087: Stage 1 부팅 전 검증 및 전용 Device Tree 준비 (2026-11-29 KST)
+
+### STEP 1: 기존 부팅 산출물 및 아카이브 상세 점검
+
+- 사용자 실제 WSL 출력: `linux510-out-base/dt-verify/boot-stage0.dtb` SHA256 `ec2403e42b20ae80449eb8224f3f0d9509dfefb9c2a2367b4920fd3e2fab557a`, `arch/arm64/boot/Image` SHA256 `19ffd7489581c242ddecb06257600ec36ef0d8e80a139e7cc9dbf153efe59fc2`, 두 값 모두 EXP-067과 일치. Stage1 initramfs SHA256 `be79aedb6241ffd155261713019edadea8bb883bc11824e9d61a9efdeb312f94` EXP-086과 일치. Stage0 initramfs는 EXP-086에서 크기/CRC 일치 확인했으며 이번 출력에서 SHA 재검사는 하지 않음.
+- 실제 cpio -itv 출력: bin/busybox 1794520 B, bin/stage1-load 829 B, bin/stage1-usb 2230 B, init 1410 B 모두 일반 파일 0755 root:root. dev/console c 5:1 0600, dev/null c 1:3 0666, dev/kmsg c 1:11 0600 모두 root:root. **지정 실행 파일/정적 character device node 검증 PASS**. 실제 mount/PID1/console 접근 및 module load 미검증.
+- /usr/bin/dtc, /usr/bin/fdtget, /usr/bin/fdtput 확인. boot-root/init 42행 `e850.stage1=*) MODE=${arg#e850.stage1=} ;;`, bin/stage1-usb 97행 `*" e850.vbus=1 "*)` 확인. 지정 제어 인자 처리 코드 존재 PASS; 실행 분기/전체 스크립트 및 하드웨어 동작은 별도 검증. 사용자 최종 Stage 1 Pre-Boot Check Complete 출력 확인. **EXP-087 STEP 1 호스트 사전 검증 PASS**.
+- 다음 STEP 2: 검증된 boot-stage0.dtb 복사본에 /chosen/bootargs의 기존 CPU0/earlycon/cpuidle.off 등 인자를 유지한 채 e850.stage1=none/base/usb만 추가한 독립 DTB 3개 생성. e850.vbus=1은 아직 추가하지 않음. 각 fdtget readback, dtc 정렬 역변환 비교에서 bootargs 외 논리적 DT 변경 없음 확인, 정확한 크기/CRC32/SHA256 출력 및 원본 SHA 재확인. 생성 전후 실제 파일 확인 필요. 이후 압축 kernel/모든 이미지 RAM 범위와 전송 계획 검증. 보드 미연결 호스트 작업, eMMC 쓰기 및 saveenv 없음. 실제 Stage1 부팅은 아직 미수행.
