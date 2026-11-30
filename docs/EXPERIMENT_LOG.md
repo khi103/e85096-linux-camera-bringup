@@ -1034,3 +1034,8 @@ Next safe action:
 - 사용자 실제 Minicom 화면: linewrap 이후 fdt print /chosen bootargs 전체 출력 및 마지막 e850.stage1=base 확인. 기존 FDT CRC32/header 검증과 함께 STEP 3-1 최종 확인 PASS.
 - loady 0x8c300000, Ready for binary (ymodem) download at 115200 bps. 송신 창 Sending initramfs-stage1.cpio.gz, Bytes Sent 2327424, BPS 7444, Transfer complete, READY: press any key to continue 확인. **STEP 3-2 송신 프로그램 전송 완료**, U-Boot 수신 Total Size/filesize 및 CRC32는 창에 가려져 아직 미확인. 송신 표시 크기와 실제 파일 2327395 B 차이는 YMODEM 패딩 가능성이 있으며 실제 수신 크기로 판정.
 - 다음 STEP 3-3: 완료 창 닫고 U-Boot => 프롬프트 복귀 확인, printenv filesize=238363 및 crc32 0x8c300000 0x238363=d50ea3ad 확인. 일치 후 압축 Kernel 전송 진행. 실제 BASE boot 및 module load 미수행, 기존 115200 bps 유지, 저장장치 쓰기/saveenv 없음. 보고서 6-8절, 그림 23, 표 22 유지.
+
+### STEP 3-3: Stage1 Initramfs 실제 수신 크기 및 CRC32 검증 (2026-11-30 KST)
+
+- 사용자 실제 Minicom 화면: BASE bootargs 전체 문자열 끝 e850.stage1=base 재확인. loady 0x8c300000, 115200 bps, Total Size 0x00238363 = 2327395 Bytes, Start Addr 0x8c300000. 최초 rintenv filesize 오타 Unknown command 이후 정상 printenv filesize=238363. crc32 0x8c300000 0x238363 결과 주소 0x8c300000~0x8c538362, d50ea3ad 두 차례 확인. 기존 EXP-086/088 호스트 값과 일치. **EXP-091 STEP 3 Stage1 initramfs RAM 전송 및 CRC32 PASS**. 오타 자체의 영향 관찰되지 않음. 해당 화면 보고서 Initramfs 전송 증빙으로 보존 권장.
+- 다음 STEP 4: 기존 stage0-initramfs/Image-stage0.gz를 loady 0x88000000 및 115200 bps YMODEM으로 재전송, 실제 filesize=12443fb (19153915 B), CRC32 53753da7 검증. 실패 시 수신 상태/timeout 및 이미 적재한 DTB/initramfs CRC 확인 후 재시도. 압축 해제/실제 BASE 부팅 및 모듈 적재는 아직 미수행. 기존 UART 속도 유지, eMMC 쓰기/saveenv 없음. 보고서 다음 6-8절, 그림 23, 표 22 유지.
