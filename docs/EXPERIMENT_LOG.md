@@ -989,3 +989,9 @@ Next safe action:
 - 긴 Python 명령의 터미널 붙여넣기 문제로 작업을 짧은 Bash 명령으로 분리. 사용자 실제 dt-verify/boot-stage1-usb.dtb SHA256 9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964로 EXP-087/088 기존 값 일치(STEP 4-1 PASS).
 - 실제 사용자 실행: mktemp로 동일 디렉터리 임시 파일 생성, 기존 USB DTB 복사, fdtget 기존 bootargs 조회, fdtput으로 dummy_hcd.num=0 추가, ln -T로 boot-stage1-usb-nodummy.dtb를 기존 파일 덮어쓰기 없이 별도 생성. set -eu 및 최종 DTB Generation PASS 출력 확인(STEP 4-2 생성 PASS). 기존 Kernel/Initramfs/DTB를 직접 수정하지 않는 절차.
 - 다음 STEP 4-3: 기존/신규 DTB bootargs 실제 readback 및 dtc -q -s 정렬 DTS diff에서 bootargs 한 속성 변경만 확인, 두 파일 SHA256 및 신규 실제 크기/hex/CRC32 조회. 전체 STEP 4 최종 검증은 해당 출력 이후 판정. 실제 Dummy Controller 초기화 제한/물리 USB 동작/BASE 부팅 미검증. 보드 재부팅 및 eMMC 쓰기 없음. 보고서 6-8절, 그림 23, 표 22(사용자 정정).
+
+### STEP 4-3: No-Dummy DTB 부팅 인자 및 무결성 검증 (2026-11-30 KST)
+
+- 사용자 실제 fdtget 출력: 기존 진단 부팅 인자와 e850.stage1=usb 유지 및 dummy_hcd.num=0 추가. dtc -q -s 정렬 DTS diff에서 /chosen/bootargs 한 속성만 변경, 다른 논리적 DT 정의 유지. 기존 linux,initrd-start/end 속성도 변경하지 않음(실제 U-Boot booti에서 전달되는 initrd 위치는 별도 실측).
+- 사용자 실제 boot-stage1-usb-nodummy.dtb 161392 B(0x00027670), CRC32 bcfa15fb, SHA256 1fd24b0e8c89a3618de1f4913703cb3ba16dee3e694891d8ccb3e0566463de8a, 로컬 권한 0600. 기존 boot-stage1-usb.dtb 161376 B 및 SHA256 9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964 유지. 신규 파일 크기 +16 B. 기존 USB CRC32 0fa1b219는 EXP-088 기록이며 이번에는 신규 파일 CRC32만 재산출. **STEP 4-3 및 No-Dummy DTB 호스트 생성/검증 PASS**. 실제 kernel parameter 적용, dummy UDC 미생성 및 물리 DWC3/ACM 동작은 미검증.
+- 다음 STEP 5: 기존 로컬 U-Boot 소스와 빌드 config에서 loady의 선택 baudrate 인자/전환 방식 및 serial baudrate table/Exynos serial driver 확인. 검증된 115200 bps 경로를 유지하면서 고속 후보 지원 여부를 검토하고, 실제 U-Boot 재진입 시 help loady 및 작은 DTB 전송/CRC 시험으로 먼저 검증. 이전 RAM 이미지 잔존 가정 금지. BASE 모드와 USB 모드는 순차 검증하며 기존 성공 kernel/initramfs/DTB 및 저장장치 보존. 실제 고속 전송/재부팅/BASE/USB 미수행. 보고서 6-8절, 그림 23, 표 22부터 이어감(사용자 정정).
