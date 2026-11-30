@@ -1039,3 +1039,8 @@ Next safe action:
 
 - 사용자 실제 Minicom 화면: BASE bootargs 전체 문자열 끝 e850.stage1=base 재확인. loady 0x8c300000, 115200 bps, Total Size 0x00238363 = 2327395 Bytes, Start Addr 0x8c300000. 최초 rintenv filesize 오타 Unknown command 이후 정상 printenv filesize=238363. crc32 0x8c300000 0x238363 결과 주소 0x8c300000~0x8c538362, d50ea3ad 두 차례 확인. 기존 EXP-086/088 호스트 값과 일치. **EXP-091 STEP 3 Stage1 initramfs RAM 전송 및 CRC32 PASS**. 오타 자체의 영향 관찰되지 않음. 해당 화면 보고서 Initramfs 전송 증빙으로 보존 권장.
 - 다음 STEP 4: 기존 stage0-initramfs/Image-stage0.gz를 loady 0x88000000 및 115200 bps YMODEM으로 재전송, 실제 filesize=12443fb (19153915 B), CRC32 53753da7 검증. 실패 시 수신 상태/timeout 및 이미 적재한 DTB/initramfs CRC 확인 후 재시도. 압축 해제/실제 BASE 부팅 및 모듈 적재는 아직 미수행. 기존 UART 속도 유지, eMMC 쓰기/saveenv 없음. 보고서 다음 6-8절, 그림 23, 표 22 유지.
+
+### STEP 4: 압축 Kernel RAM 전송 및 CRC32 검증 완료 (2026-11-30 KST)
+
+- 사용자 실제 Minicom 화면에서 loady 0x88000000, Ready for binary (ymodem) download at 115200 bps, Total Size 0x012443fb = 19153915 Bytes, Start Addr 0x88000000, printenv filesize=12443fb, crc32 0x88000000 0x12443fb 결과 0x88000000~0x892443fa, CRC32 53753da7 확인. 기존 호스트 및 EXP-089 압축 Kernel 검증값과 일치. 이번 제공 화면에서 압축 Kernel 전송 실패는 관찰되지 않음. **EXP-091 STEP 4 압축 Kernel RAM 전송 및 CRC32 PASS**. 이전 단계 BASE DTB/initramfs도 수신 검증 완료.
+- 다음 STEP 5: bounded unzip 0x88000000 0x80000000 0x03000000, 실제 raw 크기 46926148 B(0x02cc0944), filesize=2cc0944, CRC32 ffaf7bbe, md.b 0x80000038 4에서 ARM64 magic 41 52 4d 64 확인. BASE DTB CRC32 1cf9420c 및 initramfs CRC32 d50ea3ad 재검증. 모든 검증 성공 후 별도 STEP 6 fdt_high/initrd_high 및 bootargs 환경 확인/설정, booti 수행 예정. 아직 압축 해제/BASE 부팅/34개 계획 항목 적재 미수행. 115200 bps 유지, eMMC 쓰기/saveenv 없음. 보고서 6-8절, 그림 23, 표 22 유지.
