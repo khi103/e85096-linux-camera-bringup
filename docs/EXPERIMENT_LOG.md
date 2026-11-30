@@ -983,3 +983,9 @@ Next safe action:
 - 사용자 실제 vendor Makefile 11행 obj-$(CONFIG_USB_DUMMY_HCD) += dummy_hcd.o 확인. include/linux/moduleparam.h 11~18행: MODULE인 경우 MODULE_PARAM_PREFIX 빈 문자열, 내장인 경우 MODULE_PARAM_PREFIX KBUILD_MODNAME ".". EXP-090 STEP 1의 CONFIG_USB_DUMMY_HCD=y와 일치.
 - 실제 linux510-out-base/modules.builtin.modinfo NUL 구분 문자열 조회에서 dummy_hcd.description=USB Host+Gadget Emulator, dummy_hcd.file=drivers/usb/gadget/udc/dummy_hcd, dummy_hcd.parmtype=num:uint, dummy_hcd.parm=num:number of emulated controllers 및 is_super_speed/is_high_speed bool 파라미터 확인. **STEP 3 소스/빌드 메타데이터 검증 PASS**. dummy_hcd.num=0이 내장 파라미터 이름과 일치하는 근거 확보. STEP 2의 범위 오류(-EINVAL) 경로를 이용하는 진단용 후보이며 실제 kernel cmdline 반영, dummy UDC 미생성, 물리 UDC 등록/ACM 통신은 미검증.
 - 다음 STEP 4: 기존 dt-verify/boot-stage1-usb.dtb를 SHA256(9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964)으로 확인하고, 임시 복사본의 /chosen/bootargs에 dummy_hcd.num=0만 추가하여 boot-stage1-usb-nodummy.dtb 별도 생성. fdtget readback, 정렬 DTS 비교에서 bootargs 이외 논리적 변경 없음, 원본 보존 및 실제 size/CRC32/SHA256 확보. 기존 BASE/NONE/USB DTB, kernel 및 initramfs 유지. 실제 보드 재부팅/저장장치 쓰기 없음. 후속 고속 UART 전송 지원 및 안전한 BASE 시험 계획 검토. 보고서 다음 6-8절, 그림 23, 표 22(사용자 정정).
+
+### STEP 4-1/4-2: No-Dummy DTB 별도 생성 (2026-11-30 KST)
+
+- 긴 Python 명령의 터미널 붙여넣기 문제로 작업을 짧은 Bash 명령으로 분리. 사용자 실제 dt-verify/boot-stage1-usb.dtb SHA256 9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964로 EXP-087/088 기존 값 일치(STEP 4-1 PASS).
+- 실제 사용자 실행: mktemp로 동일 디렉터리 임시 파일 생성, 기존 USB DTB 복사, fdtget 기존 bootargs 조회, fdtput으로 dummy_hcd.num=0 추가, ln -T로 boot-stage1-usb-nodummy.dtb를 기존 파일 덮어쓰기 없이 별도 생성. set -eu 및 최종 DTB Generation PASS 출력 확인(STEP 4-2 생성 PASS). 기존 Kernel/Initramfs/DTB를 직접 수정하지 않는 절차.
+- 다음 STEP 4-3: 기존/신규 DTB bootargs 실제 readback 및 dtc -q -s 정렬 DTS diff에서 bootargs 한 속성 변경만 확인, 두 파일 SHA256 및 신규 실제 크기/hex/CRC32 조회. 전체 STEP 4 최종 검증은 해당 출력 이후 판정. 실제 Dummy Controller 초기화 제한/물리 USB 동작/BASE 부팅 미검증. 보드 재부팅 및 eMMC 쓰기 없음. 보고서 6-8절, 그림 23, 표 22(사용자 정정).
