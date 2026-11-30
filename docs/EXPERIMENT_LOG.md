@@ -1018,3 +1018,8 @@ Next safe action:
 
 - 사용자 실제 Minicom 화면: setenv loadxy_timeout 0, printenv loadxy_timeout=0, loady 0x8c000000, Ready for binary (ymodem) download at 115200 bps, Total Size 0x00027660 = 161376 Bytes, Start Addr 0x8c000000, filesize=27660, crc32 0x8c000000 0x27660 결과 1cf9420c. 기존 EXP-088 BASE DTB 호스트 값 일치. **STEP 2 RAM 전송/CRC32 PASS**. 실제 fdt header/bootargs 조회는 다음 단계에서 수행. 사용자 화면 보고서 BASE DTB 전송 증빙으로 보존 권장.
 - 다음: U-Boot fdt addr 0x8c000000, fdt header, fdt print /chosen bootargs로 BASE 모드 및 기존 진단 인자 확인. 일치하면 Stage1 initramfs 0x8c300000 YMODEM 전송, filesize=238363 (2327395 B), CRC32 d50ea3ad 확인. 기존 115200 bps 유지. 압축 Kernel 전송/압축 해제/실제 BASE 부팅 및 모듈 적재 미수행. eMMC 쓰기/saveenv 없음. 보고서 6-8절, 그림 23, 표 22 유지.
+
+### STEP 3-1: BASE DTB FDT Header 및 bootargs 출력 확인 (2026-11-30 KST)
+
+- 사용자 실제 Minicom 화면에서 fdt addr 0x8c000000 및 Working FDT set to 8c000000 확인. fdt header magic 0xd00dfeed, totalsize 0x27660 (161376), off_dt_struct 0x38, off_dt_strings 0x22b5c, off_mem_rsvmap 0x28, version 17, last_comp_version 16, boot_cpuid_phys 0, size_dt_strings 0x4b04, size_dt_struct 0x22b24, number mem_rsv 0 확인. 기존 STEP 2 size/CRC32 1cf9420c와 일치. FDT header 확인 PASS.
+- fdt print /chosen bootargs 출력은 화면 오른쪽에서 cpui 부근까지 보이고 끝의 e850.stage1=base는 미표시. Minicom linewrap/화면 폭 영향 가능성이 높으나 정확한 출력 절단 원인은 미확정. DTB 손상 근거 없음, 전체 bootargs 실측 확인은 보류. Minicom Ctrl+A 후 W로 linewrap ON 확인 후 동일 fdt print 재조회 권장. 필요 시 WSL 원본 UART 로그 또는 호스트 fdtget 및 CRC 일치 근거로 추가 확인. BASE DTB 재전송 불필요. 기존 115200 bps 유지. Initramfs 전송/BASE 부팅/모듈 적재 미수행, 저장장치 쓰기 없음.
