@@ -1066,3 +1066,9 @@ Next safe action:
 
 - 사용자 실제 WSL 화면: ~/soc-project/logs/uart/e850-uart-20261130_170338.log, -rw-r--r--, ls -lh 88K, 수정시각 Nov 30 20:44. grep -aF '[stage1-loader] END base:' 결과 5.624112s loaded=34 skipped=0. 최근 15개 [stage1] 출력 모두 System alive: STAGE1 MODULE LOAD COMPLETE, kernel time 615.800565~755.831692s. grep -acF로 해당 heartbeat 총 75회 확인. 약 10초 주기 유지, 적어도 kernel time 755.831692s(12분 35.83초)까지 실행 증거. 최초 15.666021s heartbeat부터 마지막까지 약 740초. 기존 31.919s regulator disabling 이후에도 생존. **STEP 7-2 BASE 지속 실행 및 UART 원본 확인 PASS**. 제공된 관찰 범위의 생존 검증이며 장시간 부하/모든 장치 기능 검증은 아님.
 - 다음 STEP 7-3: 동일 WSL에서 원본 UART 로그의 시점별 byte length를 읽어 별도 mktemp snapshot에 복사, snapshot size/SHA256 및 END base/최근 heartbeat/heartbeat 수 확인. 원본 변경 없음. 이후 STEP 7-4 base.plan 및 실제 loader OK 목록/순서 대조, 오류 로그 정리 후 EXP-091 완료 판정 및 보고서 작성. 현재 snapshot 생성/해시 확보 및 전체 plan 순서 대조 미수행. 보드 전원/Minicom 유지, eMMC 쓰기/saveenv 없음. 보고서 6-8절, 그림 23, 표 22부터 이어감(사용자 정정).
+
+### STEP 7-3: BASE 성공 UART Snapshot 보존 (2026-11-30 KST)
+
+- 사용자 실제 WSL 화면: ~/soc-project/logs/uart/stage1-base-success-20261130-204638-6iMt8s.log, -rw-------, 89K, Nov 30 20:46. SHA256 347bb44229e389353ab8e6db21ab0c7d902bb176eabf92ff2ee5dda961385ad4. 이전 원본 e850-uart-20261130_170338.log에서 별도 snapshot 복사 절차 후 파일/해시 출력 확인. 실제 snapshot 원본 바이트는 로컬 WSL에 있으며 GitHub에는 증빙 메타데이터만 기록.
+- Snapshot grep 결과 END base 5.624112s loaded=34 skipped=0, 최근 5개 heartbeat kernel time 825.847336/835.849462/845.851660/855.853914/865.856224s, 전체 86회. 최초 heartbeat 15.666021s부터 마지막까지 약 850.19s; kernel time 기준 마지막 14분 25.856초. 약 10초 주기, 기존 regulator disabling 이후 지속 실행 확인. **STEP 7-3 성공 UART Snapshot 보존 PASS**. 부하 안정성/전체 장치 probe 및 기능 검증은 아님.
+- 다음 STEP 7-4: 기존 boot-root/etc/stage1/base.plan의 첫 필드(모듈명)와 snapshot의 [stage1-loader] OK: 모듈명 목록을 순서대로 diff, Loading/OK/FAIL 수 확인. 호스트 계획과 실제 적재 순서 일치 확인 후 EXP-091 최종 판정 및 보고서 작성. 필요 시 실제 initramfs 아카이브 내 base.plan과 호스트 파일 동일성 추가 검증. 아직 순서 대조 미수행. 기존 보드/Minicom 전원 유지, eMMC 쓰기/saveenv 없음. 다음 보고서 6-8절, 그림 23, 표 22(사용자 정정).
