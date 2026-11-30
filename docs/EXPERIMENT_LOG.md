@@ -995,3 +995,15 @@ Next safe action:
 - 사용자 실제 fdtget 출력: 기존 진단 부팅 인자와 e850.stage1=usb 유지 및 dummy_hcd.num=0 추가. dtc -q -s 정렬 DTS diff에서 /chosen/bootargs 한 속성만 변경, 다른 논리적 DT 정의 유지. 기존 linux,initrd-start/end 속성도 변경하지 않음(실제 U-Boot booti에서 전달되는 initrd 위치는 별도 실측).
 - 사용자 실제 boot-stage1-usb-nodummy.dtb 161392 B(0x00027670), CRC32 bcfa15fb, SHA256 1fd24b0e8c89a3618de1f4913703cb3ba16dee3e694891d8ccb3e0566463de8a, 로컬 권한 0600. 기존 boot-stage1-usb.dtb 161376 B 및 SHA256 9fc27716af924c0cd10ba4da8ffd5f3ca18963d72273a91e0b55de4d9c72c964 유지. 신규 파일 크기 +16 B. 기존 USB CRC32 0fa1b219는 EXP-088 기록이며 이번에는 신규 파일 CRC32만 재산출. **STEP 4-3 및 No-Dummy DTB 호스트 생성/검증 PASS**. 실제 kernel parameter 적용, dummy UDC 미생성 및 물리 DWC3/ACM 동작은 미검증.
 - 다음 STEP 5: 기존 로컬 U-Boot 소스와 빌드 config에서 loady의 선택 baudrate 인자/전환 방식 및 serial baudrate table/Exynos serial driver 확인. 검증된 115200 bps 경로를 유지하면서 고속 후보 지원 여부를 검토하고, 실제 U-Boot 재진입 시 help loady 및 작은 DTB 전송/CRC 시험으로 먼저 검증. 이전 RAM 이미지 잔존 가정 금지. BASE 모드와 USB 모드는 순차 검증하며 기존 성공 kernel/initramfs/DTB 및 저장장치 보존. 실제 고속 전송/재부팅/BASE/USB 미수행. 보고서 6-8절, 그림 23, 표 22부터 이어감(사용자 정정).
+
+### STEP 5: UART 전송 속도 유지 결정 (2026-11-30 KST)
+
+- 사용자 Baud Rate 변경에 대한 우려에 따라 고속 UART 지원 검토/시험은 생략. 기존 실제 검증된 115200 bps, 8N1, flow control OFF, 1.8 V USB-UART, YMODEM 경로 유지. 교수님 강의자료에 속도 변경 금지 규정이 있는지는 원문 재확인하지 않아 단정하지 않음. UART 고속 모드 지원/동작 미검증, 실제 설정 변경 없음.
+- **EXP-090 No-Dummy USB DTB 호스트 준비 완료**. 실제 dummy 초기화 제한 및 USB ACM 동작은 미검증. BASE 실험은 원본 boot-stage1-base.dtb 사용. 보고서 다음 6-8절, 그림 23, 표 22(사용자 정정).
+
+## EXP-091: Stage 1 BASE 실제 RAM 부팅 및 플랫폼 모듈 적재 검증 (2026-11-30 KST)
+
+### STEP 1: U-Boot 재진입 및 초기 적재 환경 재확인 준비
+
+- 이전 NONE 성공 UART snapshot 보존 후 보드 전원 재인가/Minicom 재접속 절차 안내. 사용자 후속 실제 화면에서 Minicom 2.9, ttyUSB0, 115200 8N1 및 U-Boot => 프롬프트 확인. 기존 LDFW/EFI/TRNG/USB controller 관련 오류 재현. 실제 전원 OFF/ON 순간 자체는 화면에서 직접 확인하지 못함. **U-Boot 재진입 PASS**, 이번 세션의 DRAM/LMB 및 환경변수는 아직 미조회.
+- 다음: version, bdinfo, printenv loadaddr kernel_addr_r fdt_addr_r ramdisk_addr_r kernel_comp_addr_r kernel_comp_size 및 fdt_high/initrd_high/bootargs/loadxy_timeout 확인. 이전 EXP-089와 일치할 경우 115200 YMODEM으로 BASE DTB(161376 B, 0x27660, CRC32 1cf9420c) 0x8c000000, Stage1 initramfs(2327395 B, CRC32 d50ea3ad) 0x8c300000, 압축 kernel(19153915 B, CRC32 53753da7) 0x88000000 순차 재적재, 개별 CRC 검증. 기존 RAM 이미지 잔존 가정 금지. bounded unzip 및 booti는 후속 단계별 판정. BASE 모드는 34개 계획 항목의 적재/skip 및 오류/heartbeat를 관찰하며 insmod 성공과 실제 하드웨어 probe/기능 성공을 구분. 현재 전송/부팅 미수행, saveenv/flash/mmc write 금지.
