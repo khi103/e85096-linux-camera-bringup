@@ -1340,3 +1340,17 @@ Next safe action:
 - 사용자 실제 local U-Boot git grep 결과: drivers/phy/phy-exynos-usbdrd.c:374 samsung,exynos850-usbdrd-phy, drivers/usb/dwc3/dwc3-generic.c:709 및 drivers/usb/host/dwc3-of-simple.c:94 samsung,exynos850-dwusb3, drivers/usb/host/xhci-dwc3.c:240 snps,dwc3 compatible match 존재 확인. 앞서 확인한 DT node의 compatible과 대응함. 이는 소스상 match 후보 존재 근거이며 실제 빌드/DM binding/PHY/clock/regulator/role 초기화 성공 또는 UDC 등록을 보장하지 않음. 기존 No USB controllers found 원인은 미확정.
 - cmd/fastboot.c:85~94 udc_device_get_by_index(controller_index,&udc), 오류 시 USB init failed 반환, 성공 경로 g_dnl_clear_detach/g_dnl_register("usb_dnl_fastboot"); 163행 fastboot_init((void *)buf_addr,buf_size) 확인. USB Fastboot 초기화 코드 확인, 실제 USB enumeration/RAM download 미검증. 기본 buffer addr/size 무검증 사용 및 flash/erase/format 금지 유지.
 - **STEP 5-5-3 소스 조회 PASS**. 추가 U-Boot 소스 변경/재빌드 없이, 다음 controlled RAM boot 시에만 검증된 메모리 범위/실제 help/호스트 도구 확인 후 제한된 Fastboot RAM 전송 시험 후보. 실패 또는 근거 부족 시 기존 115200 UART YMODEM RAM boot 재사용. SD 및 USB host 대안 실제 사용 미검증. 다음 STEP 5-6: WSL 기존 gzip kernel/initramfs/원본 VBUS DTB의 byte size/CRC32/SHA256을 이전 실측값과 대조, No-CQE DTB의 size/CRC32/SHA256 및 단일 속성 diff/bootargs 재검증. Windows fastboot.exe 존재 여부 읽기 전용 확인. 이후 현재 UART/COM12 상태와 복구 경로 확인 후 별도 단계에서 controlled U-Boot 진입 여부 결정. 현재 전원/COM12/UART 유지, 임의 재부팅/live unbind/helper insmod/eMMC write/format/flash/saveenv/DIP 변경 금지. 기존 eMMC sector0 READ/GPT FAIL, No-CQE runtime 적용/복구 NOT TESTED.
+
+### STEP 5-6-1: No-CQE RAM boot 산출물 무결성 및 기준값 확보 (2026-12-01 KST)
+
+- 사용자 실제 WSL Python read_bytes/zlib.crc32/hashlib.sha256 결과:
+  - stage0-initramfs/Image-stage0.gz: 19153915 B (0x12443fb), CRC32 53753da7, SHA256 940ac5950e0aedb6b715deca60d8625e2b2cb2fdd1cdbd1c43e960d597ef40fc.
+  - stage1-initramfs/initramfs-stage1.cpio.gz: 2327395 B (0x238363), CRC32 d50ea3ad, SHA256 be79aedb6241ffd155261713019edadea8bb883bc11824e9d61a9efdeb312f94.
+  - dt-verify/boot-stage1-usb-vbus.dtb: 161404 B (0x2767c), CRC32 47615ab0, SHA256 48dfea16376723a32f18f6cb7b6556c962294aec551675b6f40436645b1fef08.
+  - dt-verify/boot-stage1-usb-vbus-nocqe.dtb: 161392 B (0x27670), CRC32 f64e87f0, SHA256 88d3daec06f785264caaea0b11434c4e4cd289ac297577b8e7a7a00ecd43946b.
+- 기존 세 파일 size/CRC32는 EXP-092 VBUS 실제 UART 부팅 기록과 일치, gzip kernel/initramfs SHA256도 기존 기록과 일치. 신규 DTB는 원본보다 12 B 작고 STEP 5-3 sorted DTS diff에서 support-cmdq 한 속성만 제거 및 bootargs 확인 완료. **STEP 5-6-1 호스트 산출물 무결성 비교 PASS, 신규 DTB size/CRC32/SHA256 기준값 확보**. 신규 DTB 실제 RAM 전송/부팅은 미수행. 기존 Kernel/Initramfs 재생성 불필요.
+
+### STEP 5-6-2: Windows Fastboot 실행 환경 조회 재시도 필요 (2026-12-01 KST)
+
+- 사용자 Windows PowerShell에서 Select-Object 줄이 먼저 표시되고 이후 Get-Command fastboot.exe -ErrorAction SilentlyContinue | 입력이 빈 파이프 요소 오류(ParserError, EmptyPipeElement)로 종료. 명령 구문 실패이며 Fastboot 실행 파일 미설치 또는 USB 통신 실패의 증거 아님. **STEP 5-6-2 조회 PENDING**, Ctrl+C로 일반 프롬프트 복귀 후 Get-Command fastboot.exe -ErrorAction SilentlyContinue 한 줄만 재실행 예정. 결과 없으면 현재 명령 검색 경로에서 미발견으로 판정하며 설치 여부 전체를 단정하지 않음.
+- 다음: Windows Fastboot 조회 결과 확인 및 기존 RAM boot 경로/현재 연결 상태에 따라 제한된 RAM 전송 시도 또는 검증된 UART YMODEM 선택. 실제 U-Boot 진입/재부팅은 별도 단계에서 결정. 현재 COM12/UART/전원 및 기존 산출물 유지, live unbind/helper insmod/eMMC 쓰기/포맷/flash/saveenv/DIP 변경 금지. eMMC sector0 READ/GPT scan FAIL 유지, No-CQE 실제 적용 및 읽기 복구 NOT TESTED.
