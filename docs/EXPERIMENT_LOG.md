@@ -1132,3 +1132,9 @@ Next safe action:
 
 - 사용자 실제 Minicom 화면: setenv loadxy_timeout 0, printenv loadxy_timeout=0, loady 0x8c000000 at 115200 bps, Total Size 0x00027670 = 161392 Bytes, Start Addr 0x8c000000, filesize=27670, CRC32 for 8c000000 ... 8c02766f ==> bcfa15fb. 기존 EXP-090 호스트 DTB 크기/CRC32 일치. fdt addr 0x8c000000 Working FDT 설정 확인. **STEP 4 DTB 전송/CRC32 PASS**. fdt print /chosen bootargs는 화면 오른쪽에서 잘려 e850.stage1=usb dummy_hcd.num=0 끝부분의 실제 표시 미확인. Ctrl+A 후 W로 linewrap 활성화 및 재출력 확인 권장, 기존 SHA/CRC 일치로 DTB 재전송 불필요.
 - 다음 STEP 5: 전체 bootargs 확인 후 loady 0x8c300000으로 기존 stage1-initramfs/initramfs-stage1.cpio.gz 전송, filesize=238363 (2327395 B), CRC32 d50ea3ad 확인. 이후 압축 Kernel 전송 및 압축 해제, USB No-Dummy 실제 부팅. 실제 dummy 초기화 제한/UDC/ACM 미검증. 115200 bps 유지, eMMC 쓰기/saveenv 없음. USB Shell 확보 직후 MMC 검증 및 안전한 영구 설치 준비 우선. 보고서 6-9절/그림23/표22(필요 시), 핵심 구현/재현 절차 및 기능 검증 중심.
+
+### STEP 5: USB 모드 bootargs 및 Stage1 Initramfs 전송 검증 (2026-12-01 KST)
+
+- 사용자 실제 Minicom 화면에서 줄바꿈 적용 후 fdt print /chosen bootargs의 e850.stage1=usb dummy_hcd.num=0 확인. 기존 진단 인자 유지. STEP 4의 DTB 크기 0x27670 및 CRC32 bcfa15fb와 함께 부팅 인자 확인 PASS. 실제 Kernel parameter 적용 효과는 부팅 이후 판정.
+- loady 0x8c300000 at 115200 bps, Total Size 0x00238363 = 2327395 Bytes, Start Addr 0x8c300000, filesize=238363, crc32 0x8c300000 0x238363 결과 d50ea3ad 확인. 기존 Stage1 initramfs 호스트 및 BASE 실험 값과 일치. **EXP-092 STEP 5 RAM 전송 및 CRC32 PASS**.
+- 다음 STEP 6-1/6-2: 기존 stage0-initramfs/Image-stage0.gz를 loady 0x88000000으로 YMODEM 전송하고 filesize=12443fb(19153915 B), CRC32 53753da7 확인. 이후 bounded unzip/ARM64 magic 및 DTB/initramfs CRC 재검증, booti는 별도 단계. 실제 USB 모드 부팅, dummy 초기화 제한, 물리 UDC/ACM 통신 미검증. 기존 115200 bps 유지, eMMC 쓰기/saveenv 없음. USB Shell 확보 직후 MMC 및 안전한 영구 설치 준비 우선. 보고서 6-9절, 그림23/표22(필요한 경우), 핵심 구현/재현 절차 및 기능 검증 중심.
