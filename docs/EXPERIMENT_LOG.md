@@ -1354,3 +1354,9 @@ Next safe action:
 
 - 사용자 Windows PowerShell에서 Select-Object 줄이 먼저 표시되고 이후 Get-Command fastboot.exe -ErrorAction SilentlyContinue | 입력이 빈 파이프 요소 오류(ParserError, EmptyPipeElement)로 종료. 명령 구문 실패이며 Fastboot 실행 파일 미설치 또는 USB 통신 실패의 증거 아님. **STEP 5-6-2 조회 PENDING**, Ctrl+C로 일반 프롬프트 복귀 후 Get-Command fastboot.exe -ErrorAction SilentlyContinue 한 줄만 재실행 예정. 결과 없으면 현재 명령 검색 경로에서 미발견으로 판정하며 설치 여부 전체를 단정하지 않음.
 - 다음: Windows Fastboot 조회 결과 확인 및 기존 RAM boot 경로/현재 연결 상태에 따라 제한된 RAM 전송 시도 또는 검증된 UART YMODEM 선택. 실제 U-Boot 진입/재부팅은 별도 단계에서 결정. 현재 COM12/UART/전원 및 기존 산출물 유지, live unbind/helper insmod/eMMC 쓰기/포맷/flash/saveenv/DIP 변경 금지. eMMC sector0 READ/GPT scan FAIL 유지, No-CQE 실제 적용 및 읽기 복구 NOT TESTED.
+
+### STEP 5-6-2-1: Windows Fastboot 단일 명령 조회 및 전송 경로 선정 준비 (2026-12-01 KST)
+
+- 사용자 실제 Windows PowerShell Get-Command fastboot.exe -ErrorAction SilentlyContinue 실행 후 출력 없이 정상 프롬프트 복귀. 이전 EmptyPipeElement 구문 오류는 해소. **STEP 5-6-2-1 명령 조회 PASS / 현재 PowerShell 명령 검색 경로에서 fastboot.exe 미발견**. 다른 폴더 설치 여부 및 U-Boot USB 통신 실패/성공을 이 결과만으로 단정하지 않음.
+- KEXEC 미지원, 공유 pm_workqueue 위험으로 live unbind/helper 적용 보류, U-Boot DTB 외부 SD controller 미확인, 기존 U-Boot USB controller 미검출 기록, USB Fastboot source/config 후보 존재하나 runtime 미검증. No-CQE 실험 우선이며 추가 신규 U-Boot 수정/빌드 및 Windows 도구 설치 없이 WSL 기존 fastboot 도구 존재 여부만 마지막 확인. 미발견 시 기존 검증된 UART YMODEM RAM boot 사용 방향. 발견되어도 USB enumeration 및 안전한 RAM buffer/실제 명령 검증 전 전송 성공을 단정하지 않음.
+- 다음 STEP 5-6-3: WSL command -v fastboot 및 fastboot.exe 조회, 현재 VBUS UART 로그/COM12 shell 상태 읽기 전용 재확인 후 부팅 경로 결정. No-CQE DTB 0x27670/CRC32 f64e87f0, gzip kernel/initramfs 기존 무결성 검증 PASS. 실제 새 DTB RAM 전송/boot/CQE 우회/eMMC sector0 READ/GPT 복구 NOT TESTED, 이전 READ/GPT FAIL 유지. 기존 전원/COM12/UART/산출물 유지, 임의 재부팅/live unbind/helper insmod/eMMC write/format/flash/saveenv/DIP 변경 금지.
