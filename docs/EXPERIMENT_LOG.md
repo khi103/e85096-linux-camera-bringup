@@ -1078,3 +1078,8 @@ Next safe action:
 - 사용자 실제 WSL 화면: PLAN=~/soc-project/linux510-out-base/stage1-initramfs/boot-root/etc/stage1/base.plan, wc -l=34, 보존 UART SNAP 내 [stage1-loader] Loading 34건, OK: 34건, FAIL 0건. awk로 호스트 계획 첫 필드와 실제 OK 모듈명의 마지막 필드를 추출하고 CR 제거 후 diff -u 결과 차이 없음, BASE Module Load Order: PASS 출력. **STEP 7-4 PASS**. 호스트 계획과 실제 성공 목록의 이름/순서 일치. 아카이브 내 계획의 전체 바이트 동일성 검증과는 구분.
 - **EXP-091 완료(PASS: BASE 실제 RAM Boot/34개 계획 항목 적재/순서/관찰 범위 지속 실행 및 로그 보존)**. 실제 PID1 1.943204s, loader BEGIN 2.009407s, END 5.624112s, 실행 3.614705s, loaded=34 skipped=0, STAGE1 MODULE LOAD COMPLETE 5.648899s, heartbeat 86회/마지막 865.856224s. ITMON probe -12, pinctrl/ACPM but_zones, USB dummy regulator/SS ReWA IRQ, unused regulator disabling 등 미해결 사항 유지. 모든 device probe/기능, 8-core, USB enumeration/ACM, MMC/카메라/HDMI 미검증. 영구 설치/저장장치 쓰기/saveenv 미수행. 보고서 6-8절 BASE 실험, 그림 23~25, 표 22~23; No-Dummy DTB 준비는 후속 USB 실험과 함께 설명 예정. 다음 6-9절, 그림 26, 표 24부터.
 - 다음 EXP-092 Stage1 USB No-Dummy 부팅 및 ACM Shell 검증 준비: WSL read-only로 기존 kernel/Stage1 initramfs/USB No-Dummy DTB SHA256과 USB plan/기존 helper 확인, 특히 archive base/usb plan과 host 계획 동일성 및 USB 추가 계획 항목 확인. 실제 보드 재부팅 전 검증, 현재 보드 전원 상태는 추가 확인 필요. 기존 UART 115200 유지. USB 물리 UDC 목록/부팅 인자 적용/ACM host enumeration 및 shell은 후속 실측. eMMC 변경 금지.
+
+### 보고서 간소화 및 번호 정정 (2026-12-01)
+
+- 사용자 요청: 최종 보고서에 필수 연구 내용과 대표 증빙만 포함하고 반복 전송/CRC/환경 설정 화면과 중복 표는 생략. 세부 실험 기록은 기존 GitHub 로그와 로컬 UART 증빙에 유지.
+- 6-8절 BASE 모드 구동 및 플랫폼 드라이버 검증: 그림 23 한 개(실제 BASE 적재 완료 및 heartbeat 86회/마지막 865.856224s가 확인되는 snapshot 화면), 표 없음. 모듈 34/34, 순서 일치, 적재 시간, 주요 초기화 및 미검증 사항은 본문 서술. 앞서 기록한 그림 23~25 및 표 22~23 계획을 대체. 다음 보고서 6-9절, 그림 24, 표 22(필요한 경우에만 사용). No-Dummy DTB의 기술적 변경 근거 및 실제 USB 검증은 후속 절에 서술. 실험 결과 자체 변경 없음.
