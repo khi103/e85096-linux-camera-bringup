@@ -1088,3 +1088,8 @@ Next safe action:
 
 - 사용자 요청의 핵심: 단순 분량 축소가 아니라 목적→설계/구현 방법→필수 명령어→실제 실행 결과→기술적 분석을 연결하여 작성. 실험 목적을 입증하는 대표 명령어 및 실제 결과와 그림은 유지하되 반복 전송, CRC/SHA, heartbeat 횟수/가동 시간 등의 부수적 지표는 GitHub/로컬 원본 기록에 유지하고 최종 보고서에서는 필요하지 않으면 생략.
 - 6-8절 BASE 실험 최종 구성: 34개 base.plan, e850.stage1=base, 실제 booti 명령어, 자동 호출 /bin/stage1-load base 및 insmod, END base loaded=34 skipped=0/BASE MODULE LOAD COMPLETE, diff 기반 계획과 실제 적재 순서 일치, ACPM/Clock/PMIC/Power Domain/I2C 초기화 및 USB/ITMON 미해결 사항. 그림 23은 실제 BASE Module Load Order: PASS 화면(34/34/0 및 순서 비교) 사용, 표 없음. 이전 heartbeat snapshot 그림 계획 대체. 다음 6-9절, 그림 24, 표 22(필요 시). 실험 결과 자체 변경 없음.
+
+### 보고서 재현성 중심 작성 원칙 확정 (2026-12-01)
+
+- 사용자 최종 요청: 처음 보는 독자도 개발 목적/구현 원리를 이해하고 동일한 시스템을 구축할 수 있는 기술 보고서로 작성. 필수 전제조건, 파일 경로, 실행 환경(호스트/U-Boot/타깃 구분), 핵심 구현 및 명령어, 실제 결과와 기술적 의미, 미검증 사항을 연결. 반복 전송 화면, CRC/SHA 증빙, heartbeat 수/시간 및 본문과 중복되는 그림/표는 필요하지 않으면 생략. 이전 절의 공통 절차는 참조하고 현재 절에 필요한 변경점과 재현에 필요한 핵심 명령은 제시.
+- 6-8절 BASE 보고서 최종 수정: 기본 플랫폼 목적 및 base.plan 34개 의존 순서, /init→/bin/stage1-load base→insmod, 파일 위치, e850.stage1=base, loady/압축 해제/재배치/booti 명령, 실제 loaded=34 skipped=0 및 DWC3 gadget binding, 초기화 증거 및 ITMON/USB 미해결 오류. 그림 및 표 없음. 이전 그림 23 적재 순서 화면 삽입 계획을 취소. 다음 보고서 6-9절, 그림 23, 표 22(실제 필요 시에만 사용). 실험 결과 변경 없음.
