@@ -1112,3 +1112,9 @@ Next safe action:
 
 - 사용자 실제 WSL 명령: set -euo pipefail, gzip -dc "$ARC" | cpio -i --to-stdout "$F" | cmp - "$BOOT/$F"를 init, bin/stage1-load, bin/stage1-usb, etc/stage1/base.plan, etc/stage1/usb.plan에 대해 순차 실행. 5개 모두 PASS 출력. **STEP 2-3 및 STEP 2 부팅 산출물 검증 PASS**. 기존 archive 내 5개 핵심 파일과 host boot-root의 바이트 단위 일치 확인. 기존 Kernel/Initramfs 그대로 재사용하며 USB No-Dummy DTB만 적용.
 - 다음 STEP 3: 기존 BASE 성공 로그 보존 완료 상태에서 보드 전원 재인가 및 Minicom 재접속, U-Boot version/bdinfo/주요 환경변수 재확인. UART 기존 115200 bps 유지, 이전 RAM 데이터 잔존 가정 금지. 이후 별도 단계에서 No-Dummy DTB 0x8c000000(size 0x27670, CRC32 bcfa15fb), initramfs 0x8c300000(size 0x238363, CRC32 d50ea3ad), gzip kernel 0x88000000(size 0x12443fb, CRC32 53753da7) 전송 예정. 실제 USB 부팅/UDC/ACM 기능 및 전원 재인가 여부 미확인. 저장장치 쓰기/saveenv 없음. 보고서 6-9절, 그림 23, 표 22(필요 시), 재현 가능한 핵심 명령 및 기능 검증 중심.
+
+### 영구 부팅 우선순위 변경 (2026-12-01)
+
+- 사용자 반복 대용량 UART 전송 비용 문제 제기. 기존 NONE/BASE 및 34개 계획 적재 성공 결과 보존, EXP-092 USB 후보 호스트 검증 완료 상태에서 기존 STEP 3 이후 대용량 파일 전송은 보류. 독립적 저장장치 기반 개발 부팅 및 shell 확보를 센서 개발보다 우선하고 별도 모듈별 재부팅 최소화. USB ACM shell만으로 전원 OFF 후 UART 재전송이 없어지는 것은 아님.
+- 기존 실측 EXP-003 MMC0 GPT Android 파티션, EXP-014/015 boot #15 시작 섹터 읽기 및 Android boot.img v2 헤더 확인. 표준 ESP 미확인, 기존 자동 EFI/LDFW 실패, LK 복구 미검증. U-Boot v2026.01 공식 E850-96 문서 https://docs.u-boot-project.org/en/v2026.01/board/samsung/e850-96.html 의 eMMC 부트/환경/OS 영역 구분 및 USB dltool 복구/ESP Linux 경로 참고. 96Boards 하드웨어에 microSD 슬롯 존재하나 이 보드의 U-Boot SD 읽기 지원 및 SD 부팅 미검증(공식 문서도 Boot ROM SD 부팅 미검증); 기존 eMMC U-Boot에서 SD 파일을 읽어 booti 하는 방법은 별개 후보. DIP 변경하지 않음.
+- 다음 read-only U-Boot 조회 mmc list, printenv boot_targets bootcmd. 이전 실측 GPT/읽기 결과 재사용. 외부 저장매체에서 검증된 Image/DTB/initramfs 직접 로드 가능하면 먼저 선택, 아니면 복구 경로/기존 데이터 백업 및 eMMC 파티션 사용 계획 확인 후 승인된 영구 설치 진행. 임시 Shell/저장장치 접근 확보를 위한 RAM 전송이 추가로 필요할 수 있으며 횟수/성공 미확정. 새 Kernel 재빌드/전체 모듈 시험 반복을 기본 절차로 하지 않음. 현재 보드 상태/새 전송/복구/저장장치 쓰기 미확인 또는 미수행, saveenv/flash/erase/포맷 금지 유지. UART 115200 유지. 보고서 재현성 중심 및 6-9절/그림23/표22(필요 시) 유지.
