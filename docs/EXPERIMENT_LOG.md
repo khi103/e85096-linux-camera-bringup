@@ -1107,3 +1107,8 @@ Next safe action:
 - 사용자 WSL 실제 sha256sum: stage0-initramfs/Image-stage0.gz = 940ac5950e0aedb6b715deca60d8625e2b2cb2fdd1cdbd1c43e960d597ef40fc; stage1-initramfs/initramfs-stage1.cpio.gz = be79aedb6241ffd155261713019edadea8bb883bc11824e9d61a9efdeb312f94; dt-verify/boot-stage1-usb-nodummy.dtb = 1fd24b0e8c89a3618de1f4913703cb3ba16dee3e694891d8ccb3e0566463de8a. 모두 이전 검증값 일치. **STEP 2-1 PASS**.
 - gzip -dc | cpio -it | grep 실제 결과 bin/stage1-load, bin/stage1-usb, etc/stage1/base.plan, etc/stage1/usb.plan, init 존재 확인. **STEP 2-2 archive 항목 존재 확인 PASS**. 개별 내용 바이트 일치는 아직 미검증.
 - 다음 STEP 2-3: 각 archive 항목을 GNU cpio -i --to-stdout으로 표준출력 추출하고 boot-root 파일과 SHA256 또는 cmp로 비교, gzip/cpio 실패 검출을 위해 pipefail 적용. 5개 항목 일치 후 실제 USB RAM boot 준비. 기존 kernel/initramfs 그대로 유지, No-Dummy DTB 크기 161392 B(0x27670), CRC32 bcfa15fb. USB 실측/재부팅 미수행. 기존 115200 bps 유지, eMMC 쓰기/saveenv 금지. 보고서 6-9절, 그림23, 표22(필요 시), 재현 가능한 핵심 절차 중심.
+
+### STEP 2-3: Initramfs 내부 파일 바이트 일치 검증 (2026-12-01 KST)
+
+- 사용자 실제 WSL 명령: set -euo pipefail, gzip -dc "$ARC" | cpio -i --to-stdout "$F" | cmp - "$BOOT/$F"를 init, bin/stage1-load, bin/stage1-usb, etc/stage1/base.plan, etc/stage1/usb.plan에 대해 순차 실행. 5개 모두 PASS 출력. **STEP 2-3 및 STEP 2 부팅 산출물 검증 PASS**. 기존 archive 내 5개 핵심 파일과 host boot-root의 바이트 단위 일치 확인. 기존 Kernel/Initramfs 그대로 재사용하며 USB No-Dummy DTB만 적용.
+- 다음 STEP 3: 기존 BASE 성공 로그 보존 완료 상태에서 보드 전원 재인가 및 Minicom 재접속, U-Boot version/bdinfo/주요 환경변수 재확인. UART 기존 115200 bps 유지, 이전 RAM 데이터 잔존 가정 금지. 이후 별도 단계에서 No-Dummy DTB 0x8c000000(size 0x27670, CRC32 bcfa15fb), initramfs 0x8c300000(size 0x238363, CRC32 d50ea3ad), gzip kernel 0x88000000(size 0x12443fb, CRC32 53753da7) 전송 예정. 실제 USB 부팅/UDC/ACM 기능 및 전원 재인가 여부 미확인. 저장장치 쓰기/saveenv 없음. 보고서 6-9절, 그림 23, 표 22(필요 시), 재현 가능한 핵심 명령 및 기능 검증 중심.
