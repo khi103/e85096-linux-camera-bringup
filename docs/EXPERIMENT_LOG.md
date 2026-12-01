@@ -1122,3 +1122,8 @@ Next safe action:
 ### USB Shell 우선 확보 계획 재개 (2026-12-01)
 
 - 사용자가 기존 계획 재개에 동의. EXP-092 STEP 2까지 검증한 기존 Kernel/Initramfs/USB No-Dummy DTB를 그대로 사용하여 STEP 3 U-Boot 재진입 및 주요 메모리 환경 확인부터 진행. USB ACM Shell 확보 직후 실행 중 Linux에서 MMC 모듈 적재/저장장치 읽기 검증 및 안전한 eMMC 영구 설치 준비를 우선 진행. 별도의 모드별 RAM Boot 반복은 최소화. USB 실패 또는 설치 전 재부팅 필요 시 UART 재전송 가능성은 남음. 기존 115200 bps 유지, 실제 재부팅/USB/저장장치 기능은 미검증. eMMC 쓰기/saveenv/flash/erase/포맷은 안전한 대상 및 백업/복구 절차 확인 전 금지 유지. 보고서 6-9절, 그림 23, 표 22(필요 시) 유지.
+
+### STEP 3: USB No-Dummy 부팅 U-Boot/DRAM 환경 재확인 (2026-12-01 KST)
+
+- 사용자 실제 version: U-Boot 2026.01-dirty (Oct 15 2026 - 18:19:33 +0900), GCC 13.3.0, GNU ld 2.42. bdinfo에서 115200 bps, 64-bit, DRAM bank0 [0x80000000,0x100000000), bank1 [0x880000000,0x900000000), 각 2 GiB, 총 4 GiB, relocaddr 0xfff06000, fdt_blob 0xfdeede10 및 IRQ/SP 0xfdeede00 확인. LMB reserved 7개 범위는 EXP-091 STEP 1-2와 동일. printenv kernel_addr_r=0x80000000, fdt_addr_r=0x8c000000, ramdisk_addr_r=0x8c300000, kernel_comp_addr_r=0x88000000 일치. **STEP 3 주요 환경 재확인 PASS**. 이번 출력에는 bootargs/fdt_high/initrd_high/loadxy_timeout 미포함, 후속 설정/조회 예정.
+- 다음 STEP 4: setenv loadxy_timeout 0 (RAM만), loady 0x8c000000으로 기존 boot-stage1-usb-nodummy.dtb 전송. filesize=27670(161392 B), CRC32 bcfa15fb, fdt print /chosen bootargs에서 e850.stage1=usb dummy_hcd.num=0 확인 예정. 이후 기존 initramfs 및 압축 Kernel 재전송/무결성 확인 후 USB 부팅. 실제 USB 모드/UDC/ACM 기능 미검증. 115200 bps 유지, eMMC 쓰기/saveenv 없음. USB Shell 확보 직후 MMC 검증 및 안전한 영구 설치 준비 우선. 보고서 6-9절, 그림23/표22(필요 시).
