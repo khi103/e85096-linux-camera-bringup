@@ -1495,3 +1495,36 @@ Next safe action:
 - 제공된 hex를 little-endian으로 직접 해석하고 host Python struct/zlib로 계산. LBA0 PMBR signature 55aa, protective type 0xee, starting LBA 1, size 122142718 sectors(현재 geometry의 기대 122142719보다 1 sector 작음; 원인 미확정). LBA1 EFI PART, revision 0x10000, header size 92, stored header CRC32 0xb1fdacdd; CRC field 0으로 처리한 92-byte 재계산값 0xb1fdacdd 일치. current_lba=1, alternate_lba=122142719, first_usable_lba=1024, last_usable_lba=122142686, entries_lba=2, number=24, entry_size=128, stored entry-array CRC32=0xb76c7246. 실제 entry array 3072 B/6 sectors LBA2~7의 독립 CRC 및 entry metadata 미검증.
 - 제공된 마지막 LBA122142719의 전체 512-byte hex가 LBA1 내용과 동일. header CRC 자체는 동일하게 유효하나 last-LBA 위치에서 current_lba=1, alternate_lba=122142719, entries_lba=2로 자기 위치/상대 위치/array 배치가 정상 backup header와 불일치. **읽어온 alternate header의 구조적 유효성 FAIL**, 앞선 Linux Alternate GPT is invalid, using primary GPT 경고 설명 가능. 실제 media에 primary header가 중복 기록된 것인지 읽기/주소 매핑 경로에서 동일 데이터가 반환된 것인지는 미확정. 제공 hex 기준 host 계산 SHA256: PMBR d45bce74eb14f65d98d9fb5449937abc7367e79bc59f0c78ea14cc2d442f7f30, primary/last header 각각 98879192ace274b2537c0c591a9afad4e0798c440a62afc87914cea736dd6344. Target file hash 비교 예정. Raw bytes/식별 데이터 GitHub 미업로드.
 - 다음 STEP 5-8-6-2: WSL GPT_LOG_OFFSET 이후 신규 UART 확인 및 다음 구간 offset 기록. COM12 현재 RAM directory 유지, 기존 3개 sector sha256sum 확인, read-only dd로 primary entry array LBA2~7(3072 B) 및 last usable 뒤의 LBA122142687~122142719(33 sectors, 16896 B) RAM snapshot 확보. size guard 및 SHA256, primary entry array 전체 hex 제공, tail snapshot의 마지막 sector를 RAM에서 분리하여 기존 last header와 hash 비교. 6-sector array 후보 tail 앞 6개/마지막 header 직전 6개 hash 조회 가능; 위치는 후보일 뿐 유효 backup array 확정 아님. primary entry array CRC 및 partition extent/name 검증 이후 backup array/읽기 안정성/independent path 검토. 기존 원본/전원/UART/COM12 유지. GPT repair/rewrite, eMMC write/mount/flash/format/saveenv/DIP 변경 금지. 영구 설치 및 security 기능 미검증.
+
+### STEP 5-8-6-2: Primary GPT Entry Array CRC 및 24개 Entry 분석 (2026-12-02 KST)
+
+- 사용자 실제 WSL GPT Header READ 구간 신규 UART 0 B, 다음 GPT_ARRAY_LOG_OFFSET=294466 B/device:inode=2096:39502 확인. 이번 array capture 이후 UART delta는 아직 미제공. 첨부 PowerShell 텍스트 원본 13553 B/234 splitlines, SHA256 7bd67625eb93159028f8a448f0ab640a5d822aa5f68b3250a8d45fb0b372b3b5. raw text는 GitHub 미업로드.
+- 사용자 실제 COM12 기존 RAM 파일 SHA256 확인: LBA0 d45bce74eb14f65d98d9fb5449937abc7367e79bc59f0c78ea14cc2d442f7f30, LBA1 및 last LBA122142719 각각 98879192ace274b2537c0c591a9afad4e0798c440a62afc87914cea736dd6344. 이전 제공 hex 독립 해석과 일치. Primary entries LBA2~7 dd 6+0 in/out, size guard=3072, PRIMARY_ARRAY_CAPTURE_OK, sha256sum 0537d791c15dd381a9deb8ebc5889bdd42ad437154283b0ca3c250d80f53cdc0. 첨부 od hex 192행 주소 0x000~0xbf0 연속/행당16B 검증 및 Python으로 3072 B 복원, SHA256 동일, zlib.crc32=0xb76c7246으로 primary GPT header 저장 array CRC와 일치. **Primary header/entry array CRC32 PASS**. CRC 일치가 GPT 전체 표준 적합성/파일시스템/실제 파티션 내용 무결성까지 의미하지 않음.
+- 사용자 실제 tail LBA122142687~122142719 dd 33+0 records, 16896 B size guard, TAIL_CAPTURE_OK, SHA256 e8b08c49c1c2c37b63b20a30a55538a723b58ace47731fa05ba954c1230f2fdf. RAM tail-33.bin의 마지막 sector SHA256 및 별도 last sector read SHA256이 LBA1과 모두 동일. 연속/단일 buffered read 결과 일치, 독립 physical read/address mapping 또는 실제 매체 중복 저장 확증은 아님. Tail 전체 hex/바이너리는 미제공이므로 tail hash 독립 재계산/backup array CRC 검증은 미수행.
+- Python struct <QQQ 및 UTF-16LE로 24개 entry 실제 decode, 아래는 index/name/start LBA/end LBA/Type GUID nonzero 여부. 번호는 GPT slot index이며 Linux device 번호와 일치:
+  - 1 efs 1024~41983 nonzero
+  - 2 env 41984~42015 zero
+  - 3 kernel 42016~103455 zero
+  - 4 ramdisk 103456~156703 zero
+  - 5 dtbo 156704~158751 nonzero
+  - 6 ldfw 158752~166783 zero
+  - 7 keystorage 166784~166799 zero
+  - 8 tzsw 166800~168847 zero
+  - 9 harx 168848~172943 zero
+  - 10 harx_rkp 172944~177039 zero
+  - 11 logo 177040~258959 zero
+  - 12 super 258960~7631759 nonzero
+  - 13 cache 7631760~8246159 nonzero
+  - 14 modem 8246160~8450959 nonzero
+  - 15 boot 8450960~8655759 nonzero
+  - 16 persist 8655760~8717199 nonzero
+  - 17 recovery 8717200~8799119 nonzero
+  - 18 misc 8799120~8881039 nonzero
+  - 19 mnv 8881040~8921999 nonzero
+  - 20 frp 8922000~8923023 nonzero
+  - 21 vbmeta 8923024~8923151 nonzero
+  - 22 metadata 8923152~8955919 nonzero
+  - 23 dtb 8955920~8957967 zero
+  - 24 userdata 8957968~122142639 nonzero
+- 24개 기록된 extent가 first usable 1024부터 연속, overlap 없음, 마지막 end=122142639으로 last usable 122142686까지 47 sectors 남음. Nonzero Type GUID 14개(ASCII EXYNOSPARTITION + NUL), zero Type GUID 10개는 Linux GPT parser의 unused entry 취급과 실제 /proc/partitions 미생성 번호(2/3/4/6/7/8/9/10/11/23) 정확히 일치. Zero Type에도 name/unique identifier/start/end 값 존재. 제조사 의도/실제 raw data 용도는 미확정, free space로 간주하거나 임의 수정 금지. 14개 노출 partition extent 크기도 이전 /proc/partitions와 일치. **STEP 5-8-6-2 primary GPT entry integrity 및 partition inventory PASS / alternate header 구조 FAIL 유지 / backup array 미검증**.
+- 다음 STEP 5-8-6-3: WSL GPT_ARRAY_LOG_OFFSET 이후 이번 array READ delta UART 확인. 이미 RAM에 확보한 primary-entries.bin 및 tail-33.bin을 사용하여 tail header 이전 32-sector 영역 내 연속 6-sector 후보 27개(offset 0~26, LBA122142687~122142713 시작)를 SHA256 비교, 정확한 primary array 사본 존재/위치 확인. 모든 window hash 및 matching LBA 출력, 실제 eMMC 추가 READ 없음. 이후 RAM metadata 파일 5개 외부 host 백업 및 필요 시 cache-bypass/독립 읽기 경로, vendor GPT 생성 코드 조사 예정. Backup header를 수정하지 않고 alternate array 후보를 식별하며, match 부재 시 tail 내 exact copy 미발견으로만 판정. GPT repair/rewrite, eMMC write/mount/flash/format/saveenv/DIP 변경 금지. 현재 COM12/전원/UART/원본 유지. FMP/SMU 및 전체 read stability/영구 설치 미검증.
