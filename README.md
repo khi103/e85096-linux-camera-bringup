@@ -2,7 +2,7 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-04 (KST)**. 학생 보드에서 U-Boot 기반 Linux 5.10 RAM 부팅 및 USB ACM Root Shell 검증 완료. Debian 12 rootfs 호스트 빌드 진행 중이며, 저장장치 설치/POWER 버튼 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
+> **최종 갱신: 2026-12-05 (KST)**. 학생 보드에서 U-Boot 기반 Linux 5.10 RAM 부팅 및 USB ACM Root Shell 검증 완료. Debian 12 rootfs 호스트 빌드 및 이미지 무결성 검증 완료이며, 저장장치 설치/POWER 버튼 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
 
 ## 현재 상태 및 빠른 시작
 
@@ -13,12 +13,12 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 | No-CQE RAM Boot / COM12 ACM root shell | PASS |
 | OV5647 runtime DT / I2C client 7-0036 등록 | PASS (물리 I2C 응답 아님) |
 | OV5647 driver binding/Chip ID/CSI/영상 | NOT TESTED |
-| Debian 12 ARM64 rootfs | BUILD IN PROGRESS (2026-12-04 사용자 화면 기준) |
+| Debian 12 ARM64 rootfs | PASS (3 GiB host image, e2fsck 및 SHA256 확인; 보드 미설치) |
 | HDMI Linux 화면 / 영구 부팅 | NOT TESTED; 기존 U-Boot 자동 부팅 실패 이력 |
 | eMMC | No-CQE primary GPT/일부 read PASS; alternate GPT/장시간 backup panic/안전한 설치 미해결 |
 
 - **[시스템 구성과 독립 재현 가이드](docs/SYSTEM_REPRODUCTION_KO.md)**: 아키텍처, 출처/commit, 파일 구성, 현재 상태, 재현 방법, 남은 제약.
-- **[Debian rootfs 구축 스크립트](tools/debian-rootfs/e850-build-debian-rootfs.sh)**: 기존 학생 kernel/modules를 유지하고 host에서만 이미지 생성. 실제 실행 중 재실행하지 않음.
+- **[Debian rootfs 구축 스크립트](tools/debian-rootfs/e850-build-debian-rootfs.sh)**: 기존 학생 kernel/modules를 유지하고 host에서만 이미지 생성. 기존 완료 이미지는 보존하며 불필요한 재빌드 금지.
 - **[실험 로그](docs/EXPERIMENT_LOG.md)** 및 **[상태 기록](docs/STATUS_20261113.md)**: 실행 결과/오류/후속 계획.
 - 개인 fork 없이 접근 가능한 교수님 원본에서 정확한 reference commit을 취득하는 방법은 재현 가이드 참조. 전체 config/patch/firmware 및 실제 cold boot까지 신규 환경에서 재현 검증된 것은 아님.
 
@@ -60,7 +60,7 @@ e850
 
 ## 향후 검증 순서
 
-1. 호스트 Debian rootfs 생성/무결성/의존성/출처 확인 및 기존 시스템 구성 재현 자료 보존
+1. 완료된 호스트 Debian rootfs의 실제 해시/의존성/출처 manifest 및 기존 시스템 구성 재현 자료 보존
 2. U-Boot 호환 저장장치 boot layout 및 initramfs → Debian switch_root 설계
 3. 기존 eMMC/복구 상태 및 담당자 승인 확인 후 안전한 설치 및 물리 POWER 자동 부팅 검증
 4. 필요한 검증된 driver/service 자동 초기화, HDMI Linux 화면, OV5647 I2C Chip ID/CSI RAW 수집
