@@ -2,23 +2,25 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-11-13 (KST)**. 현 보드에는 수정된 U-Boot v2026.01이 설치되어 있습니다. **Linux 5.10 / Debian 12 부팅과 OV5647 영상 수집은 아직 학생 보드에서 성공하지 않았습니다.** 교수님 LK 기반 실험 성공을 학생 실험과 혼동하지 않습니다.
+> **최종 갱신: 2026-12-04 (KST)**. 학생 보드에서 U-Boot 기반 Linux 5.10 RAM 부팅 및 USB ACM Root Shell 검증 완료. Debian 12 rootfs 호스트 빌드 진행 중이며, 저장장치 설치/POWER 버튼 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
 
-## 지금까지의 학생 실험 결과
+## 현재 상태 및 빠른 시작
 
-| 항목 | 상태 | 근거 |
-| --- | --- | --- |
-| Windows 관리자 PowerShell의 **e850** 명령 | **PASS** | WSL2 Ubuntu-24.04, usbipd, /dev/ttyUSB0 및 Minicom 2.9 연결 확인 |
-| 변경된 U-Boot v2026.01 | **PASS** | UART에 식별 문자열과 E850-96 Model 표시 |
-| eMMC MMC 0 / GPT 파티션 표 | **PASS** | 2026-11-13 U-Boot 'mmc part' 실제 출력 |
-| 표준 EFI System Partition | **출력에서 확인되지 않음** | 출력된 14개 파티션 모두 비표준 Type GUID, ESP GUID 미표시 |
-| LDFW 로딩과 U-Boot 자동 OS 부팅 | **FAIL** | /EFI/firmware/ldfw.bin 미발견, EFI Boot Manager가 이미지 로딩 실패 |
-| Linux 커널 실행 / Debian 12 | **NOT TESTED(미도달)** | 커널 로그 또는 Linux 셸 없음 |
-| OV5647 센서의 물리적 연결 | **사용자 확인** | 보드에 이미 연결한 상태. I2C/전원 및 데이터는 미검증 |
-| OV5647 I2C Chip ID, MIPI CSI-2, RAW10, HDMI, fps | **NOT TESTED** | 실제 사용자 실험 로그 없음 |
-| 원래 LK 복구 | **NOT TESTED** | 검증된 복구 방법 확보되지 않음 |
+| 항목 | 상태 |
+| --- | --- |
+| U-Boot / WSL2 / Minicom | PASS |
+| Vendor Linux 5.10.157 및 144개 module 빌드 | PASS |
+| No-CQE RAM Boot / COM12 ACM root shell | PASS |
+| OV5647 runtime DT / I2C client 7-0036 등록 | PASS (물리 I2C 응답 아님) |
+| OV5647 driver binding/Chip ID/CSI/영상 | NOT TESTED |
+| Debian 12 ARM64 rootfs | BUILD IN PROGRESS (2026-12-04 사용자 화면 기준) |
+| HDMI Linux 화면 / 영구 부팅 | NOT TESTED; 기존 U-Boot 자동 부팅 실패 이력 |
+| eMMC | No-CQE primary GPT/일부 read PASS; alternate GPT/장시간 backup panic/안전한 설치 미해결 |
 
-전체 현황 및 원인 구분은 **[docs/STATUS_20261113.md](docs/STATUS_20261113.md)**를 확인하세요.
+- **[시스템 구성과 독립 재현 가이드](docs/SYSTEM_REPRODUCTION_KO.md)**: 아키텍처, 출처/commit, 파일 구성, 현재 상태, 재현 방법, 남은 제약.
+- **[Debian rootfs 구축 스크립트](tools/debian-rootfs/e850-build-debian-rootfs.sh)**: 기존 학생 kernel/modules를 유지하고 host에서만 이미지 생성. 실제 실행 중 재실행하지 않음.
+- **[실험 로그](docs/EXPERIMENT_LOG.md)** 및 **[상태 기록](docs/STATUS_20261113.md)**: 실행 결과/오류/후속 계획.
+- 개인 fork 없이 접근 가능한 교수님 원본에서 정확한 reference commit을 취득하는 방법은 재현 가이드 참조. 전체 config/patch/firmware 및 실제 cold boot까지 신규 환경에서 재현 검증된 것은 아님.
 
 ## e850 UART 자동 실행 프로그램
 
@@ -58,13 +60,13 @@ e850
 
 ## 향후 검증 순서
 
-1. U-Boot 자동 부팅 환경을 읽기 전용으로 확인하고 Linux Image/DTB/Initramfs의 안전한 경로 분석
-2. WSL2에서 vendor Linux 5.10 소스, 커널 구성 및 카메라 드라이버 검토
-3. 검증된 복구 경로를 확보한 뒤 Linux 실행 단계 검증
-4. Linux CPU, IRQ, timer와 OV5647 전원 및 I2C Chip ID 확인
-5. MIPI CSI-2 / CSIS DMA RAW10, Bayer 변환, HDMI 실시간 출력 및 fps 측정
+1. 호스트 Debian rootfs 생성/무결성/의존성/출처 확인 및 기존 시스템 구성 재현 자료 보존
+2. U-Boot 호환 저장장치 boot layout 및 initramfs → Debian switch_root 설계
+3. 기존 eMMC/복구 상태 및 담당자 승인 확인 후 안전한 설치 및 물리 POWER 자동 부팅 검증
+4. 필요한 검증된 driver/service 자동 초기화, HDMI Linux 화면, OV5647 I2C Chip ID/CSI RAW 수집
+5. DVS sensor/driver/데이터 경로 확장 및 응용 프로그램 검증
 
-**현재 U-Boot를 원래 LK로 되돌리는 검증된 방법이 없으므로, 미검증 파티션 수정, eMMC 쓰기, 플래싱, 환경변수 저장은 하지 않습니다.**
+**물리 접근이 불가능한 2026-12-07 이전에는 host-only 작업 우선. 미검증 플래싱/파티션 수정/eMMC 쓰기/saveenv/위험한 driver 적재 또는 재부팅은 하지 않습니다.**
 
 ## 저작권과 공개 제한
 
