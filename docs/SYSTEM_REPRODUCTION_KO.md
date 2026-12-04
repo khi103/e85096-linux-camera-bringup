@@ -129,3 +129,7 @@ review ZIP: 실제 cpio archive의 /init, loader, USB helper와 4개 plan, archi
 6. 완료 기준: PC 없이 POWER 버튼 부팅, 저장장치 rootfs, 제어 가능한 Linux 콘솔, 필요한 검증된 driver/service 준비. HDMI 로그인과 GUI desktop을 구별. 실제 결과 전에는 완료 표기 금지.
 
 관련 보고서는 현재 변경하지 않는다. 신규 rootfs/부팅/HDMI/OV5647 실측 근거 및 재현 문서가 확보되면 기존 한국어 보고서에 설계/실험을 구분하여 반영한다.
+
+## 8. 실제 Stage1 소스 확보 및 저장장치 boot 후보 (2026-12-05)
+
+실제 ZIP 37개 파일의 분석 완료. 원본 init/loader/USB helper와 네 plan은 [initramfs/recovery-stage1](../initramfs/recovery-stage1)에 Git blob 7/7 일치 검증하여 보존했다. [저장장치 boot 설계](STORAGE_BOOT_DESIGN_KO.md)와 [후보 생성기](../tools/debian-rootfs/e850-prepare-storage-boot.py)를 추가했다. 기존 kernel, initramfs, DTB, Debian image는 변경하지 않으며 별도 후보는 e850.storage=off로 생성한다. 실제 WSL 후보 생성, systemd 호환성 및 storage/영구 boot 검증은 미완료. 전체 config/patch는 호스트에 보존되어 있으나 repo-only 전체 재현 검증은 미완료.
