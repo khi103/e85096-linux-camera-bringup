@@ -25,10 +25,10 @@
 | Build output | ~/soc-project/linux510-out-base | 기존 .config, Image, modules.order, Module.symvers 등 |
 | Full module staging | linux510-out-base/stage1-initramfs/root/lib/modules/5.10.157-g3b6b9ca51034-dirty | 144개 .ko, 기존 142개 + e850-vbus/e850-cpuhp 2개 |
 | Recovery initramfs source | linux510-out-base/stage1-initramfs/boot-root | 기존 최소 42개 .ko와 base/usb/vbus/mmc plan |
-| Reference checkout | ~/soc-project/e85096-dvs-bringup/tools/linux510 | 이번 빌드의 실제 commit/hash는 output의 reference-commit.txt/reference-tools.sha256로 확정 |
+| Reference checkout | ~/soc-project/e85096-dvs-bringup/tools/linux510 | 이번 빌드의 실제 commit ff875bb8fa31bfece6f6b1e937374761fea31170; 개별 reference-tools.sha256은 수집 후 검토 |
 | Official U-Boot boot design | https://docs.u-boot.org/en/latest/board/samsung/e850-96.html | ESP/LDFW/Standard Boot 참고, 파티션 삭제 명령 금지 |
 
-개인 fork는 원본 확보의 필수 조건이 아니다. 새 환경에서는 교수님 원본 저장소에 접근 권한이 있으면 해당 저장소를 직접 clone하고, 실제 reference-commit.txt에 기록된 정확한 커밋을 checkout한다. 이 문서 작성 시 원본 main 조회값은 e514a95b4df96ef0d8406793fbfa10442339886a이며, 이는 현재 WSL clone의 실제 커밋과 동일하다고 가정하지 않는다. 기존 작업 디렉터리가 있으면 삭제/덮어쓰기하지 않는다.
+개인 fork는 원본 확보의 필수 조건이 아니다. 새 환경에서는 교수님 원본 저장소에 접근 권한이 있으면 해당 저장소를 직접 clone하고, 실제 reference-commit.txt에 기록된 정확한 커밋을 checkout한다. 이번 실제 빌드 reference-commit.txt는 ff875bb8fa31bfece6f6b1e937374761fea31170이다. 원본 main 별도 조회값 e514a95b4df96ef0d8406793fbfa10442339886a와 다르므로 main을 무조건 사용하지 않는다. 기존 작업 디렉터리가 있으면 삭제/덮어쓰기하지 않는다.
 
 예시 (새 환경, 대상 경로가 없는 경우에만):
 
@@ -68,7 +68,7 @@ sha256sum -c /path/to/reference-tools.sha256
 
 ## 5. Debian rootfs 구축 스크립트 (이번 실제 실행)
 
-원본 스크립트: [tools/debian-rootfs/e850-build-debian-rootfs.sh](../tools/debian-rootfs/e850-build-debian-rootfs.sh), SHA256 4c1c6b06e3f386b90f16a75f7c8c9cd7594a8aa71c0d26043599d27b0817b8f1, 6406 bytes, bash -n PASS (assistant 환경). GitHub blob 일치 검증 완료. 실제 WSL 실행은 12월 4일 다운로드/검증 진행 화면 이후 12월 5일 제출한 완료 화면에서 Base system installed successfully, e2fsck Pass 1~5, 15937/196608 files, 218326/786432 blocks, 3.0G rootfs.ext4, DEBIAN ARM64 ROOTFS BUILD: PASS (HOST IMAGE ONLY), rootfs.ext4: OK, ROOTFS_READY 및 shell prompt를 확인했다. 호스트 이미지 생성/검사 PASS. 실제 SHA256 문자열, 패키지/참고 commit 및 의존성 manifest는 아직 미수집. 스크립트의 선행 guard 통과는 완료 marker에 근거하며 개별 산출물 직접 재검증은 별도이다.
+원본 스크립트: [tools/debian-rootfs/e850-build-debian-rootfs.sh](../tools/debian-rootfs/e850-build-debian-rootfs.sh), SHA256 4c1c6b06e3f386b90f16a75f7c8c9cd7594a8aa71c0d26043599d27b0817b8f1, 6406 bytes, bash -n PASS (assistant 환경). GitHub blob 일치 검증 완료. 실제 WSL 실행은 12월 4일 다운로드/검증 진행 화면 이후 12월 5일 제출한 완료 화면에서 Base system installed successfully, e2fsck Pass 1~5, 15937/196608 files, 218326/786432 blocks, 3.0G rootfs.ext4, DEBIAN ARM64 ROOTFS BUILD: PASS (HOST IMAGE ONLY), rootfs.ext4: OK, ROOTFS_READY 및 shell prompt를 확인했다. 호스트 이미지 생성/검사 PASS. 2026-12-05 사용자 결과에서 OUT=debian12-rootfs-lh5OH0, kernel release 및 reference commit ff875bb8fa31bfece6f6b1e937374761fea31170, SHA256SUMS 90f459bfecec5552be4ac87d973b3cb684daa8ac97d60763eb078f893af6c768, manifest 파일 목록/BUILD_SCOPE를 확인했다. 개별 패키지/의존성 전문 및 reference tool hashes는 후속 수집 대상이다. 스크립트의 선행 guard 통과는 완료 marker에 근거하며 개별 산출물 직접 재검증은 별도이다.
 
 스크립트는 교수님 build-rootfs.sh를 통째로 실행하지 않는다. Debian package list와 도구/서비스 구성 방식을 참고하여 학생용 host-only 스크립트를 작성하였다.
 
@@ -111,7 +111,15 @@ bash /mnt/c/Users/Public/e850-build-debian-rootfs.sh
 
 PASS는 파일시스템 작성/정적 검증 및 SHA256만 뜻한다. Docker/debootstrap/dpkg 설정/e2fsck 실패 시 로그 보존, 기존 recovery 이미지 변경 금지. 설치 가능한 rootfs라는 판정 및 보드 실측은 별도. Debian 저장소 패키지와 Docker tag는 시간이 지나면 바뀔 수 있으므로 빌드 package list/hash 및 향후 digest/snapshot 저장이 필요하며 지금은 bit-for-bit 재현을 보장하지 않는다.
 
-## 6. 남은 작업/실제 중단 조건
+## 6. 영구 부팅 설계용 실제 입력 수집
+
+[tools/debian-rootfs/e850-collect-boot-inputs.py](../tools/debian-rootfs/e850-collect-boot-inputs.py)는 완료된 WSL rootfs 디렉터리를 명시 인자로 받는다. 이번 실험의 recorded hash/commit 및 기존 recovery fingerprint를 guard로 사용한다. 이전 결과를 덮어쓰거나 재빌드하지 않으며, 현재 보드에 접근하지 않는다.
+
+실행: python3 e850-collect-boot-inputs.py "$OUT" (OUT는 위 성공 경로).
+
+review ZIP: 실제 cpio archive의 /init, loader, USB helper와 4개 plan, archive listing, kernel config/source HEAD/모듈 hash 및 metadata, Debian manifest/패키지 목록/의존성, ext4 read-only 조회. local-source: vendor diff, untracked 목록 및 선별 원본, 기존 patch, build.log. 후자는 ZIP에서 제외하며 실제 권리/민감 정보 검토 후 재현 자료로 활용한다. 이 스크립트는 이번 특정 build 기준 수집기이며 신규 보드 전체 자동 설치기가 아니다. assistant 환경 문법/모의 fixture 검증 통과, 실제 WSL 결과 대기.
+
+## 7. 남은 작업/실제 중단 조건
 
 1. WSL build 완료 확인됨. 기존 결과 디렉터리의 SHA256SUMS, kernel.release, reference-commit.txt, reference-tools.sha256, module-names.txt, deps-*.txt, packages.txt, BUILD_SCOPE.txt, build.log를 원본 이미지 재빌드 없이 보존/검토. 12월 7일 월요일 전 물리 전원 조작 불가; host 작업 및 현재 세션의 읽기 전용 검사 우선. 사용자가 부재 중 무리한 장치 적재/전원 변경/재부팅/플래시 금지.
 2. 기존 최종 config, 정확한 kernel patch/diff 및 untracked 파일 목록, DTS/DTB, init/loader/plan, build 명령, 모듈 이름/경로/depends/vermagic/hash를 호스트에서 확보. 권리 및 민감정보 확인 후 학생이 작성한 소스/문서와 배포 허용 패치 저장. 외부 소스는 pinned provenance 및 접근 방법 기록. 기존 로그만으로 신규 기기에서 완전 자동 재현된다고 주장하지 않는다.
