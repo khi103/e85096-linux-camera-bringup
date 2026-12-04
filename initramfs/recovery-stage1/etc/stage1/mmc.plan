@@ -1,0 +1,14 @@
+exynos_pmu /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/exynos-pmu.ko
+ect_parser /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/ect_parser/ect_parser.ko
+dss /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/debug/dss.ko
+exynos_acpm /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/acpm/exynos_acpm.ko
+exynos_el3_mon /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/exynos-el3_mon.ko
+exynos_pm_qos /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/pm_qos/exynos_pm_qos.ko
+cmupmucal /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/cal-if/cmupmucal.ko
+pinctrl_samsung_core /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/pinctrl/samsung/pinctrl-samsung-core.ko
+exynos_cpupm /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/soc/samsung/exynos-cpupm.ko
+cqhci /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/mmc/host/cqhci.ko
+dw_mmc_exynos_fmp /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/mmc/host/dw_mmc-exynos-fmp.ko
+dw_mmc /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/mmc/host/dw_mmc.ko
+dw_mmc_pltfm /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/mmc/host/dw_mmc-pltfm.ko
+dw_mmc_exynos /lib/modules/5.10.157-g3b6b9ca51034-dirty/kernel/drivers/mmc/host/dw_mmc-exynos.ko

@@ -1,0 +1,77 @@
+#!/bin/busybox sh
+
+export PATH=/bin
+BB=/bin/busybox
+
+exec </dev/null >/dev/null 2>&1
+
+log()
+{
+    printf '<6>[stage1] %s\n' "$*" > /dev/kmsg
+}
+
+hold()
+{
+    log "$*"
+
+    while true
+    do
+        $BB sleep 10
+        log "System alive: $*"
+    done
+}
+
+log "PID 1 reached"
+
+$BB mount -t proc proc /proc || hold "procfs mount failed"
+$BB mount -t sysfs sysfs /sys || hold "sysfs mount failed"
+$BB mount -t devtmpfs devtmpfs /dev || hold "devtmpfs mount failed"
+
+$BB --install -s /bin || hold "BusyBox applet setup failed"
+
+log "Kernel: $($BB uname -r)"
+log "Architecture: $($BB uname -m)"
+log "Bootargs: $($BB cat /proc/cmdline)"
+log "CPU online: $($BB cat /sys/devices/system/cpu/online)"
+
+MODE=none
+
+for arg in $($BB cat /proc/cmdline)
+do
+    case "$arg" in
+        e850.stage1=*) MODE=${arg#e850.stage1=} ;;
+    esac
+done
+
+log "Boot mode: $MODE"
+
+case "$MODE" in
+    none)
+        hold "Diagnostic mode"
+        ;;
+
+    base|usb)
+        /bin/stage1-load base || hold "Base module load failed"
+        ;;
+
+    *)
+        hold "Invalid boot mode"
+        ;;
+esac
+
+log "BASE MODULE LOAD COMPLETE"
+
+if [ "$MODE" = "usb" ]; then
+    /bin/stage1-load usb || hold "USB module load failed"
+
+    log "USB MODULE LOAD COMPLETE"
+
+    if [ -x /bin/stage1-usb ]; then
+        /bin/stage1-usb
+        hold "USB helper exited"
+    else
+        hold "USB helper not installed"
+    fi
+fi
+
+hold "STAGE1 MODULE LOAD COMPLETE"
