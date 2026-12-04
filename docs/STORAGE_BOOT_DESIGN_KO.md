@@ -1,0 +1,43 @@
+# E850-96 저장장치 기반 Debian 부팅 설계 (STEP 5-9-10-15)
+
+## 실제 입력 및 판정 (2026-12-05)
+
+첨부 e850-boot-review-jrq56oss.zip을 직접 읽어 122488 bytes, SHA256 c29f44b4ac8f4afa84259084b67c430c99fb628e9699d8fa7bf1e69f82408608, 37개 파일, ZIP CRC 검사 정상 확인. ZIP 자체는 공개하지 않는다. SUMMARY에서 기존 세 복구 산출물 hash 일치, archive/boot-root 7개 파일 MATCH, staging 144개 확인. 실제 source-head 3b6b9ca5103485746684be1921bc01c0c04c8420, config SHA256 bdd6b8b5ce10afe37568578bfb167f5ae2443563bbf9741dfec5ff09a6036920. source-status의 신규 소스는 intent-to-add로 기록되어 별도 untracked 0개라는 결과와 모순되지 않음; local vendor diff의 전문은 미제공. Debian packages 183개, systemd/systemd-sysv/udev 252.39-1~deb12u2. ext4 3 GiB, 4096-byte block 786432개, clean, LABEL=rootfs, UUID c2461719-55af-4cdc-b9ce-cd26dabad35d. debugfs 실제 /etc/fstab 및 /sbin/init -> /lib/systemd/systemd, 대상 executable 0755 확인. 이는 호스트 이미지 분석이며 board Debian boot가 아님.
+
+## 기존 구현과 새 코드
+
+[initramfs/recovery-stage1](../initramfs/recovery-stage1)의 세 스크립트와 4개 plan은 첨부 ZIP의 실제 바이트를 Git blob SHA로 7/7 일치 검증 후 커밋 d80d550b7792dbabc017a168e5c06f48dcf0616c. 원본은 계속 복구용으로 보존한다. BASE/USB/VBUS/MMC plan의 행 수 34/26/25/14, 공통 의존성을 제외한 고유 42개. 기존 loader는 /proc/modules 기반 중복 적재 방지 및 insmod; 기존 init은 none/base/usb만 처리하고 USB helper는 host configured 이후 interactive shell 반복, storage root 전환 없음.
+
+[tools/debian-rootfs/e850-prepare-storage-boot.py](../tools/debian-rootfs/e850-prepare-storage-boot.py) 신규 설계: SHA256 7876906b91f0e911b54ffbac73c58f96f010547041259f9cba3b3e47cb778d3a, Git blob e732dbf8c1f4fbeab95548e00648e3954b0ed9be, commit 3fa700773372aebd14b9ae39d9789db7fed12f2a. 실제 원본 archive hash guard 및 newc parser, 기존 42개 .ko/device node/파일 metadata 유지, init과 USB helper만 수정하고 stage1-storage 추가. USB setup-only는 gadget/VBUS 준비 후 return하여 USB host configured를 기다리는 기존 shell loop와 분리한다. init이 exec로 storage helper에 PID1 인계. MMC는 explicit mode/partition이 있을 때만 기존 mmc.plan으로 적재, 30초 장치 노드 대기. BusyBox 1.30.1 목록에 switch_root, mount, dd, od 등이 있지만 blkid가 없으므로 선택한 partition에서 4 KiB만 읽어 ext4 magic(0xEF53, offset 1080) 및 UUID(offset 1128, 16 B) 확인. partition capacity >= 3 GiB 확인. verify 모드는 ro,noload mount 후 실제 init/modules/fstab 검사 및 unmount, 복구 ACM 대기. boot 모드는 별도 승인 이후 사용; 일반 ro mount도 journal replay가 발생할 수 있으며 systemd가 rootfs를 RW remount할 수 있음. dev/sys/proc mount tree를 옮기고 exec BusyBox switch_root /newroot /sbin/init. 부분 move 실패 시 역순 rollback 시도; switch_root 이후 실패는 복구를 보장하지 않음. host 부재 상황에서도 정상 부팅 경로는 ACM configured를 기다리지 않도록 설계했지만 실제 UDC setup/이동/systemd handover는 미검증. 최초 실제 부팅은 물리 접근 가능할 때만.
+
+후보 DTB의 bootargs는 e850.stage1=storage e850.storage=off, root 미지정으로 storage/ MMC를 활성화하지 않는다. 설치 대상 파티션을 임의로 p24로 가정하지 않는다. 기존 No-CQE 속성 및 RAM buffer 범위 보존. 별도 storage-boot-candidate-XXXXXX 디렉터리에만 archive/DTB/코드/ARTIFACTS.txt/BOOT_SCOPE.txt/SYSTEMD_CONFIG_REVIEW.txt를 생성한다. 기존 rootfs의 fstab LABEL=rootfs는 최종 설치 후보에서 label 유일성 또는 UUID 사용 검토가 필요하다.
+
+## Linux kernel과 systemd의 호환성
+
+기존 kernel 5.10은 systemd v252의 최소 버전(3.15)을 충족하지만 개별 설정은 별개이다. [systemd v252 README](https://github.com/systemd/systemd/blob/v252/README)와 실제 final.config 비교:
+
+| 항목 | 실제 설정 | 판단 |
+| --- | --- | --- |
+| DEVTMPFS, CGROUPS, INOTIFY_USER, SIGNALFD, TIMERFD, EPOLL, UNIX, SYSFS, PROC_FS | y | 기본 요구 충족 |
+| FHANDLE | n | upstream 명시 요구; mount/udev 호환성 검토 필요 |
+| FW_LOADER_USER_HELPER | y | upstream 권고 n과 다름; vendor firmware 경로 영향 검토 |
+| NET_NS | y | PrivateNetwork 지원 |
+| USER_NS | n | PrivateUsers 사용하는 서비스 제약 |
+| AUTOFS_FS, TMPFS_XATTR, TMPFS_POSIX_ACL | n | upstream 권장 기능 미포함 |
+| CGROUP_PIDS | n | 프로세스 수 제어 제약 |
+
+실제 systemd 실행 실패를 본 것이 아니므로 무조건 boot 불능으로 단정하지 않는다. 기존 .config나 module ABI를 즉시 변경하지 않으며, 호환 설정 보완이 필요한 경우 별도 출력 디렉터리에서 최소 변경을 검증하고 해당 Image/modules/rootfs를 같은 빌드 기준으로 다시 정합화한다. 기존 144개 module과 현재 rootfs의 무조건 재사용/호환을 보장하지 않는다. 기존 작동하는 recovery를 그대로 보존한다.
+
+## 호스트 준비 시험 및 사용법
+
+assistant 환경에서 Python py_compile, ZIP의 실제 7개 스크립트/plan을 포함한 synthetic newc archive, unchanged member 및 GNU cpio listing, x86 host BusyBox syntax와 4 KiB ext4 magic/UUID fixture PASS. 실제 ARM64 BusyBox/실제 initramfs/DTB 수정은 사용자 WSL에서 아래 builder로 확인해야 한다. 실제 mount, MMC probe, UDC handover 및 systemd boot는 아직 실행하지 않았다.
+
+실행은 기존 성공 OUT 디렉터리를 명시한다.
+```bash
+python3 /mnt/c/Users/Public/e850-prepare-storage-boot.py "$OUT"
+```
+기존 원본 kernel/config/initramfs/DTB hash와 rootfs의 기존 recorded SHA256/크기를 확인, 3 GiB rootfs 자체 재해시/재빌드 없음. QEMU ARM64 BusyBox sh -n/od fixture 검사, fdtput 사본 bootargs 및 No-CQE guard, 후보 크기/CRC/SHA256 검사. 완료 marker STORAGE_BOOT_CANDIDATE_READY 및 PASS (HOST ONLY; STORAGE DISABLED; NOT BOOT TESTED). 실제 장치 전송/재부팅 없음.
+
+## 아직 필요한 설치 결정
+
+2026-12-07까지 보드 물리 조작 불가. host-only 작업 우선. 실제 저장장치 접근/설치/bootloader boot path는 기존 alternate GPT/FMP/SMU/backup panic, 정확한 partition과 독립 U-Boot boot 경로, LDFW/ESP, 백업 및 교수님 승인 검토 이후에만 진행. GPT repair/flash/saveenv/새 모듈 probe/재부팅 금지 조건 유지. U-Boot 자동부팅 설정이나 실제 저장장치 write는 이 코드에 포함하지 않았다. 후보 준비가 독립 전원 부팅 완료를 의미하지 않는다. README, STATUS, EXPERIMENT_LOG, 재현 가이드를 동시 갱신. 보고서 아직 수정하지 않음.
