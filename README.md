@@ -19,6 +19,7 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 
 - **[시스템 구성과 독립 재현 가이드](docs/SYSTEM_REPRODUCTION_KO.md)**: 아키텍처, 출처/commit, 파일 구성, 현재 상태, 재현 방법, 남은 제약.
 - **[Debian rootfs 구축 스크립트](tools/debian-rootfs/e850-build-debian-rootfs.sh)**: 기존 학생 kernel/modules를 유지하고 host에서만 이미지 생성. 기존 완료 이미지는 보존하며 불필요한 재빌드 금지.
+- **[영구 부팅 설계 입력 수집기](tools/debian-rootfs/e850-collect-boot-inputs.py)**: 실제 initramfs와 rootfs/Kernel 구성 및 재현 증거를 호스트에서 확보.
 - **[실험 로그](docs/EXPERIMENT_LOG.md)** 및 **[상태 기록](docs/STATUS_20261113.md)**: 실행 결과/오류/후속 계획.
 - 개인 fork 없이 접근 가능한 교수님 원본에서 정확한 reference commit을 취득하는 방법은 재현 가이드 참조. 전체 config/patch/firmware 및 실제 cold boot까지 신규 환경에서 재현 검증된 것은 아님.
 
