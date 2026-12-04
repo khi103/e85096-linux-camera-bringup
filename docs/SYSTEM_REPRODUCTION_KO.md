@@ -1,0 +1,123 @@
+# E850-96 시스템 구성 및 독립 재현 가이드 (2026-12-04 KST)
+
+이 문서는 학생의 실제 E850-96 보드 실험, 교수님 참고 시스템, 현재 미검증 작업을 구별한다. 최종 목적은 물리 POWER 버튼으로 Linux가 독립 부팅하고 필요한 드라이버/서비스가 자동 초기화되어 OV5647과 DVS 등 장치를 사용할 수 있는 시스템이다. 현재는 RAM-only BusyBox/ACM 복구까지 실측 성공했고 Debian 설치/영구 부팅/HDMI/센서 기능은 미검증이다.
+
+## 1. 시스템 구조와 목표
+
+- U-Boot: DRAM, boot device, Image/DTB/initramfs 로딩과 Linux 진입. 현재 학생 보드 U-Boot 2026.01-dirty; 기존 Android LK가 아닌 경로.
+- Linux vendor 5.10.157: CPU, 메모리, IRQ, bus/driver 기반. 최종 커널 릴리스 5.10.157-g3b6b9ca51034-dirty.
+- Device Tree: 보드/SoC 주소, pinctrl, clock, regulator, I2C, camera 연결 기술. 노드가 존재하는 것과 물리 장치 응답은 별개.
+- 초기 initramfs: RAM에서 PID1 실행, 최소 파일시스템 mount, 의존 순서에 따라 BASE/USB/VBUS 적재, ACM 확보. 현재 정상 복구 이미지에는 MMC plan도 있으나 자동 적재하지 않는다.
+- Debian 12 ARM64 rootfs: kernel과 별도인 사용자 공간. systemd/udev/kmod, 셸, 관리 도구, Python, I2C/V4L2, 응용 프로그램/서비스/모듈 저장 경로 포함. 최종적으로 저장장치 rootfs로 전환해야 한다.
+- HDMI: DECON/DPU → DSIM → LT8912B → HDMI; fbcon/tty1 로그인 및 bridge 초기화 서비스. OV5647: HSI2C7/0x36 및 Pablo sensor/CSI/DMA. DVS는 공통 기반을 재사용하되 별도 센서 전원/DT/driver/data format 검증 필요.
+- 최종 boot sequence: POWER → U-Boot → 검증된 kernel+DTB+initramfs → 저장장치 rootfs 접근 → switch_root /sbin/init → systemd/서비스 → 사용자 제어. 현재 switch_root/저장장치 부팅은 미구현 또는 미검증.
+
+## 2. 출처와 로컬 입력
+
+| 입력 | 출처/위치 | 확인 상태 |
+| --- | --- | --- |
+| 학생 U-Boot 작업 | https://github.com/khi103/e85096-uboot | 기존 보드에서 정상 U-Boot 진입 |
+| Vendor kernel | https://gitlab.com/Linaro/96boards/e850-96/kernel.git, android-exynos-5.10-linaro, base commit 3b6b9ca5103485746684be1921bc01c0c04c8420 | EXP-029 |
+| LLVM | AOSP clang-r450784e, Android build 8508608, Clang/LLD 14.0.7, Gitiles archive commit 5538393cf30cb39da6d53730a9b85f36958230da | EXP-036 전후 |
+| 교수님 참고 | https://github.com/philipdekim-OnD01/e85096-dvs-bringup | LK 기반 Debian/Camera/HDMI 구현 참고 |
+| Host | Windows 11, WSL2 Ubuntu 24.04, Docker ARM64 Ubuntu 22.04, QEMU/binfmt | 이전 실험 |
+| Kernel tree | ~/soc-project/linux510-vendor | 기존 작업 트리 보존 |
+| Build output | ~/soc-project/linux510-out-base | 기존 .config, Image, modules.order, Module.symvers 등 |
+| Full module staging | linux510-out-base/stage1-initramfs/root/lib/modules/5.10.157-g3b6b9ca51034-dirty | 144개 .ko, 기존 142개 + e850-vbus/e850-cpuhp 2개 |
+| Recovery initramfs source | linux510-out-base/stage1-initramfs/boot-root | 기존 최소 42개 .ko와 base/usb/vbus/mmc plan |
+| Reference checkout | ~/soc-project/e85096-dvs-bringup/tools/linux510 | 이번 빌드의 실제 commit/hash는 output의 reference-commit.txt/reference-tools.sha256로 확정 |
+| Official U-Boot boot design | https://docs.u-boot.org/en/latest/board/samsung/e850-96.html | ESP/LDFW/Standard Boot 참고, 파티션 삭제 명령 금지 |
+
+개인 fork는 원본 확보의 필수 조건이 아니다. 새 환경에서는 교수님 원본 저장소에 접근 권한이 있으면 해당 저장소를 직접 clone하고, 실제 reference-commit.txt에 기록된 정확한 커밋을 checkout한다. 이 문서 작성 시 원본 main 조회값은 e514a95b4df96ef0d8406793fbfa10442339886a이며, 이는 현재 WSL clone의 실제 커밋과 동일하다고 가정하지 않는다. 기존 작업 디렉터리가 있으면 삭제/덮어쓰기하지 않는다.
+
+예시 (새 환경, 대상 경로가 없는 경우에만):
+
+```bash
+mkdir -p ~/soc-project
+git clone --no-checkout https://github.com/philipdekim-OnD01/e85096-dvs-bringup.git ~/soc-project/e85096-dvs-bringup
+# 기록된 실제 커밋 SHA를 확인하여 명시적으로 checkout
+git -C ~/soc-project/e85096-dvs-bringup checkout --detach <RECORDED_REFERENCE_COMMIT>
+# 확보한 reference-tools.sha256의 상대 경로는 tools/linux510 기준이다.
+cd ~/soc-project/e85096-dvs-bringup/tools/linux510
+sha256sum -c /path/to/reference-tools.sha256
+```
+
+원본 접근 불가/commit 미존재/hash 불일치이면 임의 대체하지 않는다. 현재 reference checkout은 build 중이므로 변경하지 않는다. 허가/라이선스가 확인되지 않은 교수님 소스, 강의자료, 펌웨어, vendor 전체 소스/이미지, 개인 데이터는 이 저장소에 무단 복제하지 않는다. 원본 접근 없이 완전히 오프라인으로 재현 가능한 저장소는 아직 아니다.
+
+## 3. 이전 구현이 필요한 이유와 재현 범위
+
+- EXP-029~039: vendor 소스/빌드 환경/config 구성. 초기 병합은 SoC 모듈 부족으로 실패; gki_defconfig → s5e3830-base_defconfig → erd3830_t_defconfig → erd3830_t_mali.cfg 순서 병합, olddefconfig 및 DEVTMPFS 설정 검증. 실제 최종 .config 파일 보존 필요.
+- EXP-044~049: OV5647 센서 ID 219, CIS/Kconfig/Makefile/board DT 통합 및 ISP bypass. I2C 7-bit 주소 0x36과 내부 sensor ID 219와 Chip ID 0x5647은 서로 다르다.
+- HDMI: DPU include/패널/DECON/VT/fbcon/cfb 패치. 교수님 LT8912B 도구의 레지스터 초기화 절차와 연계. 실제 출력 미검증.
+- Kernel build: Image/modules/dtbs, 원본 142개 .ko, 외부 2개 빌드 및 동일 vermagic 확인. 도구/빌드 변수/patch 전체와 untracked 신규 파일은 호스트에서 별도로 보존해야 한다. 단순 커널 commit만으로 현재 수정된 빌드를 재현할 수 없다.
+- EXP-080~083: 144개 full staging, depmod, 의존성 조사, 42개 compact subset, 서명 확인 후 debug-strip 사본, 4개 group 계획 및 BusyBox applet 검사. 기존 최소 initramfs에서 BASE 34 + USB 2 + VBUS 1 = 37개 신규 모듈 적재 실측. MMC 및 camera 자동 적재 제외.
+- EXP-093: No-CQE DT 실험, eMMC primary GPT/일부 read 성공과 alternate GPT 이상, FMP/SMU 경고 및 장시간 backup panic 기록. RAM-only 복구 성공. 현재 Linux /proc/partitions는 ram0~15이며 eMMC mount 없음.
+- 2026-12-04 현재 OV5647 runtime DT 및 I2C client 7-0036 등록, of_node 연결 확인. driver 미바인딩, /sys/class/video4linux 비어 있음. 실제 ACK/Chip ID/CSI/영상 미검증. 카메라 static closure 20개 중 기존 적재 10, 추가 10개; 동적 probe/firmware 의존성은 별도.
+- 과거 기록과 원시 실험/실패 경로는 [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md), [STATUS_20261113.md](STATUS_20261113.md) 참조. 기존 완료 단계는 신규 보드 검증과 구분한다.
+
+## 4. 검증된 RAM-only 복구 이미지 (보드 물리 접근 가능한 때만 재현)
+
+| 파일 (linux510-out-base 기준) | 크기 B | CRC32 | RAM 주소 |
+| --- | ---: | --- | --- |
+| stage0-initramfs/Image-stage0.gz | 19153915 | 53753da7 | 0x88000000 |
+| dt-verify/boot-stage1-usb-vbus-nocqe.dtb | 161392 | f64e87f0 | 0x8c000000 |
+| stage1-initramfs/initramfs-stage1.cpio.gz | 2327395 | d50ea3ad | 0x8c300000 |
+| raw kernel (압축 해제 후) | 46926148 | ffaf7bbe | 0x80000000 |
+
+주소/DRAM/LMB는 실제 보드에서 이전 검증 범위와 일치할 때만 사용. EXP-093 STEP 5-9-10-1~8-2에 UART/USBIPD/WSL의 실제 순서, 단일 Fastboot 대상 확인, 각 CRC/SHA256, bounded unzip 및 FDT/relocation 확인이 기록되어 있다. 명령을 한 번에 전송하거나 검증 없이 재부팅하지 않는다. 이것은 기존 recovery 절차의 기록이며 영구 부팅 절차가 아니다.
+
+## 5. Debian rootfs 구축 스크립트 (이번 실제 실행)
+
+원본 스크립트: [tools/debian-rootfs/e850-build-debian-rootfs.sh](../tools/debian-rootfs/e850-build-debian-rootfs.sh), SHA256 4c1c6b06e3f386b90f16a75f7c8c9cd7594a8aa71c0d26043599d27b0817b8f1, 6406 bytes, bash -n PASS (assistant 환경). GitHub blob 일치 검증 완료. 실제 WSL 실행은 12월 4일 사용자 캡처에서 debootstrap 패키지 Retrieving/Validating 진행 중; 완료/실제 rootfs 생성은 미확인.
+
+스크립트는 교수님 build-rootfs.sh를 통째로 실행하지 않는다. Debian package list와 도구/서비스 구성 방식을 참고하여 학생용 host-only 스크립트를 작성하였다.
+
+| 구성 | 이번 선택 및 근거 |
+| --- | --- |
+| debootstrap arm64 bookworm | Debian 12 최소 userspace 및 systemd, udev, kmod, i2c-tools, v4l-utils, Python/numpy, SSH/네트워크 도구 설치 |
+| 144 module staging | 기존 학생 kernel과 일치하는 전체 원본 .ko 및 metadata 복사; 재빌드/strip 없음; depmod 재생성 |
+| /etc/modprobe.d/e850-validation.conf | 초기 검증용으로 모든 staging 모듈의 alias 자동적재를 blacklist. 명시적 modprobe 가능; 향후 검증된 정책으로 변경 필요. 자동 적재가 완성된 최종 이미지가 아님 |
+| /etc/e850/reference-autoload.deny | 교수님 원본 deny 정책 참고용 사본, active config 아님 |
+| serial-getty@ttyGS0 | 현재 검증된 ACM 경로 사용 예정; UDC configured 확인 후 local root autologin. 신뢰된 물리 개발 연결에서만 사용. 운영 배포 전 인증 필요 |
+| serial-getty@ttySAC0 | mask하여 디버그 UART 혼용 방지 |
+| 사용자 e850 / SSH | 기본 비밀번호 없음, ssh disabled. 원격 보드 네트워크 접속은 아직 별도 설정 필요 |
+| HDMI/Wi-Fi 서비스 | 원본 파일 설치, enable 하지 않음; 이 학생 보드 검증 이후 활성화. Wi-Fi firmware 미포함 |
+| LK rebootarg/to-fastboot, p24 flash | 제외. 현재 U-Boot 경로/파티션 안전성 미확정 |
+| 이미지 | 3 GiB raw ext4 regular file, LABEL=rootfs, 기존 출력 보존을 위한 mktemp 고유 디렉터리. 실제 저장장치 미변경 |
+| 컨테이너 | ARM64 Ubuntu 22.04 Docker --privileged (debootstrap 목적). 기존 입력을 읽기 전용 bind mount, 새 output만 쓰기용. 스크립트에 보드 접근 명령 없음. privileged 자체가 장치 접근을 원천적으로 격리하는 보안 경계는 아니다 |
+
+참고 파일 (원본 checkout의 tools/linux510에서 복사; 실제 hash manifest로 추적):
+- build-rootfs.sh: 패키지/설계 참고만, 직접 실행하지 않음.
+- autoload.deny: 자동적재 제외 정책 참고.
+- fb-test.py: framebuffer test, fb-hold.py: framebuffer open/unblank 유지.
+- lt8912b-hdmi.sh: DSI clock이 준비된 뒤 LT8912B bridge 설정. 실행 전 실제 I2C/전원 경로 검증.
+- e850-hdmi.service: modprobe dpu → fb-hold.py → bridge 초기화. 이 이미지에서는 disabled.
+- ov5647-cap.py: Pablo leader/VC0 V4L2 ioctl, DMABUF 및 캡처. raw10-view.py: RAW10 unpack/색 변환/표시.
+- e850-wifi.sh, e850-wifi.service: Wi-Fi driver/네트워크 연결, firmware 및 네트워크 설정 필요. disabled.
+
+기존 WSL 환경의 실행 (새로운 빌드가 필요할 때에만):
+
+```bash
+bash /mnt/c/Users/Public/e850-build-debian-rootfs.sh
+```
+
+실제 실행 중인 작업이 있으면 재실행하지 않는다. GitHub 소스에서도 bash로 직접 실행할 수 있다. 현재 스크립트는 고정 로컬 경로/144개/KVER 검사를 포함하며 완전한 신규 환경 자동 bootstrap은 아직 아니다.
+
+산출물은 ~/soc-project/linux510-out-base/debian12-rootfs-XXXXXX/ 에 생성:
+- kernel.release, reference-commit.txt, reference-tools.sha256
+- build.log, module-names.txt, deps-fimc-is.txt, deps-is-cis-ov5647.txt, deps-dpu.txt
+- packages.txt, BUILD_SCOPE.txt, rootfs.ext4, SHA256SUMS
+- 마지막 marker: DEBIAN ARM64 ROOTFS BUILD: PASS (HOST IMAGE ONLY), ROOTFS_READY=<경로>
+
+PASS는 파일시스템 작성/정적 검증 및 SHA256만 뜻한다. Docker/debootstrap/dpkg 설정/e2fsck 실패 시 로그 보존, 기존 recovery 이미지 변경 금지. 설치 가능한 rootfs라는 판정 및 보드 실측은 별도. Debian 저장소 패키지와 Docker tag는 시간이 지나면 바뀔 수 있으므로 빌드 package list/hash 및 향후 digest/snapshot 저장이 필요하며 지금은 bit-for-bit 재현을 보장하지 않는다.
+
+## 6. 남은 작업/실제 중단 조건
+
+1. 현재 WSL build 완료 확인 및 rootfs output/hash/packages/reference manifest 보존. 12월 7일 월요일 전 물리 전원 조작 불가; host 작업 및 현재 세션의 읽기 전용 검사 우선. 사용자가 부재 중 무리한 장치 적재/전원 변경/재부팅/플래시 금지.
+2. 기존 최종 config, 정확한 kernel patch/diff 및 untracked 파일 목록, DTS/DTB, init/loader/plan, build 명령, 모듈 이름/경로/depends/vermagic/hash를 호스트에서 확보. 권리 및 민감정보 확인 후 학생이 작성한 소스/문서와 배포 허용 패치 저장. 외부 소스는 pinned provenance 및 접근 방법 기록. 기존 로그만으로 신규 기기에서 완전 자동 재현된다고 주장하지 않는다.
+3. U-Boot 호환 boot artifact/부팅 경로 및 early init의 저장장치 root 전환 설계. 기존 /init은 USB 진단 셸용이므로 switch_root 연결은 새 구현/검증 필요. 교수님 LK boot.img 설치 명령을 그대로 적용하지 않는다.
+4. eMMC LDFW/ESP/alternate GPT/READ 및 이전 panic/백업 상태, 정확한 partition 선택, 복구 수단, 담당자 플래싱 승인 검토. 필요 시 대체 부팅 장치 가능성 검토. 읽기 성공만으로 안전한 쓰기 판정 금지.
+5. 실제 boot/rootfs 통합, 안전한 설치, systemd running, 재부팅 후 설정/파일 지속 확인. 실제 HDMI, camera driver probe/Chip ID/RAW stream 및 필요한 서비스의 자동 초기화 검증. 이후 DVS로 확대.
+6. 완료 기준: PC 없이 POWER 버튼 부팅, 저장장치 rootfs, 제어 가능한 Linux 콘솔, 필요한 검증된 driver/service 준비. HDMI 로그인과 GUI desktop을 구별. 실제 결과 전에는 완료 표기 금지.
+
+관련 보고서는 현재 변경하지 않는다. 신규 rootfs/부팅/HDMI/OV5647 실측 근거 및 재현 문서가 확보되면 기존 한국어 보고서에 설계/실험을 구분하여 반영한다.
