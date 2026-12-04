@@ -1,6 +1,6 @@
-# E850-96 시스템 구성 및 독립 재현 가이드 (2026-12-04 KST)
+# E850-96 시스템 구성 및 독립 재현 가이드 (2026-12-05 KST)
 
-이 문서는 학생의 실제 E850-96 보드 실험, 교수님 참고 시스템, 현재 미검증 작업을 구별한다. 최종 목적은 물리 POWER 버튼으로 Linux가 독립 부팅하고 필요한 드라이버/서비스가 자동 초기화되어 OV5647과 DVS 등 장치를 사용할 수 있는 시스템이다. 현재는 RAM-only BusyBox/ACM 복구까지 실측 성공했고 Debian 설치/영구 부팅/HDMI/센서 기능은 미검증이다.
+이 문서는 학생의 실제 E850-96 보드 실험, 교수님 참고 시스템, 현재 미검증 작업을 구별한다. 최종 목적은 물리 POWER 버튼으로 Linux가 독립 부팅하고 필요한 드라이버/서비스가 자동 초기화되어 OV5647과 DVS 등 장치를 사용할 수 있는 시스템이다. 현재 RAM-only BusyBox/ACM 복구 및 Debian ARM64 host rootfs 이미지 구축 성공. 보드 설치/영구 부팅/HDMI/센서 기능은 미검증이다.
 
 ## 1. 시스템 구조와 목표
 
@@ -68,7 +68,7 @@ sha256sum -c /path/to/reference-tools.sha256
 
 ## 5. Debian rootfs 구축 스크립트 (이번 실제 실행)
 
-원본 스크립트: [tools/debian-rootfs/e850-build-debian-rootfs.sh](../tools/debian-rootfs/e850-build-debian-rootfs.sh), SHA256 4c1c6b06e3f386b90f16a75f7c8c9cd7594a8aa71c0d26043599d27b0817b8f1, 6406 bytes, bash -n PASS (assistant 환경). GitHub blob 일치 검증 완료. 실제 WSL 실행은 12월 4일 사용자 캡처에서 debootstrap 패키지 Retrieving/Validating 진행 중; 완료/실제 rootfs 생성은 미확인.
+원본 스크립트: [tools/debian-rootfs/e850-build-debian-rootfs.sh](../tools/debian-rootfs/e850-build-debian-rootfs.sh), SHA256 4c1c6b06e3f386b90f16a75f7c8c9cd7594a8aa71c0d26043599d27b0817b8f1, 6406 bytes, bash -n PASS (assistant 환경). GitHub blob 일치 검증 완료. 실제 WSL 실행은 12월 4일 다운로드/검증 진행 화면 이후 12월 5일 제출한 완료 화면에서 Base system installed successfully, e2fsck Pass 1~5, 15937/196608 files, 218326/786432 blocks, 3.0G rootfs.ext4, DEBIAN ARM64 ROOTFS BUILD: PASS (HOST IMAGE ONLY), rootfs.ext4: OK, ROOTFS_READY 및 shell prompt를 확인했다. 호스트 이미지 생성/검사 PASS. 실제 SHA256 문자열, 패키지/참고 commit 및 의존성 manifest는 아직 미수집. 스크립트의 선행 guard 통과는 완료 marker에 근거하며 개별 산출물 직접 재검증은 별도이다.
 
 스크립트는 교수님 build-rootfs.sh를 통째로 실행하지 않는다. Debian package list와 도구/서비스 구성 방식을 참고하여 학생용 host-only 스크립트를 작성하였다.
 
@@ -113,7 +113,7 @@ PASS는 파일시스템 작성/정적 검증 및 SHA256만 뜻한다. Docker/deb
 
 ## 6. 남은 작업/실제 중단 조건
 
-1. 현재 WSL build 완료 확인 및 rootfs output/hash/packages/reference manifest 보존. 12월 7일 월요일 전 물리 전원 조작 불가; host 작업 및 현재 세션의 읽기 전용 검사 우선. 사용자가 부재 중 무리한 장치 적재/전원 변경/재부팅/플래시 금지.
+1. WSL build 완료 확인됨. 기존 결과 디렉터리의 SHA256SUMS, kernel.release, reference-commit.txt, reference-tools.sha256, module-names.txt, deps-*.txt, packages.txt, BUILD_SCOPE.txt, build.log를 원본 이미지 재빌드 없이 보존/검토. 12월 7일 월요일 전 물리 전원 조작 불가; host 작업 및 현재 세션의 읽기 전용 검사 우선. 사용자가 부재 중 무리한 장치 적재/전원 변경/재부팅/플래시 금지.
 2. 기존 최종 config, 정확한 kernel patch/diff 및 untracked 파일 목록, DTS/DTB, init/loader/plan, build 명령, 모듈 이름/경로/depends/vermagic/hash를 호스트에서 확보. 권리 및 민감정보 확인 후 학생이 작성한 소스/문서와 배포 허용 패치 저장. 외부 소스는 pinned provenance 및 접근 방법 기록. 기존 로그만으로 신규 기기에서 완전 자동 재현된다고 주장하지 않는다.
 3. U-Boot 호환 boot artifact/부팅 경로 및 early init의 저장장치 root 전환 설계. 기존 /init은 USB 진단 셸용이므로 switch_root 연결은 새 구현/검증 필요. 교수님 LK boot.img 설치 명령을 그대로 적용하지 않는다.
 4. eMMC LDFW/ESP/alternate GPT/READ 및 이전 panic/백업 상태, 정확한 partition 선택, 복구 수단, 담당자 플래싱 승인 검토. 필요 시 대체 부팅 장치 가능성 검토. 읽기 성공만으로 안전한 쓰기 판정 금지.
