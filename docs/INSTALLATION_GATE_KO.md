@@ -37,3 +37,16 @@ Kernel release 5.10.157-debian-g3b6b9ca51034-dirty; Rootfs UUID 91c58707-3ba3-4e
 6. HDMI login 콘솔, 필요한 camera driver/power/MCLK/I2C Chip ID/CSI RAW 및 시스템 서비스 검증 후 자동 시작 구성. DVS는 이후 별도 센서 드라이버 및 DT 확장.
 
 현재까지는 HOST BUILD/INTEGRATION PASS, 전체 설치/독립 부팅/HDMI/OV5647은 NOT TESTED. 전체 독립 재현도 미완료. 현 단계에서 보고서에는 host integration 결과만 실측으로 반영 가능하며 보고서 파일은 아직 수정하지 않는다.
+
+## 5. 사용자 설치 대상 선택 및 Sparse Image 준비 (STEP 5-9-10-20~21)
+
+사용자 userdata 덮어쓰기 허용 질문에 "어 상관없어"라고 응답하여 p24를 1차 설치 대상으로 선택했다. 사용자 의사와 교수님 별도 승인 증거/백업 완료 여부는 구분한다. 기존 Android userdata는 손실될 수 있고 복원 가능성을 보장하지 않는다. 기존 GPT 및 다른 파티션은 보존 목표이며 실제 설치 전에 장치/partition mapping 및 복구 경로를 확인한다.
+
+WSL 실제 ext4 feature 목록: has_journal ext_attr resize_inode dir_index filetype extent 64bit flex_bg sparse_super large_file huge_file dir_nlink extra_isize metadata_csum. Fastboot 34.0.4-debian 설치, img2simg/simg2img PATH 미발견. upstream [v2026.01 ext4 header](https://github.com/u-boot/u-boot/blob/v2026.01/include/ext4fs.h)의 read compatibility 및 [MMC sparse handler](https://github.com/u-boot/u-boot/blob/v2026.01/drivers/fastboot/fb_mmc.c)/[image sparse implementation](https://github.com/u-boot/u-boot/blob/v2026.01/lib/image-sparse.c) 확인. metadata_csum은 읽기 가능성과 실제 checksum 검증 및 쓰기 지원을 구별해야 한다. 실제 수정 U-Boot read/flash 미검증, ext4 feature 임의 변경 금지.
+
+호스트 설치 준비:
+```bash
+sudo apt-get update && sudo apt-get install -y android-sdk-libsparse-utils
+bash /mnt/c/Users/Public/e850-prepare-flash-image.sh
+```
+[스크립트 원본](../tools/debian-rootfs/e850-prepare-flash-image.sh), 기존 통합 raw image 경로 고정, 별도 flash-prep-XXXXXX 생성. img2simg 일반 모드에서 4096 B block/전체 logical coverage 및 DONT_CARE 부재 확인. simg2img 복원 결과의 SHA256이 기존 3 GiB raw image의 기록된 SHA256과 일치해야 PASS. 이는 host 변환 검증이며 fastboot 분할 전송과 실제 eMMC 내용 readback은 별개. DONT_CARE skip은 U-Boot MMC backend에서 이전 데이터를 지우지 않으므로 initial input image의 skip을 허용하지 않는다. 실제 전송 시 host resparse 과정에서 생성되는 skip은 전체 chunk의 coverage/readback을 기준으로 별도 검증한다. 실제 사용자 변환/flash 미시험. 문법 및 모의 RAW/FILL/DONT_CARE fixture 검증 완료. 12월7일 전 물리 접근이 불가능하므로 host-only. 실제 설치는 안전한 buffer, partition lookup, 복구 가능성 및 물리 접근 확인 이후 별도 진행.
