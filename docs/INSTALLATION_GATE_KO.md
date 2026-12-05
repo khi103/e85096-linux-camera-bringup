@@ -1,0 +1,39 @@
+# 통합 Debian 이미지 설치 및 Cold Boot 검증 계획
+
+## 1. 현재 실측 완료 범위 (2026-12-05, EXP-093 STEP 5-9-10-19)
+
+WSL에서 debian-integrated-fzq_8b47 생성, Image-copy module and boot file verification: PASS, e2fsck Pass 1~5 정상, DEBIAN BOOT INTEGRATION: PASS (HOST ONLY; NOT INSTALLED OR BOOT TESTED) 및 prompt 복귀. 이전 144개 full module tree 및 42개 early subset의 hash/ABI/구문/보존 guard는 해당 통합 스크립트의 최종 marker에 근거한다. 실제 보드 설치/부팅/주변장치 작동은 아직 증명하지 않았다.
+
+| File | Bytes | SHA256 |
+| --- | ---: | --- |
+| boot/Image | 46926148 | 6462c0cae3787959b54469205874f2b2dd2b0470504b3dc9b96a9d0e297e58fc |
+| boot/e850-storage-disabled.dtb | 161412 | 1cdbe759c7e4b97f0246fd81b90d8e626d3280a93991650edf4497b0345d7a16 |
+| boot/initramfs-e850-storage.cpio.gz | 2336451 | 7671d90d4d2526be2cd0f1550ee349c39c9b43aa0977b9523227ff54df38fd5d |
+| rootfs-integrated.ext4 | 3221225472 | 2825d9e4000e58d59e9a24736e2284587b90261aabf752ade20f19f84c4d53fb |
+
+Kernel release 5.10.157-debian-g3b6b9ca51034-dirty; Rootfs UUID 91c58707-3ba3-4eff-9441-f4288b5426e1. 최종 e2fsck 15940/196608 files, 230903/786432 blocks. 기존 rootfs/커널/복구 이미지 보존. 현재 DTB는 e850.stage1=storage e850.storage=off, root 미지정. 자동 실행하지 않는 의도적인 안전 설정이다. HDMI/Wi-Fi/SSH 자동 활성화도 보류 상태이다.
+
+## 2. 설치 경로와 위험 구분
+
+공식 U-Boot E850-96 문서: https://docs.u-boot.org/en/latest/board/samsung/e850-96.html (Booting Overview, Flashing Linux Images, Flashing Overview). 기본 공식 Linux 설치는 ESP/rootfs GPT 재작성 방식이고 boot0에는 bootloader, boot1에는 environment를 둔다. 현재 학생 보드 Android GPT/alternate header 이상/미완료 backup에 이 재작성 절차를 직접 적용하지 않는다. 공식 ext4 load 문서: https://docs.u-boot.org/en/latest/usage/filesystems/ext4.html.
+
+기존 U-Boot에서 CMD_EXT4/CMD_FS_GENERIC/CMD_BOOTI 지원을 확인한 이력과 p24(userdata) 8957968~122142639 LBA/56592336 KiB의 실제 GPT 기록을 활용한다. 승인된 기존 파티션에 통합 ext4 이미지와 /boot 파일을 설치하고 U-Boot에서 직접 읽어 booti하는 방식이 1차 후보이다. GPT 전체 재작성 및 bootloader 교체를 피할 수 있다. 단, p24를 덮어쓰면 그 안의 기존 Android userdata 파일시스템과 데이터가 손실될 수 있다. p24가 빈 파티션이거나 삭제 승인되었다는 증거는 없으며 3 GiB만 쓰는 것도 안전한 데이터 보존을 보장하지 않는다. 이전 전체 eMMC backup은 panic으로 중단되어 p24 복구를 보장하지 않는다.
+
+다른 장치로 부팅하는 대안은 microSD/USB storage의 실제 U-Boot 및 Linux controller 지원을 먼저 확인해야 한다. 공식 문서에서도 SD Boot ROM 경로는 미검증이며 USB storage는 USB host mode 등 전제가 있다. 기존 USB Fastboot gadget 성공은 USB host boot 성공이 아니다.
+
+설치 transport는 U-Boot fastboot를 1차 검토하여 이전 Linux eMMC 장시간 backup 경로와 분리한다. 기존 RAM stage는 작은 파일의 RAM 전송 검증일 뿐 fastboot flash 성공 증거가 아니다. 3 GiB raw ext4의 호스트 sparse 파일 속성과 Android sparse image 포맷은 다르다. max-download-size/실제 partition name과 GPT 인식/sparse write 지원/분할 처리/복구 경로 확인 후에만 설치 명령을 확정한다. 현재 flash 명령 미제공. eMMC raw write 및 GPT repair, boot0/boot1 직접 쓰기 금지.
+
+## 3. 원격 작업 중 남은 설치 준비 (STEP 5-9-10-20)
+
+기존 이미지 재빌드/전체 해시 반복 불필요. 실제 통합 이미지의 ext4 feature 목록 및 호스트 img2simg/simg2img/fastboot 버전만 조회하여 transport 및 U-Boot ext4 호환성 검토. 물리 접근 불가 기간에는 보드 전원/기존 FTDI/COM12 유지(안전한 전원 및 냉각 조건), 실제 MMC 적재/재부팅/flash/saveenv 금지. 사용자에게 p24 데이터 삭제 및 설치 권한/복구 가능성 확인 요청. 승인 전 설치 파티션 미확정.
+
+## 4. 물리 접근 가능 이후 실행 순서 (예정, 실제 명령은 확인 후 제공)
+
+1. 이전 recovery 이미지/로그/partial 및 GPT backup 위치, 실제 설치 대상의 백업 또는 데이터 삭제 허용, 담당자 승인, 복구 수단 확보. 기존 backup 실패를 성공으로 간주하지 않는다. 안전 조건이 충족되지 않으면 저장장치 쓰기를 진행하지 않는다.
+2. U-Boot 콘솔로 진입하여 장치와 partition을 읽기 전용 조회, 실제 fastboot와 filesystem 기능, 전송 한도 및 LDFW/환경 상태 확인. 파티션 번호/이름/범위를 기존 기록과 대조한다. 정해진 설치 방식으로만 image를 설치하며 다른 파티션 및 GPT/boot0은 변경하지 않는다. 설치 후 readback 검증 조건을 먼저 정한다.
+3. U-Boot ext4ls/ext4load로 /boot의 Kernel/DTB/Initramfs를 읽고 각 파일 크기 및 CRC32/SHA256을 검증. 기존 RAM 주소 0x80000000/0x8c000000/0x8c300000 및 actual LMB/relocation 확인. 원본 storage-disabled DTB는 유지하고 RAM상의 FDT /chosen/bootargs를 명시적 verify 모드와 확정 root 장치로 변경. 기존 bootargs 유지 및 U-Boot env override 방지. verify 모드라도 MMC probe/read에서 장애 발생 가능하며 물리 접근 상태에서만 시험. ext4 UUID 및 ro,noload mount PASS 후 다음 단계로.
+4. 동일 파일의 수동 booti에서 explicit storage=boot 및 확정 root device로 systemd handover 시험. 일반 mount/systemd에서 쓰기가 발생할 수 있으므로 승인 후만. uname -r, /proc/mounts, systemctl is-system-running 및 failed units, 실제 UUID, ACM/부팅 로그 확인. HDMI/Wi-Fi/camera 자동화는 개별 검증 이전에 강제하지 않는다.
+5. 성공한 부팅 명령을 자동화. U-Boot bootcmd나 Standard Boot 설정 방식은 실제 파티션 bootable flag 및 environment persistence에 맞춰 선택한다. LDFW missing, U-Boot env bad CRC 및 boot1 환경 저장 안전성은 별도 검증. 성공 전 saveenv 금지. 이후 물리 POWER cold boot와 rootfs 파일/설정 지속성 확인.
+6. HDMI login 콘솔, 필요한 camera driver/power/MCLK/I2C Chip ID/CSI RAW 및 시스템 서비스 검증 후 자동 시작 구성. DVS는 이후 별도 센서 드라이버 및 DT 확장.
+
+현재까지는 HOST BUILD/INTEGRATION PASS, 전체 설치/독립 부팅/HDMI/OV5647은 NOT TESTED. 전체 독립 재현도 미완료. 현 단계에서 보고서에는 host integration 결과만 실측으로 반영 가능하며 보고서 파일은 아직 수정하지 않는다.
