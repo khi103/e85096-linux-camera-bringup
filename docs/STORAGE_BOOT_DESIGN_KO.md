@@ -68,3 +68,9 @@ U-Boot 기존 ext4load/booti 지원 구성과 이전 GPT inventory를 근거로 
 python3 /mnt/c/Users/Public/e850-integrate-debian-boot.py "$HOME/soc-project/linux510-out-base/debian12-rootfs-lh5OH0" "$HOME/soc-project/linux510-out-base/systemd-kernel-RgINyh"
 ```
 완료 marker: INTEGRATED_BOOT_READY=... 및 DEBIAN BOOT INTEGRATION: PASS (HOST ONLY; NOT INSTALLED OR BOOT TESTED). Python/Bash syntax와 실제 ZIP script/plan 기반 mocked module fixture 통과. 실제 WSL 파일시스템 loop mount 및 새 ARM64 boot 미시험.
+
+## 통합 이미지 실제 생성 성공 (2026-12-05)
+
+사용자 실제 WSL 통합 완료 화면: debian-integrated-fzq_8b47, Image-copy module and boot file verification: PASS, 최종 e2fsck Pass 1~5/15940 files/230903 blocks, ROOTFS_UUID=91c58707-3ba3-4eff-9441-f4288b5426e1, DEBIAN BOOT INTEGRATION: PASS (HOST ONLY; NOT INSTALLED OR BOOT TESTED), prompt 복귀. Image 46926148 B SHA256 6462c0cae3787959b54469205874f2b2dd2b0470504b3dc9b96a9d0e297e58fc, DTB 161412 B SHA256 1cdbe759c7e4b97f0246fd81b90d8e626d3280a93991650edf4497b0345d7a16, initramfs 2336451 B SHA256 7671d90d4d2526be2cd0f1550ee349c39c9b43aa0977b9523227ff54df38fd5d, rootfs-integrated.ext4 3221225472 B SHA256 2825d9e4000e58d59e9a24736e2284587b90261aabf752ade20f19f84c4d53fb. **STEP 5-9-10-19 HOST INTEGRATION PASS**. 원본 이미지 및 신규 144개 full modules/42개 early module subset 정합성 등 선행 검사는 통합 스크립트 최종 marker에 근거. 실제 board 부팅 미검증.
+
+다음 STEP 5-9-10-20: 통합 이미지 ext4 features 및 호스트 fastboot/sparse 도구 확인, [설치 및 Cold Boot 검증 계획](INSTALLATION_GATE_KO.md) 참조. p24 userdata 기존 데이터 삭제/설치 허용 및 복구 가능성 미확인, 기존 backup 중단. 설치 대상 확정 전 flash/쓰기 금지. 기존 3 GiB 통합 이미지 재빌드 불필요. U-Boot fastboot 설치 방식은 별도 검토, 기존 stage 성공이 flash 성공을 보장하지 않음. U-Boot ext4load/booti 수동 확인 → verify(ro,noload) → Debian systemd handover → 자동 bootcmd/Cold Boot 순서. LDFW/환경 저장/alternate GPT 및 eMMC 안정성 미해결. 12월7일까지 물리 접근 불가이므로 host-only, 기존 보드 상태/연결/복구 산출물 보존. HDMI/Wi-Fi/SSH 및 camera 미검증/자동 실행 보류. 보고서 host integration 결과 반영 후보, 아직 미수정.
