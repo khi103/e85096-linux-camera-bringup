@@ -133,3 +133,7 @@ review ZIP: 실제 cpio archive의 /init, loader, USB helper와 4개 plan, archi
 ## 8. 실제 Stage1 소스 확보 및 저장장치 boot 후보 (2026-12-05)
 
 실제 ZIP 37개 파일의 분석 완료. 원본 init/loader/USB helper와 네 plan은 [initramfs/recovery-stage1](../initramfs/recovery-stage1)에 Git blob 7/7 일치 검증하여 보존했다. [저장장치 boot 설계](STORAGE_BOOT_DESIGN_KO.md)와 [후보 생성기](../tools/debian-rootfs/e850-prepare-storage-boot.py)를 추가했다. 기존 kernel, initramfs, DTB, Debian image는 변경하지 않으며 별도 후보는 e850.storage=off로 생성한다. 실제 WSL 후보 생성, systemd 호환성 및 storage/영구 boot 검증은 미완료. 전체 config/patch는 호스트에 보존되어 있으나 repo-only 전체 재현 검증은 미완료.
+
+## 9. Debian 호환 커널 및 통합 이미지 (2026-12-05)
+
+신규 systemd 호환 커널 빌드 완료, config diff 및 kernel/module manifest 확인(실제 실험 STEP 5-9-10-17~18). 기존 rootfs는 수정하지 않고 [통합 스크립트](../tools/debian-rootfs/e850-integrate-debian-boot.py)로 새 144개 모듈 및 일치하는 42개 초기 모듈, /boot 파일을 새 ext4 사본에 통합하는 단계. 이전 parser script 재사용 및 SHA256 고정, 실제 source/config/module hashes는 EXPERIMENT_LOG 참조. [저장장치 부팅 설계](STORAGE_BOOT_DESIGN_KO.md)에 검증 조건/실행 명령/남은 설치 조건 기록. 통합 스크립트 문법 및 mock fixture PASS, 사용자 WSL 실행 대기. 설치/부팅/모듈 실제 probe는 미검증이며 전체 독립 재현도 아직 완료하지 않았다.
