@@ -41,3 +41,11 @@ python3 /mnt/c/Users/Public/e850-prepare-storage-boot.py "$OUT"
 ## 아직 필요한 설치 결정
 
 2026-12-07까지 보드 물리 조작 불가. host-only 작업 우선. 실제 저장장치 접근/설치/bootloader boot path는 기존 alternate GPT/FMP/SMU/backup panic, 정확한 partition과 독립 U-Boot boot 경로, LDFW/ESP, 백업 및 교수님 승인 검토 이후에만 진행. GPT repair/flash/saveenv/새 모듈 probe/재부팅 금지 조건 유지. U-Boot 자동부팅 설정이나 실제 저장장치 write는 이 코드에 포함하지 않았다. 후보 준비가 독립 전원 부팅 완료를 의미하지 않는다. README, STATUS, EXPERIMENT_LOG, 재현 가이드를 동시 갱신. 보고서 아직 수정하지 않음.
+
+## 실제 WSL 후보 생성 결과 및 다음 커널 (2026-12-05)
+
+사용자 WSL storage-boot-candidate-9gbtsu5f에서 ARM64 BusyBox 및 superblock fixture PASS. initramfs 2336122 B/CRC32 eae965a1, DTB 161412 B/CRC32 8c6182ea, 기존 buffer 이내, storage disabled, 실제 board boot 미검증. 정확한 SHA256은 EXP-093 STEP 5-9-10-16 참조. 기존 recovery image와 3 GiB Debian rootfs는 보존한다.
+
+systemd v252 공식 README의 CONFIG_FHANDLE 요구에 따라 [호스트 전용 별도 호환 커널 빌드](../tools/debian-rootfs/e850-build-systemd-kernel.sh)를 준비했다. 현재는 CONFIG_FHANDLE=y 및 LOCALVERSION=-debian만 변경하고 optional config/vendor firmware helper는 유지한다. 실제 boot failure의 증거는 아직 없으며 필수 요구사항에 근거한 선제적 호환성 보완이다. 새 O= 출력과 matching 144 modules를 생성한 후 기존 rootfs 사본/새 initramfs를 재정합화한다. 기존 후보의 KVER/UUID/hash guard는 현재 이미지에만 해당하고 그대로 새 kernel에 사용할 수 없다. 스크립트 bash -n 및 blob 검증 완료, 실제 WSL 실행 미수행.
+
+U-Boot 기존 ext4load/booti 지원 구성과 이전 GPT inventory를 근거로 승인된 기존 ext4 partition에 /boot artifacts와 rootfs를 함께 두는 설치 후보를 우선 검토한다. p24 userdata는 용량상 후보이지 쓰기 승인이나 데이터 삭제 허용이 아니다. 공식 E850-96 U-Boot ESP/LDFW/USB 부팅 문서를 참고하되 GPT 재작성/erase/USB host 전환은 수행하지 않는다. 수동 ext4load/booti 성공, 안전한 복구 및 환경 저장 조건 확인 후 자동 부팅 검증으로 진행. LDFW missing과 boot1 env bad CRC는 미해결이다.
