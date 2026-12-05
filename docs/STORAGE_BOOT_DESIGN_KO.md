@@ -49,3 +49,7 @@ python3 /mnt/c/Users/Public/e850-prepare-storage-boot.py "$OUT"
 systemd v252 공식 README의 CONFIG_FHANDLE 요구에 따라 [호스트 전용 별도 호환 커널 빌드](../tools/debian-rootfs/e850-build-systemd-kernel.sh)를 준비했다. 현재는 CONFIG_FHANDLE=y 및 LOCALVERSION=-debian만 변경하고 optional config/vendor firmware helper는 유지한다. 실제 boot failure의 증거는 아직 없으며 필수 요구사항에 근거한 선제적 호환성 보완이다. 새 O= 출력과 matching 144 modules를 생성한 후 기존 rootfs 사본/새 initramfs를 재정합화한다. 기존 후보의 KVER/UUID/hash guard는 현재 이미지에만 해당하고 그대로 새 kernel에 사용할 수 없다. 스크립트 bash -n 및 blob 검증 완료, 실제 WSL 실행 미수행.
 
 U-Boot 기존 ext4load/booti 지원 구성과 이전 GPT inventory를 근거로 승인된 기존 ext4 partition에 /boot artifacts와 rootfs를 함께 두는 설치 후보를 우선 검토한다. p24 userdata는 용량상 후보이지 쓰기 승인이나 데이터 삭제 허용이 아니다. 공식 E850-96 U-Boot ESP/LDFW/USB 부팅 문서를 참고하되 GPT 재작성/erase/USB host 전환은 수행하지 않는다. 수동 ext4load/booti 성공, 안전한 복구 및 환경 저장 조건 확인 후 자동 부팅 검증으로 진행. LDFW missing과 boot1 env bad CRC는 미해결이다.
+
+## Debian 호환 커널 호스트 빌드 성공 (2026-12-05)
+
+사용자 실제 WSL 완료 화면에서 5.10.157-debian-g3b6b9ca51034-dirty 및 SYSTEMD KERNEL BUILD: PASS (HOST ONLY; MODULES STAGED; NOT BOOT TESTED), 외부 2개 모듈 빌드와 기존 config hash 검증 확인. STEP 5-9-10-17 HOST PASS. 다음은 새 kernel manifest 수집 및 기존 rootfs 사본/초기 initramfs의 모듈 release 정합화. 기존 kernel용 storage candidate를 새 kernel과 혼용하지 않는다. 실제 부팅과 systemd 호환성은 아직 검증하지 않았다.
