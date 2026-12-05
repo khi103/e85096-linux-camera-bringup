@@ -15,6 +15,7 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 | OV5647 driver binding/Chip ID/CSI/영상 | NOT TESTED |
 | Debian 12 ARM64 rootfs | PASS (3 GiB host image, e2fsck 및 SHA256 확인; 보드 미설치) |
 | Debian 통합 설치 후보 | HOST PASS (신규 kernel/144 module/42 early module/boot files; 3 GiB ext4; 실제 보드 미설치) |
+| 설치용 Sparse 및 Readback 기준 | HOST PASS (sparse 1092444344 B, 192 CRC32 기준; NOT FLASHED) |
 | HDMI Linux 화면 / 영구 부팅 | NOT TESTED; 기존 U-Boot 자동 부팅 실패 이력 |
 | eMMC | No-CQE primary GPT/일부 read PASS; alternate GPT/장시간 backup panic/안전한 설치 미해결 |
 
