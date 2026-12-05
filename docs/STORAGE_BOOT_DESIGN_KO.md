@@ -53,3 +53,18 @@ U-Boot 기존 ext4load/booti 지원 구성과 이전 GPT inventory를 근거로 
 ## Debian 호환 커널 호스트 빌드 성공 (2026-12-05)
 
 사용자 실제 WSL 완료 화면에서 5.10.157-debian-g3b6b9ca51034-dirty 및 SYSTEMD KERNEL BUILD: PASS (HOST ONLY; MODULES STAGED; NOT BOOT TESTED), 외부 2개 모듈 빌드와 기존 config hash 검증 확인. STEP 5-9-10-17 HOST PASS. 다음은 새 kernel manifest 수집 및 기존 rootfs 사본/초기 initramfs의 모듈 release 정합화. 기존 kernel용 storage candidate를 새 kernel과 혼용하지 않는다. 실제 부팅과 systemd 호환성은 아직 검증하지 않았다.
+
+## Kernel 및 Debian 이미지 통합 (2026-12-05)
+
+사용자 실제 신규 build manifest에서 FHANDLE 및 LOCALVERSION 두 항목만 변경, new release 5.10.157-debian-g3b6b9ca51034-dirty, 144 module hash rows, Image SHA256 6462c0cae3787959b54469205874f2b2dd2b0470504b3dc9b96a9d0e297e58fc 확인. [e850-integrate-debian-boot.py](../tools/debian-rootfs/e850-integrate-debian-boot.py)에서 기존 Debian rootfs 및 신규 빌드를 정합화한다.
+
+- 고정된 기존 rootfs/candidate/new kernel hash 및 144개 모듈 manifest 검증. 이전 e850-prepare-storage-boot.py의 newc parser를 SHA256 확인 후 재사용(동일 디렉터리 필요).
+- 실제 이전 storage archive의 42개 초기 모듈 집합 및 4개 plan 유지. 새 빌드의 모듈로 교체하고 unsigned 모듈만 debug-strip, 선언된 의존성/metadata/새 release 경로 확인 및 depmod. signed 사본 변경 금지. 원래 init/USB 코드와 device node는 유지; storage helper UUID만 새 rootfs와 정합화.
+- 새 regular file rootfs-integrated.ext4를 원본의 sparse 사본으로 만들고 새 UUID 설정, filesystem feature 변경 시 중단. WSL private mount namespace에서 loop backing file 확인 후 기존 release 모듈 교체, 144개 모듈 hash 확인, /boot/Image, /boot/e850-storage-disabled.dtb, /boot/initramfs-e850-storage.cpio.gz 복사 및 fstab UUID 설정. 기존 source image/hash 보존, unmount 후 e2fsck와 SHA256. WSL sudo/unshare/loop/e2fsprogs 지원 필요; 실패 시 새 output만 보존하고 오류 확인. 실제 통합 및 device boot 미검증.
+- 후보 DTB는 e850.storage=off, root 미지정. 이미지에 /boot 파일이 있어도 물리 POWER 자동 부팅이 완성된 것은 아니다. 기존 GPT/설치 대상/복구 가능성/승인, LDFW 및 U-Boot env 문제가 남음. 12월7일까지 host-only.
+
+실행 (검증된 경로에 한정, WSL):
+```bash
+python3 /mnt/c/Users/Public/e850-integrate-debian-boot.py "$HOME/soc-project/linux510-out-base/debian12-rootfs-lh5OH0" "$HOME/soc-project/linux510-out-base/systemd-kernel-RgINyh"
+```
+완료 marker: INTEGRATED_BOOT_READY=... 및 DEBIAN BOOT INTEGRATION: PASS (HOST ONLY; NOT INSTALLED OR BOOT TESTED). Python/Bash syntax와 실제 ZIP script/plan 기반 mocked module fixture 통과. 실제 WSL 파일시스템 loop mount 및 새 ARM64 boot 미시험.
