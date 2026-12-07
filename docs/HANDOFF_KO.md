@@ -55,6 +55,11 @@ STEP 29 영구 부팅: 현재 Debian RW root 및 전원 유지, 강제 전원 �
 
 사용자가 기존 목표는 단순 Debian 부팅이 아니라 오류/경고 원인 해결과 안정적인 독립 부팅임을 재확인했다. STEP 28-3 실제 Debian boot PASS는 유지하되 영구 부팅 설정으로 바로 넘어가지 않는다. 현재 실행 중인 Debian을 유지하고 기존 로그와 LDFW 후보의 형식/출처/호환성, TRNG/KASLR, FMP/SMU, alternate GPT, environment bad CRC 및 autofs4/driver probe 문제를 원인별로 검토한다. 기능적 결함과 의도된 설정/선택적 기능 경고를 구분하고 경고 숨김으로 해결을 주장하지 않는다. EFI 경로를 사용하지 않는다면 대체 boot 경로 검증과 EFI 자체 복구를 구분한다. 새로운 실험 결과 없음. 기존 전체 백업/복구 제약, 별도 승인 전 boot1 쓰기/saveenv/GPT repair/firmware load 금지 유지. 필요한 조치 후 영구 부팅 완성. 긴 명령 및 불필요한 반복 금지.
 
+
+## STEP 29-1 실행 파일 준비 (NOT RUN)
+
+공식 U-Boot v2026.01 보드 문서 및 LDFW loader 변경 소스 https://lists.u-boot-project.org/pipermail/u-boot/2025-August/596080.html 검토: LDFW는 EL3 Monitor를 통해 TRNG를 지원하며 ESP 경로 및 raw partition fallback이 있다. 실제 학생 소스의 fs backend/bootdevpart 적용 방식과 ldfw.img 형식은 검증 필요. 기존 Android GPT에 ESP/ldfw 전용 partition 없음. FMP/SMU와 LDFW 인과관계 미확정. 현재 Debian 부팅 PASS 유지. 이번 대화에 e850-repair.ps1 (8285 B, SHA256 4bc855cb7bf92232518efbf1a1bd627ae8e88dbf45ffd9d044c75afef3a879be) 제공: Windows Public에 저장, PowerShell `& "$env:PUBLIC\e850-repair.ps1"` 실행. COM12 기존 Debian root guard, RNG/실패 서비스/관련 dmesg, /boot 조회, GPT 앞/뒤 34 sectors 각각 및 boot1 env 후보 128 KiB 읽기 백업, host/target hash 비교, 실제 WSL firmware 후보와 U-Boot/FMP 소스 및 GPT/env CRC 분석. Bash/Python 문법 검증 PASS, PowerShell 및 보드 미시험. 결과는 Public e850-repair-* 폴더의 result.log만 제출, bin backup은 로컬 보존. 전체 eMMC/boot1 백업이 아니며 이전 장시간 I/O 위험 때문에 소량 조회에 한정. 실제 firmware/환경/GPT 쓰기, reboot 없음. 이번 파일은 대화 첨부로 제공되며 repository에 script bytes는 아직 저장하지 않음. 이후 결과로 원인별 수정 결정, 경고 숨김 금지.
+
 ## 5. 금지 및 후속 게이트
 
 - 전원/FTDI/COM12와 기존 recovery/원본 보존. 변경된 조건이 없으면 flash/readback/boot CRC/자동 root verify 재시험 금지.
