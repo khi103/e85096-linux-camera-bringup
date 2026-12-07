@@ -1,6 +1,6 @@
 # E850-96 Bring-up: 새 대화 인수인계 및 최신 체크포인트
 
-- 기준: 2026-12-07, STEP 29-4 U-Boot 재진입 후 LMB guard 중단.
+- 기준: 2026-12-07, STEP 29-4 저장 환경 자동 부팅 PASS.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
 - STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
 - 완료: EXP-093 STEP 5-9-10-28-3 실제 Debian systemd/root login PASS. 다음 STEP 29 잔여 오류 원인 검토 후 영구 부팅 (NOT RUN).
@@ -88,6 +88,11 @@ STEP 29-4 NOT RUN: e850-auto.py provided as chat attachment (17918 B, SHA256 d66
 ## STEP 29-4 LMB guard 수정 (2026-12-07)
 
 실제 UART bdinfo: DRAM bank0 0x80000000–0xffffffff, reserved.count=5. 예약 범위 bab00000–bfffffff, f0000000–f01fffff, fcecc000–fceecfff, fceede00–ffffffff, 880000000–8ffffffff 모두 부팅 RAM 검사 범위 [0x80000000,0x90000000) 밖. 기존 7개 고정 검사 오류. e850-auto-v2.py (18391 B SHA256 1d1d5938b44e1af9ea5f405f7d66a12f50ca090a834212d985b422e729a79f20) 대화 첨부: 실제 예약 개수/인덱스/범위 및 중첩 검사, 5/7개 정상 및 count 불일치/중복/역전/중첩 거부 host test PASS, Python compile PASS. 보드 미시험. Public에 저장 후 WSL `sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-auto-v2.py --at-uboot`, 동일 U-Boot prompt 및 Minicom 종료 상태 유지, 기존 실습/복구 위험 승인 조건에서 SAVEENV 입력. 기존 shutdown/OFF/POWER 반복 없음. LDFW/bootcmd 저장 전 CRC 및 load rehearsal, saveenv 후 reset은 기존 승인 대상. 새 로그 하나 제출. GPT 수정 금지. 펌웨어 및 실제 자동 부팅 여전히 미검증.
+
+
+## STEP 29-4 자동 부팅 및 LDFW 실측 성공 (2026-12-07 17:04 KST 시작)
+
+실제 e850-auto-20261207-170401-d74df6.log 114177 B, 1479 splitlines, SHA256 122b4534335118c5925f45ed01e5eea6ef330f29c30fa4e7c5f4c5c2791a7abe. LMB 5 reservations PASS, MMC guards PASS, LDFW ext4 read 4112384 B CRC f7d85dff PASS, kernel/DTB/fixed initramfs CRC fb52d892/8c6182ea/8273166c PASS, volatile env rehearsal PASS. saveenv ACK OK, U-Boot reset 후 MMC env reload OK (Bad CRC 미발생), bootdevpart=24로 LDFW Decryption success 5회(6개 전체 blob 실행 검증 아님), 5초 countdown 자동 eMMC 3파일 적재/booti. 새 boot 구간에서 이전 TRNG SMC -1/No RNG device, FMP_SECURITY/SMU_INIT/RESUME/access control failure 미관측; 양 host fmp_mmc_sec_cfg init=1 이후 진행, KASLR enabled 0.373207s. Linux hardware RNG rng_current=none 유지(리눅스 hwrng 기능은 미확인); crng init done 12.357042s. Root identity 7.957295s, PID1 handover 8.012846s, root remount 10.478866s, ACM systemd/p24 ext4 rw/Debian 12/running/0 failed units, SYSTEMD_ROOTFS_PASS 및 RC0. **저장된 환경의 U-Boot reset 자동 부팅 PASS**; 물리 POWER cold boot 및 host-free 시험은 아직 미수행. Alternate GPT invalid 6.990932s, autofs4 missing 8.174454s, journald 이전 파일 corrupted or uncleanly shut down 후 rename/replace 10.949050s, 기타 플랫폼 probe/설정 경고 잔존. 원인 확정/전부 해결로 간주 금지. 다음 STEP 29-5: 현재 Debian RW 유지. offline GPT 교정은 검증된 primary/tail backup 및 정확한 변경 범위/별도 승인 후 수행; autofs4 및 Linux RNG 등 기능 원인 조사/조치, cold boot는 정상 shutdown 후 검증. saveenv/설치/성공한 reset boot 반복 불필요. 전체 eMMC 복구 미확립. 사용자 이번 질의는 정상 여부 판정으로 새 명령 요구하지 않음.
 
 ## 5. 금지 및 후속 게이트
 
