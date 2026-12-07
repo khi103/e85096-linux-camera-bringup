@@ -6,6 +6,8 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 
 ## 현재 상태 및 빠른 시작
 
+- **[새 대화 인수인계 및 최신 체크포인트](docs/HANDOFF_KO.md)**: 다음 실험 단계, 실제 검증 상태, 안전 조건, 고정 재개 프롬프트. [협업 및 체크포인트 갱신 규칙](AGENTS.md)에 따라 실험 결과마다 갱신합니다.
+
 | 항목 | 상태 |
 | --- | --- |
 | U-Boot / WSL2 / Minicom | PASS |
