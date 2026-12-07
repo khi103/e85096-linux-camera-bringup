@@ -73,20 +73,9 @@ e850
 - [학생 DVS Fork](https://github.com/khi103/e85096-dvs-bringup) (2026-11-11 확인 시 교수님 main과 동일 SHA ff875bb8)
 - [이전 U-Boot 과제](https://github.com/khi103/e85096-uboot) (변경하지 않음)
 
-## 향후 검증 순서
+## 최신 상태 및 다음 작업 (2026-12-07)
 
-**2026-12-07 STEP 27 사전 점검 결과 수집 완료:** target 7/7, eMMC inflight 0 0, LDFW 후보/ENV 설정 확인. 실제 systemd 부팅 PASS; 영구 부팅 미검증. 다음은 별도 승인 및 물리 접근 조건에서 [Fastboot 재개 부팅 스크립트 v3](tools/debian-rootfs/e850-boot-v3.py)로 STEP 28 수행. 최초 v1은 version 명령 입력 혼입으로 중단되었고 실제 부팅 미수행; v2 UART/적재/attach 성공, device 목록 해석 오류로 중단; v3 동일 Fastboot 세션 재개. 자세한 최신 상태와 실행법은 [HANDOFF](docs/HANDOFF_KO.md). 전체 eMMC backup/복구는 미확립이며 추가 flash/saveenv/firmware 쓰기는 금지.
-
-1. 완료된 호스트 산출물/manifest, recovery 이미지 및 기존 UART/부분 eMMC/GPT backup 보존. 검증된 userdata 설치 및 CRC32 Readback/부팅 파일 적재는 반복하지 않음.
-2. 완료된 EXP-093 STEP 5-9-10-26-8-6: [USB 수정](tools/debian-rootfs/e850-fix-storage-initramfs.py) 및 [identity 수정](tools/debian-rootfs/e850-fix-root-identity.py) 후 실제 ARM64 회귀시험 및 RAM 부팅 자동 Read-only Rootfs 검증 PASS. 동일 verify 반복 불필요. 수정 archive의 영구 설치는 미수행.
-3. LDFW/TRNG 및 저장장치 쓰기/복구 조건 검토 후 별도 승인에 따라 `e850.storage=boot` 및 Debian systemd handover 실측. 일반 mount/systemd에서 쓰기 가능.
-4. 수정 boot artifact 영구 설치 및 U-Boot 환경 backend/저장 위치/복구 검증 후 자동 bootcmd 구성, 물리 POWER cold boot 검증.
-5. 필요한 검증된 driver/service 자동 초기화, HDMI Linux 화면, OV5647 I2C Chip ID/CSI RAW 수집.
-6. DVS sensor/driver/데이터 경로 확장 및 응용 프로그램 검증.
-
-**2026-12-07 현재 설치 및 적재 검증은 PASS, 첫 verify 부팅에서 USB helper 오류로 MMC 검증에 도달하지 못한 원인을 확인했습니다. 수정 Initramfs 호스트 및 실기기 시험에서 USB Helper 오류 해결과 MMC/p24 인식 PASS를 확인했습니다. Root identity 실패 원인은 BusyBox tr 처리 오류로 확인됐으며 수정 추출 방식은 실제 RAM snapshot에서 PASS입니다. 별도 수동 read-only mount, Debian 12.15 root contents, unmount 및 idle I/O까지 PASS입니다. 두 오류 수정 후보의 실제 RAM 부팅 및 자동 Rootfs 검증까지 PASS입니다. 기존 eMMC /boot 원본은 보존된 상태로 systemd/영구 부팅 전 LDFW/TRNG 및 쓰기/복구 조건을 검토합니다. 기존 userdata 삭제 의사 기록과 별도 실습 승인/완전한 백업 및 복구 가능성은 구분합니다. 추가 flash/erase/GPT 수정/boot0/boot1 쓰기/saveenv/임의 재부팅 및 위험한 driver 적재는 금지하며, 원본 eMMC DTB의 storage=off 설정을 보존합니다.**
-
-최신 근거: [실험 로그 STEP 5-9-10-25-3](docs/EXPERIMENT_LOG.md#step-5-9-10-25-3-emmc-ext4-부팅-파일-직접-읽기-및-crc-검증-성공-2026-12-07-kst), [설치 및 Cold Boot 검증 계획](docs/INSTALLATION_GATE_KO.md).
+**실제 Debian 12 eMMC 자동 부팅 PASS (U-Boot reset).** LDFW/Environment 저장 및 reload, KASLR, FMP/SMU 기존 오류 미관측, 보조 GPT 복구 후 Debian 재부팅 확인. POWER 버튼만 누르는 독립 부팅 최종 시험은 남아 있다. 현재 STEP29-6 별도 cleanup kernel 빌드 사용자 진행 중. 최신 상태는 [HANDOFF](docs/HANDOFF_KO.md), [실험 이력](docs/EXPERIMENT_LOG.md), [STEP29 코드/명령/SHA256](tools/boot-stabilization/README.md) 참조. 성공한 쓰기 작업을 반복하지 않는다. HDMI/OV5647 실제 영상 및 DVS는 미완료. 전체 eMMC 복구 미확립.
 
 ## 저작권과 공개 제한
 
