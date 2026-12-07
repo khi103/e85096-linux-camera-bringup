@@ -1,6 +1,6 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-- 기준: 2026-12-07, STEP29-6 신규 autofs kernel 및 modules 호스트 빌드 PASS; 실보드 설치/부팅 미수행.
+- 기준: 2026-12-07, STEP29-7 신규 r2 파일 실설치 PASS; 신규 kernel 부팅 미수행.
 - 저장소: khi103/e85096-linux-camera-bringup (private main). 이전 실험 기록과 원본 HANDOFF는 Git 이력 및 [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)에 보존.
 - 최신 완료 근거: [29-4 reset 자동 부팅](https://github.com/khi103/e85096-linux-camera-bringup/commit/f22f76abe8a3339718268fbf826c35ce14f6308f), [29-5 GPT 복구](https://github.com/khi103/e85096-linux-camera-bringup/commit/2da937a37ced9457365d1b2bef21a99364f7731f).
 
@@ -8,7 +8,7 @@
 
 현재 Debian GNU/Linux 12 systemd, p24 ext4 rw,noatime, 0 failed units, COM12 USB ACM(1d6b:0104) root shell. 이전 U-Boot reset 자동 부팅 및 POWER->U-Boot 진입 실측 성공. 보조 GPT 복구 시 countdown 중단 후 run bootcmd 실행: 독립 POWER->Debian 시험은 아직 미완료. 전원/FTDI/USB 유지. cleanup 빌드 종료 성공; 보드 종료/재부팅 불필요. 사용자는 전체 부팅 기반 반복 재구축 없이 Linux 위에서 HDMI, OV5647, DVS 드라이버/응용프로그램을 개발하는 것을 목표로 함.
 
-이미 실행한 e850-kernel-cleanup.py 호스트 빌드 PASS. 재실행 금지. 다음은 STEP29-7 스크립트로 신규 후보 통합 및 별도 파일 설치이다. 아래 실행 절차 참조. 아래 실제 결과를 참고한다.
+이미 실행한 e850-kernel-cleanup.py 호스트 빌드 PASS. 재실행 금지. STEP29-7 설치 완료. 다음 STEP29-8 일회성 r2 boot 시험이다. 아래 실행 절차 참조. 아래 실제 결과를 참고한다.
 
 ## 이미 완료한 실제 작업
 
@@ -55,3 +55,11 @@
 ### STEP29-7 candidate integration and installation (NOT RUN)
 
 New script tools/boot-stabilization/e850-r2-install.py, 15697 B, SHA256 72bc38495439963e9aff60f3a67f322bc9b4a4a251a5ff8fb96ba47074bdfa96, Git blob 917865fb7eb660448d10df9a9733ec32dd1e4658. Existing successful cleanup-kernel-ev_rcc3q reused; NO kernel rebuild. Save script in Public; run ordinary WSL user (no sudo): python3 -I /mnt/c/Users/Public/e850-r2-install.py. Requires existing SHA-verified e850-install-bootfiles.ps1 from STEP29-3 in same Public path, FTDI/USB preserved and COM12 free. Validate 4 actual candidate hashes, all 144 module hashes and vermagic, replace 42 early modules and matching plan release/dependency order in verified fixed archive, retain original non-module entries/helpers and DTB. Signed early module bytes unchanged; unsigned debug strip metadata check; real ARM64 BusyBox syntax to be run on WSL. Create distinct r2-candidate-* dir and bundle in Public. With existing lab authorization, INSTALL-R2 approval permits new files /boot/Image-r2, /boot/initramfs-r2.cpio.gz, /lib/modules/5.10.157-debian-r2-g3b6b9ca51034-dirty on current Debian p24 only. Verified old boot files, root UUID/systemd/release/RW/boot1 RO, free space; reuse actual STEP29-3 binary serial transfer and SHA256 for package and all installed files, no old file/module removal or overwrite, no saveenv/GPT write/reboot. Target extraction regular paths only, stop on destination already exists. Host bundle/temporary script retained. Python compile, synthetic newc roundtrip, exact prior PowerShell template transformations, embedded target Python compile PASS. Actual WSL integration/PowerShell/board NOT TESTED. Upload only e850-r2-install-*.log. After install, separately controlled volatile candidate boot and autofs validation; saved default still old. RNG/RTC/journal/firmware/other warning fixes and repro input archival remain. Do not repeat previous build. No claim of autofs runtime PASS yet.
+
+### STEP29-7 actual installation PASS (2026-12-07)
+
+Actual e850-r2-install-20261207-215315-279122.log 6315 B SHA256 19a62372db46ca6cec996d2daeec1225d419d1ae125cd06eeca55c21e7a8adf9. Candidate OUT/r2-candidate-n7hnhk4v, FULL_MODULE_HASH_AND_VERMAGIC_PASS 144, EARLY_MODULE_AND_ARCHIVE_PASS 42. Image-r2 46926148 B CRC c7fbcc92 SHA256 338e63c77022f30cb3d5ea4edfe8d40ec47db50011c534a0d2051f71dbf4003b; initramfs-r2.cpio.gz 2336867 B (0x23a863) CRC 97f70b02 SHA256 6111475ca702e8909217b459c28870de87581831aaab4ba242e659b0b166cf93. Bundle 99574518 B, expanded 325310993 B SHA256 e66543970db8772fb5ad2e75421078f1f639d69e35468c9a075fedde0d01d4ae. Transfer reached total, INSTALL_PASS matching bundle hash, R2_INSTALL_PASS and STEP29_7_INSTALL_COMPLETE. Actual p24 new /boot/Image-r2, /boot/initramfs-r2.cpio.gz and matching 144 module release installed with per-file verification by script; original boot files retained. Existing DTB unchanged. Current old kernel remains running; new candidate not yet booted. No new saveenv/GPT write/reboot. Do not repeat build, integration or install.
+
+### STEP29-8 one-time r2 boot (NOT RUN)
+
+New e850-r2-test.py (7865 B SHA256 7ff2311f36106378f4dbfa3d5d4b0052cc0e32d53286c934f881494da194ebe8, Git blob 5313dfd24e09e3ee21ba3cf58a79e8652039b987). Save Public, keep SHA-verified e850-auto-v2.py there, close Minicom; WSL sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-r2-test.py. TEST-R2 approval with physical recovery access. Software reboot via existing ACM (first this route, not previously validated), concurrent UART capture and interrupt only after U-Boot banner/countdown, check known saved env and LMB/MMC, actual new files ext4load & CRC including old DTB; one-time booti without setenv/saveenv. Actual runtime gates PID1/systemd, p24 RW, new release, Debian, running, zero failed, autofs registered and previous warning absent; also capture actual automount/remaining RNG/journal/firmware warnings. Python compile, prior actual LMB fixture, mock candidate boot and bad CRC rejection PASS; no actual software reboot/PowerShell/board test yet. If fails stop, no forced reset/power cycle; --at-uboot only if confirmed prompt and prior state appropriate. Default saved old boot unchanged, no raw writes. Upload e850-r2-test-*.log only. After actual pass, approve new default separately and cold POWER independent boot; remaining RNG/RTC/firmware/driver issues and repro archival not yet resolved.
