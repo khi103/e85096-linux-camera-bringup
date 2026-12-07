@@ -43,3 +43,7 @@ python3 -I /mnt/c/Users/Public/e850-kernel-cleanup.py
 ## 기록 및 재개
 
 [AGENTS.md](../AGENTS.md), [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md), [STEP29 실행 스크립트와 SHA256](../tools/boot-stabilization/README.md), [SYSTEM_REPRODUCTION_KO.md](SYSTEM_REPRODUCTION_KO.md). 이전 문서의 오래된 상태는 본 체크포인트로 대체한다. 매 의미 있는 결과 후 실험 기록과 HANDOFF 및 신규 실행 소스까지 같은 commit에 저장/검증. 새 대화는 실제 HEAD 및 이 문서부터 확인하고 완료된 시험 반복 금지. 모든 이전 수동 명령/로그를 전수 대조한 것은 아니며 repo-only 재현 미확립.
+
+## 제3자 재현성 요구
+
+사용자가 처음 보는 사람도 전 과정을 재현할 수 있는 수준의 문서화를 요구. [초심자 순차 가이드 및 재현성 감사](START_HERE_KO.md) 추가. 최종 config/dirty patch/untracked 소스/외부 입력 provenance/초기 보드 복구/신규 PC 독립 실행 검증 부족을 명시. 현재 cleanup 진행 중에는 추가 보드 작업이나 재빌드 요구하지 않음. 결과 수신 후 재현 입력 확보 및 검증을 다음 작업에 포함.

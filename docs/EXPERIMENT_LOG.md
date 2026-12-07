@@ -2123,3 +2123,7 @@ STEP 29-6 NOT RUN: e850-kernel-cleanup.py (10103 B SHA256 71b315ea7a31e8d3885171
 
 
 사용자가 STEP29-6 cleanup 실행 중이라고 보고. 완료 로그 미수신. 원본 실행 코드 7개를 기존 첨부 SHA256 대조 후 tools/boot-stabilization에 보존. 실패 또는 누락 목록은 해당 README 참조. 기존 HANDOFF의 구체적 실행 기록을 이곳에 이전하고 최신 상태를 정리. 원본 사용자 로그 및 firmware/바이너리 미업로드. 모든 과거 수동 명령 전수 대조 및 repo-only 재현 미완료.
+
+### DOC: 제3자 독립 재현 가이드 정리 (2026-12-07)
+
+현재 main에서 SYSTEM_REPRODUCTION_KO, README, 전체 EXP heading 및 일부 실제 명령/스크립트 인자 확인. START_HERE_KO 신규: 최초 U-Boot/호스트 준비부터 STEP29-6 및 미래 센서 시험까지 20단계 추적, 실제 명령/코드/증거 범위, 현 보드 일상 사용 및 신규 실습자 재현의 차이, 누락 입력과 승인/독립 재현 시험 요구를 명시. 호스트/보드 실행 및 재현 시험 추가 수행 없음. 사용자 cleanup 빌드 유지. 원본 로그/제한 자료 무단 업로드 금지.

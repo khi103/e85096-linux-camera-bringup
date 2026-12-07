@@ -1,4 +1,4 @@
-# E850-96 시스템 구성 및 독립 재현 가이드 (2026-12-05 KST)
+# E850-96 시스템 구성 및 독립 재현 가이드 (역사적 상세 기록)
 
 이 문서는 학생의 실제 E850-96 보드 실험, 교수님 참고 시스템, 현재 미검증 작업을 구별한다. 최종 목적은 물리 POWER 버튼으로 Linux가 독립 부팅하고 필요한 드라이버/서비스가 자동 초기화되어 OV5647과 DVS 등 장치를 사용할 수 있는 시스템이다. 현재 RAM-only BusyBox/ACM 복구 및 Debian ARM64 host rootfs 이미지 구축 성공. 보드 설치/영구 부팅/HDMI/센서 기능은 미검증이다.
 
@@ -165,3 +165,8 @@ review ZIP: 실제 cpio archive의 /init, loader, USB helper와 4개 plan, archi
 재현에 사용한 최종 후보: storage-identityfix-ysudvdoi/initramfs-e850-storage-identityfix.cpio.gz, 2336458 B, CRC32 8273166c, SHA256 60a7f618f458d86d508a0413ec18a1742220cfa01438d367f9240d2ba42bffcf. 기존 USB-fixed 원본과 [identity repair](../tools/debian-rootfs/e850-fix-root-identity.py) 사용. eMMC p24의 Image/DTB ext4load 및 CRC32 fb52d892/8c6182ea, 새 archive 0x8c300000 RAM fastboot stage, 세 파일 CRC 확인, RAM FDT verify bootargs 설정, booti 0x80000000 0x8c300000:0x23a6ca 0x8c000000. 상세 명령 및 검증 기록은 EXPERIMENT_LOG STEP 26-8 참조. 기존 eMMC /boot에 새 archive를 아직 설치하지 않았으므로 독립 POWER 부팅이 재현된 것은 아님.
 
 다음 STEP 5-9-10-27: Debian systemd 및 영구 부팅 전 LDFW/TRNG/저장 환경과 복구 조건 검토. 자동 verify 재실행/동일 kernel/DTB/CRC 반복 금지. 공식 U-Boot v2026.01 E850-96 문서 https://docs.u-boot-project.org/en/v2026.01/board/samsung/e850-96.html 및 개발자 TRNG 패치 https://lists.denx.de/pipermail/u-boot/2024-July/558887.html: LDFW는 EL3 SMC 및 TRNG 지원에 필요, 공식 images 저장소에 후보 있음. LDFW 누락과 FMP/SMU 오류 인과관계, Linux hwrng driver 상태, 실제 학생 firmware 호환성 미확정. 기존 ACM $p에서 cat /proc/sys/kernel/random/entropy_avail; ls -l /dev/hwrng, cat /sys/block/mmcblk0/inflight; cat /sys/block/mmcblk0boot1/force_ro 조회(읽기 전용 sysfs/procfs, hwrng 장치 데이터 읽지 않음). WSL find "$HOME" -maxdepth 7 -type f -iname '*ldfw*' -print 2>/dev/null 및 find "$HOME" -maxdepth 6 -type f -path '*/u-boot/.config' -print 2>/dev/null, 기존 Public 폴더 LDFW 후보 검색. 실제 firmware/환경 config 위치와 결과를 한 번에 제출; 후보 없음도 결과. 이전 STEP 5-5-2 config ENV_IS_IN_MMC=y/ENV_MMC_DEVICE_INDEX=0/ENV_MMC_EMMC_HW_PARTITION=2 근거 유지, 저장 offset/size/boot1 백업/복구 조건 추가 확인 예정. Linux entropy 수치나 hwrng 장치 존재만으로 TRNG 기능 또는 cryptographic readiness 판정 금지. p24 설치 승인과 다른 영역 쓰기 승인은 별개. 현재 전원/FTDI/COM12 유지; 임의 firmware load/복사, GPT repair, saveenv, flash, rw mount, switch_root 실행 금지. 이후 검토 근거 및 별도 승인으로 systemd 실제 부팅 시도, 최종 수정 archive의 영구 설치 및 자동 bootcmd/독립 POWER boot 검증. 보고서 유지.
+
+
+## 2026-12-07 최신 보완
+
+STEP28 실제 Debian 부팅, STEP29-4 저장 환경 reset 자동 부팅 및 STEP29-5 GPT 복구 PASS. 위 각 절의 과거 미실행/금지 상태는 당시의 기록이며 현재 상태는 [HANDOFF](HANDOFF_KO.md)를 따른다. 신규 실습자용 [순차 가이드 및 재현성 누락 목록](START_HERE_KO.md)을 우선 사용한다. STEP29 원본 코드 및 명령은 [부팅 안정화 인덱스](../tools/boot-stabilization/README.md)에 저장했다. 최종 독립 재현 시험은 미완료.

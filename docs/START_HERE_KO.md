@@ -1,0 +1,94 @@
+# E850-96 처음부터 재현하기: 실행 순서와 증거
+
+기준: 2026-12-07, STEP29-5 실보드 GPT 복구 및 Debian 부팅 완료, STEP29-6 cleanup 사용자 실행 중(결과 미수신).
+
+**이 문서는 재현 절차의 안내 지도이지 신규 PC/초기 보드에서 전 과정이 검증된 설치기는 아니다.** 현재 학생 보드에서 성공한 실험과 독립 재현 완료를 구별한다. 기존 정상 보드에서는 성공한 쓰기 작업을 재실행하지 않는다.
+
+## 1. 시작 전 준비 및 출처
+
+- WinLink E850-96, 보드 정격 전원 어댑터, USB 데이터 연결, 1.8 V 호환 UART 및 해당 보드 핀 배치/전압 확인. UART 핀 및 부트 모드 스위치는 해당 보드 매뉴얼과 [이전 U-Boot 프로젝트](https://github.com/khi103/e85096-uboot)를 확인한다. 3.3/5 V UART 임의 연결 금지.
+- Windows 11, WSL2 Ubuntu 24.04. USBIPD, FTDI, Minicom: [설치/실행 안내](../tools/uart-oneclick/README_KO.md), EXP-002~005. USB 장치의 BUSID와 COM 번호는 기기마다 확인한다. 기존 COM12는 특정 PC에서의 관측값이다.
+- Linux vendor source: https://gitlab.com/Linaro/96boards/e850-96/kernel.git, branch android-exynos-5.10-linaro, base commit `3b6b9ca5103485746684be1921bc01c0c04c8420`.
+- 교수님 reference: https://github.com/philipdekim-OnD01/e85096-dvs-bringup, 실제 사용 commit `ff875bb8fa31bfece6f6b1e937374761fea31170`. LK 기반 참고 코드와 학생 U-Boot 경로 구분.
+- U-Boot: [학생 프로젝트](https://github.com/khi103/e85096-uboot), 로컬 소스 HEAD `127a42c7257a6ffbbd1575ed1cbaa8f5408a44b3`, 실제 실행 버전 2026.01-dirty. 정확한 dirty 변경분/빌드 config/설치 복구 경로는 추가 확보 대상이다.
+- Clang r450784e Android build 8508608, 14.0.7, archive commit `5538393cf30cb39da6d53730a9b85f36958230da`. ARM64/ARM32 cross compiler, QEMU, Docker, ARM64 Ubuntu 22.04 container, Debian bookworm package source. 자세한 환경/버전/출처는 [시스템 재현 상세](SYSTEM_REPRODUCTION_KO.md)와 EXP-018~041.
+- 초기 보드인지 기존 Android/U-Boot가 있는 보드인지 확인. 기존 데이터 및 담당자 권한, 복구 수단 확인 전 플래시/환경 쓰기/부트 파티션 변경 금지.
+
+저장소 접근 권한이 있는 새 WSL에서 문서만 확보하는 비파괴 명령:
+
+```bash
+git clone https://github.com/khi103/e85096-linux-camera-bringup.git
+cd e85096-linux-camera-bringup
+git rev-parse HEAD
+```
+
+## 2. 순차 실행 가이드
+
+각 행의 EXP/STEP은 [EXPERIMENT_LOG](EXPERIMENT_LOG.md)에서 검색한다. 실패했던 경로와 수정 후 성공 경로를 구별한다. 아래 실행 파일은 기존 실험의 정확한 입력/해시를 보호하는 재현용 코드이며 새로운 입력용 범용 설치 프로그램이 아니다.
+
+| 순서 | 해야 할 작업 | 따라갈 기록/실행 파일 | 완료 판정 |
+|---|---|---|---|
+| 1 | U-Boot 설치와 UART 연결 | 별도 U-Boot 프로젝트, EXP-002~015, UART 설치 안내 | 실제 U-Boot prompt, version, bdinfo |
+| 2 | WSL/Docker/QEMU/툴체인 설치 | EXP-018~033 | ARM64 실행 및 Clang 확인 |
+| 3 | Vendor kernel 설정 병합 및 SoC/OV5647/HDMI 변경 | EXP-034~054 | 실제 config/diff, 필요한 Kconfig 및 DT |
+| 4 | Kernel, 모듈, DTB/DTBO 빌드 | EXP-055~064 | Image, Module.symvers, 142+2 모듈 및 vermagic |
+| 5 | BusyBox RAM 부팅과 UART/USB 전송 | EXP-065~077 | PID1, CRC, RAM 부팅 |
+| 6 | Stage1 initramfs 및 ACM/모듈 의존성 | EXP-078~093; [원본 Stage1](../initramfs/recovery-stage1/) | 실제 USB ACM root shell, 모듈 적재 |
+| 7 | Debian ARM64 rootfs 생성 | [e850-build-debian-rootfs.sh](../tools/debian-rootfs/e850-build-debian-rootfs.sh), STEP 5-9-10-13 전후 | host e2fsck/hash PASS |
+| 8 | 기존 입력 수집, 저장장치 후보 | [e850-collect-boot-inputs.py](../tools/debian-rootfs/e850-collect-boot-inputs.py), [e850-prepare-storage-boot.py](../tools/debian-rootfs/e850-prepare-storage-boot.py), STEP 5-9-10-14~16 | 원본 fingerprint, 초기 read-only guard |
+| 9 | Debian 호환 커널과 모듈 | [e850-build-systemd-kernel.sh](../tools/debian-rootfs/e850-build-systemd-kernel.sh), STEP 5-9-10-17~18 | FHANDLE=y, 144 matching modules |
+| 10 | 통합 ext4 이미지 | [e850-integrate-debian-boot.py](../tools/debian-rootfs/e850-integrate-debian-boot.py), STEP 5-9-10-19 | 3 GiB ext4, 42 matching early modules |
+| 11 | Sparse 변환 및 readback 기준 | [e850-prepare-flash-image.sh](../tools/debian-rootfs/e850-prepare-flash-image.sh), [e850-prepare-readback.py](../tools/debian-rootfs/e850-prepare-readback.py), STEP 5-9-10-20~22 | SHA256 roundtrip, 192 CRC32 기준 |
+| 12 | 승인된 eMMC p24 설치 | [설치 안전 조건](INSTALLATION_GATE_KO.md), STEP 5-9-10-23~24 | 66/66 실제 flash ACK, exit 0 |
+| 13 | eMMC readback 및 boot file 검사 | [e850-verify-installed-rootfs.py](../tools/debian-rootfs/e850-verify-installed-rootfs.py), STEP 5-9-10-25 | 192/192 CRC, 3 boot file |
+| 14 | USB/identity helper 수정 및 read-only 검증 | [USB 수정](../tools/debian-rootfs/e850-fix-storage-initramfs.py), [identity 수정](../tools/debian-rootfs/e850-fix-root-identity.py), STEP 5-9-10-26 | 실제 ro,noload mount/unmount, no switch_root |
+| 15 | 최초 Debian systemd 부팅 | [e850-boot-v3.py](../tools/debian-rootfs/e850-boot-v3.py), STEP28 | 실제 systemd PID1, ext4 RW root, Debian shell |
+| 16 | Metadata backup, LDFW/Initramfs 설치 | [STEP29 스크립트 및 명령](../tools/boot-stabilization/README.md), STEP29-1~3 | 로컬 backup hash 및 새 파일 SHA256 |
+| 17 | U-Boot env 저장 및 LDFW/자동 부팅 | e850-auto-v2.py, STEP29-4 | env reload, LDFW decryption, reset 자동 systemd boot |
+| 18 | Alternate GPT 복구 | e850-gpt-repair.py, STEP29-5 | 보조 7 sectors, primary CRC 유지, 오류 소멸 |
+| 19 | 잔여 Kernel/driver 개선 | e850-kernel-cleanup.py, STEP29-6 | 현재 host 빌드 진행 중, 실보드 미검증 |
+| 20 | POWER 단독 부팅, USB 접속, HDMI/OV5647 | 최신 [HANDOFF](HANDOFF_KO.md) | 향후 실제 검증, DVS 별도 |
+
+## 3. 실제 명령을 찾고 사용하는 방법
+
+원래 실행 파일들을 Windows Public 또는 동일 구조로 복사했을 때의 기존 경로 예시이다. 아래 HOST 명령도 기존 입력을 전제로 한 역사적 명령이다. 입력 디렉터리/해시 guard를 우회하지 말고 신규 환경에서는 생성된 manifest와 일치하도록 검증된 방식으로 일반화해야 한다.
+
+```bash
+# WSL: 단계 7~11 (기존 입력이 갖춰진 경우)
+BASE="$HOME/soc-project/linux510-out-base"
+bash /mnt/c/Users/Public/e850-build-debian-rootfs.sh
+python3 /mnt/c/Users/Public/e850-collect-boot-inputs.py "$BASE/debian12-rootfs-lh5OH0"
+python3 /mnt/c/Users/Public/e850-prepare-storage-boot.py "$BASE/debian12-rootfs-lh5OH0"
+bash /mnt/c/Users/Public/e850-build-systemd-kernel.sh
+# 통합기의 인자 형식: ROOTFS_DIR KERNEL_DIR (권한/loop mount namespace 조건은 소스 및 STEP19 확인)
+python3 /mnt/c/Users/Public/e850-integrate-debian-boot.py "$BASE/debian12-rootfs-lh5OH0" "$BASE/systemd-kernel-RgINyh"
+bash /mnt/c/Users/Public/e850-prepare-flash-image.sh
+python3 /mnt/c/Users/Public/e850-prepare-readback.py
+```
+
+위 통합기 명령은 소스에서 확인한 인자 형식의 예시이며 사용자 과거 전체 실행 문자열을 독립 확인한 것은 아니다. 각 파일의 실제 결과와 경로는 실험 이력을 참조한다. Rootfs 디렉터리의 suffix, UUID, Image SHA 등은 현재 학생 실험의 값이다.
+
+실보드 설치 단계는 무조건 복사 실행하지 않는다. STEP24에서 실제 실행한 fastboot는 `fastboot -s [확인된 대상 serial] -S 16M flash userdata rootfs-integrated.simg` 형식이었다. 기존 보드에서 20 MiB RAM buffer, p24 userdata, 512-byte sector, 실제 단일 Fastboot 장치 확인 및 설치 승인 후에만 수행했다. 신규 보드의 일치 여부를 검증하기 전에는 명령 사용 금지. 현재 보드에서는 이미 PASS이므로 재실행하지 않는다.
+
+STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와 STEP28 boot-v3 호출은 실험 이력 및 각 코드 참조. STEP29 모든 실행 명령/정확한 SHA256은 [별도 인덱스](../tools/boot-stabilization/README.md)에 보존했다. STEP29-1, v1 auto는 중단된 이력이며 성공 경로에서 대체 버전 사용.
+
+## 4. 이미 설치된 보드의 일상 사용
+
+현재 eMMC 자동 부팅 경로는 U-Boot reset에서 실측 성공했다. 정상 종료 후 POWER 버튼 단독 부팅 시험은 아직 미완료이다. 완료 후 목표 사용법은 전원 어댑터와 PC USB 데이터 케이블 연결, POWER 버튼, Windows 장치 관리자에서 실제 USB ACM COM 포트 확인, 시리얼 터미널 접속이다. U-Boot/Fastboot 파일 적재나 rootfs 재설치는 일상 접속에 필요하지 않다. 현재 USB ACM root autologin은 신뢰된 실습 물리 연결에 한정한다. SSH 및 HDMI는 별도 검증. 개발은 기존 Linux 위에서 필요한 driver/DT/application을 수정하는 방식이며 내장 driver/ABI 변경은 matching kernel과 modules 및 재부팅이 필요할 수 있다.
+
+## 5. 재현성 감사: 아직 없는 입력과 시험
+
+| 항목 | 현재 확인 범위 | 완료에 필요한 증거 |
+|---|---|---|
+| 실험 기록 및 최신 실행 코드 | EXP 이력, repo scripts 및 STEP29 7개 SHA256 대조 | 오래된 수동 명령/실패 분기와 전체 첨부 전수 대조는 미완료 |
+| 최초 U-Boot 설치 | 별도 저장소/실제 버전/현재 동작 | 정확한 소스 revision + dirty patch, config, 설치/복구 자료의 권한 확인 및 독립 재현 |
+| Linux 소스 변경분 | base commit, 실험 로그 및 로컬 수집 위치 | 최종 config, tracked patch, untracked 신규 소스, DT/overlay, e850-vbus/e850-cpuhp 원본의 완전한 manifest/승인된 배포 |
+| 외부 소스/펌웨어 | reference commit, LDFW 후보 hash, 도구 버전 | 원본 접근권한/정확한 취득 경로, license, 검증 가능한 checksum. 무단 복제 금지 |
+| 호스트 입력 | 기존 경로/이미지/해시/manifest 및 빌드 스크립트 | 재현용 패키지 버전/컨테이너 digest, 전체 입력 확보, 새 환경에서 고정 경로/UUID/hash 의존성 검토 |
+| eMMC | 학생 보드 설치 영역 readback, metadata backup 및 복구 PASS | 전체 backup/복구 경로 미확립. 다른 보드 데이터 삭제 및 안전 조건 별도 |
+| 독립 설치 | 현재 학생 장비에서 실제 PASS | 초기 상태 별도 보드 + 새 PC/WSL에서 문서만 보고 실행, 단계별 로그 대조 |
+| 최종 제품 기능 | Debian/systemd, reset 자동 boot | cleanup 후보 실측, POWER 단독 boot, HDMI/OV5647 실측 및 해당 절차 기록 |
+
+로컬 `~/soc-project/linux510-out-base/boot-integration-inputs-jrq56oss/local-source`와 review ZIP은 실제 수집했던 위치이다. 현재 GitHub에 전체 변경분이 들어있다고 간주하지 않는다. cleanup 실행 중에는 기존 소스나 빌드 디렉터리를 변경하지 않는다. 완료 후 변경분/설정/외부 입력의 인벤토리를 우선 확보하고, 공개/공유 가능한 학생 작성 소스만 저장하며 제한 자료는 출처와 취득 절차를 기록한다.
+
+최종 승인 기준: 다른 실습자가 별도 초기 보드와 신규 호스트에서 문서와 허가된 입력만으로 설치 및 단계별 검증을 수행하고, 결과를 기록하여 재현 PASS를 입증해야 한다. 현재는 **실험 이력 보존 및 재현 준비 단계**이며 독립 재현 PASS가 아니다.

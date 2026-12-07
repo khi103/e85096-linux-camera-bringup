@@ -20,3 +20,7 @@ This repository records student E850-96 Linux, OV5647 and DVS bring-up. It is no
 ## Hardware safety
 
 Follow the latest HANDOFF and installation gate. Keep verified recovery inputs and current working connection. No unapproved flash, erase, GPT repair, boot0/boot1 write, saveenv, firmware load/copy, rw mount, switch_root, power cycle or risky driver probe. Existing userdata installation authorization is not authorization for other changes. Review write/recovery risk and obtain specific authorization where required before entering a new write-capable stage. Stop on mismatches, unexpected device state or I/O errors; do not auto-retry. Do not silently treat upstream reference behavior as proof of student board behavior.
+
+## Independent reproduction requirement
+
+Maintain docs/START_HERE_KO.md as the beginner-facing ordered guide with exact source revisions, approved prerequisite inputs, commands, expected evidence, failure branches and unresolved gaps. Keep actual experiments distinct from command examples. At each checkpoint archive permitted source/config/patch/manifests and script bytes; do not label independent reproduction complete without a fresh-host and separate-board end-to-end test. Do not request destructive repeat runs on the working board merely to document history.
