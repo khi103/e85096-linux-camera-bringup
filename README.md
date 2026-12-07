@@ -73,7 +73,7 @@ e850
 
 ## 향후 검증 순서
 
-**2026-12-07 STEP 27 사전 점검 결과 수집 완료:** target 7/7, eMMC inflight 0 0, LDFW 후보/ENV 설정 확인. 실제 systemd/영구 부팅은 미검증. 다음은 별도 승인 및 물리 접근 조건에서 [UART 초기 동기화 수정 부팅 스크립트 v2](tools/debian-rootfs/e850-boot-v2.py)로 STEP 28 수행. 최초 v1은 version 명령 입력 혼입으로 중단되었고 실제 부팅 미수행; v2로 현재 U-Boot prompt에서 재개. 자세한 최신 상태와 실행법은 [HANDOFF](docs/HANDOFF_KO.md). 전체 eMMC backup/복구는 미확립이며 추가 flash/saveenv/firmware 쓰기는 금지.
+**2026-12-07 STEP 27 사전 점검 결과 수집 완료:** target 7/7, eMMC inflight 0 0, LDFW 후보/ENV 설정 확인. 실제 systemd/영구 부팅은 미검증. 다음은 별도 승인 및 물리 접근 조건에서 [Fastboot 재개 부팅 스크립트 v3](tools/debian-rootfs/e850-boot-v3.py)로 STEP 28 수행. 최초 v1은 version 명령 입력 혼입으로 중단되었고 실제 부팅 미수행; v2 UART/적재/attach 성공, device 목록 해석 오류로 중단; v3 동일 Fastboot 세션 재개. 자세한 최신 상태와 실행법은 [HANDOFF](docs/HANDOFF_KO.md). 전체 eMMC backup/복구는 미확립이며 추가 flash/saveenv/firmware 쓰기는 금지.
 
 1. 완료된 호스트 산출물/manifest, recovery 이미지 및 기존 UART/부분 eMMC/GPT backup 보존. 검증된 userdata 설치 및 CRC32 Readback/부팅 파일 적재는 반복하지 않음.
 2. 완료된 EXP-093 STEP 5-9-10-26-8-6: [USB 수정](tools/debian-rootfs/e850-fix-storage-initramfs.py) 및 [identity 수정](tools/debian-rootfs/e850-fix-root-identity.py) 후 실제 ARM64 회귀시험 및 RAM 부팅 자동 Read-only Rootfs 검증 PASS. 동일 verify 반복 불필요. 수정 archive의 영구 설치는 미수행.

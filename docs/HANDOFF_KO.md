@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 새 대화 인수인계 및 최신 체크포인트
 
-- 기준: 2026-12-07 14:54 KST, STEP 28 최초 실행 UART 초기 조회 중단.
+- 기준: 2026-12-07 15:01 KST, STEP 28-2 Fastboot parser 오류.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
 - STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
-- 완료: EXP-093 STEP 5-9-10-27 (사전 점검 결과 수집). 다음: STEP 5-9-10-28-2 (UART 수정 스크립트로 최초 실제 Debian boot-mode, NOT RUN).
+- 완료: STEP 27 및 STEP 28-2 Kernel/DTB 적재/USB attach. 다음 STEP 28-3 동일 Fastboot 세션 재개 (systemd NOT RUN).
 - 접근 범위: 이전 대화의 전체 원문 및 원본 첨부는 새 대화에서 직접 확인되지 않았다. 이전 분석이 저장된 GitHub 기록을 근거로 인계한다. 로컬 보드/WSL 파일은 사용자가 실행하고 제출한다.
 
 ## 새 대화에서 사용할 고정 프롬프트
@@ -50,7 +50,9 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 
 STEP 28 최초 시도: 사용자 실제 STEP 28 최초 스크립트 실행: BOOT 입력 후 version 단계에서 STOP: Wrong U-Boot. 첨부 e850-systemd-boot-20261207-145441-3c6e9f.log 312 B, SHA256 b929996213e65a023e716f9e9d97d858a25768617030f024fcc5726252956d54. version echo 뒤 Unknown command ESC[29 / 110Rversion 및 => 확인. 이전 동일 유형 UART 입력 혼입 재현; 실제 다른 U-Boot 버전이라는 증거 아님. 스크립트의 초기 입력 동기화 누락 및 오분류. 부팅 명령, kernel load, MMC write, Fastboot 단계에 도달하지 않음. STEP 28-1 UART 초기 조회 실패, systemd NOT RUN. 이전 PASS 유지.
 
-다음 STEP 5-9-10-28-2: e850-boot-v2.py 신규: 기존 => 상태에서만 Ctrl-C로 stale input 제거 및 fresh prompt 확인. Unknown command가 발생하고 prompt가 확인된 경우 read-only version만 1회 재시도, 실제 version 불일치/지속 오염/무응답 중단. 다른 명령 Unknown command도 중단. Python compile 및 PTY mock 5종(정상, 첨부 로그와 같은 오염 후 성공, 지속 오염, 실제 다른 버전, prompt 없음) PASS. 실보드 미검증. SHA256 54bfac6686b33c68b5c4a12bdde422fefc9b7571658185c62909d496367f8156. 기존 script 보존. 전원/FTDI 유지, Minicom 종료 상태 및 U-Boot =>가 그대로인 경우 재부팅 없이 Public에 새 파일 저장 후 WSL sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-boot-v2.py 실행, 기존 승인 조건에서 BOOT 입력. 기존 실제 부팅 흐름 및 CRC/target guards 유지, saveenv/flash 없음. p24 journal replay/systemd 쓰기 가능, 복구 제한 유지. 결과 로그 하나 제출, systemd 실제 부팅 및 영구 부팅 미검증.
+최신 실측: STEP 28-2 v2 실행: 기존 UART 입력 문제 해결, 실제 U-Boot 2026.01-dirty, DRAM/LMB, MMC0/p24 guard 통과, ext4load Image 46926148 B 및 DTB 161412 B 성공. Fastboot RAM buffer 0x8c300000/0x300000 시작 및 usbipd 18d1:0002 attach 성공. Fastboot devices -l 실제 단일 serial 00450ae50e9c23e0의 별도 줄 usb:1-2를 v2가 독립 device로 오인. stage 이전 호스트 parser 오류로 중단; booti/쓰기 없음. 첨부 로그 SHA256 7b724c41c8f9bdfcce3db7953713ad98f8dd272f2fc3c70bc4ffdef848ba8170.
+
+STEP 28-3: 동일 전원/USB 세션, 기존 승인과 물리 접근 유지 조건에서 e850-boot-v3.py를 Public에 저장하고 WSL `sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-boot-v3.py --resume-fastboot` 실행. 현재 Fastboot에서 단일 target 확인, RAM stage, 3개 CRC, volatile FDT, booti, ACM 확인 진행. 이전 적재/사전 조회/BOOT 승인 반복 없음. 세션 변경 시 resume 금지. v3 실제 로그 parser, 복수/다른 device 거부, FDT/env fixture 및 Python compile PASS; 보드 미시험. SHA256 d0a49faeef70a67cf1316b3380996d7fc5dd6b63df07627596702e0fa9c3a2e8. p24 부팅 쓰기 위험 및 전체 복구 미확립 유지. saveenv/flash 금지. 사용자 응답 지연 불만: 현재 오류 중심으로 짧게 답변하고 대형 기록 재조회 최소화.
 
 ## 5. 금지 및 후속 게이트
 
@@ -64,8 +66,8 @@ STEP 28 최초 시도: 사용자 실제 STEP 28 최초 스크립트 실행: BOOT
 - [AGENTS.md](../AGENTS.md): 매 세션 시작 및 체크포인트 갱신 규칙.
 - [README.md](../README.md): 전체 기능 상태, 빠른 시작.
 - [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md): 전체 순차 실험 이력; 최신 STEP 5-9-10-27 및 STEP 28 계획부터 확인.
-- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 276절 우선.
-- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 37절 우선.
+- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 277절 우선.
+- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 38절 우선.
 - [SYSTEM_REPRODUCTION_KO.md](SYSTEM_REPRODUCTION_KO.md), [STORAGE_BOOT_DESIGN_KO.md](STORAGE_BOOT_DESIGN_KO.md), [BRINGUP_PLAN_20261111.md](BRINGUP_PLAN_20261111.md): 구조/재현/설계/초기 계획. 이전 날짜의 상태 서술이 현재 기록을 덮어쓰지 않도록 주의.
 - 교수님 reference: https://github.com/philipdekim-OnD01/e85096-dvs-bringup ; 학생 DVS fork: https://github.com/khi103/e85096-dvs-bringup ; 기존 U-Boot: https://github.com/khi103/e85096-uboot (별도 저장소, 수정하지 않음).
 - 이후에는 이 문서의 체크포인트를 최신 실험과 함께 교체하고 실제 GitHub commit을 확인한다. 이전 실험은 EXPERIMENT_LOG/Git history에 유지. 자동 백그라운드 기록이 아니라 활성 대화에서 매 의미 있는 실험 결과마다 갱신하는 절차이다.
