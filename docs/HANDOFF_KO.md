@@ -3,7 +3,7 @@
 - 기준: 2026-12-07 15:07 KST, 최초 실제 Debian eMMC 부팅 성공.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
 - STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
-- 완료: EXP-093 STEP 5-9-10-28-3 실제 Debian systemd/root login PASS. 다음 STEP 29 영구 부팅 (NOT RUN).
+- 완료: EXP-093 STEP 5-9-10-28-3 실제 Debian systemd/root login PASS. 다음 STEP 29 잔여 오류 원인 검토 후 영구 부팅 (NOT RUN).
 - 접근 범위: 이전 대화의 전체 원문 및 원본 첨부는 새 대화에서 직접 확인되지 않았다. 이전 분석이 저장된 GitHub 기록을 근거로 인계한다. 로컬 보드/WSL 파일은 사용자가 실행하고 제출한다.
 
 ## 새 대화에서 사용할 고정 프롬프트
@@ -49,6 +49,11 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 2026-12-07 STEP 5-9-10-28-3 실제 Debian 12 eMMC 부팅 PASS. 첨부 e850-systemd-boot-20261207-150721-2aea33.log, 107049 B, Python splitlines 1225, SHA256 6ef2cbbd6457766a75fbc5148cb69005f4e60da093cbb75ca1d46303574c4e34. 동일 Fastboot session resume, stage 2336458 B OKAY 0.174 s, CRC 세 개 fb52d892/8c6182ea/8273166c 일치, FDT bootargs storage=boot, booti 성공. Kernel 8.013829 s root identity, 8.020894 s noload mount, 8.047064 s ordered mount, 8.069441 s PID1 handover, 8.244788 s systemd 252.39-1~deb12u2 running, 10.503433 s root remount, 12.417796 s crng init done. ACM 실제 Debian 12 ttyGS0 root autologin, root@e850-96 shell 응답, /proc/1/comm=systemd, /dev/mmcblk0p24 / ext4 rw,noatime, ID=debian, 고유 marker 및 RC=0. 자동 SYSTEMD_ROOTFS_NOT_CONFIRMED는 실제 증거와 모순되는 host 판정 false negative(ANSI/line ending 처리 가능성, 정확 원인 미확정). 수동 근거 판정 PASS, 재부팅/재시험 불필요. U-Boot TRNG SMC -1, FMP/SMU access control failure, alternate GPT invalid 및 autofs4 미지원 경고 지속. 전체 service 상태/장시간 안정성/하드웨어 RNG/복구 미확립. 1 CPU 제한 유지. 시간은 kernel timestamp, 전체 power-to-login 시간 아님. raw log 미업로드.
 
 STEP 29 영구 부팅: 현재 Debian RW root 및 전원 유지, 강제 전원 차단 금지. 다음은 현재 성공 세션에서 수정 initramfs를 안전하게 전송하여 기존 /boot 원본을 보존한 별도 파일로 설치하고 해시 확인, boot1 환경 영역 읽기 백업 및 외부 보존, 이후 승인된 U-Boot 자동 bootcmd 저장 및 PC 없이 cold boot 검증. 아직 실제 설치/환경 쓰기/POWER 부팅 미실행. boot1 force_ro 해제 또는 직접 write, GPT repair, 전체 flash, firmware 쓰기 금지. p24 쓰기 승인과 boot1 환경 저장 승인은 구분. 이번 응답에서는 추가 명령 실행을 요구하지 않고 성공 기록 및 다음 목표만 확정.
+
+
+## STEP 29 우선순위 정정 (2026-12-07)
+
+사용자가 기존 목표는 단순 Debian 부팅이 아니라 오류/경고 원인 해결과 안정적인 독립 부팅임을 재확인했다. STEP 28-3 실제 Debian boot PASS는 유지하되 영구 부팅 설정으로 바로 넘어가지 않는다. 현재 실행 중인 Debian을 유지하고 기존 로그와 LDFW 후보의 형식/출처/호환성, TRNG/KASLR, FMP/SMU, alternate GPT, environment bad CRC 및 autofs4/driver probe 문제를 원인별로 검토한다. 기능적 결함과 의도된 설정/선택적 기능 경고를 구분하고 경고 숨김으로 해결을 주장하지 않는다. EFI 경로를 사용하지 않는다면 대체 boot 경로 검증과 EFI 자체 복구를 구분한다. 새로운 실험 결과 없음. 기존 전체 백업/복구 제약, 별도 승인 전 boot1 쓰기/saveenv/GPT repair/firmware load 금지 유지. 필요한 조치 후 영구 부팅 완성. 긴 명령 및 불필요한 반복 금지.
 
 ## 5. 금지 및 후속 게이트
 
