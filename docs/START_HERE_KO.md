@@ -1,6 +1,6 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-기준: 2026-12-07, STEP29-5 실보드 GPT 복구 및 Debian 부팅 완료, STEP29-6 cleanup 사용자 실행 중(결과 미수신).
+기준: 2026-12-07, STEP29-5 실보드 GPT 복구 및 Debian 부팅 완료, STEP29-6 cleanup kernel 호스트 빌드 PASS, 실보드 미적용.
 
 **이 문서는 재현 절차의 안내 지도이지 신규 PC/초기 보드에서 전 과정이 검증된 설치기는 아니다.** 현재 학생 보드에서 성공한 실험과 독립 재현 완료를 구별한다. 기존 정상 보드에서는 성공한 쓰기 작업을 재실행하지 않는다.
 
@@ -46,7 +46,7 @@ git rev-parse HEAD
 | 16 | Metadata backup, LDFW/Initramfs 설치 | [STEP29 스크립트 및 명령](../tools/boot-stabilization/README.md), STEP29-1~3 | 로컬 backup hash 및 새 파일 SHA256 |
 | 17 | U-Boot env 저장 및 LDFW/자동 부팅 | e850-auto-v2.py, STEP29-4 | env reload, LDFW decryption, reset 자동 systemd boot |
 | 18 | Alternate GPT 복구 | e850-gpt-repair.py, STEP29-5 | 보조 7 sectors, primary CRC 유지, 오류 소멸 |
-| 19 | 잔여 Kernel/driver 개선 | e850-kernel-cleanup.py, STEP29-6 | 현재 host 빌드 진행 중, 실보드 미검증 |
+| 19 | 잔여 Kernel/driver 개선 | e850-kernel-cleanup.py, STEP29-6 | host 빌드 PASS, 실보드 미검증 |
 | 20 | POWER 단독 부팅, USB 접속, HDMI/OV5647 | 최신 [HANDOFF](HANDOFF_KO.md) | 향후 실제 검증, DVS 별도 |
 
 ## 3. 실제 명령을 찾고 사용하는 방법
@@ -89,6 +89,6 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 | 독립 설치 | 현재 학생 장비에서 실제 PASS | 초기 상태 별도 보드 + 새 PC/WSL에서 문서만 보고 실행, 단계별 로그 대조 |
 | 최종 제품 기능 | Debian/systemd, reset 자동 boot | cleanup 후보 실측, POWER 단독 boot, HDMI/OV5647 실측 및 해당 절차 기록 |
 
-로컬 `~/soc-project/linux510-out-base/boot-integration-inputs-jrq56oss/local-source`와 review ZIP은 실제 수집했던 위치이다. 현재 GitHub에 전체 변경분이 들어있다고 간주하지 않는다. cleanup 실행 중에는 기존 소스나 빌드 디렉터리를 변경하지 않는다. 완료 후 변경분/설정/외부 입력의 인벤토리를 우선 확보하고, 공개/공유 가능한 학생 작성 소스만 저장하며 제한 자료는 출처와 취득 절차를 기록한다.
+로컬 `~/soc-project/linux510-out-base/boot-integration-inputs-jrq56oss/local-source`와 review ZIP은 실제 수집했던 위치이다. 현재 GitHub에 전체 변경분이 들어있다고 간주하지 않는다. cleanup 빌드 완료; 기존 소스와 빌드 디렉터리를 유지한다. 변경분/설정/외부 입력의 인벤토리를 우선 확보하고, 공개/공유 가능한 학생 작성 소스만 저장하며 제한 자료는 출처와 취득 절차를 기록한다.
 
 최종 승인 기준: 다른 실습자가 별도 초기 보드와 신규 호스트에서 문서와 허가된 입력만으로 설치 및 단계별 검증을 수행하고, 결과를 기록하여 재현 PASS를 입증해야 한다. 현재는 **실험 이력 보존 및 재현 준비 단계**이며 독립 재현 PASS가 아니다.

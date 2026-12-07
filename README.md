@@ -2,7 +2,7 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-07 (KST)**. STEP29-5 실제 Debian 12 및 저장 환경 reset 자동 부팅, LDFW 적재, 보조 GPT 복구 PASS. STEP29-6 cleanup 빌드 진행 중이라고 사용자 보고. POWER 단독 부팅/HDMI/OV5647 실제 영상 및 제3자 독립 재현은 미완료. [최신 HANDOFF](docs/HANDOFF_KO.md)를 우선 확인하세요.
+> **최종 갱신: 2026-12-07 (KST)**. STEP29-5 실제 Debian 12 및 저장 환경 reset 자동 부팅, LDFW 적재, 보조 GPT 복구 PASS. STEP29-6 cleanup kernel 및 matching modules 호스트 빌드 PASS; 보드 미적용. POWER 단독 부팅/HDMI/OV5647 실제 영상 및 제3자 독립 재현은 미완료. [최신 HANDOFF](docs/HANDOFF_KO.md)를 우선 확인하세요.
 
 ## 현재 상태 및 빠른 시작
 
@@ -75,7 +75,7 @@ e850
 
 ## 최신 상태 및 다음 작업 (2026-12-07)
 
-**실제 Debian 12 eMMC 자동 부팅 PASS (U-Boot reset).** LDFW/Environment 저장 및 reload, KASLR, FMP/SMU 기존 오류 미관측, 보조 GPT 복구 후 Debian 재부팅 확인. POWER 버튼만 누르는 독립 부팅 최종 시험은 남아 있다. 현재 STEP29-6 별도 cleanup kernel 빌드 사용자 진행 중. 최신 상태는 [HANDOFF](docs/HANDOFF_KO.md), [실험 이력](docs/EXPERIMENT_LOG.md), [STEP29 코드/명령/SHA256](tools/boot-stabilization/README.md) 참조. 성공한 쓰기 작업을 반복하지 않는다. HDMI/OV5647 실제 영상 및 DVS는 미완료. 전체 eMMC 복구 미확립.
+**실제 Debian 12 eMMC 자동 부팅 PASS (U-Boot reset).** LDFW/Environment 저장 및 reload, KASLR, FMP/SMU 기존 오류 미관측, 보조 GPT 복구 후 Debian 재부팅 확인. POWER 버튼만 누르는 독립 부팅 최종 시험은 남아 있다. STEP29-6 별도 cleanup kernel 호스트 빌드 PASS, 다음 matching boot artifact 통합 및 실제 검증. 최신 상태는 [HANDOFF](docs/HANDOFF_KO.md), [실험 이력](docs/EXPERIMENT_LOG.md), [STEP29 코드/명령/SHA256](tools/boot-stabilization/README.md) 참조. 성공한 쓰기 작업을 반복하지 않는다. HDMI/OV5647 실제 영상 및 DVS는 미완료. 전체 eMMC 복구 미확립.
 
 ## 저작권과 공개 제한
 

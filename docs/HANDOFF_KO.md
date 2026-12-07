@@ -1,18 +1,14 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-- 기준: 2026-12-07 STEP 29-5 실제 GPT 복구 및 Debian boot PASS, STEP 29-6 cleanup 사용자가 빌드 진행 중이라고 보고, 결과 미수신.
+- 기준: 2026-12-07, STEP29-6 신규 autofs kernel 및 modules 호스트 빌드 PASS; 실보드 설치/부팅 미수행.
 - 저장소: khi103/e85096-linux-camera-bringup (private main). 이전 실험 기록과 원본 HANDOFF는 Git 이력 및 [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)에 보존.
 - 최신 완료 근거: [29-4 reset 자동 부팅](https://github.com/khi103/e85096-linux-camera-bringup/commit/f22f76abe8a3339718268fbf826c35ce14f6308f), [29-5 GPT 복구](https://github.com/khi103/e85096-linux-camera-bringup/commit/2da937a37ced9457365d1b2bef21a99364f7731f).
 
 ## 현재 보드 및 다음 행동
 
-현재 Debian GNU/Linux 12 systemd, p24 ext4 rw,noatime, 0 failed units, COM12 USB ACM(1d6b:0104) root shell. 이전 U-Boot reset 자동 부팅 및 POWER->U-Boot 진입 실측 성공. 보조 GPT 복구 시 countdown 중단 후 run bootcmd 실행: 독립 POWER->Debian 시험은 아직 미완료. 전원/FTDI/USB 유지. cleanup 빌드 중 보드 종료/재부팅 불필요. 사용자는 전체 부팅 기반 반복 재구축 없이 Linux 위에서 HDMI, OV5647, DVS 드라이버/응용프로그램을 개발하는 것을 목표로 함.
+현재 Debian GNU/Linux 12 systemd, p24 ext4 rw,noatime, 0 failed units, COM12 USB ACM(1d6b:0104) root shell. 이전 U-Boot reset 자동 부팅 및 POWER->U-Boot 진입 실측 성공. 보조 GPT 복구 시 countdown 중단 후 run bootcmd 실행: 독립 POWER->Debian 시험은 아직 미완료. 전원/FTDI/USB 유지. cleanup 빌드 종료 성공; 보드 종료/재부팅 불필요. 사용자는 전체 부팅 기반 반복 재구축 없이 Linux 위에서 HDMI, OV5647, DVS 드라이버/응용프로그램을 개발하는 것을 목표로 함.
 
-사용자가 이미 실행한 명령 (다시 실행하지 않음):
-```bash
-python3 -I /mnt/c/Users/Public/e850-kernel-cleanup.py
-```
-완료 후 e850-cleanup-*.log만 제출. 빌드 출력은 별도 cleanup-kernel-*/build.log. host build 성공과 실보드 실행 구분. 다음은 로그 확인 -> matching kernel/modules/initramfs 구성 및 복구 경로 보존 -> RAM/controlled boot 검증 -> 승인된 후보 설치 및 독립 POWER 시험. RNG/journal/DT 원인별 검토. 성공한 GPT/flash/saveenv 반복 금지.
+이미 실행한 e850-kernel-cleanup.py 호스트 빌드 PASS. 재실행 금지. 다음은 새 후보의 matching modules/initramfs 통합과 원본 보존, 이후 별도 승인 및 실제 부팅 시험이다. 아래 실제 결과를 참고한다.
 
 ## 이미 완료한 실제 작업
 
@@ -35,7 +31,7 @@ python3 -I /mnt/c/Users/Public/e850-kernel-cleanup.py
 
 ## 미완료 및 안전 조건
 
-- AUTOFS_FS=y, LOCALVERSION=-debian-r2 후보 빌드 중, 실보드 미검증. autofs4/automount, Linux hwrng none, 정상 종료 후 journald 손상 경고 재발, regulatory.db, vendor DT/probe 및 1 CPU/cpuidle 제한 등 원인 검토. 경고 숨기기 금지. EFI/KVM 등 사용하지 않는 기능과 결함을 구분.
+- AUTOFS_FS=y, LOCALVERSION=-debian-r2 후보 호스트 빌드 PASS, 실보드 미검증. autofs4/automount, Linux hwrng none, 정상 종료 후 journald 손상 경고 재발, regulatory.db, vendor DT/probe 및 1 CPU/cpuidle 제한 등 원인 검토. 경고 숨기기 금지. EFI/KVM 등 사용하지 않는 기능과 결함을 구분.
 - 전체 eMMC 복구 미확립. 승인 없는 저장장치/boot0/boot1/env/GPT/firmware 변경 및 강제 전원 차단 금지. 원래 이미지 및 backup 유지. 후보와 원본 module ABI 혼용 금지.
 - 최종: POWER 단독 부팅 후 USB ACM Linux 접속 검증, HDMI, OV5647 센서 I2C/CSI/영상, 자동 실행, DVS 확장. 완성 후 U-Boot/rootfs 반복 구축 불필요, 필요한 driver/DT/kernel만 수정.
 - 원격 접속, HDMI GUI, 실제 영상은 미검증. Raw 로그/firmware/벤더 이미지/개인정보는 로컬에 보존.
@@ -46,4 +42,12 @@ python3 -I /mnt/c/Users/Public/e850-kernel-cleanup.py
 
 ## 제3자 재현성 요구
 
-사용자가 처음 보는 사람도 전 과정을 재현할 수 있는 수준의 문서화를 요구. [초심자 순차 가이드 및 재현성 감사](START_HERE_KO.md) 추가. 최종 config/dirty patch/untracked 소스/외부 입력 provenance/초기 보드 복구/신규 PC 독립 실행 검증 부족을 명시. 현재 cleanup 진행 중에는 추가 보드 작업이나 재빌드 요구하지 않음. 결과 수신 후 재현 입력 확보 및 검증을 다음 작업에 포함.
+사용자가 처음 보는 사람도 전 과정을 재현할 수 있는 수준의 문서화를 요구. [초심자 순차 가이드 및 재현성 감사](START_HERE_KO.md) 추가. 최종 config/dirty patch/untracked 소스/외부 입력 provenance/초기 보드 복구/신규 PC 독립 실행 검증 부족을 명시. cleanup 결과 수신 완료. 재현 입력 확보 및 검증을 다음 작업에 포함.
+
+### STEP 29-6 실제 완료 (2026-12-07)
+
+사용자 제출 e850-cleanup-20261207-172922-dcfdb1.log, 16321 B, SHA256 1bd7d249fd940e3c9ba10054a2fcd2a5a12dda67ced4369eac42ccf26e1ca8c4. 실제 WSL 전체 Image/modules 및 외부 e850-vbus/e850-cpuhp CC/LTO/MODPOST/LD 완료, AUTOFS_CANDIDATE_HOST_PASS, AUTOFS_BUILD_PASS_HOST_ONLY. config delta AUTOFS_FS n->y 및 LOCALVERSION -debian->-debian-r2만. 후보 OUT/cleanup-kernel-ev_rcc3q, release 5.10.157-debian-r2-g3b6b9ca51034-dirty. .config SHA256 74c0572ed8ea2441f40ab51af623c1b212bd9372181c536c548bf7dbcbc5df17, Image 338e63c77022f30cb3d5ea4edfe8d40ec47db50011c534a0d2051f71dbf4003b, Module.symvers cc7dac67bef9edc0346dbafb8f5d5deb1f7290001849174e50dcca4180edc9e6, modules.order 8eec9c696ecc384f4ca9e4347af4dd3ef439b055c57a7c2cc4656fe081e52098. 144 matching modules/vermagic/dependency guards는 기존 스크립트 성공 marker에 근거, 개별 module manifest 전문은 미제출. 원래 kernel 유지, 새 kernel 설치/부팅 미수행. 전체 build.log 전문 미수신; 모든 compiler warning 부재라고 단정하지 않음.
+
+실기기 조회는 build 시작 시점의 기존 -debian kernel: systemd/p24 ext4 RW, RNG current none/available empty, /dev/hwrng char node만 존재; HW_RANDOM=y, HW_RANDOM_HISI=y, HW_RANDOM_EXYNOS_SWD unset, actual exynos-trng.c compatible samsung,exynos5250-trng 및 Makefile HW_RANDOM_EXYNOS 관측. Exynos850 SWD SMC/DT binding은 추가 검증 후 적용, 무조건 5250 MMIO compatible 사용 금지. journalctl --verify 3 files PASS, JOURNAL_VERIFY_RC=0 (현재 구조 무결성 검사이며 이전 정상 종료 경고 원인 해결 아님). journald active/result success. 실제 UTC 2026-04-27 (실험 날짜와 불일치), /dev/rtc* 출력 없음, RTC_DRV_S2MPU12=m, RTC_CLASS=y. RTC binding/module/시간 동기화 확인 필요. wireless-regdb 2026.05.30-1~deb12u1 설치됨, rootfs의 upstream/debian db와 .p7s 파일 존재, cfg80211 built-in/require signed; 초기 initramfs에 firmware 미포함 가능성이 높으나 archive 및 trust key 검사 필요. AUTOFS_FS 기존 n 및 BINFMT_MISC=y. 원본 로그는 로컬 보존.
+
+다음 STEP29-7: 이미 완성된 cleanup-kernel-ev_rcc3q 재빌드 금지. 기존 검증 identityfix archive의 42 early modules와 plan 경로를 -debian-r2에 맞추고 144 full module tree/manifest 보존, original helpers/UUID/DTB 및 기존 boot fallback 유지. 실제 초기 archive 내 regulatory.db/.p7s 및 console node 확인, 필요시 검증된 upstream 서명 pair만 추가. 신규 파일로 별도 설치/volatile boot 후 실제 systemd/autofs 확인, 영구 기본값 전환은 실보드 성공 후. 정확한 source/config/untracked/external module/manifest 재현 입력도 보존하되 제한 자료는 로컬 보존 및 승인된 출처 기록. 현재 사용자 질의는 완료 여부; 추가 실험 명령 미제시. No reboot required now.

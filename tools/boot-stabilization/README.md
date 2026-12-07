@@ -10,7 +10,7 @@
 | [e850-auto.py](e850-auto.py) | `d662d4e6d0924c2567f3f4e650dc8d049ea17b1d18fc77ce11b02b2aaffb160c` | LMB guard 중단, 대체됨 |
 | [e850-auto-v2.py](e850-auto-v2.py) | `1d1d5938b44e1af9ea5f405f7d66a12f50ca090a834212d985b422e729a79f20` | 실보드 reset 자동 부팅 PASS |
 | [e850-gpt-repair.py](e850-gpt-repair.py) | `cb0c3cb3f284cfd330e9e51005961f6ebb0234048e964b3657078b9603a3bf55` | 보조 GPT 복구 PASS |
-| [e850-kernel-cleanup.py](e850-kernel-cleanup.py) | `71b315ea7a31e8d3885171dad181ef4d8397e7a2f0db11fc9c7ca07f2e4a8c32` | 사용자 빌드 진행 중, 결과 미수신 |
+| [e850-kernel-cleanup.py](e850-kernel-cleanup.py) | `71b315ea7a31e8d3885171dad181ef4d8397e7a2f0db11fc9c7ca07f2e4a8c32` | 실제 host 빌드 PASS, 보드 미적용 |
 
 ## 실행 명령 (이력)
 
