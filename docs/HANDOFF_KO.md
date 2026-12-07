@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 새 대화 인수인계 및 최신 체크포인트
 
-- 기준: 2026-12-07 14:29 KST, 이전 대화 "Fastboot 적재 진행" 종료 후 인계.
+- 기준: 2026-12-07 14:41 KST, STEP 27 실제 사전 점검 결과 수집 완료.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
-- 마지막 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
-- 완료: EXP-093 STEP 5-9-10-26-8-6 (STEP 26 종료). 다음: STEP 5-9-10-27 (NOT RUN).
+- STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
+- 완료: EXP-093 STEP 5-9-10-27 (사전 점검 결과 수집). 다음: STEP 5-9-10-28 (실제 Debian boot-mode, NOT RUN).
 - 접근 범위: 이전 대화의 전체 원문 및 원본 첨부는 새 대화에서 직접 확인되지 않았다. 이전 분석이 저장된 GitHub 기록을 근거로 인계한다. 로컬 보드/WSL 파일은 사용자가 실행하고 제출한다.
 
 ## 새 대화에서 사용할 고정 프롬프트
@@ -44,26 +44,16 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 - eMMC /boot/Image: 46926148 B, CRC32 fb52d892, RAM 0x80000000; /boot/e850-storage-disabled.dtb: 161412 B, CRC32 8c6182ea, RAM 0x8c000000; 기존 /boot/initramfs-e850-storage.cpio.gz: 2336451 B, CRC32 bb264508, 수정 archive RAM 주소 0x8c300000.
 - 검증된 RAM FDT bootargs: maxcpus=1 console=ram keep_bootcon earlycon=exynos4210,mmio32,0x13820000 cpuidle.off=1 panic=0 clocksource=arch_sys_counter clk_ignore_unused printk.devkmsg=on loglevel=8 firmware_class.path=/lib/firmware rdinit=/init e850.stage1=storage dummy_hcd.num=0 e850.vbus=1 e850.storage=verify root=/dev/mmcblk0p24. fdt_high/initrd_high=0x90000000. 이 값은 재현 참고용이지 지금 재실행하라는 뜻이 아니다.
 
-## 4. 다음 단계: STEP 5-9-10-27 (아직 실행하지 않음)
+## 4. STEP 27 완료 및 STEP 28 실제 systemd boot (NOT RUN)
 
-사용자가 반복된 세부 검증 및 긴 명령 복사/붙여넣기 제약을 지적함. Windows/WSL 사전 점검을 [e850-preflight.ps1](../tools/runtime-diagnostics/e850-preflight.ps1) 단일 파일로 통합. 스크립트를 C:\Users\Public\e850-preflight.ps1로 저장한 후 기존 $p가 있는 동일 PowerShell 창에서 한 줄만 실행:
+사용자 실제 첨부 e850-preflight-20261207-144142-b14c81e0090c.log: 3880 B, Python splitlines 130행, SHA256 1e40d8272befb66b47c3d92e58a551bde1d5449ad11b8ab39d77c9036645e553. STEP 5-9-10-27 target 7/7, HOST_SECTION_RC 0 전부, HOST_PROBE_RC 0, TARGET/HOST_CAPTURE_COMPLETE True. release 5.10.157-debian-g3b6b9ca51034-dirty, storage=verify/root=/dev/mmcblk0p24, mounts RAM rootfs/proc/sysfs/devtmpfs/configfs만. entropy_avail=36, /dev/hwrng character 10:183 존재(실제 TRNG readiness 미입증), mmcblk0 inflight=0 0, boot1 force_ro=1(Linux 정책). WSL LDFW 후보 ~/soc-project/e850-96-dltool/images/ldfw.img, U-Boot ~/soc-project/u-boot/.config 실제 ENV_SIZE=0x10000, ENV_OFFSET=0x0, ENV_OFFSET_REDUND=0x10000, ENV_IS_IN_MMC=y, ENV_MMC_DEVICE_INDEX=0, ENV_MMC_EMMC_HW_PARTITION=2; 상대 end 설정 및 DT/SW partition 사용 안 함. CMD_BOOTI/CRC32/FASTBOOT/SOURCE/EXT4/FS_GENERIC=y. HOME LDFW/config find SEARCH_RC=1이므로 검색 완전성 미확립; Public find rc=0/후보 없음. 수정 archive 정확한 크기 2336458 B 확인, 이 로그에서 내용 해시 재확인하지 않음. STEP 27 **사전 점검 결과 수집 완료**, 저장장치/firmware 안전성 전부 PASS 아님. 전체 backup/alternate GPT/FMP/SMU/TRNG 미해결. 기존 3GiB 설치/CRC/자동 verify PASS 유지. 로그 전문 미업로드.
 
-~~~powershell
-& "$env:PUBLIC\e850-preflight.ps1" -Port $p
-~~~
-
-C:\Users\Public\e850-preflight-*.log 중 출력된 파일 하나만 제출. 스크립트가 기존 COM12로 짧은 명령을 순차 전송하고 marker/rc를 수집하며, WSL Ubuntu-24.04에서 제한 시간 있는 LDFW 후보 검색, U-Boot .config 후보 및 ENV backend/offset/size 관련 설정 조회, 수정 initramfs 존재/크기 조회를 자동화한다. 호스트 로그/임시 shell script 생성 외에는 쓰기 없음. 기존 세션 종료/재부팅/flash/마운트 없음. 내장 Bash bash -n PASS, Windows PowerShell 및 실보드 실행 NOT TESTED. 대상 조회 및 호스트 검색 실패도 기록한다. CAPTURE_COMPLETE는 수집 완료이지 boot PASS가 아니다. 개별 rc 확인 필요. SHA256: 736b4d06936b9d11caec842fde2da589664aec4fd91371796aaf64bb2e353eda.
-
-기대: 현재 kernel/cmdline/mounts, entropy, hwrng 등록 여부, inflight, boot1 force_ro, firmware/config 후보 및 실제 환경 설정. hwrng 부재도 정상적인 수집 결과이며 TRNG readiness 판정과 구분. force_ro=1은 Linux 정책이며 하드웨어 보호 보증 아님. 검색 범위와 시간 제한 때문에 후보 없음은 PC 전체 부재 증거 아님.
-
-이번 결과를 일괄 검토한 뒤 기존 성공 시험을 다시 실행하지 않고 실제 systemd boot-mode 시험을 우선 준비. LDFW/환경 경고가 수동 부팅을 반드시 차단한다고 가정하지 않는다. 다만 쓰기/복구 위험 및 실제 필요한 의존성은 검토하며, 별도 p24 쓰기 가능한 부팅 승인 후 진행. 영구 env 저장/boot1 쓰기와 구분. 부팅이 실패하면 관측된 원인만 조치. U-Boot 수동 전환 시 새 RAM 적재의 무결성 검증은 해당 실험의 일부이며 기존 전체 readback/verify를 다시 하지 않는다.
-
-이전 config 기록 ENV_IS_IN_MMC=y, ENV_MMC_DEVICE_INDEX=0, ENV_MMC_EMMC_HW_PARTITION=2. LDFW 참조: https://docs.u-boot-project.org/en/v2026.01/board/samsung/e850-96.html 및 https://lists.denx.de/pipermail/u-boot/2024-July/558887.html. LDFW와 FMP/SMU 오류 인과관계 미확정.
+다음 STEP 5-9-10-28: 실제 Debian systemd boot-mode 첫 시험을 우선한다. LDFW 후보는 형식/호환성 확인 전 사용하지 않고, 환경 backend는 persistent 단계에서 backup/복구 검토. 수동 boot에 모든 경고 해결이 필수라고 가정하지 않는다. 사용자가 실제 실습/쓰기 승인 및 물리 접근/복구 제한을 수용할 때만 진행: 기존 COM12 close, 검증된 방식으로 U-Boot => 진입(최신 로그에서 매체 mount 없음 및 inflight 0 0, 상태 변경 시 재확인), Minicom Ctrl+A Q로 reset 없이 quit. [tools/debian-rootfs/e850-boot.py](../tools/debian-rootfs/e850-boot.py) 다운로드 후 Public에 저장, WSL에서 sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-boot.py 실행 및 승인 시 BOOT 입력. FTDI/단일 Fastboot 대상/DRAM/LMB/MMC0/p24/host archive SHA/새 RAM 파일 CRC guard, eMMC /boot Image+DTB 적재, fixed archive RAM stage, Fastboot 종료, volatile FDT/bootargs e850.storage=boot, booti, UART capture 및 가능한 경우 COM12 PID1/root mount/os-release 자동 확인을 일괄화. 자동 usbipd attach 실패 시 해당 18d1:0002 gadget만 수동 attach 후 Enter; FTDI 유지. 로그 C:\Users\Public\e850-systemd-boot-*.log 하나 제출. Python compile 및 mock 성공/CRC 오류 시 booti 금지 PASS, 실제 WSL/Windows/board 미시험. SHA256 881f8c9675d8ed25d971fb44e478999eb78d19a408d59963729570edba55c987. 부팅은 journal replay/systemd로 p24 write 가능, 전체 복구 보장 없음; no flash/erase/saveenv/GPT repair/firmware load/boot1 write 명령. 실제 SYSTEMD_ROOTFS_PASS는 PID1 systemd 및 p24 ext4 /, Debian os-release 증거를 로그로 검토 후 판정. 자동 확인 실패 시 boot fail로 단정하지 않으며 기존 로그 보존, 무조건 재부팅/재시도 금지. systemd 성공 이후에만 수정 archive 영구 설치 및 env/POWER cold boot. 보고서 유지.
 
 ## 5. 금지 및 후속 게이트
 
 - 전원/FTDI/COM12와 기존 recovery/원본 보존. 변경된 조건이 없으면 flash/readback/boot CRC/자동 root verify 재시험 금지.
-- 전체 eMMC backup 실패 및 alternate GPT, FMP/SMU, LDFW/TRNG, environment bad CRC/default env 미해결. 추가 flash/erase/GPT repair/boot0/boot1 write/saveenv/임의 firmware load/copy/rw mount/switch_root/임의 재부팅 및 위험 driver probe 금지. p24 이전 설치 허용을 다른 쓰기 허용으로 확대하지 않는다.
+- 전체 eMMC backup 실패 및 alternate GPT, FMP/SMU, LDFW/TRNG, environment bad CRC/default env 미해결. 추가 flash/erase/GPT repair/boot0/boot1 write/saveenv/임의 firmware load/copy/위험 driver probe 금지. STEP 28에 한해 별도 승인과 물리 접근 조건에서 계획된 U-Boot 재진입 및 boot-mode의 p24 mount/switch_root 허용; 다른 재부팅/쓰기 금지. p24 이전 설치 허용을 다른 쓰기 허용으로 확대하지 않는다.
 - 이후: firmware/TRNG/환경 및 쓰기/복구 검토 -> 별도 승인 하의 e850.storage=boot 및 systemd handover -> 수정 archive의 지속 설치 및 자동 bootcmd/env 검증 -> USB/host 없이 독립 POWER cold boot/recovery -> HDMI -> OV5647 물리 I2C ID/CSI RAW -> DVS. 정상 부팅 완료나 일정 보장 없음.
 - 보고서 파일 미수정 유지. 완전한 repo-only 재현 아직 검증 안 됨.
 
@@ -71,9 +61,9 @@ C:\Users\Public\e850-preflight-*.log 중 출력된 파일 하나만 제출. 스�
 
 - [AGENTS.md](../AGENTS.md): 매 세션 시작 및 체크포인트 갱신 규칙.
 - [README.md](../README.md): 전체 기능 상태, 빠른 시작.
-- [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md): 전체 순차 실험 이력; 최신 STEP 5-9-10-26-8-6부터 확인.
-- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 274절 우선.
-- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 35절 우선.
+- [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md): 전체 순차 실험 이력; 최신 STEP 5-9-10-27 및 STEP 28 계획부터 확인.
+- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 275절 우선.
+- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 36절 우선.
 - [SYSTEM_REPRODUCTION_KO.md](SYSTEM_REPRODUCTION_KO.md), [STORAGE_BOOT_DESIGN_KO.md](STORAGE_BOOT_DESIGN_KO.md), [BRINGUP_PLAN_20261111.md](BRINGUP_PLAN_20261111.md): 구조/재현/설계/초기 계획. 이전 날짜의 상태 서술이 현재 기록을 덮어쓰지 않도록 주의.
 - 교수님 reference: https://github.com/philipdekim-OnD01/e85096-dvs-bringup ; 학생 DVS fork: https://github.com/khi103/e85096-dvs-bringup ; 기존 U-Boot: https://github.com/khi103/e85096-uboot (별도 저장소, 수정하지 않음).
 - 이후에는 이 문서의 체크포인트를 최신 실험과 함께 교체하고 실제 GitHub commit을 확인한다. 이전 실험은 EXPERIMENT_LOG/Git history에 유지. 자동 백그라운드 기록이 아니라 활성 대화에서 매 의미 있는 실험 결과마다 갱신하는 절차이다.
