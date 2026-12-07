@@ -84,6 +84,11 @@ STEP 29-4 NOT RUN: e850-auto.py provided as chat attachment (17918 B, SHA256 d66
 
 사용자 실제 e850-auto.py 출력: SAVEENV 승인 입력, Debian systemd/p24 RW guard PASS, orderly poweroff request, UART에서 all filesystems detached, syncing, reboot: Power down 확인. OFF 입력 후 물리 POWER 버튼으로 U-Boot 2026.01-dirty 재진입 PASS. bdinfo에서 Unexpected LMB reservation count로 중단; saveenv/bootdevpart/bootcmd 변경 및 firmware 실행 미수행(해당 단계에 도달하지 않음). 현재 U-Boot prompt 상태 유지, 추가 power cycle 불필요. 다음: WSL tail -60 /mnt/c/Users/Public/e850-auto-20261207-165323-dfdc18.log 출력으로 실제 DRAM/LMB 전체 구간 확인; count만으로 오류 판단하지 말고 실제 적재/relocation 범위와 예약 영역 비중첩 검증 후 기존 세션 재개. 원본 로그 전문 미확인. GPT/env write 및 재부팅 금지 유지.
 
+
+## STEP 29-4 LMB guard 수정 (2026-12-07)
+
+실제 UART bdinfo: DRAM bank0 0x80000000–0xffffffff, reserved.count=5. 예약 범위 bab00000–bfffffff, f0000000–f01fffff, fcecc000–fceecfff, fceede00–ffffffff, 880000000–8ffffffff 모두 부팅 RAM 검사 범위 [0x80000000,0x90000000) 밖. 기존 7개 고정 검사 오류. e850-auto-v2.py (18391 B SHA256 1d1d5938b44e1af9ea5f405f7d66a12f50ca090a834212d985b422e729a79f20) 대화 첨부: 실제 예약 개수/인덱스/범위 및 중첩 검사, 5/7개 정상 및 count 불일치/중복/역전/중첩 거부 host test PASS, Python compile PASS. 보드 미시험. Public에 저장 후 WSL `sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-auto-v2.py --at-uboot`, 동일 U-Boot prompt 및 Minicom 종료 상태 유지, 기존 실습/복구 위험 승인 조건에서 SAVEENV 입력. 기존 shutdown/OFF/POWER 반복 없음. LDFW/bootcmd 저장 전 CRC 및 load rehearsal, saveenv 후 reset은 기존 승인 대상. 새 로그 하나 제출. GPT 수정 금지. 펌웨어 및 실제 자동 부팅 여전히 미검증.
+
 ## 5. 금지 및 후속 게이트
 
 - 전원/FTDI/COM12와 기존 recovery/원본 보존. 변경된 조건이 없으면 flash/readback/boot CRC/자동 root verify 재시험 금지.
