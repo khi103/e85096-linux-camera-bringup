@@ -2,7 +2,7 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-05 (KST)**. 학생 보드에서 U-Boot 기반 Linux 5.10 RAM 부팅 및 USB ACM Root Shell 검증 완료. Debian 12 신규 호환 Kernel 및 통합 설치 후보 이미지 호스트 생성/검증 완료이며, 저장장치 설치/POWER 버튼 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
+> **최종 갱신: 2026-12-07 (KST)**. EXP-093 STEP 5-9-10-25-3까지 학생 보드에서 검증 완료. 기존 Linux 5.10 RAM 부팅/USB ACM Root Shell 성공에 이어 Debian 12 통합 이미지의 eMMC userdata(p24) Flash(66/66), 설치 영역 3 GiB CRC32 Readback(192/192), U-Boot ext4 부팅 파일 3개 적재/CRC 비교 PASS. 다음 STEP 5-9-10-26 Linux read-only root verify는 아직 미실행. systemd/POWER 버튼 독립 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
 
 ## 현재 상태 및 빠른 시작
 
@@ -13,11 +13,15 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 | No-CQE RAM Boot / COM12 ACM root shell | PASS |
 | OV5647 runtime DT / I2C client 7-0036 등록 | PASS (물리 I2C 응답 아님) |
 | OV5647 driver binding/Chip ID/CSI/영상 | NOT TESTED |
-| Debian 12 ARM64 rootfs | PASS (3 GiB host image, e2fsck 및 SHA256 확인; 보드 미설치) |
-| Debian 통합 설치 후보 | HOST PASS (신규 kernel/144 module/42 early module/boot files; 3 GiB ext4; 실제 보드 미설치) |
-| 설치용 Sparse 및 Readback 기준 | HOST PASS (sparse 1092444344 B, 192 CRC32 기준; NOT FLASHED) |
+| Debian 12 ARM64 rootfs | HOST PASS (3 GiB 원본 host image, e2fsck 및 SHA256 확인; 별도 통합 사본을 보드 설치에 사용) |
+| Debian 통합 설치 이미지 | HOST PASS (신규 kernel/144 module/42 early module/boot files; 3 GiB ext4); userdata(p24) 설치 검증 별도 |
+| 설치용 Sparse 및 Readback 기준 | HOST PASS (sparse 1092444344 B, 192 CRC32 기준) |
+| 실제 eMMC userdata Flash | PASS (66/66 Sending/Writing OKAY, FLASH_EXIT=0; 139.129 s) |
+| 실제 설치 영역 Readback | PASS (16 MiB x 192, 3 GiB CRC32 일치; 전체 eMMC/암호학적 동일성 검증 아님) |
+| U-Boot eMMC /boot 적재 | PASS (`mmc 0:18`, Image/DTB/initramfs 크기 및 CRC32 일치; Linux는 `/dev/mmcblk0p24`) |
+| Linux read-only root verify / Debian systemd | NOT RUN (다음 STEP 5-9-10-26부터 검증) |
 | HDMI Linux 화면 / 영구 부팅 | NOT TESTED; 기존 U-Boot 자동 부팅 실패 이력 |
-| eMMC | No-CQE primary GPT/일부 read PASS; alternate GPT/장시간 backup panic/안전한 설치 미해결 |
+| eMMC | No-CQE primary GPT/일부 read 및 U-Boot 설치 영역 readback PASS; alternate GPT/장시간 backup panic/복구 가능성 미해결 |
 
 - **[시스템 구성과 독립 재현 가이드](docs/SYSTEM_REPRODUCTION_KO.md)**: 아키텍처, 출처/commit, 파일 구성, 현재 상태, 재현 방법, 남은 제약.
 - **[Debian rootfs 구축 스크립트](tools/debian-rootfs/e850-build-debian-rootfs.sh)**: 기존 학생 kernel/modules를 유지하고 host에서만 이미지 생성. 기존 완료 이미지는 보존하며 불필요한 재빌드 금지.
@@ -66,13 +70,16 @@ e850
 
 ## 향후 검증 순서
 
-1. 완료된 호스트 Debian rootfs의 실제 해시/의존성/출처 manifest 및 기존 시스템 구성 재현 자료 보존
-2. U-Boot 호환 저장장치 boot layout 및 initramfs → Debian switch_root 설계
-3. 기존 eMMC/복구 상태 및 담당자 승인 확인 후 안전한 설치 및 물리 POWER 자동 부팅 검증
-4. 필요한 검증된 driver/service 자동 초기화, HDMI Linux 화면, OV5647 I2C Chip ID/CSI RAW 수집
-5. DVS sensor/driver/데이터 경로 확장 및 응용 프로그램 검증
+1. 완료된 호스트 산출물/manifest, recovery 이미지 및 기존 UART/부분 eMMC/GPT backup 보존. 검증된 userdata 설치 및 CRC32 Readback/부팅 파일 적재는 반복하지 않음.
+2. EXP-093 STEP 5-9-10-26: RAM FDT/bootargs만 수정하여 `e850.storage=verify`, `root=/dev/mmcblk0p24`의 Linux read-only root 검증 (`ro,noload`, UUID 및 Debian 내용 확인, no switch_root). MMC probe/panic 위험이 남아 물리 접근 및 UART 유지 조건에서만 수행.
+3. verify PASS 이후 별도 승인/복구 조건 확인 후 explicit `e850.storage=boot` 및 Debian systemd handover 실측. 일반 mount/systemd에서 쓰기 가능.
+4. LDFW/환경 저장/복구 조건 확인 후 안전한 자동 부팅 설정, 물리 POWER cold boot 검증.
+5. 필요한 검증된 driver/service 자동 초기화, HDMI Linux 화면, OV5647 I2C Chip ID/CSI RAW 수집.
+6. DVS sensor/driver/데이터 경로 확장 및 응용 프로그램 검증.
 
-**물리 접근이 불가능한 2026-12-07 이전에는 host-only 작업 우선. 미검증 플래싱/파티션 수정/eMMC 쓰기/saveenv/위험한 driver 적재 또는 재부팅은 하지 않습니다.**
+**2026-12-07 현재 설치 및 적재 검증은 PASS, 다음 verify 부팅은 미실행입니다. 기존 userdata 삭제 의사 기록과 별도 실습 승인/완전한 백업 및 복구 가능성은 구분합니다. 추가 flash/erase/GPT 수정/boot0/boot1 쓰기/saveenv/임의 재부팅 및 위험한 driver 적재는 금지하며, 원본 eMMC DTB의 storage=off 설정을 보존합니다.**
+
+최신 근거: [실험 로그 STEP 5-9-10-25-3](docs/EXPERIMENT_LOG.md#step-5-9-10-25-3-emmc-ext4-부팅-파일-직접-읽기-및-crc-검증-성공-2026-12-07-kst), [설치 및 Cold Boot 검증 계획](docs/INSTALLATION_GATE_KO.md).
 
 ## 저작권과 공개 제한
 
