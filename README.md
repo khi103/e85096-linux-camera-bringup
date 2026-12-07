@@ -2,7 +2,7 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-07 (KST)**. EXP-093 STEP 5-9-10-25-3까지 학생 보드에서 검증 완료. 기존 Linux 5.10 RAM 부팅/USB ACM Root Shell 성공에 이어 Debian 12 통합 이미지의 eMMC userdata(p24) Flash(66/66), 설치 영역 3 GiB CRC32 Readback(192/192), U-Boot ext4 부팅 파일 3개 적재/CRC 비교 PASS. STEP 5-9-10-26-3에서 신규 Debian 호환 kernel 및 target USB ACM 초기화 성공, 첫 Linux read-only root verify는 USB helper 인자 덮어쓰기로 중단됐으나 STEP 5-9-10-26-6-6-2 수정 Initramfs 실기기에서 USB setup-only/MMC 초기화/Primary GPT/p24 인식 PASS. Root identity FAIL 원인도 STEP 5-9-10-26-6-8에서 BusyBox tr의 공백 문자 클래스 처리 오류로 확인(실제 첫 4KiB 및 UUID 일치, 수정 pipeline RAM 시험 PASS). STEP 5-9-10-26-6-9 수동 ext4 ro,noload mount 실기기 PASS(/tmp/rocheck, ro,norecovery). STEP 5-9-10-26-6-10 Debian 12.15 root contents 및 unmount PASS(수동 read-only 전체 검증 완료). 두 오류 수정한 initramfs의 전체 자동 verify는 미검증. systemd/POWER 버튼 독립 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
+> **최종 갱신: 2026-12-07 (KST)**. EXP-093 STEP 5-9-10-26-8-6까지 학생 보드에서 자동 Read-only Rootfs 검증 완료. 기존 Linux 5.10 RAM 부팅/USB ACM Root Shell 성공에 이어 Debian 12 통합 이미지의 eMMC userdata(p24) Flash(66/66), 설치 영역 3 GiB CRC32 Readback(192/192), U-Boot ext4 부팅 파일 3개 적재/CRC 비교 PASS. STEP 5-9-10-26-3에서 신규 Debian 호환 kernel 및 target USB ACM 초기화 성공, 첫 Linux read-only root verify는 USB helper 인자 덮어쓰기로 중단됐으나 STEP 5-9-10-26-6-6-2 수정 Initramfs 실기기에서 USB setup-only/MMC 초기화/Primary GPT/p24 인식 PASS. Root identity FAIL 원인도 STEP 5-9-10-26-6-8에서 BusyBox tr의 공백 문자 클래스 처리 오류로 확인(실제 첫 4KiB 및 UUID 일치, 수정 pipeline RAM 시험 PASS). STEP 5-9-10-26-6-9 수동 ext4 ro,noload mount 실기기 PASS(/tmp/rocheck, ro,norecovery). STEP 5-9-10-26-6-10 Debian 12.15 root contents 및 unmount PASS(수동 read-only 전체 검증 완료). 두 오류를 수정한 Initramfs의 실제 RAM 부팅에서 8.038768s READ-ONLY ROOT VERIFY PASS; no switch_root 확인. Rootfs 식별/ro,noload mount/내용 검사/unmount 및 ACM shell PASS. systemd/POWER 버튼 독립 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
 
 ## 현재 상태 및 빠른 시작
 
@@ -20,7 +20,7 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 | 실제 설치 영역 Readback | PASS (16 MiB x 192, 3 GiB CRC32 일치; 전체 eMMC/암호학적 동일성 검증 아님) |
 | U-Boot eMMC /boot 적재 | PASS (`mmc 0:18`, Image/DTB/initramfs 크기 및 CRC32 일치; Linux는 `/dev/mmcblk0p24`) |
 | eMMC 적재 신규 Debian 호환 kernel / target USB ACM | PASS (STEP 5-9-10-26-3, Linux 5.10.157-debian, USB CONFIGURED/ACM shell ready) |
-| Linux read-only root verify / Debian systemd | MANUAL READ-ONLY ROOT VERIFY PASS (USB-fixed/MMC/primary GPT/p24, identity, ext4 ro,norecovery, Debian 12.15 contents, unmount, idle I/O); automated verify pending; SYSTEMD NOT RUN |
+| Linux read-only root verify / Debian systemd | AUTOMATED READ-ONLY ROOT VERIFY PASS (8.038768 s kernel timestamp; USB/identity-fixed RAM initramfs, 42 modules, primary GPT/p24, UUID, ext4 ro,noload, contents, unmount, ACM); SYSTEMD NOT RUN |
 | HDMI Linux 화면 / 영구 부팅 | NOT TESTED; 기존 U-Boot 자동 부팅 실패 이력 |
 | eMMC | No-CQE primary GPT/일부 read 및 U-Boot 설치 영역 readback PASS; alternate GPT/장시간 backup panic/복구 가능성 미해결 |
 
@@ -72,13 +72,13 @@ e850
 ## 향후 검증 순서
 
 1. 완료된 호스트 산출물/manifest, recovery 이미지 및 기존 UART/부분 eMMC/GPT backup 보존. 검증된 userdata 설치 및 CRC32 Readback/부팅 파일 적재는 반복하지 않음.
-2. EXP-093 STEP 5-9-10-26-7: [Initramfs 수정 스크립트](tools/debian-rootfs/e850-fix-storage-initramfs.py) 기반 USB Helper 수정 실기기/MMC p24 PASS, RAM snapshot과 호스트 원본 첫 4KiB/UUID/magic/partition start 일치, 기존 BusyBox tr 오류 재현 및 수정 방식 PASS. 수동 ro,noload mount/root contents/unmount PASS. [두 번째 host-only 수정 스크립트](tools/debian-rootfs/e850-fix-root-identity.py)로 parser 수정 및 실제 archived ARM64 BusyBox 회귀시험 후 별도 initramfs 후보의 전체 재검증으로 `e850.storage=verify`, `root=/dev/mmcblk0p24`의 Linux read-only root 검증 (`ro,noload`, UUID 및 Debian 내용 확인, no switch_root). MMC probe/panic 위험이 남아 물리 접근 및 UART 유지 조건에서만 수행.
-3. verify PASS 이후 별도 승인/복구 조건 확인 후 explicit `e850.storage=boot` 및 Debian systemd handover 실측. 일반 mount/systemd에서 쓰기 가능.
-4. LDFW/환경 저장/복구 조건 확인 후 안전한 자동 부팅 설정, 물리 POWER cold boot 검증.
+2. 완료된 EXP-093 STEP 5-9-10-26-8-6: [USB 수정](tools/debian-rootfs/e850-fix-storage-initramfs.py) 및 [identity 수정](tools/debian-rootfs/e850-fix-root-identity.py) 후 실제 ARM64 회귀시험 및 RAM 부팅 자동 Read-only Rootfs 검증 PASS. 동일 verify 반복 불필요. 수정 archive의 영구 설치는 미수행.
+3. LDFW/TRNG 및 저장장치 쓰기/복구 조건 검토 후 별도 승인에 따라 `e850.storage=boot` 및 Debian systemd handover 실측. 일반 mount/systemd에서 쓰기 가능.
+4. 수정 boot artifact 영구 설치 및 U-Boot 환경 backend/저장 위치/복구 검증 후 자동 bootcmd 구성, 물리 POWER cold boot 검증.
 5. 필요한 검증된 driver/service 자동 초기화, HDMI Linux 화면, OV5647 I2C Chip ID/CSI RAW 수집.
 6. DVS sensor/driver/데이터 경로 확장 및 응용 프로그램 검증.
 
-**2026-12-07 현재 설치 및 적재 검증은 PASS, 첫 verify 부팅에서 USB helper 오류로 MMC 검증에 도달하지 못한 원인을 확인했습니다. 수정 Initramfs 호스트 및 실기기 시험에서 USB Helper 오류 해결과 MMC/p24 인식 PASS를 확인했습니다. Root identity 실패 원인은 BusyBox tr 처리 오류로 확인됐으며 수정 추출 방식은 실제 RAM snapshot에서 PASS입니다. 별도 수동 read-only mount, Debian 12.15 root contents, unmount 및 idle I/O까지 PASS입니다. 기존 eMMC 이미지와 현재 세션을 보존하며 두 번째 host-only 수정 후보를 검증합니다. 기존 userdata 삭제 의사 기록과 별도 실습 승인/완전한 백업 및 복구 가능성은 구분합니다. 추가 flash/erase/GPT 수정/boot0/boot1 쓰기/saveenv/임의 재부팅 및 위험한 driver 적재는 금지하며, 원본 eMMC DTB의 storage=off 설정을 보존합니다.**
+**2026-12-07 현재 설치 및 적재 검증은 PASS, 첫 verify 부팅에서 USB helper 오류로 MMC 검증에 도달하지 못한 원인을 확인했습니다. 수정 Initramfs 호스트 및 실기기 시험에서 USB Helper 오류 해결과 MMC/p24 인식 PASS를 확인했습니다. Root identity 실패 원인은 BusyBox tr 처리 오류로 확인됐으며 수정 추출 방식은 실제 RAM snapshot에서 PASS입니다. 별도 수동 read-only mount, Debian 12.15 root contents, unmount 및 idle I/O까지 PASS입니다. 두 오류 수정 후보의 실제 RAM 부팅 및 자동 Rootfs 검증까지 PASS입니다. 기존 eMMC /boot 원본은 보존된 상태로 systemd/영구 부팅 전 LDFW/TRNG 및 쓰기/복구 조건을 검토합니다. 기존 userdata 삭제 의사 기록과 별도 실습 승인/완전한 백업 및 복구 가능성은 구분합니다. 추가 flash/erase/GPT 수정/boot0/boot1 쓰기/saveenv/임의 재부팅 및 위험한 driver 적재는 금지하며, 원본 eMMC DTB의 storage=off 설정을 보존합니다.**
 
 최신 근거: [실험 로그 STEP 5-9-10-25-3](docs/EXPERIMENT_LOG.md#step-5-9-10-25-3-emmc-ext4-부팅-파일-직접-읽기-및-crc-검증-성공-2026-12-07-kst), [설치 및 Cold Boot 검증 계획](docs/INSTALLATION_GATE_KO.md).
 
