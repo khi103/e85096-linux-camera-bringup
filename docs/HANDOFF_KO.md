@@ -46,41 +46,19 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 
 ## 4. 다음 단계: STEP 5-9-10-27 (아직 실행하지 않음)
 
-목적: systemd의 쓰기 가능 진입 전 LDFW/TRNG, eMMC 상태 및 U-Boot 환경 backend/복구 입력 조사. 기존 verify session 유지. 아래 두 read-only batch 결과를 한 번에 제출한다.
+사용자가 반복된 세부 검증 및 긴 명령 복사/붙여넣기 제약을 지적함. Windows/WSL 사전 점검을 [e850-preflight.ps1](../tools/runtime-diagnostics/e850-preflight.ps1) 단일 파일로 통합. 스크립트를 C:\Users\Public\e850-preflight.ps1로 저장한 후 기존 $p가 있는 동일 PowerShell 창에서 한 줄만 실행:
 
-Windows PowerShell (기존 $p가 살아 있는 동일 창; 새 port를 자동으로 열지 않음):
-```powershell
-if (-not $p -or -not $p.IsOpen -or $p.PortName -ne 'COM12') {
-    throw 'STOP: existing COM12 session unavailable'
-}
-$tag = 'E850_PREFLIGHT_END_' + [guid]::NewGuid().ToString('N').Substring(0,12)
-$cmd = "echo ===ENTROPY===; cat /proc/sys/kernel/random/entropy_avail; echo ===HWRNG===; ls -l /dev/hwrng; echo ===INFLIGHT===; cat /sys/block/mmcblk0/inflight; echo ===BOOT1_FORCE_RO===; cat /sys/block/mmcblk0boot1/force_ro; echo $tag"
-$p.Write($cmd + "`r")
-$sw = [System.Diagnostics.Stopwatch]::StartNew()
-$out = ''
-$pattern = '(?m)^' + [regex]::Escape($tag) + '\r?$'
-while ($sw.Elapsed.TotalSeconds -lt 15 -and $out -notmatch $pattern) {
-    $out += $p.ReadExisting()
-    Start-Sleep -Milliseconds 50
-}
-$out
-if ($out -notmatch $pattern) { throw 'STOP: marker missing; no automatic retry' }
-```
+~~~powershell
+& "$env:PUBLIC\e850-preflight.ps1" -Port $p
+~~~
 
-WSL Ubuntu (파일명 및 실제 config 후보 조회만; firmware 내용 읽기/복사/실행 없음):
-```bash
-printf '\n=== HOME LDFW CANDIDATES ===\n'
-find "$HOME" -maxdepth 7 -type f -iname '*ldfw*' -print 2>/dev/null
-printf '\n=== U-BOOT CONFIG CANDIDATES ===\n'
-find "$HOME" -maxdepth 6 -type f -path '*/u-boot*/.config' -print 2>/dev/null
-printf '\n=== WINDOWS PUBLIC LDFW CANDIDATES ===\n'
-find /mnt/c/Users/Public -maxdepth 4 -type f -iname '*ldfw*' -print 2>/dev/null
-printf '\n=== HOST SEARCH COMPLETE ===\n'
-```
+C:\Users\Public\e850-preflight-*.log 중 출력된 파일 하나만 제출. 스크립트가 기존 COM12로 짧은 명령을 순차 전송하고 marker/rc를 수집하며, WSL Ubuntu-24.04에서 제한 시간 있는 LDFW 후보 검색, U-Boot .config 후보 및 ENV backend/offset/size 관련 설정 조회, 수정 initramfs 존재/크기 조회를 자동화한다. 호스트 로그/임시 shell script 생성 외에는 쓰기 없음. 기존 세션 종료/재부팅/flash/마운트 없음. 내장 Bash bash -n PASS, Windows PowerShell 및 실보드 실행 NOT TESTED. 대상 조회 및 호스트 검색 실패도 기록한다. CAPTURE_COMPLETE는 수집 완료이지 boot PASS가 아니다. 개별 rc 확인 필요. SHA256: 736b4d06936b9d11caec842fde2da589664aec4fd91371796aaf64bb2e353eda.
 
-기대: 현재 entropy 값, hwrng 존재 여부, inflight 값(유휴라면 0 0), boot1 force_ro 값, firmware/config 후보 경로 또는 없음. hwrng 부재 자체는 수집 결과이며 실제 TRNG readiness는 이 수치로 판정하지 않는다. force_ro=1은 Linux sysfs 정책이며 완전한 하드웨어 write protection 보증 아님. 검색 범위 제한 및 stderr 숨김으로 전체 파일 부재를 입증하지 못함. COM12 무응답/marker 누락/예기치 않은 I/O 오류 시 중단, 자동 재시도 없음.
+기대: 현재 kernel/cmdline/mounts, entropy, hwrng 등록 여부, inflight, boot1 force_ro, firmware/config 후보 및 실제 환경 설정. hwrng 부재도 정상적인 수집 결과이며 TRNG readiness 판정과 구분. force_ro=1은 Linux 정책이며 하드웨어 보호 보증 아님. 검색 범위와 시간 제한 때문에 후보 없음은 PC 전체 부재 증거 아님.
 
-이전 config 기록 ENV_IS_IN_MMC=y, ENV_MMC_DEVICE_INDEX=0, ENV_MMC_EMMC_HW_PARTITION=2. 실제 offset/size, dirty build config, boot1 backup/recovery 확인 예정. LDFW 참조: https://docs.u-boot-project.org/en/v2026.01/board/samsung/e850-96.html 및 https://lists.denx.de/pipermail/u-boot/2024-July/558887.html. LDFW와 FMP/SMU 오류의 인과관계 미확정. 후보 발견 시 호환성/출처/라이선스와 actual config를 확인한 뒤 다음 gate 결정.
+이번 결과를 일괄 검토한 뒤 기존 성공 시험을 다시 실행하지 않고 실제 systemd boot-mode 시험을 우선 준비. LDFW/환경 경고가 수동 부팅을 반드시 차단한다고 가정하지 않는다. 다만 쓰기/복구 위험 및 실제 필요한 의존성은 검토하며, 별도 p24 쓰기 가능한 부팅 승인 후 진행. 영구 env 저장/boot1 쓰기와 구분. 부팅이 실패하면 관측된 원인만 조치. U-Boot 수동 전환 시 새 RAM 적재의 무결성 검증은 해당 실험의 일부이며 기존 전체 readback/verify를 다시 하지 않는다.
+
+이전 config 기록 ENV_IS_IN_MMC=y, ENV_MMC_DEVICE_INDEX=0, ENV_MMC_EMMC_HW_PARTITION=2. LDFW 참조: https://docs.u-boot-project.org/en/v2026.01/board/samsung/e850-96.html 및 https://lists.denx.de/pipermail/u-boot/2024-July/558887.html. LDFW와 FMP/SMU 오류 인과관계 미확정.
 
 ## 5. 금지 및 후속 게이트
 
