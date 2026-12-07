@@ -1,6 +1,6 @@
 # E850-96 Bring-up: 새 대화 인수인계 및 최신 체크포인트
 
-- 기준: 2026-12-07 15:36 KST, STEP 29-3 두 파일 설치 PASS.
+- 기준: 2026-12-07, STEP 29-4 U-Boot 재진입 후 LMB guard 중단.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
 - STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
 - 완료: EXP-093 STEP 5-9-10-28-3 실제 Debian systemd/root login PASS. 다음 STEP 29 잔여 오류 원인 검토 후 영구 부팅 (NOT RUN).
@@ -78,6 +78,11 @@ STEP 29-3 NOT RUN: deliver e850-install-bootfiles.ps1 (8904 B SHA256 ee48a69510e
 2026-12-07 STEP 29-3 actual result.log 717 B, SHA256 f6dc72abe16f1b43c8d472cdd30df83eb1eebe821f388bb5cf0d3746d4634131. Existing metadata backups revalidated locally; LDFW 4112384 B INSTALL_PASS SHA256 b9695a932133e3a85996ca88b0cd4ec85a04b99fda77d836ec877b946b9749be, initramfs 2336458 B INSTALL_PASS SHA256 60a7f618f458d86d508a0413ec18a1742220cfa01438d367f9240d2ba42bffcf, INSTALL_COMPLETE. Actual p24 /EFI/firmware/ldfw.bin and /boot/initramfs-e850-storage-identityfix.cpio.gz file installation PASS based on known script guards/hash/fsync and completion markers, originals retained. No firmware execution/GPT/env write/reboot. Systemd PASS remains.
 
 STEP 29-4 NOT RUN: e850-auto.py provided as chat attachment (17918 B, SHA256 d662d4e6d0924c2567f3f4e650dc8d049ea17b1d18fc77ce11b02b2aaffb160c; Python compile, real prior UART CRC/layout/header fixtures, mocked normal/load failure/CRC mismatch/save failure gates PASS; PowerShell/board untested). Save to Public; WSL `sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-auto.py`. Existing FTDI attached, Minicom closed, physical access. Separately approve SAVEENV only if lab approval and acceptance of incomplete recovery; LDFW EL3 compatibility not yet verified and failure may obstruct U-Boot recovery. Script verifies existing local 128KiB env/GPT backups, local config, LDFW hash; requests orderly Debian poweroff via COM12; user confirms actual off by OFF then physical POWER on, script stops autoboot. U-Boot version/layout/MMC guards, verifies actual new on-media LDFW and corrected initramfs read/CRC, rehearses guarded ext4 bootcmd (no Fastboot), sets bootdev=mmc/bootdevnum=0/bootdevpart=24 decimal, bootdelay=5 and verified bootargs/addresses, saves environment via supported saveenv once and only on success resets from U-Boot to test automatic startup. No raw boot1/GPT/boot0 write. Captures UART and COM12 systemd/RNG/warnings, upload e850-auto-*.log only. If failure, preserve state, do not retry or force power cut. If already at known U-Boot prompt option --at-uboot skips shutdown, not after save or arbitrary state. This combines LDFW path/env repair and automatic boot setup to minimize cycles; not proof firmware, FMP/SMU or cold boot succeeds. Alternate GPT correction separate offline approval. autofs4 and other warning resolution pending. U-Boot official v2026.01 board doc https://docs.u-boot-project.org/en/v2026.01/board/samsung/e850-96.html and command parsing docs consulted; actual source already reviewed. Script bytes in conversation only; no raw logs or firmware uploaded.
+
+
+## STEP 29-4 실제 실행 중단 (2026-12-07)
+
+사용자 실제 e850-auto.py 출력: SAVEENV 승인 입력, Debian systemd/p24 RW guard PASS, orderly poweroff request, UART에서 all filesystems detached, syncing, reboot: Power down 확인. OFF 입력 후 물리 POWER 버튼으로 U-Boot 2026.01-dirty 재진입 PASS. bdinfo에서 Unexpected LMB reservation count로 중단; saveenv/bootdevpart/bootcmd 변경 및 firmware 실행 미수행(해당 단계에 도달하지 않음). 현재 U-Boot prompt 상태 유지, 추가 power cycle 불필요. 다음: WSL tail -60 /mnt/c/Users/Public/e850-auto-20261207-165323-dfdc18.log 출력으로 실제 DRAM/LMB 전체 구간 확인; count만으로 오류 판단하지 말고 실제 적재/relocation 범위와 예약 영역 비중첩 검증 후 기존 세션 재개. 원본 로그 전문 미확인. GPT/env write 및 재부팅 금지 유지.
 
 ## 5. 금지 및 후속 게이트
 
