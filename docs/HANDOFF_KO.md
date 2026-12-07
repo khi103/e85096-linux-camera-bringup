@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 새 대화 인수인계 및 최신 체크포인트
 
-- 기준: 2026-12-07 14:41 KST, STEP 27 실제 사전 점검 결과 수집 완료.
+- 기준: 2026-12-07 14:54 KST, STEP 28 최초 실행 UART 초기 조회 중단.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
 - STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
-- 완료: EXP-093 STEP 5-9-10-27 (사전 점검 결과 수집). 다음: STEP 5-9-10-28 (실제 Debian boot-mode, NOT RUN).
+- 완료: EXP-093 STEP 5-9-10-27 (사전 점검 결과 수집). 다음: STEP 5-9-10-28-2 (UART 수정 스크립트로 최초 실제 Debian boot-mode, NOT RUN).
 - 접근 범위: 이전 대화의 전체 원문 및 원본 첨부는 새 대화에서 직접 확인되지 않았다. 이전 분석이 저장된 GitHub 기록을 근거로 인계한다. 로컬 보드/WSL 파일은 사용자가 실행하고 제출한다.
 
 ## 새 대화에서 사용할 고정 프롬프트
@@ -44,11 +44,13 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 - eMMC /boot/Image: 46926148 B, CRC32 fb52d892, RAM 0x80000000; /boot/e850-storage-disabled.dtb: 161412 B, CRC32 8c6182ea, RAM 0x8c000000; 기존 /boot/initramfs-e850-storage.cpio.gz: 2336451 B, CRC32 bb264508, 수정 archive RAM 주소 0x8c300000.
 - 검증된 RAM FDT bootargs: maxcpus=1 console=ram keep_bootcon earlycon=exynos4210,mmio32,0x13820000 cpuidle.off=1 panic=0 clocksource=arch_sys_counter clk_ignore_unused printk.devkmsg=on loglevel=8 firmware_class.path=/lib/firmware rdinit=/init e850.stage1=storage dummy_hcd.num=0 e850.vbus=1 e850.storage=verify root=/dev/mmcblk0p24. fdt_high/initrd_high=0x90000000. 이 값은 재현 참고용이지 지금 재실행하라는 뜻이 아니다.
 
-## 4. STEP 27 완료 및 STEP 28 실제 systemd boot (NOT RUN)
+## 4. STEP 27 완료 및 STEP 28 UART 오류 수정 (systemd NOT RUN)
 
 사용자 실제 첨부 e850-preflight-20261207-144142-b14c81e0090c.log: 3880 B, Python splitlines 130행, SHA256 1e40d8272befb66b47c3d92e58a551bde1d5449ad11b8ab39d77c9036645e553. STEP 5-9-10-27 target 7/7, HOST_SECTION_RC 0 전부, HOST_PROBE_RC 0, TARGET/HOST_CAPTURE_COMPLETE True. release 5.10.157-debian-g3b6b9ca51034-dirty, storage=verify/root=/dev/mmcblk0p24, mounts RAM rootfs/proc/sysfs/devtmpfs/configfs만. entropy_avail=36, /dev/hwrng character 10:183 존재(실제 TRNG readiness 미입증), mmcblk0 inflight=0 0, boot1 force_ro=1(Linux 정책). WSL LDFW 후보 ~/soc-project/e850-96-dltool/images/ldfw.img, U-Boot ~/soc-project/u-boot/.config 실제 ENV_SIZE=0x10000, ENV_OFFSET=0x0, ENV_OFFSET_REDUND=0x10000, ENV_IS_IN_MMC=y, ENV_MMC_DEVICE_INDEX=0, ENV_MMC_EMMC_HW_PARTITION=2; 상대 end 설정 및 DT/SW partition 사용 안 함. CMD_BOOTI/CRC32/FASTBOOT/SOURCE/EXT4/FS_GENERIC=y. HOME LDFW/config find SEARCH_RC=1이므로 검색 완전성 미확립; Public find rc=0/후보 없음. 수정 archive 정확한 크기 2336458 B 확인, 이 로그에서 내용 해시 재확인하지 않음. STEP 27 **사전 점검 결과 수집 완료**, 저장장치/firmware 안전성 전부 PASS 아님. 전체 backup/alternate GPT/FMP/SMU/TRNG 미해결. 기존 3GiB 설치/CRC/자동 verify PASS 유지. 로그 전문 미업로드.
 
-다음 STEP 5-9-10-28: 실제 Debian systemd boot-mode 첫 시험을 우선한다. LDFW 후보는 형식/호환성 확인 전 사용하지 않고, 환경 backend는 persistent 단계에서 backup/복구 검토. 수동 boot에 모든 경고 해결이 필수라고 가정하지 않는다. 사용자가 실제 실습/쓰기 승인 및 물리 접근/복구 제한을 수용할 때만 진행: 기존 COM12 close, 검증된 방식으로 U-Boot => 진입(최신 로그에서 매체 mount 없음 및 inflight 0 0, 상태 변경 시 재확인), Minicom Ctrl+A Q로 reset 없이 quit. [tools/debian-rootfs/e850-boot.py](../tools/debian-rootfs/e850-boot.py) 다운로드 후 Public에 저장, WSL에서 sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-boot.py 실행 및 승인 시 BOOT 입력. FTDI/단일 Fastboot 대상/DRAM/LMB/MMC0/p24/host archive SHA/새 RAM 파일 CRC guard, eMMC /boot Image+DTB 적재, fixed archive RAM stage, Fastboot 종료, volatile FDT/bootargs e850.storage=boot, booti, UART capture 및 가능한 경우 COM12 PID1/root mount/os-release 자동 확인을 일괄화. 자동 usbipd attach 실패 시 해당 18d1:0002 gadget만 수동 attach 후 Enter; FTDI 유지. 로그 C:\Users\Public\e850-systemd-boot-*.log 하나 제출. Python compile 및 mock 성공/CRC 오류 시 booti 금지 PASS, 실제 WSL/Windows/board 미시험. SHA256 881f8c9675d8ed25d971fb44e478999eb78d19a408d59963729570edba55c987. 부팅은 journal replay/systemd로 p24 write 가능, 전체 복구 보장 없음; no flash/erase/saveenv/GPT repair/firmware load/boot1 write 명령. 실제 SYSTEMD_ROOTFS_PASS는 PID1 systemd 및 p24 ext4 /, Debian os-release 증거를 로그로 검토 후 판정. 자동 확인 실패 시 boot fail로 단정하지 않으며 기존 로그 보존, 무조건 재부팅/재시도 금지. systemd 성공 이후에만 수정 archive 영구 설치 및 env/POWER cold boot. 보고서 유지.
+STEP 28 최초 시도: 사용자 실제 STEP 28 최초 스크립트 실행: BOOT 입력 후 version 단계에서 STOP: Wrong U-Boot. 첨부 e850-systemd-boot-20261207-145441-3c6e9f.log 312 B, SHA256 b929996213e65a023e716f9e9d97d858a25768617030f024fcc5726252956d54. version echo 뒤 Unknown command ESC[29 / 110Rversion 및 => 확인. 이전 동일 유형 UART 입력 혼입 재현; 실제 다른 U-Boot 버전이라는 증거 아님. 스크립트의 초기 입력 동기화 누락 및 오분류. 부팅 명령, kernel load, MMC write, Fastboot 단계에 도달하지 않음. STEP 28-1 UART 초기 조회 실패, systemd NOT RUN. 이전 PASS 유지.
+
+다음 STEP 5-9-10-28-2: e850-boot-v2.py 신규: 기존 => 상태에서만 Ctrl-C로 stale input 제거 및 fresh prompt 확인. Unknown command가 발생하고 prompt가 확인된 경우 read-only version만 1회 재시도, 실제 version 불일치/지속 오염/무응답 중단. 다른 명령 Unknown command도 중단. Python compile 및 PTY mock 5종(정상, 첨부 로그와 같은 오염 후 성공, 지속 오염, 실제 다른 버전, prompt 없음) PASS. 실보드 미검증. SHA256 54bfac6686b33c68b5c4a12bdde422fefc9b7571658185c62909d496367f8156. 기존 script 보존. 전원/FTDI 유지, Minicom 종료 상태 및 U-Boot =>가 그대로인 경우 재부팅 없이 Public에 새 파일 저장 후 WSL sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-boot-v2.py 실행, 기존 승인 조건에서 BOOT 입력. 기존 실제 부팅 흐름 및 CRC/target guards 유지, saveenv/flash 없음. p24 journal replay/systemd 쓰기 가능, 복구 제한 유지. 결과 로그 하나 제출, systemd 실제 부팅 및 영구 부팅 미검증.
 
 ## 5. 금지 및 후속 게이트
 
@@ -62,8 +64,8 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 - [AGENTS.md](../AGENTS.md): 매 세션 시작 및 체크포인트 갱신 규칙.
 - [README.md](../README.md): 전체 기능 상태, 빠른 시작.
 - [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md): 전체 순차 실험 이력; 최신 STEP 5-9-10-27 및 STEP 28 계획부터 확인.
-- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 275절 우선.
-- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 36절 우선.
+- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 276절 우선.
+- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 37절 우선.
 - [SYSTEM_REPRODUCTION_KO.md](SYSTEM_REPRODUCTION_KO.md), [STORAGE_BOOT_DESIGN_KO.md](STORAGE_BOOT_DESIGN_KO.md), [BRINGUP_PLAN_20261111.md](BRINGUP_PLAN_20261111.md): 구조/재현/설계/초기 계획. 이전 날짜의 상태 서술이 현재 기록을 덮어쓰지 않도록 주의.
 - 교수님 reference: https://github.com/philipdekim-OnD01/e85096-dvs-bringup ; 학생 DVS fork: https://github.com/khi103/e85096-dvs-bringup ; 기존 U-Boot: https://github.com/khi103/e85096-uboot (별도 저장소, 수정하지 않음).
 - 이후에는 이 문서의 체크포인트를 최신 실험과 함께 교체하고 실제 GitHub commit을 확인한다. 이전 실험은 EXPERIMENT_LOG/Git history에 유지. 자동 백그라운드 기록이 아니라 활성 대화에서 매 의미 있는 실험 결과마다 갱신하는 절차이다.
