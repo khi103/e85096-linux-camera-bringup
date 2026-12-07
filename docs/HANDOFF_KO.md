@@ -1,6 +1,6 @@
 # E850-96 Bring-up: 새 대화 인수인계 및 최신 체크포인트
 
-- 기준: 2026-12-07 15:07 KST, 최초 실제 Debian eMMC 부팅 성공.
+- 기준: 2026-12-07 15:25 KST, STEP 29-1 소스 검토 완료, 백업 호스트 오류.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
 - STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
 - 완료: EXP-093 STEP 5-9-10-28-3 실제 Debian systemd/root login PASS. 다음 STEP 29 잔여 오류 원인 검토 후 영구 부팅 (NOT RUN).
@@ -59,6 +59,11 @@ STEP 29 영구 부팅: 현재 Debian RW root 및 전원 유지, 강제 전원 �
 ## STEP 29-1 실행 파일 준비 (NOT RUN)
 
 공식 U-Boot v2026.01 보드 문서 및 LDFW loader 변경 소스 https://lists.u-boot-project.org/pipermail/u-boot/2025-August/596080.html 검토: LDFW는 EL3 Monitor를 통해 TRNG를 지원하며 ESP 경로 및 raw partition fallback이 있다. 실제 학생 소스의 fs backend/bootdevpart 적용 방식과 ldfw.img 형식은 검증 필요. 기존 Android GPT에 ESP/ldfw 전용 partition 없음. FMP/SMU와 LDFW 인과관계 미확정. 현재 Debian 부팅 PASS 유지. 이번 대화에 e850-repair.ps1 (8285 B, SHA256 4bc855cb7bf92232518efbf1a1bd627ae8e88dbf45ffd9d044c75afef3a879be) 제공: Windows Public에 저장, PowerShell `& "$env:PUBLIC\e850-repair.ps1"` 실행. COM12 기존 Debian root guard, RNG/실패 서비스/관련 dmesg, /boot 조회, GPT 앞/뒤 34 sectors 각각 및 boot1 env 후보 128 KiB 읽기 백업, host/target hash 비교, 실제 WSL firmware 후보와 U-Boot/FMP 소스 및 GPT/env CRC 분석. Bash/Python 문법 검증 PASS, PowerShell 및 보드 미시험. 결과는 Public e850-repair-* 폴더의 result.log만 제출, bin backup은 로컬 보존. 전체 eMMC/boot1 백업이 아니며 이전 장시간 I/O 위험 때문에 소량 조회에 한정. 실제 firmware/환경/GPT 쓰기, reboot 없음. 이번 파일은 대화 첨부로 제공되며 repository에 script bytes는 아직 저장하지 않음. 이후 결과로 원인별 수정 결정, 경고 숨김 금지.
+
+
+## STEP 29-2 현재 작업
+
+2026-12-07 STEP 29-1 실제 result.log 15180 B SHA256 07d797e74bdc8c91799d0c06acb122d46d125f8f0dbcce8c9517e4fb4da604eb. Debian PID1 systemd, p24 RW, 0 failed units, running, entropy=256, rng_current=none, boot1 force_ro=1, 512 B sector/122142720 sectors. FMP/SMU SMC -1 on both hosts, alternate GPT invalid, autofs4 unavailable; CONFIG_AUTOFS_FS unset. LDFW candidate 4112384 B SHA256 b9695a932133e3a85996ca88b0cd4ec85a04b99fda77d836ec877b946b9749be, first LE magic 0x10adab1e matches actual U-Boot source. Actual loader first attempts /EFI/firmware/ldfw.bin then raw ldfw partition; default part 1, bootdevpart parsed decimal. Max 4MiB, 0x88000000; init_ldfw walks blob headers and invokes EL3 SMC. Actual FMP driver direct secure monitor calls return -1; causality with LDFW not established. No firmware load, writes or reboot. Backup stopped at PowerShell FromBase64String overload error (unparenthesized -replace argument); no verified backup. STEP 29-2: e850-repair-v2.ps1 attachment 7913 B SHA256 c48c0d2d1cbbbd9d9ef1e0244fc25e6c9bbec9e6b5bbdc02837e4c5fa9278028, correct decode via separate variable; omit completed source/runtime checks, retain live guard and three read-only metadata backups, inspect complete LDFW header chain and actual fs probe/env config. Embedded bash/Python syntax checked; PowerShell/board untested. Save Public and run `& "$env:PUBLIC\e850-repair-v2.ps1"`; upload only result.log, keep binary backups local. No GPT/env/firmware writes yet; after evidence, choose real LDFW path and GPT recovery, do not conflate CRC or header match with firmware compatibility. Script bytes delivered via chat attachment only.
 
 ## 5. 금지 및 후속 게이트
 
