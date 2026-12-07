@@ -131,7 +131,8 @@ def verify(uart, rows, results):
         if i == 0 or (i + 1) % 8 == 0:
             print(f'READBACK {i+1}/{len(rows)} PASS', flush=True)
     print('ROOTFS READBACK CRC32: 192/192 PASS (3 GiB)', flush=True)
-    listing = uart.command('ext4ls mmc 0:24 /boot')
+    # U-Boot parses device:partition identifiers in hexadecimal, not decimal.
+    listing = uart.command('ext4ls mmc 0:18 /boot')
     print(listing)
     for name in ('Image', 'e850-storage-disabled.dtb', 'initramfs-e850-storage.cpio.gz'):
         need(re.search(r'\b' + re.escape(name) + r'\s*$', listing, re.M), 'Boot file missing: '+name)
