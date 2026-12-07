@@ -4,6 +4,8 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 
 > **최종 갱신: 2026-12-07 (KST)**. EXP-093 STEP 5-9-10-26-8-6까지 학생 보드에서 자동 Read-only Rootfs 검증 완료. 기존 Linux 5.10 RAM 부팅/USB ACM Root Shell 성공에 이어 Debian 12 통합 이미지의 eMMC userdata(p24) Flash(66/66), 설치 영역 3 GiB CRC32 Readback(192/192), U-Boot ext4 부팅 파일 3개 적재/CRC 비교 PASS. STEP 5-9-10-26-3에서 신규 Debian 호환 kernel 및 target USB ACM 초기화 성공, 첫 Linux read-only root verify는 USB helper 인자 덮어쓰기로 중단됐으나 STEP 5-9-10-26-6-6-2 수정 Initramfs 실기기에서 USB setup-only/MMC 초기화/Primary GPT/p24 인식 PASS. Root identity FAIL 원인도 STEP 5-9-10-26-6-8에서 BusyBox tr의 공백 문자 클래스 처리 오류로 확인(실제 첫 4KiB 및 UUID 일치, 수정 pipeline RAM 시험 PASS). STEP 5-9-10-26-6-9 수동 ext4 ro,noload mount 실기기 PASS(/tmp/rocheck, ro,norecovery). STEP 5-9-10-26-6-10 Debian 12.15 root contents 및 unmount PASS(수동 read-only 전체 검증 완료). 두 오류를 수정한 Initramfs의 실제 RAM 부팅에서 8.038768s READ-ONLY ROOT VERIFY PASS; no switch_root 확인. Rootfs 식별/ro,noload mount/내용 검사/unmount 및 ACM shell PASS. systemd/POWER 버튼 독립 자동 부팅/HDMI/OV5647 실제 영상은 미검증. 교수님 LK 기반 보드 결과와 학생 실측 결과를 구분합니다.
 
+**2026-12-07 최신 결과: STEP 28-3 실제 Debian 12 systemd 및 eMMC p24 RW root/ACM root login PASS. 독립 POWER 부팅은 아직 미검증. 최신 판정은 [HANDOFF](docs/HANDOFF_KO.md) 우선.**
+
 ## 현재 상태 및 빠른 시작
 
 - **[새 대화 인수인계 및 최신 체크포인트](docs/HANDOFF_KO.md)**: 다음 실험 단계, 실제 검증 상태, 안전 조건, 고정 재개 프롬프트. [협업 및 체크포인트 갱신 규칙](AGENTS.md)에 따라 실험 결과마다 갱신합니다.
@@ -22,7 +24,7 @@ Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Lin
 | 실제 설치 영역 Readback | PASS (16 MiB x 192, 3 GiB CRC32 일치; 전체 eMMC/암호학적 동일성 검증 아님) |
 | U-Boot eMMC /boot 적재 | PASS (`mmc 0:18`, Image/DTB/initramfs 크기 및 CRC32 일치; Linux는 `/dev/mmcblk0p24`) |
 | eMMC 적재 신규 Debian 호환 kernel / target USB ACM | PASS (STEP 5-9-10-26-3, Linux 5.10.157-debian, USB CONFIGURED/ACM shell ready) |
-| Linux read-only root verify / Debian systemd | AUTOMATED READ-ONLY ROOT VERIFY PASS (8.038768 s kernel timestamp; USB/identity-fixed RAM initramfs, 42 modules, primary GPT/p24, UUID, ext4 ro,noload, contents, unmount, ACM); SYSTEMD NOT RUN |
+| Linux read-only root verify / Debian systemd | AUTOMATED READ-ONLY ROOT VERIFY PASS (8.038768 s kernel timestamp; USB/identity-fixed RAM initramfs, 42 modules, primary GPT/p24, UUID, ext4 ro,noload, contents, unmount, ACM); SYSTEMD BOOT PASS (STEP 28-3) |
 | HDMI Linux 화면 / 영구 부팅 | NOT TESTED; 기존 U-Boot 자동 부팅 실패 이력 |
 | eMMC | No-CQE primary GPT/일부 read 및 U-Boot 설치 영역 readback PASS; alternate GPT/장시간 backup panic/복구 가능성 미해결 |
 
@@ -73,7 +75,7 @@ e850
 
 ## 향후 검증 순서
 
-**2026-12-07 STEP 27 사전 점검 결과 수집 완료:** target 7/7, eMMC inflight 0 0, LDFW 후보/ENV 설정 확인. 실제 systemd/영구 부팅은 미검증. 다음은 별도 승인 및 물리 접근 조건에서 [Fastboot 재개 부팅 스크립트 v3](tools/debian-rootfs/e850-boot-v3.py)로 STEP 28 수행. 최초 v1은 version 명령 입력 혼입으로 중단되었고 실제 부팅 미수행; v2 UART/적재/attach 성공, device 목록 해석 오류로 중단; v3 동일 Fastboot 세션 재개. 자세한 최신 상태와 실행법은 [HANDOFF](docs/HANDOFF_KO.md). 전체 eMMC backup/복구는 미확립이며 추가 flash/saveenv/firmware 쓰기는 금지.
+**2026-12-07 STEP 27 사전 점검 결과 수집 완료:** target 7/7, eMMC inflight 0 0, LDFW 후보/ENV 설정 확인. 실제 systemd 부팅 PASS; 영구 부팅 미검증. 다음은 별도 승인 및 물리 접근 조건에서 [Fastboot 재개 부팅 스크립트 v3](tools/debian-rootfs/e850-boot-v3.py)로 STEP 28 수행. 최초 v1은 version 명령 입력 혼입으로 중단되었고 실제 부팅 미수행; v2 UART/적재/attach 성공, device 목록 해석 오류로 중단; v3 동일 Fastboot 세션 재개. 자세한 최신 상태와 실행법은 [HANDOFF](docs/HANDOFF_KO.md). 전체 eMMC backup/복구는 미확립이며 추가 flash/saveenv/firmware 쓰기는 금지.
 
 1. 완료된 호스트 산출물/manifest, recovery 이미지 및 기존 UART/부분 eMMC/GPT backup 보존. 검증된 userdata 설치 및 CRC32 Readback/부팅 파일 적재는 반복하지 않음.
 2. 완료된 EXP-093 STEP 5-9-10-26-8-6: [USB 수정](tools/debian-rootfs/e850-fix-storage-initramfs.py) 및 [identity 수정](tools/debian-rootfs/e850-fix-root-identity.py) 후 실제 ARM64 회귀시험 및 RAM 부팅 자동 Read-only Rootfs 검증 PASS. 동일 verify 반복 불필요. 수정 archive의 영구 설치는 미수행.

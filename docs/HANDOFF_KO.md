@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 새 대화 인수인계 및 최신 체크포인트
 
-- 기준: 2026-12-07 15:01 KST, STEP 28-2 Fastboot parser 오류.
+- 기준: 2026-12-07 15:07 KST, 최초 실제 Debian eMMC 부팅 성공.
 - 저장소: khi103/e85096-linux-camera-bringup, main (private).
 - STEP 26 실험 증거 commit: [8e29a0be98179a1b1269ccb4225335b560fec4dc](https://github.com/khi103/e85096-linux-camera-bringup/commit/8e29a0be98179a1b1269ccb4225335b560fec4dc).
-- 완료: STEP 27 및 STEP 28-2 Kernel/DTB 적재/USB attach. 다음 STEP 28-3 동일 Fastboot 세션 재개 (systemd NOT RUN).
+- 완료: EXP-093 STEP 5-9-10-28-3 실제 Debian systemd/root login PASS. 다음 STEP 29 영구 부팅 (NOT RUN).
 - 접근 범위: 이전 대화의 전체 원문 및 원본 첨부는 새 대화에서 직접 확인되지 않았다. 이전 분석이 저장된 GitHub 기록을 근거로 인계한다. 로컬 보드/WSL 파일은 사용자가 실행하고 제출한다.
 
 ## 새 대화에서 사용할 고정 프롬프트
@@ -19,7 +19,7 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 - U-Boot /boot 3개 파일 실제 ext4load/CRC PASS. U-Boot 파티션 번호 16진수이므로 mmc 0:18, Linux /dev/mmcblk0p24.
 - OV5647 runtime DT 및 I2C client 7-0036 등록 PASS. 실제 ACK/Chip ID 0x5647/driver binding/CSI/영상은 NOT TESTED. I2C bus는 실제 컨트롤러/DT 기준으로 확인.
 - USB helper 요청 mode 덮어쓰기 및 BusyBox tr 공백 클래스 처리 두 오류 수정 후 자동 rootfs verify PASS. 원래 eMMC /boot archive는 보존되고 수정본은 RAM-only.
-- systemd handover, 수정 artifact 영구 설치, bootcmd/saveenv, 독립 POWER cold boot, HDMI 화면, 실제 OV5647 영상, DVS: NOT TESTED.
+- systemd handover, Debian 12 root login, eMMC p24 RW root: PASS. 수정 artifact 영구 설치, bootcmd/saveenv, 독립 POWER cold boot, HDMI, OV5647 영상, DVS: NOT TESTED.
 
 ## 2. 마지막 근거와 보드 상태
 
@@ -30,7 +30,7 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 - 8.011231 s Root identity matched: /dev/mmcblk0p24.
 - 8.018404 s EXT4-fs mounted filesystem without journal. Opts: noload.
 - 8.038768 s READ-ONLY ROOT VERIFY PASS; no switch_root. 시간은 kernel timestamp, POWER-to-boot 시간 아님.
-- PID1 stage1-storage, ACM uid0 shell, /proc/mounts rootfs/proc/sysfs/devtmpfs/configfs만, 대상 ext4 정상 unmount. 마지막 상태에서 전원/FTDI/COM12 유지. 현재 연결은 다음 실험에서 확인. Minicom 마지막 출력 정지는 UART 누락 및 recovery shell 대기로 설명 가능, 자동 verify 반복 불필요.
+- PID1 stage1-storage, ACM uid0 shell, /proc/mounts rootfs/proc/sysfs/devtmpfs/configfs만, 대상 ext4 정상 unmount. 위는 STEP 26 역사적 상태. 현재는 Debian RW root 실행 중이며 자동 ACM checker가 COM12 handle을 닫음. 전원/FTDI 유지. Minicom 마지막 출력 정지는 UART 누락 및 recovery shell 대기로 설명 가능, 자동 verify 반복 불필요.
 - 최신 dmesg에서 panic/Oops/Call trace/block I/O error/CQE timeout 미관찰. FMP/SMU SMC -1/access control failure, alternate GPT invalid 재현; TRNG SMC -1/No RNG device 이전 boot log에서 재현. 장시간 읽기/쓰기 안정성 및 완전 복구 미확립. 이번 inflight 미조회.
 - 이전 UART 파일 e850-20261207-identityfix-boot.log, 23137 B, SHA256 3364a65514c4738d91078ee927d806724659779cccc1244ceec75025ffec75f7.
 
@@ -44,15 +44,11 @@ POWER 버튼만으로 E850-96에서 U-Boot -> Linux vendor 5.10 -> Debian 12 sys
 - eMMC /boot/Image: 46926148 B, CRC32 fb52d892, RAM 0x80000000; /boot/e850-storage-disabled.dtb: 161412 B, CRC32 8c6182ea, RAM 0x8c000000; 기존 /boot/initramfs-e850-storage.cpio.gz: 2336451 B, CRC32 bb264508, 수정 archive RAM 주소 0x8c300000.
 - 검증된 RAM FDT bootargs: maxcpus=1 console=ram keep_bootcon earlycon=exynos4210,mmio32,0x13820000 cpuidle.off=1 panic=0 clocksource=arch_sys_counter clk_ignore_unused printk.devkmsg=on loglevel=8 firmware_class.path=/lib/firmware rdinit=/init e850.stage1=storage dummy_hcd.num=0 e850.vbus=1 e850.storage=verify root=/dev/mmcblk0p24. fdt_high/initrd_high=0x90000000. 이 값은 재현 참고용이지 지금 재실행하라는 뜻이 아니다.
 
-## 4. STEP 27 완료 및 STEP 28 UART 오류 수정 (systemd NOT RUN)
+## 4. STEP 28 완료 및 STEP 29 영구 부팅
 
-사용자 실제 첨부 e850-preflight-20261207-144142-b14c81e0090c.log: 3880 B, Python splitlines 130행, SHA256 1e40d8272befb66b47c3d92e58a551bde1d5449ad11b8ab39d77c9036645e553. STEP 5-9-10-27 target 7/7, HOST_SECTION_RC 0 전부, HOST_PROBE_RC 0, TARGET/HOST_CAPTURE_COMPLETE True. release 5.10.157-debian-g3b6b9ca51034-dirty, storage=verify/root=/dev/mmcblk0p24, mounts RAM rootfs/proc/sysfs/devtmpfs/configfs만. entropy_avail=36, /dev/hwrng character 10:183 존재(실제 TRNG readiness 미입증), mmcblk0 inflight=0 0, boot1 force_ro=1(Linux 정책). WSL LDFW 후보 ~/soc-project/e850-96-dltool/images/ldfw.img, U-Boot ~/soc-project/u-boot/.config 실제 ENV_SIZE=0x10000, ENV_OFFSET=0x0, ENV_OFFSET_REDUND=0x10000, ENV_IS_IN_MMC=y, ENV_MMC_DEVICE_INDEX=0, ENV_MMC_EMMC_HW_PARTITION=2; 상대 end 설정 및 DT/SW partition 사용 안 함. CMD_BOOTI/CRC32/FASTBOOT/SOURCE/EXT4/FS_GENERIC=y. HOME LDFW/config find SEARCH_RC=1이므로 검색 완전성 미확립; Public find rc=0/후보 없음. 수정 archive 정확한 크기 2336458 B 확인, 이 로그에서 내용 해시 재확인하지 않음. STEP 27 **사전 점검 결과 수집 완료**, 저장장치/firmware 안전성 전부 PASS 아님. 전체 backup/alternate GPT/FMP/SMU/TRNG 미해결. 기존 3GiB 설치/CRC/자동 verify PASS 유지. 로그 전문 미업로드.
+2026-12-07 STEP 5-9-10-28-3 실제 Debian 12 eMMC 부팅 PASS. 첨부 e850-systemd-boot-20261207-150721-2aea33.log, 107049 B, Python splitlines 1225, SHA256 6ef2cbbd6457766a75fbc5148cb69005f4e60da093cbb75ca1d46303574c4e34. 동일 Fastboot session resume, stage 2336458 B OKAY 0.174 s, CRC 세 개 fb52d892/8c6182ea/8273166c 일치, FDT bootargs storage=boot, booti 성공. Kernel 8.013829 s root identity, 8.020894 s noload mount, 8.047064 s ordered mount, 8.069441 s PID1 handover, 8.244788 s systemd 252.39-1~deb12u2 running, 10.503433 s root remount, 12.417796 s crng init done. ACM 실제 Debian 12 ttyGS0 root autologin, root@e850-96 shell 응답, /proc/1/comm=systemd, /dev/mmcblk0p24 / ext4 rw,noatime, ID=debian, 고유 marker 및 RC=0. 자동 SYSTEMD_ROOTFS_NOT_CONFIRMED는 실제 증거와 모순되는 host 판정 false negative(ANSI/line ending 처리 가능성, 정확 원인 미확정). 수동 근거 판정 PASS, 재부팅/재시험 불필요. U-Boot TRNG SMC -1, FMP/SMU access control failure, alternate GPT invalid 및 autofs4 미지원 경고 지속. 전체 service 상태/장시간 안정성/하드웨어 RNG/복구 미확립. 1 CPU 제한 유지. 시간은 kernel timestamp, 전체 power-to-login 시간 아님. raw log 미업로드.
 
-STEP 28 최초 시도: 사용자 실제 STEP 28 최초 스크립트 실행: BOOT 입력 후 version 단계에서 STOP: Wrong U-Boot. 첨부 e850-systemd-boot-20261207-145441-3c6e9f.log 312 B, SHA256 b929996213e65a023e716f9e9d97d858a25768617030f024fcc5726252956d54. version echo 뒤 Unknown command ESC[29 / 110Rversion 및 => 확인. 이전 동일 유형 UART 입력 혼입 재현; 실제 다른 U-Boot 버전이라는 증거 아님. 스크립트의 초기 입력 동기화 누락 및 오분류. 부팅 명령, kernel load, MMC write, Fastboot 단계에 도달하지 않음. STEP 28-1 UART 초기 조회 실패, systemd NOT RUN. 이전 PASS 유지.
-
-최신 실측: STEP 28-2 v2 실행: 기존 UART 입력 문제 해결, 실제 U-Boot 2026.01-dirty, DRAM/LMB, MMC0/p24 guard 통과, ext4load Image 46926148 B 및 DTB 161412 B 성공. Fastboot RAM buffer 0x8c300000/0x300000 시작 및 usbipd 18d1:0002 attach 성공. Fastboot devices -l 실제 단일 serial 00450ae50e9c23e0의 별도 줄 usb:1-2를 v2가 독립 device로 오인. stage 이전 호스트 parser 오류로 중단; booti/쓰기 없음. 첨부 로그 SHA256 7b724c41c8f9bdfcce3db7953713ad98f8dd272f2fc3c70bc4ffdef848ba8170.
-
-STEP 28-3: 동일 전원/USB 세션, 기존 승인과 물리 접근 유지 조건에서 e850-boot-v3.py를 Public에 저장하고 WSL `sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-boot-v3.py --resume-fastboot` 실행. 현재 Fastboot에서 단일 target 확인, RAM stage, 3개 CRC, volatile FDT, booti, ACM 확인 진행. 이전 적재/사전 조회/BOOT 승인 반복 없음. 세션 변경 시 resume 금지. v3 실제 로그 parser, 복수/다른 device 거부, FDT/env fixture 및 Python compile PASS; 보드 미시험. SHA256 d0a49faeef70a67cf1316b3380996d7fc5dd6b63df07627596702e0fa9c3a2e8. p24 부팅 쓰기 위험 및 전체 복구 미확립 유지. saveenv/flash 금지. 사용자 응답 지연 불만: 현재 오류 중심으로 짧게 답변하고 대형 기록 재조회 최소화.
+STEP 29 영구 부팅: 현재 Debian RW root 및 전원 유지, 강제 전원 차단 금지. 다음은 현재 성공 세션에서 수정 initramfs를 안전하게 전송하여 기존 /boot 원본을 보존한 별도 파일로 설치하고 해시 확인, boot1 환경 영역 읽기 백업 및 외부 보존, 이후 승인된 U-Boot 자동 bootcmd 저장 및 PC 없이 cold boot 검증. 아직 실제 설치/환경 쓰기/POWER 부팅 미실행. boot1 force_ro 해제 또는 직접 write, GPT repair, 전체 flash, firmware 쓰기 금지. p24 쓰기 승인과 boot1 환경 저장 승인은 구분. 이번 응답에서는 추가 명령 실행을 요구하지 않고 성공 기록 및 다음 목표만 확정.
 
 ## 5. 금지 및 후속 게이트
 
@@ -66,8 +62,8 @@ STEP 28-3: 동일 전원/USB 세션, 기존 승인과 물리 접근 유지 조�
 - [AGENTS.md](../AGENTS.md): 매 세션 시작 및 체크포인트 갱신 규칙.
 - [README.md](../README.md): 전체 기능 상태, 빠른 시작.
 - [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md): 전체 순차 실험 이력; 최신 STEP 5-9-10-27 및 STEP 28 계획부터 확인.
-- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 277절 우선.
-- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 38절 우선.
+- [STATUS_20261113.md](STATUS_20261113.md): 현재 상태와 역사적 상태; 최신 278절 우선.
+- [INSTALLATION_GATE_KO.md](INSTALLATION_GATE_KO.md): 설치/Cold Boot 및 안전 조건; 최신 39절 우선.
 - [SYSTEM_REPRODUCTION_KO.md](SYSTEM_REPRODUCTION_KO.md), [STORAGE_BOOT_DESIGN_KO.md](STORAGE_BOOT_DESIGN_KO.md), [BRINGUP_PLAN_20261111.md](BRINGUP_PLAN_20261111.md): 구조/재현/설계/초기 계획. 이전 날짜의 상태 서술이 현재 기록을 덮어쓰지 않도록 주의.
 - 교수님 reference: https://github.com/philipdekim-OnD01/e85096-dvs-bringup ; 학생 DVS fork: https://github.com/khi103/e85096-dvs-bringup ; 기존 U-Boot: https://github.com/khi103/e85096-uboot (별도 저장소, 수정하지 않음).
 - 이후에는 이 문서의 체크포인트를 최신 실험과 함께 교체하고 실제 GitHub commit을 확인한다. 이전 실험은 EXPERIMENT_LOG/Git history에 유지. 자동 백그라운드 기록이 아니라 활성 대화에서 매 의미 있는 실험 결과마다 갱신하는 절차이다.
