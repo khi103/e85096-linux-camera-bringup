@@ -2,7 +2,7 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-09 (KST)**. STEP38 r3 영구 default 및 POWER 후 최종 자동부팅 PASS. STEP44 실보드 8-core RAM boot/MPIDR/affinity/IPI PASS. STEP45-C resume 42+1 archive, actual TMU provider/5-module package preparation PASS. STEP46 thermal-only RAM staging 예정, 실제 driver activation/온도/부하 시험 미실행. [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
+> **최종 갱신: 2026-12-09 (KST)**. STEP44 실보드 8-core RAM boot/MPIDR/affinity/IPI PASS. STEP45-C thermal package 준비 PASS. STEP46 source/package PASS, preflight COM12 timeout(CHUNK=0); short-command RAM stage resume 예정. GPU 내장, 실제 연산 미검증. [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
 
 ## 현재 상태 및 빠른 시작
 
