@@ -170,3 +170,7 @@ review ZIP: 실제 cpio archive의 /init, loader, USB helper와 4개 plan, archi
 ## 2026-12-07 최신 보완
 
 STEP28 실제 Debian 부팅, STEP29-4 저장 환경 reset 자동 부팅 및 STEP29-5 GPT 복구 PASS. 위 각 절의 과거 미실행/금지 상태는 당시의 기록이며 현재 상태는 [HANDOFF](HANDOFF_KO.md)를 따른다. 신규 실습자용 [순차 가이드 및 재현성 누락 목록](START_HERE_KO.md)을 우선 사용한다. STEP29 원본 코드 및 명령은 [부팅 안정화 인덱스](../tools/boot-stabilization/README.md)에 저장했다. 최종 독립 재현 시험은 미완료.
+
+## 2026-12-08 최신 상태
+
+STEP29-9 physical POWER -> U-Boot -> eMMC r2 Debian 12 -> USB ACM 실측 PASS. 0 failed units, autofs active. 이전 역사적 미완료 표기는 당시 기록. [HANDOFF](HANDOFF_KO.md) 및 [실험 로그](EXPERIMENT_LOG.md)의 최신 STEP29-9/30 우선. 재플래시/저장 반복 금지. 잔여 경고, USB 분리 부팅, 전체 복구, HDMI/OV5647 및 제3자 재현 미완료.

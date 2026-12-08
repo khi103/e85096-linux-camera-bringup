@@ -1,6 +1,6 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-기준: 2026-12-07, STEP29-5 실보드 GPT 복구 및 Debian 부팅 완료, STEP29-6 cleanup kernel 호스트 빌드 PASS, 실보드 미적용.
+기준: 2026-12-08, STEP29-9 실제 r2 POWER 단독 boot 및 USB ACM PASS, STEP30 준비.
 
 **이 문서는 재현 절차의 안내 지도이지 신규 PC/초기 보드에서 전 과정이 검증된 설치기는 아니다.** 현재 학생 보드에서 성공한 실험과 독립 재현 완료를 구별한다. 기존 정상 보드에서는 성공한 쓰기 작업을 재실행하지 않는다.
 
@@ -46,8 +46,8 @@ git rev-parse HEAD
 | 16 | Metadata backup, LDFW/Initramfs 설치 | [STEP29 스크립트 및 명령](../tools/boot-stabilization/README.md), STEP29-1~3 | 로컬 backup hash 및 새 파일 SHA256 |
 | 17 | U-Boot env 저장 및 LDFW/자동 부팅 | e850-auto-v2.py, STEP29-4 | env reload, LDFW decryption, reset 자동 systemd boot |
 | 18 | Alternate GPT 복구 | e850-gpt-repair.py, STEP29-5 | 보조 7 sectors, primary CRC 유지, 오류 소멸 |
-| 19 | 잔여 Kernel/driver 개선 | e850-kernel-cleanup.py, STEP29-6 | host 빌드 PASS, 실보드 미검증 |
-| 20 | POWER 단독 부팅, USB 접속, HDMI/OV5647 | 최신 [HANDOFF](HANDOFF_KO.md) | 향후 실제 검증, DVS 별도 |
+| 19 | 잔여 Kernel/driver 개선 | e850-kernel-cleanup.py, STEP29-6 | host/실보드 r2 boot/autofs PASS |
+| 20 | POWER 단독 부팅, USB 접속, HDMI/OV5647 | 최신 [HANDOFF](HANDOFF_KO.md) | POWER/USB PASS; HDMI/OV5647 미검증, DVS 별도 |
 
 ## 3. 실제 명령을 찾고 사용하는 방법
 
@@ -74,7 +74,7 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 
 ## 4. 이미 설치된 보드의 일상 사용
 
-현재 eMMC 자동 부팅 경로는 U-Boot reset에서 실측 성공했다. 정상 종료 후 POWER 버튼 단독 부팅 시험은 아직 미완료이다. 완료 후 목표 사용법은 전원 어댑터와 PC USB 데이터 케이블 연결, POWER 버튼, Windows 장치 관리자에서 실제 USB ACM COM 포트 확인, 시리얼 터미널 접속이다. U-Boot/Fastboot 파일 적재나 rootfs 재설치는 일상 접속에 필요하지 않다. 현재 USB ACM root autologin은 신뢰된 실습 물리 연결에 한정한다. SSH 및 HDMI는 별도 검증. 개발은 기존 Linux 위에서 필요한 driver/DT/application을 수정하는 방식이며 내장 driver/ABI 변경은 matching kernel과 modules 및 재부팅이 필요할 수 있다.
+현재 eMMC 자동 부팅 경로는 U-Boot reset에서 실측 성공했다. 정상 종료 후 POWER 버튼 단독 부팅 및 USB ACM 접속 시험도 2026-12-08 실측 PASS이다. 완료 후 목표 사용법은 전원 어댑터와 PC USB 데이터 케이블 연결, POWER 버튼, Windows 장치 관리자에서 실제 USB ACM COM 포트 확인, 시리얼 터미널 접속이다. U-Boot/Fastboot 파일 적재나 rootfs 재설치는 일상 접속에 필요하지 않다. 현재 USB ACM root autologin은 신뢰된 실습 물리 연결에 한정한다. SSH 및 HDMI는 별도 검증. 개발은 기존 Linux 위에서 필요한 driver/DT/application을 수정하는 방식이며 내장 driver/ABI 변경은 matching kernel과 modules 및 재부팅이 필요할 수 있다.
 
 ## 5. 재현성 감사: 아직 없는 입력과 시험
 
@@ -87,7 +87,7 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 | 호스트 입력 | 기존 경로/이미지/해시/manifest 및 빌드 스크립트 | 재현용 패키지 버전/컨테이너 digest, 전체 입력 확보, 새 환경에서 고정 경로/UUID/hash 의존성 검토 |
 | eMMC | 학생 보드 설치 영역 readback, metadata backup 및 복구 PASS | 전체 backup/복구 경로 미확립. 다른 보드 데이터 삭제 및 안전 조건 별도 |
 | 독립 설치 | 현재 학생 장비에서 실제 PASS | 초기 상태 별도 보드 + 새 PC/WSL에서 문서만 보고 실행, 단계별 로그 대조 |
-| 최종 제품 기능 | Debian/systemd, reset 자동 boot | cleanup 후보 실측, POWER 단독 boot, HDMI/OV5647 실측 및 해당 절차 기록 |
+| 최종 제품 기능 | Debian/systemd, reset 자동 boot | cleanup 및 POWER 단독 boot PASS; HDMI/OV5647 실측 및 해당 절차 기록 |
 
 로컬 `~/soc-project/linux510-out-base/boot-integration-inputs-jrq56oss/local-source`와 review ZIP은 실제 수집했던 위치이다. 현재 GitHub에 전체 변경분이 들어있다고 간주하지 않는다. cleanup 빌드 완료; 기존 소스와 빌드 디렉터리를 유지한다. 변경분/설정/외부 입력의 인벤토리를 우선 확보하고, 공개/공유 가능한 학생 작성 소스만 저장하며 제한 자료는 출처와 취득 절차를 기록한다.
 
@@ -119,4 +119,13 @@ New tools/boot-stabilization/e850-r2-default.py, 8357 B SHA256 4e7b65045e3cfd4a9
 
 ### STEP29-9 continuation: e850-r2-cold.py (NOT RUN)
 
-New script tools/boot-stabilization/e850-r2-cold.py 6191 B SHA256 3f159478eba9bd2be6d58bc3b2a092f3d3d631dbf415a0b4236d037fd0d90104, Git blob 2f599869f5f97e404a23a7fc30704932ca1e612b. Save Public, preserve exact prior log, e850-r2-test.py and e850-auto-v2.py. Close Minicom; run WSL sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-r2-cold.py. Existing prior log SHA and actual last-boot evidence gate; accepts both normal/redundant env load OK. Actual old log and normalized variant PASS; bad env/release/size, missing handover, panic and prompt rejection tests PASS. Prior real shutdown fixture PASS, non-shutdown negative PASS. Python compile PASS. Actual board execution not yet tested. Reuses tested COM12 read-only runtime query first, then COLD-R2 approval; orderly poweroff via COM12, UART shutdown marker and operator OFF confirmation, physical POWER once when prompted, receive-only UART capture through systemd and CRNG, then actual live r2 runtime query. No saveenv, no U-Boot command transmission or reset, no rebuild. PC/USB/FTDI remain connected for passive observation; not a USB-disconnected boot test. Upload e850-r2-cold-*.log. If any guard fails stop, no automatic retry/forced power cut. Prior e850-r2-default.py historical only, DO NOT rerun. 
+New script tools/boot-stabilization/e850-r2-cold.py 6191 B SHA256 3f159478eba9bd2be6d58bc3b2a092f3d3d631dbf415a0b4236d037fd0d90104, Git blob 2f599869f5f97e404a23a7fc30704932ca1e612b. Save Public, preserve exact prior log, e850-r2-test.py and e850-auto-v2.py. Close Minicom; run WSL sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-r2-cold.py. Existing prior log SHA and actual last-boot evidence gate; accepts both normal/redundant env load OK. Actual old log and normalized variant PASS; bad env/release/size, missing handover, panic and prompt rejection tests PASS. Prior real shutdown fixture PASS, non-shutdown negative PASS. Python compile PASS. Actual board execution not yet tested. Reuses tested COM12 read-only runtime query first, then COLD-R2 approval; orderly poweroff via COM12, UART shutdown marker and operator OFF confirmation, physical POWER once when prompted, receive-only UART capture through systemd and CRNG, then actual live r2 runtime query. No saveenv, no U-Boot command transmission or reset, no rebuild. PC/USB/FTDI remain connected for passive observation; not a USB-disconnected boot test. Upload e850-r2-cold-*.log. If any guard fails stop, no automatic retry/forced power cut. Prior e850-r2-default.py historical only, DO NOT rerun.
+
+
+### STEP29-9 final POWER-button boot and live Debian PASS (2026-12-08 KST)
+
+Actual e850-r2-cold-20261208-115909-79d9e5.log, read directly from uploaded file: 108015 B SHA256 42c2f4d04dc93d9e8fa7e956bfaf000d3ea57f4cb4439c396b0e95620a58b4d9. Initial live r2 systemd/rootfs/autofs PASS confirms previous saved-env reset completed despite host literal-string false negative. Actual orderly poweroff: filesystem remount RO, all filesystems unmounted, Powering off, reboot: Power down; operator confirmed OFF and physical POWER pressed (user report). U-Boot banner, redundant MMC environment read OK, LDFW decrypt x5, uninterrupted countdown 5->0, bytes 46926148/161412/2336867, r2 Linux version, debug-snapshot boot seq #1, 42 modules loaded in 34+2+1+5 groups, USB configured, p24 identity 7.960997s, systemd handover 8.019584s (from kernel start), automount 9.153528s, CRNG init 12.368479s. Actual post-cold COM12 query: PID1 systemd, Debian 12, release 5.10.157-debian-r2-g3b6b9ca51034-dirty, ext4 RW,noatime p24, systemctl running, 0 failed units, nodev autofs and binfmt automount active/running, root shell prompt. COLD_UART_BOOT_PASS, R2_SYSTEMD_AUTOFS_PASS, STEP29_9_COLD_POWER_PASS; no STOP or actual Kernel panic observed. No host boot command, saveenv, flash or rebuild in this test. PC/USB/FTDI connected for observation and subsequent login; physically disconnected host boot not tested. Normal operational goal POWER -> eMMC Debian -> USB ACM achieved. Previous old boot files and modules kept. No further repeat boot trials for the same gate. Full eMMC recovery not established. Residual warnings: cfg80211 regulatory.db -2, initial console, RTC/time reset, journald unclean message (again despite orderly shutdown), Linux rng_current none, ITMON/DT/USB/MMC warnings and intentional CPU/cpuidle constraints. HDMI and OV5647 real sensor/video not tested. Report files untouched. Raw logs retained locally.
+
+### STEP30: read-only evidence for remaining warnings and reproduction (NOT RUN)
+
+New tools/boot-stabilization/e850-postboot-audit.py, 6882 B SHA256 a50ca2d03e62a72a62e35d368421b6de667419da8540596af390e151e25ade02, Git blob b489f94b0465dc29cd34de37f093d0bb5cbf775e. Save Public; run ordinary WSL user (no sudo): python3 -I /mnt/c/Users/Public/e850-postboot-audit.py. Requires existing hash-verified e850-auto-v2.py and e850-r2-install.py. COM12 free, keep existing running r2. Target read-only RTC platform/driver/module evidence, RNG DT compatible, time/journal headers, regulatory db pair fingerprints and console, HDMI service and modprobe dry-run, existing sensor node. Host source/config snapshot match, preserve tracked patch/config/module manifests and external module source locally, untracked inventory (not full untracked contents); inspect exact r2 archive nodes and early firmware presence, bounded actual vendor RNG/RTC source matches, hashes. No target writes, driver probe, build, U-Boot commands, reboot or power cycle. Python compile and six embedded shell syntax checks actually passed in assistant container; PowerShell/WSL/board not tested. Upload only e850-postboot-audit-*.log, do not upload local-source folder without review; no private keys or firmware copied by this collector. Optional probes use true to retain partial evidence; COMPLETE means collected output, not feature PASS. Repro completeness requires full permitted untracked source/provenance and independent clean-host/board test. Next use actual evidence to fix non-boilerplate issues with minimal changes before HDMI/OV5647; avoid repeating all successful gates.
