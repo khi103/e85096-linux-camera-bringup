@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-- 기준: 2026-12-08 23:04 KST STEP40 CPU/Console evidence PASS. 실제 live/saved r3, Debian12 p24 ext4 rw,noatime, systemd PID1, COM12 정상, maxcpus=1/cpuidle.off=1. 8 CPU DT nodes/PSCI smc 확인, CPUHP 설치본 SHA 일치 및 미적재. STEP38 영구 설정/reset/POWER 후 최종 자동부팅 PASS 유지; 첫 U-Boot countdown 재시작 원인 미확정.
+- 기준: 2026-12-08 23:04 KST STEP40 CPU/Console evidence PASS. 실제 live/saved r3, Debian12 p24 ext4 rw,noatime, systemd PID1, COM12 정상, maxcpus=1/cpuidle.off=1. 8 CPU DT nodes/PSCI smc 확인, CPUHP 설치본 SHA 일치 및 미적재. STEP38 영구 설정/reset/POWER 후 최종 자동부팅 PASS 유지; 첫 U-Boot countdown 재시작은 사용자의 두 번째 장시간 POWER 입력 가능성(사후 설명, 원인 미확정).
 - r3: OUT/r3-regdb-6eyv3jp4/build, OUT/r3-candidate-bl38hq4e; /boot/Image-r3 46926148 B CRC 7ab0f2cf SHA256 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1; /boot/initramfs-r3.cpio.gz 2441492 B CRC da3e801a SHA256 fc7a05a4a105503d537fde6a24389085628723ec4d298d9ec141dd2671407d2d; release 5.10.157-debian-r3-g3b6b9ca51034-dirty; 144 matching modules, 43 early modules. DTB unchanged.
 - 다음 STEP41 (NOT RUN): [e850-r3-cpu2-test.py](../tools/boot-stabilization/e850-r3-cpu2-test.py) Public 저장; WSL `sudo env HOME="$HOME" python3 -I /mnt/c/Users/Public/e850-r3-cpu2-test.py`; TEST-CPU2 승인(물리 복구 접근/실험 승인 필수). 기존 CPU reg, maxcpus=2/storage=off RAM 시험, no saveenv/CPUHP/PMU. e850-r3-cpu2-test-*.log 제출. Minicom/COM12 경쟁 프로그램 종료, 전원/USB/FTDI 유지. 성공 시 RAM shell 유지, Debian 아닌 것이 정상; STOP 시 재실행/강제 전원 차단 금지.
-- 이전 evidence commit: f9d6af9d57707160b09a558e87bb40eafd86d7c0. STEP40 실제 결과 및 다음 계획 아래 참조.
+- 이전 evidence commit: f9d6af9d57707160b09a558e87bb40eafd86d7c0. STEP40 실제 결과 및 다음 계획 아래 참조. STEP41 미실행 상태에서 사용자 POWER 조작 설명 추가(원인 가설; 실제 증거 commit 577726c41b310b89f7033d3ab074c50d894fbd95).
 
 ## 완료된 기반
 
@@ -24,7 +24,7 @@
 
 ## 잔여 목표 및 제한
 
-- POWER 시험 중 첫 U-Boot 카운트다운 재시작 1회, 최종 자동부팅 PASS; 원인/첫 시도 신뢰성 미확정. STEP40 reset attribute empty; actual reset cause unknown. No repeat saveenv/POWER.
+- STEP38 POWER 시험 중 첫 U-Boot 카운트다운 재시작 1회, 최종 자동부팅 PASS. 사용자 사후 설명: 짧게 POWER 입력 후 LED가 즉시 보이지 않아 약 5초간 다시 누름. 재시작과 정황 일치하나 실제 reset cause/첫 시도 신뢰성 미확정(STEP40 reset attribute empty). 다음 승인된 POWER 시험에서 버튼 1회 짧게 입력 후 UART 관찰, LED만 보고 반복/장시간 입력 금지. 별도 PMIC/watchdog 수정 및 불필요한 POWER/saveenv 재시험 금지.
 - RTC/time-before-build and journald warnings absent in recent captures; r3 regdb/dummy UDC warning gates PASS. Remaining initial console, Linux hwrng none, vendor DT/probe/module signature and 1-CPU constraints. Real cause and function verification, not log suppression. No blind SMC/voltage/clock changes.
 - STEP40 CPU/PSCI/console evidence PASS; STEP41 one-time 2-core RAM trial next. 8-core and hotplug not yet tested; console exact errno/probe cause unresolved. HDMI service disabled/no framebuffer, OV5647 client only/no driver or video/media nodes; DPU dry-run PASS, actual activation not tested. Then targeted HDMI/OV5647 functional tests. DVS future project. USB disconnected boot, full restore and independent reproduction still unverified.
 - Only separately approved STEP41 orderly reboot and volatile trial allowed; no unapproved writes/reboot, destructive command or risky driver probe. Preserve working boot fallback. Reproduction: [START_HERE_KO.md](START_HERE_KO.md), source/config and manifest capture with access/license review, full untracked source/provenance and clean host/board test pending. Never upload private keys or raw firmware/logs by default.
