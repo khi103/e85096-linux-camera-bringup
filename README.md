@@ -2,7 +2,7 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-08 (KST)**. STEP38 r3 영구 default 및 POWER 후 최종 자동부팅 PASS. STEP39/39-B 진단 수집 완료, COM12 응답 정상. CPU 1/8 제한과 초기 Console/Reset/HDMI/OV5647 등 미해결 기능은 별도 검증. STEP40 CPU/PSCI/Console compatibility 준비 예정. [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
+> **최종 갱신: 2026-12-08 (KST)**. STEP38 r3 영구 default 및 POWER 후 최종 자동부팅 PASS. STEP39/39-B 진단 및 STEP40 CPU/Console 호환성 증거 수집 완료. CPU1~7 실제 구동 미검증, STEP41 2-core RAM 시험 예정. [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
 
 ## 현재 상태 및 빠른 시작
 
