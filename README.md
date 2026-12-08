@@ -2,7 +2,7 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-08 (KST)**. STEP29-9 POWER 버튼 단독 eMMC Debian 자동 부팅 및 USB ACM root shell 실측 PASS. r2/autofs/systemd running/0 failed units. 잔여 경고와 HDMI/OV5647, 독립 재현은 미완료. [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
+> **최종 갱신: 2026-12-08 (KST)**. STEP37-B r3 실제 일회성 부팅 및 Bootargs 수정 PASS, Debian 12 eMMC, RTC early 복원, systemd running/0 failed units. 기존 r2 early POWER 기본값 유지. r3 영구 부팅 STEP38 미실시; [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
 
 ## 현재 상태 및 빠른 시작
 
