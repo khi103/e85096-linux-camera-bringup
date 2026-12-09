@@ -2,7 +2,9 @@
 
 Windows 11 + WSL2 Ubuntu 24.04 호스트에서 WinLink E850-96(Exynos850)의 Linux 부팅과 OV5647 이미지 센서 구동을 단계별로 검증하는 실습 프로젝트입니다.
 
-> **최종 갱신: 2026-12-09 (KST)**. STEP44 실보드 8-core RAM boot/MPIDR/affinity/IPI PASS. STEP45-C thermal package 준비 PASS. STEP46 actual RAM thermal staging PASS (310/310 decode, archive/3 module SHA, 8-core postflight); STEP47-A 소스 수집 PASS; STEP47-B freq-QoS 단독 활성화 예정 (EMS/TMU 미적재). GPU 내장, 실제 연산 미검증. [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
+> **최종 갱신: 2026-12-09 (KST)**. STEP52 CPU8 Debian/EMS/CPUFreq 정책/eMMC 임시 파일 R/W 실제 PASS, STEP53 ACPM 10 C, STEP54 NUM_PROBE=0 실측 PASS(열 측정 정확성 BLOCKED), STEP55 소스/DT/빌드 준비 PASS, 대상 모듈 빌드 STOP 및 증분 재개 준비. [최신 HANDOFF](docs/HANDOFF_KO.md) 우선.
+
+**최종 납품 기준:** 이 GitHub 저장소와 최종 보고서만으로 신규 실습자가 처음부터 동일한 시스템을 구현하고 검증할 수 있어야 한다. 별도의 교수님 제공 파일, 이전 채팅/개인 실험 파일 및 기존 PC 상태에 의존하지 않는다. 공개 upstream/도구는 정확한 취득 및 검증 절차를 문서화하고, 권리 제한 필수 입력은 합법적 확보/대체가 되기 전까지 재현 blocker로 기록한다. 독립 재현은 아직 미검증이다. [고정 협업 규칙](AGENTS.md), [재현 가이드](docs/START_HERE_KO.md) 참조.
 
 ## 현재 상태 및 빠른 시작
 
