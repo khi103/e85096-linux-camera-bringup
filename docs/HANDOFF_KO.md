@@ -1,5 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
+- **2026-12-09 최신 일정 예외 (사용자 명시 요청, 우선 적용):** 오늘(12/9 KST) 실제 보드 접근 가능 시 기존 STEP52 시험 실행 허용, 12/11도 허용. 이전 금요일 전용 제한만 완화; 안전 승인/복구/냉각/물리 접근 조건 및 12/14 마감 불변. `--check` 사용자 보고 PASS, 기존 `--run` 날짜 STOP (보드 I/O 없음). 새 `e850-step52-run-now.py` SHA256 c42c28a1fb01f259467808435cae9cecdfbbc9431d30f1d48feb6851b7915a32; exact delta `tools/boot-stabilization/e850-step52-access-date.patch` archived. WSL ordinary user `python3 -I /mnt/c/Users/Public/e850-step52-run-now.py --run`. 원본 STEP51/52 및 패키지 유지. 실제 시험 미검증.
+
 - **마감/실기기 접근 고정 조건 (사용자, KST): 2026-12-14(월) 제출, 2026-12-11(금)만 실기기 작업 가능.** 목요일까지 host 수정/증분 빌드/통합 검증 프로그램/복구 준비를 최대화하고, 금요일 단일 하드웨어 작업에서 필수 기능 및 POWER 1회 자동 부팅 검증을 우선한다. 토/일은 확보된 증거로 분석/보고서 작업, 추가 보드 접근 가정 금지. 미검증/실패는 명시하며 마감 내 전체 성공 보장 금지. 안전 승인/STOP 유지. STEP49/50/51 HOST PASS; STEP52 trial Friday only.
 
 - 기준: 2026-12-09 STEP48 actual integrated evidence / ECT reader runtime PASS. Last actual target r3 CPU0-7 BusyBox RAM/storage off, QoS bound, reader loaded, no policy/EMS/TMU/DM/ACME/CPUHP, debugfs unmounted. Metadata only, not temperature/protection PASS. No new persistent write/reboot or risky driver probe.
