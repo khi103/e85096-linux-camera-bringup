@@ -8,6 +8,8 @@
 
 ## 통합 Blocker/Fix Matrix (STEP48)
 
+**보드 전체 inventory (official manual + actual STEP48):** S612 Wi-Fi/BT, LAN9514 Ethernet, USB-A×2/Micro-B, microSD, audio/ASoC, MFC/ISP/GDC/scaler, expansion I/O, PMIC/RTC/watchdog/LED/buttons. Actual CONFIG_USB_USBNET=y, CONFIG_USB_NET_SMSC95XX not set → review/enable SMSC95XX in next coordinated candidate; no standalone build or interruption of STEP49. USB host/device mutually exclusive per manual; host/Ethernet mode gate needs independent UART/recovery. GTI NPU U18 listed in official design; student board population/driver/SDK not established, inventory only until supported. Integrate supported hardware into same peripheral test batch, not a new serial audit. See EXPERIMENT_LOG.
+
 **주변장치 acceptance 명확화:** STEP49 이후 기존 주변장치 통합 검증 범위에 실제 실장/지원되는 Wi-Fi(AP scan/connect/IP/data), Bluetooth(controller/discovery/pairing/data), USB Host(물리 포트별 enumeration/data) 및 USB Device(ACM/지원 Gadget)를 명시적으로 포함. RTC, GPIO/I2C/SPI/UART, watchdog/PMIC는 실제 지원 및 기존 증거에 따라 필요한 기능/안전 검증을 포함하되, 임의의 미지원 기능이나 별도 연구 목표를 추가하지 않는다. 기존 PASS 재시험은 상태/의존성 변경 또는 최종 통합 재현에 필요할 때만 수행. 한 주변장치 통합 검증으로 묶고, STEP49 현재 빌드 및 안전 gate는 변경하지 않는다. 모두 실측 PASS와 미지원/미실장/미검증을 구분한다.
 
 | 기능 | Evidence / blocker | 다음 조치 / acceptance | 상태 |
