@@ -109,3 +109,5 @@ New tools/boot-stabilization/e850-postboot-audit.py, 6882 B SHA256 a50ca2d03e62a
 **2026-12-09 STEP47-B:** 실제 QoS 단독 적재 및 binding PASS. CPU8 RAM/storage off 유지, CPUFreq policy 없음. STEP47-C: 실제 DT dynamic governor 기본 선택과 per-domain mask 초기화 위험 검토, host-only patch candidate dry-run (NOT RUN); 원본 EMS load HOLD. [최신 체크포인트](docs/HANDOFF_KO.md).
 
 **2026-12-09 STEP47-C:** EMS mask candidate dry-run PASS, 원본 source 미수정/미빌드. AMU 및 late scheduler initialization 미검증으로 원본 EMS 활성화 HOLD. STEP47-D host/live read-only audit (NOT RUN). [최신 체크포인트](docs/HANDOFF_KO.md).
+
+**2026-12-09 STEP47-D:** EMS host/live prerequisite audit PASS; uarch-mlt absent, 70/70 query RC0, QoS/CPU8 baseline intact. STEP47-E isolated EMS mask candidate host build and ABI comparison (NOT RUN); no module activation or Image installation. [최신 체크포인트](docs/HANDOFF_KO.md).
