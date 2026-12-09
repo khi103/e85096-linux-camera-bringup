@@ -115,3 +115,5 @@ New tools/boot-stabilization/e850-postboot-audit.py, 6882 B SHA256 a50ca2d03e62a
 **2026-12-09 STEP47-E:** 독립 EMS mask candidate build 및 226 import CRC/전체 symvers 비교 PASS; 기존 r3 unchanged. STEP47-F exact candidate RAM staging and temporary RO ECT evidence (NOT RUN); no module activation or Image installation. [최신 체크포인트](docs/HANDOFF_KO.md).
 
 **2026-12-09 STEP47-F:** 수정 EMS exact RAM staging PASS (8304/8304 transfer, 260/260 decode, SHA), QoS/CPU8 유지. RO debugfs mount/unmount PASS, ECT ap_thermal unavailable. STEP47-G focused EMS/ECT prerequisite audit (NOT RUN); no module activation. [최신 체크포인트](docs/HANDOFF_KO.md).
+
+**2026-12-09 STEP47-G:** EMS focused audit PASS (98/98 RC0, 15/15 phandles, candidate SHA), CPU8/QoS 유지. ECT probe precedes version print; AP Thermal availability not established. STEP47-H targeted ECT header and late-init audit (NOT RUN); no module activation. [최신 체크포인트](docs/HANDOFF_KO.md).
