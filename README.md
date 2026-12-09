@@ -119,3 +119,5 @@ New tools/boot-stabilization/e850-postboot-audit.py, 6882 B SHA256 a50ca2d03e62a
 **2026-12-09 STEP47-G:** EMS focused audit PASS (98/98 RC0, 15/15 phandles, candidate SHA), CPU8/QoS 유지. ECT probe precedes version print; AP Thermal availability not established. STEP47-H targeted ECT header and late-init audit (NOT RUN); no module activation. [최신 체크포인트](docs/HANDOFF_KO.md).
 
 **2026-12-09 STEP47-H:** ECT header PARA/000e, 15584 B, 7 headers, RO mount/unmount and 66/66 queries PASS. EMS energy lookup/late-init issues identified; STEP47-I bounded ECT reader host preparation and unapplied index candidate (NOT RUN); no EMS activation. [최신 체크포인트](docs/HANDOFF_KO.md).
+
+**2026-12-09 우선순위 조정 (계획):** STEP47-I 사용자 실행 중, 결과 미제출. 이후 OV5647 첫 프레임을 기존 r3 Debian에서 가능한 범위로 우선 검토. 전체 SoC 안정화 목표 유지, 실제 의존성과 안전 조건 검토 및 별도 승인 없이 probe/reboot 금지. [최신 체크포인트](docs/HANDOFF_KO.md).
