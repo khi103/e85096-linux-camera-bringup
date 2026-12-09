@@ -123,3 +123,5 @@ New tools/boot-stabilization/e850-postboot-audit.py, 6882 B SHA256 a50ca2d03e62a
 **2026-12-09 우선순위 조정 (계획):** STEP47-I 사용자 실행 중, 결과 미제출. 이후 OV5647 첫 프레임을 기존 r3 Debian에서 가능한 범위로 우선 검토. 전체 SoC 안정화 목표 유지, 실제 의존성과 안전 조건 검토 및 별도 승인 없이 probe/reboot 금지. [최신 체크포인트](docs/HANDOFF_KO.md).
 
 **2026-12-09 STEP47-I / STEP48:** ECT reader host build PASS (139336 B, 5 import CRC), index patch dry-run 미적용. 전체 기능 정상화 목표 유지, 교수님 reference parity 및 전체 의존성/소스 통합 검토와 실제 ECT reader 구동을 한 실행으로 묶음 (NOT RUN). 수집/빌드 PASS를 기능 PASS로 간주 금지. [최신 체크포인트](docs/HANDOFF_KO.md).
+
+**고정 수행 원칙 (2026-12-09):** [AGENTS.md](AGENTS.md)의 Fixed execution policy가 전체 기능 정상화 및 통합 작업의 기준이다. 임의 목표 변경, 불필요한 반복 조사/빌드/전송 금지. STEP48 사용자 실행 중, 결과 미제출. [최신 체크포인트](docs/HANDOFF_KO.md).
