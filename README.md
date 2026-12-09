@@ -111,3 +111,5 @@ New tools/boot-stabilization/e850-postboot-audit.py, 6882 B SHA256 a50ca2d03e62a
 **2026-12-09 STEP47-C:** EMS mask candidate dry-run PASS, 원본 source 미수정/미빌드. AMU 및 late scheduler initialization 미검증으로 원본 EMS 활성화 HOLD. STEP47-D host/live read-only audit (NOT RUN). [최신 체크포인트](docs/HANDOFF_KO.md).
 
 **2026-12-09 STEP47-D:** EMS host/live prerequisite audit PASS; uarch-mlt absent, 70/70 query RC0, QoS/CPU8 baseline intact. STEP47-E isolated EMS mask candidate host build and ABI comparison (NOT RUN); no module activation or Image installation. [최신 체크포인트](docs/HANDOFF_KO.md).
+
+**2026-12-09 STEP47-E:** 독립 EMS mask candidate build 및 226 import CRC/전체 symvers 비교 PASS; 기존 r3 unchanged. STEP47-F exact candidate RAM staging and temporary RO ECT evidence (NOT RUN); no module activation or Image installation. [최신 체크포인트](docs/HANDOFF_KO.md).
