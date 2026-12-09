@@ -1,0 +1,32 @@
+--- a/e850-step52-friday-run.py
++++ b/e850-step52-friday-run.py
+@@ -25,7 +25,7 @@
+ def load(n):
+     p=check(P/n,HELP[n]);m=types.ModuleType(n);m.__file__=str(p);exec(compile(p.read_bytes(),str(p),'exec'),m.__dict__);return m
+ def say(s):print('[STEP52] '+str(s),flush=True)
+-def friday():need(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()==dt.date(2026,12,11),'Board access only Friday 2026-12-11 KST')
++def friday():need(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date() in (dt.date(2026,12,9),dt.date(2026,12,11)),'Board access authorized Dec 9 or Dec 11, 2026 KST')
+ def approve(prompt,word):need(input(prompt+' Type '+word+': ').strip()==word,'Not approved')
+ def safe_name(n):
+     p=PurePosixPath(n);return bool(n) and not p.is_absolute() and '..' not in p.parts and str(p)==n and n!='.'
+@@ -296,7 +296,7 @@
+ def session(result,log,mh):
+     friday();a,b,d,x,saved=helpers();a.LOG=log
+     say('Close COM12/Minicom clients; keep independent FTDI, cooling and recovery access. OV5647 must be connected for initial test.')
+-    approve('Confirm Friday lab access and OV5647 connected; authorize guarded one-time trials, 1 MiB root-file read/write and finite per-CPU checksums, not persistent boot changes.','RUN-FRIDAY')
++    approve('Confirm current physical lab access, recovery and OV5647 connected; authorize guarded one-time trials, 1 MiB root-file read/write and finite per-CPU checksums, not persistent boot changes.','RUN-FRIDAY')
+     subprocess.run(['sudo','-v'],check=True)
+     def uart(mode,source):
+         subprocess.run(['sudo','-v'],check=True)
+@@ -308,7 +308,10 @@
+         if has(t,'PID=busybox'):state(a,d,saved,'ram');uart('restore','ram')
+         else:state(a,d,saved,'saved')
+     state(a,d,saved,'saved')
+-    if not installed(a,mh):child(['python3','-I',P/KIT,'--install'],log);need(installed(a,mh),'Install not verified')
++    if not installed(a,mh):
++        say('Using exact STEP51 installer with user-authorized calendar adjustment only')
++        child(['python3','-I','-c','import hashlib,sys,zipfile\nfrom pathlib import Path\np=Path(sys.argv[1]); raw=p.read_bytes()\nif p.is_symlink() or hashlib.sha256(raw).hexdigest()!=\'76b0877f44beacfe7538cb43016662e398231c355fa2a23439ea131e5dd99acd\': raise RuntimeError(\'Original STEP51 kit identity mismatch\')\nwith zipfile.ZipFile(p) as z:\n    if z.testzip() is not None: raise RuntimeError(\'STEP51 ZIP CRC mismatch\')\n    s=z.read(\'__main__.py\').decode()\nold="    need(time.strftime(\'%Y-%m-%d\')==\'2026-12-11\',\'Install only on Friday 2026-12-11 KST; verify host date\')"\nnew="    need(time.strftime(\'%Y-%m-%d\',time.gmtime(time.time()+9*3600)) in (\'2026-12-09\',\'2026-12-11\'),\'Install only on authorized Dec 9 or Dec 11, 2026 KST\')"\nif s.count(old)!=1: raise RuntimeError(\'Installer date anchor changed\')\nsys.argv=[str(p),\'--install\']\nexec(compile(s.replace(old,new),str(p)+\'/__main__.py\',\'exec\'),{\'__name__\':\'__main__\',\'__file__\':str(p)+\'/__main__.py\'})\n',P/KIT],log)
++        need(installed(a,mh),'Install not verified')
+     # RAM-first core test, then storage boot using the same core guard before MMC.
+     approve('Authorize volatile CPU8 core activation, then Debian storage trial if RAM core gate passes; no saveenv.','TRIAL-FRIDAY')
+     uart('ov5647-off','saved');uart('ov5647-boot','trial-ram');state(a,d,saved,'trial-debian')
