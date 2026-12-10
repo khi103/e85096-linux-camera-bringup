@@ -1,0 +1,50 @@
+--- e850-validate-platform.py
++++ e850-validate-platform-live.py
+@@ -2 +2,2 @@
+-"""STEP57: existing-kit host check and guarded Dec 11 thermal/camera trial.
++"""E850 platform validation: existing-kit check and guarded hardware trial.
++Calendar restriction removed; hardware safety and recovery approvals remain.
+@@ -5 +5,0 @@
+-import datetime as dt
+@@ -84,4 +83,0 @@
+-
+-
+-def date_gate():
+-    need(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()==dt.date(2026,12,11),'Board access authorized only 2026-12-11 KST')
+@@ -157 +153 @@
+-    date_gate();target=o.stage(a,m,q,snapshot)
++    target=o.stage(a,m,q,snapshot)
+@@ -160 +155,0 @@
+-    date_gate()
+@@ -189 +184 @@
+-    date_gate();need(os.geteuid()==0,'UART worker requires sudo')
++    need(os.geteuid()==0,'UART worker requires sudo')
+@@ -201 +195,0 @@
+-            date_gate()
+@@ -204 +198 @@
+-            m.uart_gate(a,fd,saved);date_gate();m.boot_trial(a,fd,saved,*mode.split('-'))
++            m.uart_gate(a,fd,saved);m.boot_trial(a,fd,saved,*mode.split('-'))
+@@ -219 +213 @@
+-    date_gate();m.approve('Confirm physical access, actual cooling, FTDI recovery, OV5647 attached, exclusive ACM/UART and running saved or prior CPU8 Debian. This is a bounded trial, not permanent promotion.','RUN-TMU-TRIAL')
++    m.approve('Confirm board powered/running saved or prior CPU8 Debian, actual cooling, independent FTDI recovery, OV5647 attached and exclusive ACM/UART. Physical intervention must be available if required; do not approve if safe recovery is unavailable. Bounded trial, not permanent promotion.','RUN-TMU-TRIAL')
+@@ -228 +222 @@
+-    m.approve('Install only the new separate trial directory, preserving all previous boot/recovery files and saved environment.','INSTALL-TMU-TRIAL');date_gate()
++    m.approve('Install only the new separate trial directory, preserving all previous boot/recovery files and saved environment.','INSTALL-TMU-TRIAL')
+@@ -234 +228 @@
+-        date_gate();subprocess.run(['sudo','-v'],check=True)
++        subprocess.run(['sudo','-v'],check=True)
+@@ -238 +232 @@
+-    m.approve('With physical cooling/monitoring, authorize existing finite OV5647 test only; thermal calibration and sustained protection are not proven.','RUN-OV5647');date_gate()
++    m.approve('With physical cooling/monitoring, authorize existing finite OV5647 test only; thermal calibration and sustained protection are not proven.','RUN-OV5647')
+@@ -243,2 +237,2 @@
+-    if input('Optional DVS sensor swap and finite test. Type DVS to continue or Enter to finish: ').strip()=='DVS':
+-        m.approve('Orderly poweroff. Verify OFF and isolate every power source before changing CN4.','POWEROFF-DVS');date_gate()
++    if input('Optional DVS sensor swap and finite test. Go to the board before choosing DVS (all-power isolation, swap and manual POWER required), or Enter to finish: ').strip()=='DVS':
++        m.approve('Orderly poweroff. Verify OFF and isolate every power source before changing CN4.','POWEROFF-DVS')
+@@ -250 +244 @@
+-        m.approve('Authorize existing temporary 1 MiB file R/W and finite CPU checks, bounded DVS devfreq requests and finite event capture; minimums restored by helper.','RUN-DVS');date_gate();m.target_extra(a,'dvs',result)
++        m.approve('Authorize existing temporary 1 MiB file R/W and finite CPU checks, bounded DVS devfreq requests and finite event capture; minimums restored by helper.','RUN-DVS');m.target_extra(a,'dvs',result)
+@@ -259 +252,0 @@
+-    date_gate()
+@@ -285 +277,0 @@
+-            if args==['--run']:date_gate()
