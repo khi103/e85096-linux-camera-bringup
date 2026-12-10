@@ -49,7 +49,11 @@ R11 actual source confirmation (2026-12-10 12:56): exact V4L2 core line1108 is `
 
 R10/R11 continuation (2026-12-10): e850-test-camera.py uses read-only non-clearing /dev/kmsg sequence records with continuous bounded draining, rejects EPIPE/missing or duplicate sequence/actual prior warnings/new taint, verifies recorded count and full raw log after transfer. Actual local test-camera-runtime.py fixture uses real previous warning and TMU messages plus synthetic successful chip/sequence records; 20 negative cases rejected. Kernel/WSL/serial runtime NOT RUN. Fresh boot and one approved clean reboot needed because old provider is loaded. Use unchanged thermal boot kit, candidate in unique /run, no live unload, no persistent replacement, no automatic retry. Confirm udev settled and actual QUERYCAP results before finite frame capture, no global warning bypass.
 
-R01~R11의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
+| R12 camera trial 14:18 | 실제 DMA allocation 768000 B vs checker entire-file 614400 B, reference format 계약 누락; vendor [@][BUG] 3회와 종료 오류를 BUG: regex가 놓침 | packed QUERYBUF plane/2x allocation/u16 LE payload를 구별하고 원본 raw hash, 유효 10bit 픽셀/marker/tail/실제 영상 검증을 분리한다. 전체 파일 크기만 완화하여 성공 처리하지 않는다. [BUG] bracket tag, is_group_close invalid group, sensor stream off failure, leaderless VC flush, group stop failure 및 실제 driver error를 별도 lifecycle gate로 검사. 실제 seq0..6184 fixture 사용; 정상 debug/legitimate sensor-only path와 실결함 구분, warning/BUG 우회 금지. 기존 raw는 재촬영 없이 회수하고 clean start/stop과 반복 가능성은 별도 증거로 판정한다. |
+
+R12 source evidence: pinned capture utility doubles allocation and stores full buffer; reference docs9.7/raw10-view.py first 614400 B u16 low10 at 640x480, not packed RAW10. Actual camera trial R10 contiguous 6185 records; R11 QUERYCAP no standard warning in recorded interval, actual 0x5647, three DQBUF and distinct full-buffer hashes; real lifecycle errors remain. Source-supported is_sensor_stop NULL ischain -EINVAL and csis_flush_vc_buf_done leader assumption from actual STEP48. Do not reuse old capture checker/monitor unchanged for new probe. Executed local test-camera-frame-recovery.py fixture and recovery source archived; actual retrieval NOT RUN.
+
+R01~R12의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
 
 ## 4. 작성 및 전달 전 필수 검증 게이트
 
@@ -57,7 +61,7 @@ R01~R11의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP �
 
 - [ ] 최신 HEAD 및 실제 checkpoint 일치, 마지막 실제 결과와 다음 미완료 gate 확인.
 - [ ] 원본/기존 성공 artifact/수정본의 SHA256, 크기 및 source anchor 확인. 정확한 변경분과 영향을 받는 호출 경로 비교. 기존 수정 누락, 오래된 전역/경로/날짜/이름/marker 혼입 검사.
-- [ ] 적용되는 R01~R11 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
+- [ ] 적용되는 R01~R12 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
 - [ ] host Python compile, embedded Python compile, 해당 shell(BusyBox ash 또는 bash) syntax, PowerShell quoting/syntax/transport contract, U-Boot 명령/응답 계약을 실행 환경에 맞춰 검증. 도구가 없으면 그대로 NOT RUN 기록. 문법 검사만으로 로직을 검증했다고 하지 않는다.
 - [ ] build 변경 시 실제 include/Kbuild/config/ABI closure, 동일 release/config/CRC, 정확한 산출물, 원본 보존 검증. 패키징 시 source tar, manifest, CPIO 전체 entry/metadata 및 roundtrip, intended changes, 실제 loader/receiver 계약 검증.
 - [ ] 상태 변경(설치/부팅/드라이버 probe/센서 교체) 바로 앞에 현재 상태/연결/냉각/복구 및 필요한 승인 확인. 변경 대상과 이전 artifact를 구분하고 예상 외 상태에서 no overwrite/no retry/no forced reset. 이미 PASS인 준비/빌드/전송은 해당 의존성이 바뀌지 않는 한 반복하지 않는다.
