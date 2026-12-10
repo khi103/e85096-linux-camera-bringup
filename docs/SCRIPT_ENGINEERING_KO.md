@@ -41,10 +41,11 @@
 | R07 STEP55 23:52 | external Kbuild 복사에서 gpu_cooling target 및 thermal_netlink.h 누락 | 실제 .config, Kconfig/Makefile, source/include closure, generated headers, Module.symvers 및 original exports/imports 확인. 범위 제한 시 기존 GPU config/8 exports 유지, 수정한 thermal 5 exports/ABI 보존. 전체 빌드를 반복하거나 기능을 비활성화해 오류를 숨기지 않는다. |
 | R08 STEP57 00:32 | 구형 STEP52 로그 라벨 혼입, ZIP에 최종 요약 한 줄만 저장 | helper origin을 명시하고 본 시험의 실제 명령/응답/RC/실패 위치와 최종 상태를 함께 기록. 콘솔 출력과 ZIP 저장 범위를 구분. 최종 PASS 문구만을 독립 기능 증거로 간주하지 않는다. |
 | R09 STEP52/54 및 STEP57 날짜 제한 | 사용자가 폐지한 일정 제한 또는 과거 date gate가 재사용 코드에 남을 위험 | 신규 진입점, helper, child에 calendar restriction이 없는지 확인. 안전 승인은 유지하며 POWER/센서 교체 등 실제 물리 조작만 현장 확인 요청. |
-
 | R10 STEP57 10:28 | fimc-is 적재 RC0 직후 kernel log overlap lost STOP; 로그 순환/누락 가능성, 정확한 원인 미확인 | 로그 연속성을 실제 순번 또는 검증된 cursor 및 timestamp/boot ID로 검사. 긴 driver probe에서 bounded continuous log collector를 준비하고, 실제 ring wrap/overrun/clear/누락/중복/재부팅과 정상 append fixture를 구별한다. 현재 실패는 full dmesg와 boot journal 및 journald loss 기록, 모듈 바인딩과 정확한 검사 소스를 보존하여 판단한다. 누락 구간이 복구되지 않으면 위험한 후속 probe HOLD; 임의 baseline reset, dmesg clear, fault 검사 우회, 기존 적재 재실행 금지. 전송은 serial line/encoded command 길이 및 각 chunk/전체 hash, timeout/RC 검증. 단순 evidence collection을 기능 PASS로 처리하지 않는다. |
 
-R01~R10의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
+| R11 STEP57 10:28 / evidence 10:42 | FIMC-IS 등록 직후 udev v4l_id QUERYCAP에서 실제 kernel warning 10회, ring overlap 검사로 가려짐 | 등록된 video_device.device_caps와 모든 해당 callback의 capabilities/device_caps 계약, 실제 vendor 경고 위치/ABI와 사용자 공간 자동 probe 경합을 함께 검사한다. 경고 검사나 udev를 무작정 비활성화하지 않는다. 기존 실패 로그를 보존하고 callback 정상/오류 fixture, 모든 영향을 받는 노드와 실제 clean-boot 검증, 장시간 probe 중 log sequence/overrun 검사를 적용. Sensor1 바인딩/노드 생성과 CIS chip/frame 성공은 별개. |
+
+R01~R11의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
 
 ## 4. 작성 및 전달 전 필수 검증 게이트
 
@@ -52,7 +53,7 @@ R01~R10의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP �
 
 - [ ] 최신 HEAD 및 실제 checkpoint 일치, 마지막 실제 결과와 다음 미완료 gate 확인.
 - [ ] 원본/기존 성공 artifact/수정본의 SHA256, 크기 및 source anchor 확인. 정확한 변경분과 영향을 받는 호출 경로 비교. 기존 수정 누락, 오래된 전역/경로/날짜/이름/marker 혼입 검사.
-- [ ] 적용되는 R01~R10 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
+- [ ] 적용되는 R01~R11 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
 - [ ] host Python compile, embedded Python compile, 해당 shell(BusyBox ash 또는 bash) syntax, PowerShell quoting/syntax/transport contract, U-Boot 명령/응답 계약을 실행 환경에 맞춰 검증. 도구가 없으면 그대로 NOT RUN 기록. 문법 검사만으로 로직을 검증했다고 하지 않는다.
 - [ ] build 변경 시 실제 include/Kbuild/config/ABI closure, 동일 release/config/CRC, 정확한 산출물, 원본 보존 검증. 패키징 시 source tar, manifest, CPIO 전체 entry/metadata 및 roundtrip, intended changes, 실제 loader/receiver 계약 검증.
 - [ ] 상태 변경(설치/부팅/드라이버 probe/센서 교체) 바로 앞에 현재 상태/연결/냉각/복구 및 필요한 승인 확인. 변경 대상과 이전 artifact를 구분하고 예상 외 상태에서 no overwrite/no retry/no forced reset. 이미 PASS인 준비/빌드/전송은 해당 의존성이 바뀌지 않는 한 반복하지 않는다.
