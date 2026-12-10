@@ -53,7 +53,11 @@ R10/R11 continuation (2026-12-10): e850-test-camera.py uses read-only non-cleari
 
 R12 source evidence: pinned capture utility doubles allocation and stores full buffer; reference docs9.7/raw10-view.py first 614400 B u16 low10 at 640x480, not packed RAW10. Actual camera trial R10 contiguous 6185 records; R11 QUERYCAP no standard warning in recorded interval, actual 0x5647, three DQBUF and distinct full-buffer hashes; real lifecycle errors remain. Source-supported is_sensor_stop NULL ischain -EINVAL and csis_flush_vc_buf_done leader assumption from actual STEP48. Do not reuse old capture checker/monitor unchanged for new probe. Executed local test-camera-frame-recovery.py fixture and recovery source archived; actual retrieval NOT RUN.
 
-R01~R12의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
+| R13 camera lifecycle build 15:31 | 생성된 C 주석 시작 두 줄이 `*(...)` 형태로 손상되어 최초 C compile error 및 연쇄 선언 오류 발생. 기존 함수 본문 추출 mock이 주석을 제외해 오류 미검출 | 실제 생성된 전체 수정 파일을 해시로 대조하고, orphan comment delimiter 및 변경 영역의 실제 C lexical/preprocess 검사를 수행한다. 모의 C compile fixture는 주석/선언/매크로/연결 경계를 포함한 원문 블록을 사용한다. 실제 실패본이 컴파일에서 거부되고 수정본이 통과하는 양쪽 테스트를 실행한다. 전체 커널 build 미실행 상태를 구분한다. 이미 준비된 config/modules_prepare 및 실패 workspace를 검증해 incremental resume하고 원래 로그/patch/정상 모듈은 보존한다. |
+
+R13 actual replay: 2026-12-10 15:31 session log SHA256 5eaf84b0ee9ce070ed6a76fa191ef4367fdc87080dd024888b1fbca080f30814, exact six generated hashes reproduced from archived sources and original script. Two malformed comment openers in sensor source repaired only; other five files byte-identical. GCC old full helper block (comments included) rejected, fixed block and ten mock ownership cases pass, six complete generated sources lexical check and GCC preprocessed-mode comment/definition checks (line splicing, no include expansion) pass; four negative input guards pass; actual main single incremental build call checked. No ARM64 kernel compilation in assistant environment. See EXPERIMENT_LOG for exact script and fixture.
+
+R01~R13의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
 
 ## 4. 작성 및 전달 전 필수 검증 게이트
 
@@ -61,7 +65,7 @@ R01~R12의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP �
 
 - [ ] 최신 HEAD 및 실제 checkpoint 일치, 마지막 실제 결과와 다음 미완료 gate 확인.
 - [ ] 원본/기존 성공 artifact/수정본의 SHA256, 크기 및 source anchor 확인. 정확한 변경분과 영향을 받는 호출 경로 비교. 기존 수정 누락, 오래된 전역/경로/날짜/이름/marker 혼입 검사.
-- [ ] 적용되는 R01~R12 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
+- [ ] 적용되는 R01~R13 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
 - [ ] host Python compile, embedded Python compile, 해당 shell(BusyBox ash 또는 bash) syntax, PowerShell quoting/syntax/transport contract, U-Boot 명령/응답 계약을 실행 환경에 맞춰 검증. 도구가 없으면 그대로 NOT RUN 기록. 문법 검사만으로 로직을 검증했다고 하지 않는다.
 - [ ] build 변경 시 실제 include/Kbuild/config/ABI closure, 동일 release/config/CRC, 정확한 산출물, 원본 보존 검증. 패키징 시 source tar, manifest, CPIO 전체 entry/metadata 및 roundtrip, intended changes, 실제 loader/receiver 계약 검증.
 - [ ] 상태 변경(설치/부팅/드라이버 probe/센서 교체) 바로 앞에 현재 상태/연결/냉각/복구 및 필요한 승인 확인. 변경 대상과 이전 artifact를 구분하고 예상 외 상태에서 no overwrite/no retry/no forced reset. 이미 PASS인 준비/빌드/전송은 해당 의존성이 바뀌지 않는 한 반복하지 않는다.
