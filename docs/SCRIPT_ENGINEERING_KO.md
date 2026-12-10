@@ -45,6 +45,8 @@
 
 | R11 STEP57 10:28 / evidence 10:42 | FIMC-IS 등록 직후 udev v4l_id QUERYCAP에서 실제 kernel warning 10회, ring overlap 검사로 가려짐 | 등록된 video_device.device_caps와 모든 해당 callback의 capabilities/device_caps 계약, 실제 vendor 경고 위치/ABI와 사용자 공간 자동 probe 경합을 함께 검사한다. 경고 검사나 udev를 무작정 비활성화하지 않는다. 기존 실패 로그를 보존하고 callback 정상/오류 fixture, 모든 영향을 받는 노드와 실제 clean-boot 검증, 장시간 probe 중 log sequence/overrun 검사를 적용. Sensor1 바인딩/노드 생성과 CIS chip/frame 성공은 별개. |
 
+R11 actual source confirmation (2026-12-10 12:56): exact V4L2 core line1108 is `WARN_ON(cap->device_caps != vfd->device_caps);`. All 28 erroneous callbacks match the pinned existing reference querycap-device-caps.patch (blob 8a6eab1ecfa237694764d18ae9afcb2ee18ab0a1). Fix the callback, not the warning; preserve registered device mask and required capability superset. Local executed fixture archived as test-camera-querycap.py.gz.b64: 31 callback bodies checked, 112 object list matched, 7 negative cases rejected. Do not confuse STEP49 binary 510cf7... with installed original 4c173c...; validate original ABI/metadata before targeted camera rebuild. Actual ARM64 build and runtime still pending. Use previous reference/DVS successful patch instead of independently inventing a replacement; DVS candidate already contains the fix, runtime unverified.
+
 R01~R11의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
 
 ## 4. 작성 및 전달 전 필수 검증 게이트
