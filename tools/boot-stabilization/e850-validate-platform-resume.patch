@@ -1,0 +1,46 @@
+--- e850-validate-platform-live.py
++++ e850-validate-platform-resume.py
+@@ -83,6 +83,27 @@
+     return r
+ 
+ 
++def bind_environment_state(m, debian):
++    """Keep RAM/saved gates; use the proven native Debian gate in both processes."""
++    previous_state = m.state
++    need(callable(previous_state) and callable(debian.verify_state) and callable(debian.verify_map), 'State verifier contract differs')
++    need('/bin/busybox' not in debian.MAP_QUERY and 'command -v od' in debian.MAP_QUERY, 'Debian map command differs')
++
++    def state(a, default, saved, want):
++        if want != 'trial-debian':
++            return previous_state(a, default, saved, want)
++        # STEP52's inherited trial state calls the RAM-only /bin/busybox od.
++        # The actual STEP52 Debian continuation already proved native GNU od.
++        # Retain the complete systemd/CPU/release/root/cmdline/EMS/NO_CPUHP gate.
++        t = m.query(a, m.STATE)
++        debian.verify_state(t, default.PREFIX + m.trial_args(saved, 'boot'))
++        debian.verify_map(m.query(a, debian.MAP_QUERY))
++        a.note('LIVE_DEBIAN_STATE_AND_CPU_MAP_PASS; native od')
++        return t
++
++    m.state = state
++
++
+ def host():
+     k=load('e850-step56-tmu-kit.py');r=actual(checked(P/EVID,EVID_SHA).decode())
+     w=B/WORK;need(w.is_dir() and not w.is_symlink(),'Missing work directory')
+@@ -101,6 +122,7 @@
+     for n in ('ov5647.dtb','dvs.dtb','trial-initramfs.cpio.gz'):
+         need(k.bootid((w/'files'/n).read_bytes())==r['boot'][n],'Boot CRC differs '+n)
+     d=load('e850-step52-debian-resume.py');o=load('e850-step54-tmu-init.py');s=load('e850-step54-resume.py')
++    bind_environment_state(m, d)  # Also executed inside every UART worker.
+     snapshot=checked(B/'r3-tmu-init-h00p_hcg/snapshot.ko',SNAP_SHA);need(len(snapshot)==16712,'Diagnostic module size')
+     # Exact prior controller functions, only replace the new package identity.
+     u.DEST=DEST;m.DEST=DEST;m.BOOT={n:tuple(v) for n,v in r['boot'].items()}
+@@ -215,7 +237,6 @@
+     t=m.query(a,m.STATE)
+     source='saved' if m.has(t,'CPU=0') else 'trial-debian'
+     m.state(a,default,saved,source);faults(m,a,d)
+-    if source=='trial-debian':d.verify_map(m.query(a,d.MAP_QUERY))
+     m.DEST=OLD;need(m.installed(a,old['full'],sha(json.dumps(old['delta'],sort_keys=True).encode())),'Previous installed kit not verified');m.DEST=DEST
+     m.query(a,'test ! -e '+DEST+' && test ! -L '+DEST)
+     psfile=result/'delta-transfer.ps1';psfile.write_text(ps,encoding='utf-8-sig')
