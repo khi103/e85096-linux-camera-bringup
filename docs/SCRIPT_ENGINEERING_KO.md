@@ -25,7 +25,7 @@
 
 - 현재 r3 CPU8의 검증된 PSCI target ID 배열은 hex 0,1,2,3,100,101,102,103이다. physical MPIDR 배열 0,100,200,300,10000,10100,10200,10300과 혼동하지 않는다. 두 DTB(OV5647/DVS), working FDT, live DT, 실제 CPU startup evidence를 목적에 맞게 구분한다. 기존 PASS 값을 임의 변경하지 않는다.
 - Debian trial 검증은 실제 STEP52 Debian 성공 경로의 `verify_state`, `MAP_QUERY`, `verify_map`을 사용한다. `e850-step52-debian-resume.py.gz.b64`의 정확한 원본 SHA256: 80c1a21047f69327026f7eeab8bab510742ea76b7c84a2ecf956005573b39a5d. PID1, release, CPU0-7, p24 ext4 rw, exact bootargs, EMS readiness Y/Y/Y/N, NO_CPUHP 및 8개 PSCI ID 확인을 유지한다.
-- RAM trial/saved Debian에는 해당 환경의 기존 검증된 상태 함수 사용. 구형 `e850-step52-cpu-map-resume.py`가 `trial-*`에서 RAM 전용 map을 호출하는 wrapper를 가졌음을 기억한다. Debian 함수 호출은 잘못된 wrapper가 실행되기 **전**에 연결해야 한다. 최신 수정은 `e850-validate-platform-resume.patch` (22a8f37cf4fcdb9084390e75b6a5d0219dfdda31)의 `bind_environment_state`이다. 현재 로컬 fixture PASS이며 이 수정본의 실제 runtime은 아직 미검증이다.
+- RAM trial/saved Debian에는 해당 환경의 기존 검증된 상태 함수 사용. 구형 `e850-step52-cpu-map-resume.py`가 `trial-*`에서 RAM 전용 map을 호출하는 wrapper를 가졌음을 기억한다. Debian 함수 호출은 잘못된 wrapper가 실행되기 **전**에 연결해야 한다. 최신 수정은 `e850-validate-platform-resume.patch` (22a8f37cf4fcdb9084390e75b6a5d0219dfdda31)의 `bind_environment_state`이다. 2026-12-10 10:19–10:28 실제 수정본에서 부모/UART child native Debian state/map PASS, RAM 및 Debian CPU8 boot PASS로 확인됐다. 이후 카메라 로그 연속성 R10에서 별도 STOP.
 - 새 스크립트에서 실제 정상 상태, 잘못된 PID/release/CPU/root/cmdline/readiness 및 missing/duplicate/wrong CPU reg 케이스, 부모/child 모두의 명령 선택과 함수 호출을 테스트한다. 올바른 상태에서 Debian은 native od, RAM은 기존 RAM 전용 명령을 실행해야 하며, 잘못된 환경에서는 적재/설치/재부팅 이전에 STOP해야 한다.
 
 ## 3. 알려진 오류의 회귀 목록 (다음 통합 시 필수 참고)
@@ -42,7 +42,9 @@
 | R08 STEP57 00:32 | 구형 STEP52 로그 라벨 혼입, ZIP에 최종 요약 한 줄만 저장 | helper origin을 명시하고 본 시험의 실제 명령/응답/RC/실패 위치와 최종 상태를 함께 기록. 콘솔 출력과 ZIP 저장 범위를 구분. 최종 PASS 문구만을 독립 기능 증거로 간주하지 않는다. |
 | R09 STEP52/54 및 STEP57 날짜 제한 | 사용자가 폐지한 일정 제한 또는 과거 date gate가 재사용 코드에 남을 위험 | 신규 진입점, helper, child에 calendar restriction이 없는지 확인. 안전 승인은 유지하며 POWER/센서 교체 등 실제 물리 조작만 현장 확인 요청. |
 
-R01~R09의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
+| R10 STEP57 10:28 | fimc-is 적재 RC0 직후 kernel log overlap lost STOP; 로그 순환/누락 가능성, 정확한 원인 미확인 | 로그 연속성을 실제 순번 또는 검증된 cursor 및 timestamp/boot ID로 검사. 긴 driver probe에서 bounded continuous log collector를 준비하고, 실제 ring wrap/overrun/clear/누락/중복/재부팅과 정상 append fixture를 구별한다. 현재 실패는 full dmesg와 boot journal 및 journald loss 기록, 모듈 바인딩과 정확한 검사 소스를 보존하여 판단한다. 누락 구간이 복구되지 않으면 위험한 후속 probe HOLD; 임의 baseline reset, dmesg clear, fault 검사 우회, 기존 적재 재실행 금지. 전송은 serial line/encoded command 길이 및 각 chunk/전체 hash, timeout/RC 검증. 단순 evidence collection을 기능 PASS로 처리하지 않는다. |
+
+R01~R10의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
 
 ## 4. 작성 및 전달 전 필수 검증 게이트
 
@@ -50,7 +52,7 @@ R01~R09의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP �
 
 - [ ] 최신 HEAD 및 실제 checkpoint 일치, 마지막 실제 결과와 다음 미완료 gate 확인.
 - [ ] 원본/기존 성공 artifact/수정본의 SHA256, 크기 및 source anchor 확인. 정확한 변경분과 영향을 받는 호출 경로 비교. 기존 수정 누락, 오래된 전역/경로/날짜/이름/marker 혼입 검사.
-- [ ] 적용되는 R01~R09 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
+- [ ] 적용되는 R01~R10 및 신규 회귀 항목 검사. 실제 이전 로그로 parser 재현, 정상 입력이 통과하고 결함 입력은 기대 단계에서 STOP. 누락/손상/잘못된 state, 중복/잘림, nonzero RC, timeout, 실제 kernel fault, parent/worker 재진입을 검증.
 - [ ] host Python compile, embedded Python compile, 해당 shell(BusyBox ash 또는 bash) syntax, PowerShell quoting/syntax/transport contract, U-Boot 명령/응답 계약을 실행 환경에 맞춰 검증. 도구가 없으면 그대로 NOT RUN 기록. 문법 검사만으로 로직을 검증했다고 하지 않는다.
 - [ ] build 변경 시 실제 include/Kbuild/config/ABI closure, 동일 release/config/CRC, 정확한 산출물, 원본 보존 검증. 패키징 시 source tar, manifest, CPIO 전체 entry/metadata 및 roundtrip, intended changes, 실제 loader/receiver 계약 검증.
 - [ ] 상태 변경(설치/부팅/드라이버 probe/센서 교체) 바로 앞에 현재 상태/연결/냉각/복구 및 필요한 승인 확인. 변경 대상과 이전 artifact를 구분하고 예상 외 상태에서 no overwrite/no retry/no forced reset. 이미 PASS인 준비/빌드/전송은 해당 의존성이 바뀌지 않는 한 반복하지 않는다.
