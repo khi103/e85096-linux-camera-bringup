@@ -98,3 +98,6 @@ R16 follow-up actual 17:08: previous kmsg seq0..2178 and same-boot ring seq267..
 각 신규 스크립트/수정의 EXPERIMENT_LOG 항목은 최소한 다음 정보를 담는다: base HEAD, 원본/신규 hash와 저장 경로, 변경 이유, 영향을 받는 실행 환경 및 call chain, 적용되는 회귀 ID, 실제 수행한 test와 관측 결과, NOT RUN/BLOCKED 및 사유, 유지된 안전 조건, 다음 정확한 명령, 결과 파일명, 중단/재개 기준. 검증 근거 없는 PASS 문구를 쓰지 않는다. 필요한 실제 사용자 입력은 한 번에 모아 요청하고 반복 로그 수집을 최소화한다.
 
 최종 배포용 구축/검증 스크립트는 기능 중심의 이름을 사용하고 역사적 STEP resume 코드와 구분한다. 최종 GitHub와 보고서만으로 신규 실습자가 시스템을 재현할 수 있는 기준 및 배포 권리 제한을 그대로 적용한다.
+
+### R17 — distinguish sudo authentication from UART presence
+The inherited guard's `sudo -n test -c` must not be called before authentication in an ordinary-user parent. Check character-device type without sudo, authenticate using `sudo -v`, verify noninteractive authorization and privileged character check separately with RC/stderr, then retain exact FTDI sysfs and fuser guard. Reauthenticate after interactive approval immediately before the sudo child. Root child retains original checks. A missing `lsusb` binary does not mean missing UART; do not attach/reboot unnecessarily. Test normal, missing node, authentication failure, expired credentials, privileged test failure and inherited guard failure; log actual environment limitations. Never weaken FTDI identity or exclusive-use guards.
