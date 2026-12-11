@@ -59,6 +59,10 @@ R13 actual replay: 2026-12-10 15:31 session log SHA256 5eaf84b0ee9ce070ed6a76fa1
 
 R01~R13의 세부 증거 및 수정 이력은 EXPERIMENT_LOG.md의 해당 STEP 항목을 참조한다. 이 목록은 모든 오류의 전수 목록이 아니다. 새 오류가 확인되면 원인, 수정 위치, 재발 검사, 실제 검증 수준을 추가하고 기존 항목을 삭제하지 않는다. hardware/firmware 실제 결함과 assistant의 작성/통합/검사 오류를 분리한다.
 
+### R04 recurrence: 2026-12-11 long bootargs command
+
+Actual camera lifecycle trial UART stopped during a long setenv bootargs echo after all three boot file loads/CRCs succeeded. Seven raw NULs in the UART log, truncated command, no prompt, no FDT change or booti established. Do not assume transport root cause or accept a partial echo. Operator subsequently confirmed U-Boot version and exact nine LMB reservations. For this interrupted pre-FDT state recheck all three original RAM CRCs, exact complete nonoverlapping reservations and unchanged non-bootargs env/MMC. Unlike an already-resized FDT resume, raw DTB CRC must still match. Split the known intended bootargs into short volatile scratch values (individual piece <=57 chars), read each back exactly; reconstruct and compare the complete string via short U-Boot variable-expansion tests, then existing FDT setup, short exact FDT-args comparison and verified PSCI map. New comparison/setenv commands <=150 ASCII bytes; raw UART logging and exact full echo/prompt retained. Never repeat long literal setenv or long bootargs property dump, reload already reserved bytes, reset, saveenv, or bypass verification. Preserve previous prepared payload and exact postboot program. Parent and sudo UART worker must use new resume path rather than inherited reboot worker. Actual truncated echo, operator layout and 15 negative mock/parser/package cases locally tested; actual serial timing/U-Boot semantics/WSL/PowerShell and target resume still NOT RUN. Shutdown warning SMP failed to stop secondary CPUs 0-1 also recorded separately; not resolved by transport change.
+
 ## 4. 작성 및 전달 전 필수 검증 게이트
 
 아래는 적용 대상인 모든 새 코드/통합 변경에 대한 필수 체크리스트다. 적용되지 않는 항목은 N/A의 근거를, 실제 실행 환경 부재로 수행하지 못한 항목은 NOT RUN/BLOCKED의 근거를 남긴다. 무조건적인 일괄 PASS를 금지한다.
