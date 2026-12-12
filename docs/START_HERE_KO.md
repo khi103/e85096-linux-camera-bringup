@@ -1,5 +1,7 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
+> **2026-12-12 17:34 KST 최신 상태:** CPU8 Debian/EMS/TMU 및 기존 OV 자동 부팅, 실제 OV RAW 획득 기록은 최신 [HANDOFF](HANDOFF_KO.md) 및 [EXPERIMENT_LOG](EXPERIMENT_LOG.md)를 기준으로 판단한다. 최신 OV/DVS 잔여 수정, Ethernet PHY/MAC, native BlueZ lifecycle 후보는 HOST BUILD/ABI PASS이며 최신 후보 실기기 검증과 독립 재현은 완료되지 않았다. 아래 초기 설치 순서는 역사적 출처이다. 현재 작업은 기존 PASS 보존 및 실제 r3/OV/DVS/Ethernet/BT 소스 변경분과 빌드 설정의 사적 재현 입력 보존 단계이다. [e850-preserve-release-inputs.py](../tools/boot-stabilization/e850-preserve-release-inputs.py)는 기존 학생 작업공간 전용 수집기이지 신규 PC용 설치기가 아니다. 수집 결과는 공개 배포 전 권리/개인정보 검토가 필요하며, GitHub 및 보고서만으로 재현하려면 추가 핵심 모듈/DT/initramfs/rootfs 소스와 법적으로 확보 가능한 firmware/reference 대체 또는 취득 경로, 독립 실측이 필요하다.
+
 기준: 2026-12-08, STEP29-9 실제 r2 POWER 단독 boot 및 USB ACM PASS, STEP30 준비.
 
 **이 문서는 재현 절차의 안내 지도이지 신규 PC/초기 보드에서 전 과정이 검증된 설치기는 아니다.** 현재 학생 보드에서 성공한 실험과 독립 재현 완료를 구별한다. 기존 정상 보드에서는 성공한 쓰기 작업을 재실행하지 않는다.
