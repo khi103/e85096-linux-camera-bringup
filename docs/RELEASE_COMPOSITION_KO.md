@@ -56,7 +56,7 @@
 
 ## 5. 실제 하드웨어 합격 순서
 
-현재 이전 보드 접근 불가 보고 이후 새로운 접근 가능 확인 없음. 날짜/요일 제한이 아니라 실제 상태로 판단한다. 추가 자료 수집 또는 재빌드는 요구하지 않는다.
+사용자 최신 확인: 물리 접근만 불가능하며 PC를 통한 ACM/UART 접근은 가능하다. 실제 현재 상태를 검증한 뒤 독립적인 소프트웨어 기능 시험부터 진행한다. 물리 POWER/센서 교체/전기적 역할 변경 및 실제 복구가 필요한 위험 작업만 해당 조건을 충족할 때 진행한다. 추가 중복 자료 수집 또는 재빌드는 요구하지 않는다.
 
 - 기존 saved CPU8 boot/service, RTC live sync, 기존 OV RAW 획득과 GPU 등록 등은 성공 이력 유지. 다음은 현재 전원/ACM/FTDI/idle/thermal 및 recovery를 확인하고 기존 cold POWER 시험의 동일 boot 전제와 맞는 경우에만 이전 검증된 controller를 사용한다. 물리 OFF와 짧은 POWER 입력 확인, 강제 전원 차단/재시도 금지. RTC retention/SMP shutdown 판단은 실측 기반.
 - 신규 OV/DVS profile의 별도 경로 설치/volatile boot/finite monitored capture/restore는 실제 적용 controller의 검증과 승인 필요. 현재 두 tar는 HOST_ONLY_NOT_FOR_INSTALL. DVS event capture와 실제 의미 검증 별도.
