@@ -1,8 +1,6 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-> **2026-12-12 17:46 KST 갱신:** r3/OV/DVS/Ethernet/BT 소스 변경분과 설정 및 부팅 프로파일 텍스트의 비공개 입력 보존 실제 PASS. DVS 신규 소스 5개 포함. 다음은 실제 별도 EMS/TMU/진단 모듈과 initramfs/설치된 서비스의 재현 입력 확보([수집기](../tools/boot-stabilization/e850-preserve-boot-core.py)). 기존 작업공간 전용 수집이며 신규 보드 설치기 아님. 공개 배포 권리, U-Boot 설치 바이너리 대응, 최종 rootfs, 독립 재현 및 실제 최신 후보 검증은 미완료.
-
-> **2026-12-12 17:34 KST 최신 상태:** CPU8 Debian/EMS/TMU 및 기존 OV 자동 부팅, 실제 OV RAW 획득 기록은 최신 [HANDOFF](HANDOFF_KO.md) 및 [EXPERIMENT_LOG](EXPERIMENT_LOG.md)를 기준으로 판단한다. 최신 OV/DVS 잔여 수정, Ethernet PHY/MAC, native BlueZ lifecycle 후보는 HOST BUILD/ABI PASS이며 최신 후보 실기기 검증과 독립 재현은 완료되지 않았다. 아래 초기 설치 순서는 역사적 출처이다. 현재 작업은 기존 PASS 보존 및 실제 r3/OV/DVS/Ethernet/BT 소스 변경분과 빌드 설정의 사적 재현 입력 보존 단계이다. [e850-preserve-release-inputs.py](../tools/boot-stabilization/e850-preserve-release-inputs.py)는 기존 학생 작업공간 전용 수집기이지 신규 PC용 설치기가 아니다. 수집 결과는 공개 배포 전 권리/개인정보 검토가 필요하며, GitHub 및 보고서만으로 재현하려면 추가 핵심 모듈/DT/initramfs/rootfs 소스와 법적으로 확보 가능한 firmware/reference 대체 또는 취득 경로, 독립 실측이 필요하다.
+> **2026-12-12 18:46 KST 갱신:** r3/OV/DVS/Ethernet/BT 및 실제 EMS/TMU/진단 모듈, initramfs 구성과 설치 서비스의 비공개 입력 보존 PASS. 두 원본 증거를 실제 대조하여 동일 release/config delta 및 모듈 export CRC 호환성을 검증했다. 신규 실습자용 빌드 구성과 잔여 차단 조건은 [RELEASE_COMPOSITION_KO.md](RELEASE_COMPOSITION_KO.md) 우선. 독립 재현 및 최신 후보 실기기 검증은 미완료. 아래는 역사적 구현 경로이며 새 PC에서 그대로 실행할 설치기가 아니다.
 
 기준: 2026-12-08, STEP29-9 실제 r2 POWER 단독 boot 및 USB ACM PASS, STEP30 준비.
 
