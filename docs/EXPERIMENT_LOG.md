@@ -3034,3 +3034,30 @@ Recovered exact original e850-resume-camera-uboot.py SHA256 0057cc7370e38393caeb
 Base HEAD 06c30042f8f132fed28bd239e6dc6d6899ef0902; new session read actual HEAD, AGENTS, HANDOFF, SCRIPT_ENGINEERING and latest EXPERIMENT_LOG. Recovered exact prior private Library sources and actual 20:02 staged ZIP, 17:46 release ZIP, 369 B acceptance log, 00:46 prior integrated capture ZIP; no reupload. New e850-ov-transport-plan.py 10790 B SHA256 8c6810b6ff19b030ed5d5d2430390ffe7ad61420cec81e870083dd602741a612 blob 0d926e24e11f583ab51ac2a223f03f1c9f81e912; test-ov-transport-plan-local.py 5559 B SHA256 10a8df14c132f5772f648c3c3d14755abcf9e36faaa51dd51314e7dd29986467 blob 37b2178ad8b83e26becc68fa56b6d0b1bd5e1e2a. Both exact private Library uploads, separate raw materialization and byte cmp PASS. Host ZIP e850-ov-transport-host.zip 8499 B SHA256 338810c31910347fdadfab35069ea0c411c85aace347c608c64f18cdd28664f1 contains new script and unchanged prior integration adapter. No hardware commands from host main; only SHA-guarded local helper loading, actual prepared capture-target.py/ready.json identity/source/manifest checks, bounded gzip packet and separate target-side result packer; target transfer source writes only new files in verified fresh /run tmpfs trial with exact cmdline/boot ID and no authorization. It does not load modules or run capture. Future controller must bind existing R15 stage_runner and native ACM query, explicit startup authorization, separate capture invocation, result pack/transfer and post-success restore. Host verifier checks startup prefix, kernel sequence/fault policy including actual former DVFS/poll faults, module order, chip/PM/streamoff markers, two cycles, RAW/metadata and reported CSI overlap. Result transfer envelope bounded to 8 MiB, oversized results retained locally, STOP no retry. Actual prior ZIP raw pair replay PASS, actual old log rejected by new kernel fault check, exact stage/release/preparation log replay PASS; synthetic success markers, synthetic ready manifest/source, actual R15 stage_runner with mock query and chunk/hash markers (4 calls), 10 negative tests and py_compile PASS. Applicable R10/R12/R16/R20/R23/R24/R25/R26/R36 reviewed; no new actual board defect. Actual newly generated 20754 B capture-target.py/ready.json only on WSL, new wrapper and transport actual WSL/ACM/target NOT_RUN; no claim end-to-end controller or runtime success. 
 
 Next command: save e850-ov-transport-host.zip in C:/Users/Public, ordinary WSL: `unzip -n /mnt/c/Users/Public/e850-ov-transport-host.zip -d /mnt/c/Users/Public && python3 -I /mnt/c/Users/Public/e850-ov-transport-plan.py`. Requires retained exact e850-prepare-ov-acceptance.py, e850-resume-camera-capture.py, previous acceptance log/directory and stage/release ZIPs in Public; no board I/O, sudo, build, stage replay or install. Submit one e850-ov-transport-*.log even STOP. This creates a new future transfer packet from actual already-created payload, not a repeat preparation. Existing output paths untouched; if any identity mismatch STOP. No authorization, reboot, or restoration execution delivered. Recovery-dependent actual run HOLD until actual independent recovery and specific approval, not calendar restriction. Remaining native fresh-window UART/ACM execution/approval and orderly restore integration NOT IMPLEMENTED; no auto restore after fault. Preserve existing saved automatic boot and all functional/reproduction gates.
+
+### OV host launcher prerequisite correction (2026-12-12 KST)
+Operator terminal: `Command 'unzip' not found` for previous invocation; shell `&&` prevented Python transport plan execution. No target action, payload generation or staging repeat; this is host launcher dependency error R37, not a board failure. Actual supplied 8499 B ZIP SHA256 338810c31910347fdadfab35069ea0c411c85aace347c608c64f18cdd28664f1 verified, exact two members. Local Python stdlib extraction replay in isolated directory: fresh and existing-identical PASS; differing existing file (preserved), dangling symlink and tampered ZIP rejected. No package install or overwrite; actual WSL execution NOT_RUN. Same host plan and result filename, all safety conditions unchanged. Corrected WSL command:
+
+```bash
+python3 -I - <<'PY' && python3 -I /mnt/c/Users/Public/e850-ov-transport-plan.py
+from pathlib import Path
+from zipfile import ZipFile
+from hashlib import sha256
+from io import BytesIO
+p = Path('/mnt/c/Users/Public')
+b = (p/'e850-ov-transport-host.zip').read_bytes()
+if sha256(b).hexdigest() != '338810c31910347fdadfab35069ea0c411c85aace347c608c64f18cdd28664f1': raise SystemExit('STOP: ZIP hash mismatch')
+with ZipFile(BytesIO(b)) as z:
+    names = ['e850-ov-transport-plan.py', 'e850-ov-trial-integration.py']
+    if sorted(z.namelist()) != sorted(names): raise SystemExit('STOP: ZIP member mismatch')
+    files = [(p/n, z.read(n)) for n in names]
+    for f, data in files:
+        if f.is_symlink() or (f.exists() and (not f.is_file() or f.read_bytes() != data)): raise SystemExit(f'STOP: existing file differs: {f}')
+    for f, data in files:
+        if not f.exists():
+            with f.open('xb') as out: out.write(data)
+print('ZIP_EXTRACT_PASS')
+PY
+```
+
+Return e850-ov-transport-*.log even STOP; if extraction itself stops return terminal error. No independent recovery, so actual reboot/probe HOLD unchanged.
