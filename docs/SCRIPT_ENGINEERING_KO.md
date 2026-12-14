@@ -220,3 +220,6 @@ Actual 21:32 run e850-gui-epoch-resume-20261214-213224-f3d627.zip 975 B SHA256 2
 
 ### R50 — scoped external build may produce multiple module owners
 A real WLAN directory build produced scsc_wlan and scsc_wifilogger then Export ABI differs. Inspect retained Module.symvers, group by owner, compare each rebuilt module independently against baseline; capture exact added/missing/changed symbols and import/metadata closure. Do not claim ABI equivalence from compiler success or assume checker defect without rows. No repeat build or installation while unverified. See latest EXPERIMENT_LOG.
+
+### R51 — distinguish proc control creation and permission checks
+Actual WLAN modules and wlan0 registration PASS, pre-firmware combined mx_panic check STOP; precise missing vs incorrect permission unknown. Check path/creation timing, owner, mode individually, never open/read/write panic control. Retain exact built source and module identity, stop on wrong/ambiguous permission, absence not PASS. Require actual post-init permissions before association. Preserve independent safe work and all global fault/thermal/role/idle gates. See latest EXPERIMENT_LOG.
