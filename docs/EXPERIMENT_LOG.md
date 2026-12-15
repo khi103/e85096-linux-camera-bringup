@@ -4151,3 +4151,8 @@ done
 
 - 7bff23e. 등록된 일반 계정 SSH에서 기존 boot SHA 확인, /dev/shm/e850-prepare-ee7679345e5df787b073에 10836141 B 전송. 모드 0600, 링크 수 1, tmpfs, 보드 별도 재판독 SSH_TMPFS_READBACK_PASS ee7679345e5df787b073897c1c7409679b069659d3ded576e582372988d0a0d9. 서비스와 현재 부팅은 그대로다.
 - [배치 기록](archive/20261215-pair-stage_KO.md) de968dbbb1e9987563fe5ac213a82ca24f3581792baf25c4ff95e619a8c1f2be  docs/archive/20261215-pair-stage_KO.md. e850-ov-functional-trial.py 50fe706cf657570fdf741f1c2906e7765482575127a0201e1b6beac819d736a1. WSL --review-pair-stage 실제 입력 검증 PAIR_PROGRAM 8ea44d5ba5d0ebbf8f2cfd28e3cdd9d1885e07082d77ee8302bd67f14db9ffe0 30489 B. 비관리 계정 모의시험에서 소유자만 시험 UID/GID로 대체해 정상과 내용·권한·추가 파일·링크 반례 5건 확인. 대상 코드의 root 소유 요구 유지.
+
+## 2026-12-15 23:19 KST — 첫 저장 전 온도 대기 보완
+
+- 580f4c1 e850-pair-stage-ceaef1589c/session.log 31854 B 84d45db09c34b7a8ec56ac16324651c756489a2b5a8e655437f6acb00c220b63. ENV_BACKUP 일치 뒤 241행 pair_guard에서 G3D/LITTLE0/LITTLE1 39/45/42°C로 중단. SSH에서 목적지 둘 다 없음, 전송본 10836141 B 0600, 온도 38/38/37°C enabled 확인. 재전송 없음.
+- R99. e850-ov-functional-trial.py 65c5b41a6bfd3be4f0346a2a16cba209f136761bfa88fc3f61a5fc7f37cc1912. 3c09ac8893515af158c145382b7d39ed66454f8324d85ccb787743699bfa2a4a  docs/archive/20261215-pair-stage_KO.md. 실측 45°C·44°C 경계, 시간 초과, 결측, 고온, 저장소 중단 등 7건 통과. WSL 실제 검토 30708 B 97c8c6286b9cc784e6688f5513ae4b60c570615bdf1b94f9a8cf4f75582fc426. ITMON 후보 별도 부팅 경로 검토 28653 B 5246ac50b874e1c7a90e1d2fae8d2563660f4163d0caad6fd793e54f3325976a. UART 역할은 b298a76 재생 시험을 사용한다. 실제 부팅 전.

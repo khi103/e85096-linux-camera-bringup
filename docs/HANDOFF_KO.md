@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 23:15 KST)
+## 현재 재개 지점 (2026-12-15 23:19 KST)
+
+- 580f4c1 첫 배치 전 45°C로 중단. e850-pair-stage-ceaef1589c. 대상 두 폴더 없음, RAM 원본 유지, 38/38/37°C로 복귀 확인. R87 보완 후 --stage-inactive-pair로 배치한다. 새 --review-pair-trial은 저장 프로필을 유지하고 ITMON 재포장본만 일회 선택하는 동작을 검토한다.
 
 - [비활성 배치](archive/20261215-pair-stage_KO.md) 7bff23e 보드 SSH RAM 전송·재판독 통과. 저장 경로 배치 검토 30489 B. /boot/e850-r3-tmu-trial.next-itmon 및 /opt/e850-ov-dvfs-test가 목적지다. 기존 부팅 구성과 별개다.
 
