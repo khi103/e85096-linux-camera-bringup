@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+원격 조작을 판정할 때는 실제 입력에 따라 보드 화면이 바뀌는지 확인한다. 창만 남고 연결이 끊어지면 Windows PowerShell에서 `Get-NetTCPConnection -LocalPort 15990 -State Established`로 전용 터널 연결을 확인한다. 주소나 키를 공개하지 않는다. 보드의 `iw dev wlan0 get power_save`는 현재 설정 조회용이다. 실험 후 절전은 on으로 복구했다.
+
 현재 실험 기동 코드는 부팅 후 22초가 지나면 온도 검사를 시작한다. 각 영역의 enabled 상태와 정상 범위가 유지돼야 하며 `grep -E 'E850_THERMAL_READY_SAMPLE|AUTONOMOUS_DRIVER_INIT_PASS|STOP' /run/e850-platform-startup.log`에서 준비 표식 3개와 완료 표식 1개를 확인한다. 온도 오류가 있으면 전원이나 서비스를 반복해서 켜지 않는다. 기동 직후의 자동 성공은 아직 확인 중이다.
 
 기동 중단 원인을 확인할 때는 플랫폼 → HDMI와 무선 드라이버 → 인증 및 DHCP → DNS·VPN·SSH 순서로 확인한다. 데스크톱은 플랫폼에 의존하며 네트워크가 없어도 시작할 수 있다. `cat /sys/fs/ext4/mmcblk0p24/errors_count`는 이 보드의 root에서 확인한 예다. 다른 보드에서는 먼저 `findmnt -n -o SOURCE /`로 실제 장치를 확인한다. [과거 경고와 현재 장애의 구분](archive/20261215-tmu-restore_KO.md)을 참조한다.

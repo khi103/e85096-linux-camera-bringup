@@ -3858,3 +3858,11 @@ COM12 e850-tmu-readiness-b26cd09be507.json afe72c8c9e053971183b9db718a070bec363d
 ## 2026-12-15 17:43 KST — Wi-Fi 절전과 원격 전송 지연 비교 준비
 
 r3-regdb-6eyv3jp4/vendor-src/drivers/net/wireless/scsc/에서 cfg80211_ops.c 14909c0ba5da6af3a3a555f96fc992a4b5f79a676953694605d7f5ed48e18cd1과 mlme.c f083858ce58f7e520ff6ce7e8f1a4ebdf38e085b105012da0ec8f468f6f27396 확인. [보드 상태 및 타이머 모의 코드](archive/20261215-tmu-restore_KO.md) SHA-256 bf68e8cd021ea240c45df9e9a254a14503866d9feb5de5bf4d9c8422fa335f62. 기존 COM12 exchange 호출 경로에서 오류 시 뒤 명령 미실행 확인. Bash -n 3건, 최장 759 B. 타이머 준비 성공 1건·발열·고정값·연결·예약·taint·모드 이상 등 중단 8건 모의 통과. 실제 기동·입력 결과와 구별한다.
+
+## 2026-12-15 17:46 KST — eb2bec9 원격 클릭과 화면 갱신 비교, 절전 원복
+
+[실행 코드](archive/20261215-tmu-restore_KO.md) SHA-256 74936ef508fb74c09c035b2cb69cfa365156ecc53715938d6d994b297f6d448b는 242bb1b까지의 관측 및 클릭 코드다. eb2bec9에서 같은 파일에 추가한 60초 비교 본문은 직전 준비 기록의 해시에 해당한다. COM12 e850-tmu-readiness-8eb374d46064.json ed548b111f691a91e5e113435ee62aff4941748a56d1417dc676925b71e36029. 3개 명령 성공. 사전 온도·보호 점검 후 타이머 armed, PS=off, NET=up. 등록된 보드로의 직접 VPN 지연 35/36/72 ms. 보드 Tk 수신 및 Windows 전용 800×600 창의 파랑·초록 4점 일치. %LOCALAPPDATA%/E850Remote/e850-remote-input-20261215-174430.png 22479 B 1b7a7b39d97b9d881035c299d8b027df1bddd2b8a181ffbd0736736a91116bd2.
+
+원복 후 COM12 e850-tmu-readiness-d88ee5663c51.json 6fcfc844edca153ff118eee4896f592e3ffaa19c8fbe20b5c59dd791b672a227. 4개 명령 성공, timer inactive, 서비스 success, PS=on 2회, up, 온도 41/41/40°C enabled, taint 12288, 실패 unit 0. SSH 누적 전송 63929 B, 재전송 11312 B(13회), 무선 인터페이스 오류·드롭 0. 같은 클릭 코드로 수신과 화면 변화 확인. e850-remote-input-20261215-174556.png 15686 B 19fbec619e1228426d5e39a836a3a4b8ed9b4bc5aecd6e1bcf0bab6587da5a41. 두 PNG는 비공개, 해시 재확인. 원본 Library 저장 도구 없음.
+
+파랑·초록 판정의 0부터 센 관측 인덱스가 절전 off에서 0/2, 원복 on에서 13/18이었다. 관측 간 sleep 175 ms, 초록 첫 관측은 클릭 후 750 ms 대기 이후다. PrintWindow·PowerShell 처리 시간이 더해지므로 이 숫자는 영상 프레임 수나 정밀 지연 시간이 아니다. 이전에 on에서도 성공 이력이 있으며 각 조건 표본 1건으로 원인을 확정하지 않는다. 서비스 설정이나 송신 출력 및 보호 조건에 영구 변화 없음. 새 자동 시작 검증은 승인 대기 상태다.

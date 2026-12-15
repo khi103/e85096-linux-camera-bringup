@@ -4,6 +4,8 @@
 
 ## 현재 재사용할 증거
 
+- eb2bec9, 17:44:30 및 17:45:56 KST Windows 전용 폴더의 `e850-remote-input-20261215-174430.png` 및 `e850-remote-input-20261215-174556.png`. 각각 Wi-Fi 절전 임시 해제 및 자동 원복 직후에 보드 Tk 클릭과 Windows 800×600의 초록 배경을 함께 확인했다. COM12 JSON, SHA-256 및 시간 해석은 [실험 기록](EXPERIMENT_LOG.md) 참조. 이 이미지는 원격 조작 증거이며 카메라 영상이나 독립 POWER 증거로 사용하지 않는다.
+
 - 83da6e1, 17:28:06 KST Windows 전용 폴더의 e850-remote-input-20261215-172806.png. 800×600 Openbox, 전용 VNC·SSH 경로, 파랑에서 녹색으로 바뀐 시험 창과 보드 입력 확인용이다. 사진과 주소는 공개하지 않는다. [적용 및 입력 시험](archive/20261215-tmu-restore_KO.md) 참조.
 
 - f86f626 동일 부팅 복구 후 e850-tmu-status-b709d7dd875c.json으로 22개 초기화와 EAP·DHCP·원격 서비스 실행을 확인했다. 아래의 16:36 복귀 직후 상태와 구분한다. 첫 VNC 터널이 끊겼으므로 입력 증거는 별도로 관리한다.
