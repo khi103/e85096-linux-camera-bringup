@@ -34,6 +34,12 @@ function Test-E850TransportLoss($window, $tunnel, $established) {
     if ($tunnel.ExitTime.ToUniversalTime() -ge $window.ExitTime.ToUniversalTime()) { return $false }
     return !(Get-E850Listener)
 }
+function Test-E850Desktop($window) {
+    $window.Refresh()
+    if ($window.HasExited -or $window.MainWindowTitle -notmatch ".+ - TigerVNC$") { return $false }
+    return @(Get-NetTCPConnection -OwningProcess $window.Id -State Established `
+        -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count -eq 1
+}
 function Invoke-E850View {
     $tunnel = $null
     $window = $null
@@ -72,11 +78,10 @@ function Invoke-E850View {
             "-AcceptClipboard=0","-SendClipboard=0","127.0.0.1::15990")
         if ($window.WaitForExit(5000)) { throw "Viewer exited before session startup" }
         [IO.File]::Delete($pwdFile)
-        $window.Refresh()
-        $established = $window.MainWindowTitle -match ".+ - TigerVNC$" -and
-            @(Get-NetTCPConnection -OwningProcess $window.Id -State Established `
-            -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count -eq 1
+        $established = Test-E850Desktop $window
         while (!$window.WaitForExit(1000)) {
+            # On a relayed link the desktop can appear after the initial check.
+            if (!$established) { $established = Test-E850Desktop $window }
             if (!$tunnel.HasExited) { continue }
             # A disconnected dialog can survive the transport. Only close our own
             # window after checking the process, listener and socket state.
@@ -84,7 +89,7 @@ function Invoke-E850View {
                 return (Test-E850TransportLoss $window $tunnel $established)
             }
             $window.Refresh()
-            if (!$established -or $tunnel.ExitCode -ne 255 -or
+            if (!$established -or $tunnel.ExitCode -notin 0,255 -or
                 $window.MainWindowTitle -ne "TigerVNC" -or $window.Path -ne $viewer -or
                 (Get-E850Listener) -or
                 (Get-NetTCPConnection -OwningProcess $window.Id -State Established -ErrorAction SilentlyContinue)) {

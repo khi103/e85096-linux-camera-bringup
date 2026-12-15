@@ -1,9 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 21:37 KST)
+## 현재 재개 지점 (2026-12-15 21:45 KST)
 
 - **복귀 완료**. c9c1e6a [ITMON 일회 시험](archive/20261215-itmon-live_KO.md) 및 [기존 부팅 복귀](archive/20261215-itmon-return_KO.md). WSL e850-itmon-boot-26b625d472/e850-itmon-return-f08c318fd6. 실제 ITMON 결합 및 두 IRQ 등록 확인 후 정상 재부팅으로 원복했다. 두 단계 모두 저장 환경 일치. 현재 ITMON은 원래의 미결합 상태다. 기존 --approved-itmon-boot 및 --approved-itmon-return 재실행 금지.
-- **무선 서비스 교체 완료**. 93f0929에서 기존 연결 유지한 채 실행 파일을 374038a9…로 교체하고 같은 디렉터리 e850-wlan-boot.py.before-progress-f471352925d2에 원본 보존. [실행·복구 입력](archive/20261215-itmon-return_KO.md). WSL e850-wlan-worker-f471352925d2.json 20/20. WSL 관리 --review-wlan-boot 검토 완료. 다음은 변경된 기동 경로 1회 --approved-wlan-boot 일반 부팅. 자동 VPN·SSH·뷰어 상태를 먼저 확인하고 실제 입력과 색·서비스 결과를 기록한다. 시험 DTB 전환·재적재 없음.
+- **일반 재부팅 후 자동 접속 확인**. ccd6fa2 [실측·복구](archive/20261215-wlan-live_KO.md). e850-platform-boot-4c1dbfce19 및 e850-tmu-status-acea5d10c6c1.json. worker 374038a9…, DHCP 36.076초, DNS·VPN·SSH·GUI 서비스 정상. 수집 도중 종료 143, 같은 부팅에서 누락분만 읽어 환경 전체 일치 확인. 재부팅 반복 금지.
+- **PC**. df8fc173…에서 연결 종료 10054 창이 남음. b8fa35f7… Windows 모의 19건 통과. 다음은 [마지막 절](archive/20261215-wlan-live_KO.md)에서 기존 연결 보호 후 교체·바로가기 및 전용 입력 검증. 자동 재연결·독립 DC POWER 미검증.
 - **카메라**. /tmp/e850-dvguard-MtyOCdu8. DVFS 시나리오 인덱스 -1 접근 수정 후 OV5647·DVS ABI와 모의시험 통과. 실제 DVFS 적용 및 ISP 영상 미검증. 미사용 0·2 포트와 MIF 46개 항목 수정은 별도 후보이며 시험에 섞지 않는다.
 
 - **GUI 상태**. 같은 부팅의 전용 SSH로 Xtigervnc·Openbox·xterm 각 1개 확인. 현재 E850 $ 터미널만 자동 실행된다. [실기기 APT 모의 계산](EXPERIMENT_LOG.md)에서 Openbox를 유지하고 xfdesktop4·xfce4-panel·thunar 추가 시 50개, 약 90 MiB, 제거·업그레이드 0개다. 설치하지 않았다. 이후 전용 세션의 D-Bus·파일 권한과 기존 원격 복구 경로를 유지하고 실제 바탕화면·앱 실행·재접속으로 판정한다.
