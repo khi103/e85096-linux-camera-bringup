@@ -1,9 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 13:24:25 KST)
+## 현재 재개 지점 (2026-12-15 13:50:07 KST)
 
+- **정상 종료 실측 PASS.** 운영자 승인 후 동일 WSL 배포판 관리 실행으로 FTDI를 열고, 대상 5/5 RC0 및 PowerShell RC0에서 `sync && systemctl poweroff`를 한 번 요청했다. root 읽기 전용 전환, 파일시스템 해제, systemd 종료 및 커널 `Power down`을 UART에서 확인했다. `e850-wifi-cold-power-off-20261215-135007-d96483627ed0.zip` 1794 B SHA-256 `7b6b8eed6d054e0aeba35dcdc172890c6f4d095027389ea07408f28314231ecb`, CRC PASS. 다음은 운영자가 실제 OFF 확인 후 DC·센서만 연결한 상태로 POWER를 한 번 누르는 단계다.
 - **WLAN 자동 부팅 설정 적용 PASS.** `e850-wifi-boot-apply-resume-20261215-132425-3908f75552ee.zip` 412 B SHA-256 `6529a4015cab632572e4496a660c091a42d12ffb7ed4aa8ac2f375bd6a14a08e`, CRC PASS. PowerShell RC0, 6/6 대상 RC0, 백업 `e850-wlan-boot-apply-52ddef1af3db`, 교체 두 모듈 선택, `e850-wifi.service` enabled/inactive. 서비스는 다음 부팅부터 실행되며 현 boot에서의 RF 시작과 재부팅은 수행하지 않았다. 저장된 계정은 그대로 사용한다.
-- **다음 실측은 콜드 POWER.** 운영자 현장 확인 및 정상 종료 승인 대기. 승인 후 WSL 관리 실행으로 `e850-wifi-cold-power-off.py --approved-poweroff`를 수행하고 FTDI의 정상 종료를 확인한다. 운영자는 보드 OFF 확인 후 DC·센서를 유지하고 ACM·FTDI·HDMI·로컬 입력을 분리한 상태에서 POWER를 한 번 누른다. 그 뒤 자동 Wi-Fi 인증 및 IPv4를 확인하고 유선 PC의 보드 IP 접근을 검증한다. 종료/POWER/자동 연결 결과는 아직 `NOT_RUN`.
+- **다음 실측은 콜드 POWER.** 운영자는 보드 OFF 확인 후 DC·센서를 유지하고 ACM·FTDI·HDMI·로컬 입력을 분리한 상태에서 POWER를 한 번 누른다. 60초 동안 연결 없이 기다린 뒤 증거 조회를 위해 ACM만 연결한다. 그 뒤 자동 Wi-Fi 인증 및 IPv4를 확인하고 유선 PC의 보드 IP 접근을 검증한다. 운영자 POWER 조작·자동 연결 결과는 아직 `NOT_RUN`.
 - **자동 연결 관측과 PC 쪽 준비.** `e850-wifi-cold-observe.py --observe POWEROFF_ZIP SHA256`은 실제 정상 종료 결과와 새 부팅을 대조해 WPA2-EAP/CCMP, DHCP 및 USB 구성 시각을 조회한다. Windows PowerShell 가상 COM 6건 PASS, 실보드 `NOT_RUN`. 유선 Windows의 OpenSSH 및 `Find-NetRoute` 확인. 공식 TigerVNC 1.16.2 Windows 단독 뷰어는 내려받아 파일 SHA와 유효 서명을 확인했다. 승인된 보드 IP 경로와 SSH 터널을 실제 확보한 뒤 사용한다.
 - **정상 재부팅 1회와 새 Debian 부팅 실측 PASS.** 같은 Windows WSL 배포판의 관리 실행으로 사용자 암호 입력 없이 FTDI를 열었다. 12:24:57 preboot 5/5 RC0와 reboot 1회, UART 재시작·U-Boot·LDFW·Linux 시작을 실제 확인. UART 수집기에서 명령줄이 331/417 B로 잘렸지만 다음 COM12 읽기 전용 조회로 정확한 부팅 인자·새 boot ID·boot1 환경·PID1·CPU8·ext4 root·열·idle 및 kmsg seq0–1835를 검증했다. `e850-wifi-fresh-boot-evidence-20261215-122751-2f8a96c9ff7e.zip` 314 B SHA-256 `da26e0446fbb0161d20fe0a9b4e837c5ee5ba86923b8b011c8b1520b9bab8238`, CRC PASS. 이전 부팅의 누락 기록은 보존. 사용자 암호, 계정 그룹, sudo 정책 변경 없음.
 - **Wi-Fi 최종 합격과 유선 원격 기준.** 꺼진 보드 독립 DC/센서 → POWER 1회 → HDMI/ACM/UART·로컬 입력 없이 Debian 자동부팅 → 저장된 Wi-Fi 자동 연결과 IP → 유선 실습 PC의 인증된 SSH/SFTP·터널 GUI 및 카메라 제어. Windows 활성 물리 802.3 인터페이스 1개, 기본 IPv4 경로 1개. 통신 경로는 DHCP 이후 실제 보드 IP로 검증하고, 격리되어 있다면 승인된 라우팅을 확정한다.
