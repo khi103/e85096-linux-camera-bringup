@@ -2,6 +2,7 @@
 
 ## 현재 재개 지점 (2026-12-15 14:21:30 KST)
 
+- **직접 접속 경로 확인.** 유선 PC에서 보드의 WLAN 주소로 TCP 왕복을 검증한다. 기존 관측기의 `--probe-tcp`는 이전 ICMP 정리 완료 ZIP을 입력으로 사용한다. 전원·케이블은 유지한다. 서비스가 자동 실행되는지 확인하려면 별도 승인된 정상 종료와 물리 POWER 입력이 필요하다.
 - **현 boot Wi-Fi 및 DHCP PASS, 유선 PC TCP/GUI는 미확인.** `e850-wifi-cold-observe-20261215-142130-77f63c3cb86f.zip` 729 B SHA-256 `a517f57fdff9ef8bc82aa5669e61ed446bfbfc0ab820f5174ff223c00a76a8ca` CRC PASS. Windows가 보드 IP로 실제 유선 경로를 선택했다. 보드의 기존 회신 경로는 부재하며, DHCP 제안 라우터로 PC 한 대에 임시 /32 경로를 둔 ICMP는 응답이 없었다. 임시 경로의 제거 및 기존 상태 복원 확인. 현 boot의 저장 프로필 WPA2-EAP/CCMP와 실제 동적 IPv4는 확인됐다. 다음은 승인된 유선망 경로의 TCP를 확인하고 인증된 SSH 터널로 GUI와 카메라를 검증하는 단계다. 수정 후 독립 POWER 실측도 남아 있다.
 - **현 boot 저장 프로필 인증과 DHCP 실측.** 표준 supplicant 한 번 시작 후 `e850-wifi-cold-observe-20261215-141321-6b0051023a40.zip`에서 WPA2-EAP/CCMP COMPLETED, EAP→링크→DHCPv4 이벤트, networkd 파일 일치 확인. 실제 연결 5300 MHz가 기존 2412 MHz 예상값과 불일치해 채널 동작 확인을 별도로 남긴다. 시작 서비스를 다시 실행하지 않고 기존 관측기의 배치에서 실제 동적 IP와 유선 Windows·보드 회신 경로를 확인한다.
 - **WLAN 부팅 프로그램 백업·교체 실측 PASS.** seq2000의 WLBT 펌웨어 APM 초기화 완료 메시지가 priority 0으로 기록돼 이전 서비스를 중지시켰다. [보정 패치](../tools/functional-acceptance/wlan-boot/verified-wlbt-apm-progress.patch)는 두 실제 성공 로그와 중지 원문으로 검증했다. 실제 `e850-wifi-boot-fault-20261215-140845-bc2e0b75f910.zip` 431 B SHA-256 `daa09103a96a05d569c411d1c31092c5658b4e6a44fac80b3b0a825439cee580`, CRC PASS, 7/7 RC0. WLAN 모듈 6개 Live, `wlan0 UP:UNASSOCIATED`, kmsg 103–2181. 기존 부팅 프로그램 원본 백업, 수정 버전 교체 및 readback 완료. 적용 과정에서 재시작하지 않았다. 다음은 기존 무선 장치 상태에서 표준 supplicant와 DHCP 확인. 수정 프로그램의 콜드 POWER 실측은 아직 남아 있다.

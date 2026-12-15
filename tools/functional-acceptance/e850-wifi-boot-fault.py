@@ -17,7 +17,7 @@ import zipfile
 
 
 HELPER = 'e850-wifi-cold-observe.py'
-HELPER_SHA = 'ec2e2c385e180be0323da17ef155863edc682a7c3445d2899c3d0173b0c925e1'
+HELPER_SHA = 'b055715b096b0b7ac21da3a051e80e1769413d5dd859b2ecccc557e561db3c66'
 EVIDENCE = 'e850-wifi-cold-observe-20261215-135556-da849f9fa24d.zip'
 EVIDENCE_SHA = 'a9de42c3abd0a7dd415e76b7153bc607552fe72a8ea5f9a5adc821911a1c30ba'
 FAULT_EVIDENCE = 'e850-wifi-boot-fault-20261215-135815-f4609d0f5f7c.zip'

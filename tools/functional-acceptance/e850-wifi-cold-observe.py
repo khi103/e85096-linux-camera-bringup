@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read cold-start WLAN and DHCP evidence without changing target state."""
+"""Observe WLAN and DHCP, with optional bounded wired-PC path tests."""
 
 from datetime import datetime
 import base64
@@ -158,7 +158,7 @@ def parse(preflight, rc, stdout, count):
     return result
 
 
-def check_wired_route(helper, preflight, port, token, result, probe=False):
+def check_wired_route(helper, preflight, port, token, result, probe=None):
     script = r'''
 $ErrorActionPreference='Stop'
 $e850Routes=@(Find-NetRoute -RemoteIPAddress ([Console]::ReadLine()))
@@ -206,9 +206,105 @@ if($e850Adapters.Count -ne 1){exit 5}
         on_link = sorted({gateway for gateway in gateways if gateway in interface.network and
                           gateway not in (address, interface.network.network_address, interface.network.broadcast_address)})
         result['dhcp_router'] = 'UNIQUE_ON_LINK' if len(on_link) == 1 else 'UNAVAILABLE_OR_AMBIGUOUS'
-        if probe and len(on_link) == 1:
+        if probe == '--probe-tcp' and len(on_link) == 1:
+            result.update(probe_tcp(helper, preflight, port, token, boot, peer, interface, on_link[0]))
+        elif probe == '--probe-wired' and len(on_link) == 1:
             result.update(probe_wired_peer(helper, preflight, port, token, boot, peer, address, on_link[0]))
     return result
+
+
+TCP_RECEIVER = """import socket,sys
+address,peer,nonce=sys.argv[1:]
+with socket.socket() as server:
+ server.bind((address,2222))
+ server.listen(1)
+ server.settimeout(7)
+ print('TCP_READY',flush=True)
+ try:
+  client,source=server.accept()
+  with client:
+   client.settimeout(1)
+   if source[0]!=peer:
+    print('TCP_BOARD=UNEXPECTED_SOURCE')
+   elif client.makefile('rb').read(len(nonce))==nonce.encode():
+    client.sendall(b'Y')
+    print('TCP_BOARD=MATCH')
+   else:
+    print('TCP_BOARD=MISMATCH')
+ except socket.timeout:
+  print('TCP_BOARD=TIMEOUT')
+"""
+
+TCP_CLIENT = r"""
+        if($i -eq $commands.Count-1){
+            $reply=ReadUntil ('(?m)^TCP_READY\n|^'+$mark+' [0-9]+\n[\s\S]*'+$prompt) 12000
+            if($reply -cmatch '(?m)^TCP_READY\n'){
+                $client=[Net.Sockets.TcpClient]::new()
+                $state='TIMEOUT'
+                try{
+                    $client.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Parse('PC_IP'),0))
+                    if($client.ConnectAsync('BOARD_IP',2222).Wait(4000)){
+                        $stream=$client.GetStream()
+                        $stream.ReadTimeout=1500
+                        $stream.WriteTimeout=1500
+                        $bytes=[Text.Encoding]::ASCII.GetBytes('NONCE')
+                        $stream.Write($bytes,0,$bytes.Length)
+                        $state=if($stream.ReadByte() -eq 89){'ACK'}else{'NO_ACK'}
+                    }
+                }catch{$state='ERROR'}finally{$client.Dispose()}
+                [Console]::WriteLine('TCP_PC='+$state)
+                $reply+=ReadUntil ('(?m)^'+$mark+' [0-9]+\n[\s\S]*'+$prompt) 12000
+            }
+        }else{
+            ORIGINAL_WAIT
+        }
+"""
+
+
+def probe_tcp(helper, preflight, port, token, boot, peer, interface, gateway):
+    # A data-only receiver lives for one connection. Its lifetime also bounds the host route.
+    address = interface.ip
+    checks = (fr"""test "$(tr -d '\n' </proc/sys/kernel/random/boot_id | sha256sum | cut -d' ' -f1)" = {boot} && """
+              f"""test "$(ip -o -4 addr show dev wlan0 scope global dynamic | awk '{{print $4}}')" = {interface} && """
+              'test "$(id -u)" = 0 && systemctl -q is-active wpa_supplicant@wlan0.service && '
+              'timeout 3 wpa_cli -i wlan0 status | grep -qx wpa_state=COMPLETED && '
+              f'! ip -4 route get {peer} from {address} >/dev/null 2>&1')
+    route = f'{peer}/32 via {gateway} dev wlan0 proto static'
+    payload = base64.b64encode(TCP_RECEIVER.encode()).decode()
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    run = (f'test "$(printf %s "$e850TcpData" | sha256sum | cut -c1-64)" = {digest} || exit 2; '
+           f'ip -4 route add {route} || exit 3; '
+           f'trap "ip -4 route del {route}" EXIT; trap "exit 7" HUP INT TERM; '
+           "timeout 10 python3 -I -c 'import base64,sys;exec(base64.b64decode(sys.argv.pop()))' "
+           f'{address} {peer} {token} "$e850TcpData"; rc=$?; '
+           f'ip -4 route del {route} || exit 4; trap - EXIT; '
+           f'if ip -4 route get {peer} from {address} >/dev/null 2>&1; then exit 5; fi; '
+           'echo TCP_ROUTE=REMOVED; exit "$rc"')
+    marks = [f'WIFI_CHECK_{token}_{i}' for i in range(3)]
+    lines = [f"( {checks} ); printf '\\n%s %s\\n' {marks[0]} \"$?\"",
+             f"e850TcpData={payload}; printf '\\n%s %s\\n' {marks[1]} \"$?\"",
+             f"( {run} ); e850TcpRC=$?; unset e850TcpData; printf '\\n%s %s\\n' {marks[2]} \"$e850TcpRC\""]
+    if any(len(line.encode('ascii')) > 1000 or '\n' in line for line in lines):
+        raise RuntimeError('TCP probe wire bounds')
+    original = preflight.QUERY
+    wait = r"""$reply=ReadUntil ('(?m)^'+$mark+' [0-9]+\n[\s\S]*'+$prompt) 12000"""
+    if original.count(wait) != 1:
+        raise RuntimeError('Unexpected serial response contract')
+    client = TCP_CLIENT.replace('PC_IP', str(peer)).replace('BOARD_IP', str(address)).replace('NONCE', token)
+    try:
+        preflight.QUERY = original.replace(wait, client.replace('ORIGINAL_WAIT', wait))
+        rc, raw, count = exchange(helper, preflight, port, token, lines, marks,
+                                  r'TCP_BOARD=(?:MATCH|MISMATCH|UNEXPECTED_SOURCE|TIMEOUT)|TCP_ROUTE=REMOVED')
+    finally:
+        preflight.QUERY = original
+    report = preflight.parse(rc, raw, count)
+    rows = raw.decode('ascii', errors='replace').splitlines()
+    status = 'STOP'
+    if (rc == 0 and report['steps'] == [(0, 0), (1, 0), (2, 0)] and rows.count('TCP_ROUTE=REMOVED') == 1
+            and rows.count('PHASE=COMPLETE') == 1):
+        status = 'PASS' if rows.count('TCP_BOARD=MATCH') == rows.count('TCP_PC=ACK') == 1 else 'UNCONFIRMED'
+    return {'tcp': status, 'events': [row for row in rows if re.fullmatch('TCP_[A-Z]+=[A-Z_]+', row)],
+            'tcp_steps': report['steps'], 'tcp_rc': rc, 'stop': report.get('stop')}
 
 
 def probe_wired_peer(helper, preflight, port, token, boot, peer, address, gateway):
@@ -238,13 +334,13 @@ def probe_wired_peer(helper, preflight, port, token, boot, peer, address, gatewa
 
 
 def main():
-    if (len(sys.argv) != 4 or sys.argv[1] not in ('--observe', '--route-existing', '--probe-wired') or
+    if (len(sys.argv) != 4 or sys.argv[1] not in ('--observe', '--route-existing', '--probe-wired', '--probe-tcp') or
             not re.fullmatch(r'e850-wifi-cold-(?:power-off|observe)-[0-9]{8}-[0-9]{6}-[0-9a-f]{12}\.zip', sys.argv[2]) or
             not re.fullmatch(r'[0-9a-f]{64}', sys.argv[3])):
-        raise SystemExit('Usage: e850-wifi-cold-observe.py --observe POWEROFF_ZIP SHA256 | --route-existing OBS_ZIP SHA256 | --probe-wired OBS_ZIP SHA256')
+        raise SystemExit('Usage: --observe POWEROFF_ZIP SHA256 | (--route-existing | --probe-wired | --probe-tcp) OBS_ZIP SHA256')
     helper, preflight, port = load()
     evidence = port.PUBLIC / sys.argv[2]
-    route_existing = sys.argv[1] in ('--route-existing', '--probe-wired')
+    route_existing = sys.argv[1] != '--observe'
     if route_existing:
         if hashlib.sha256(evidence.read_bytes()).hexdigest() != sys.argv[3]:
             raise RuntimeError('WLAN observation ZIP hash differs')
@@ -255,6 +351,8 @@ def main():
             if sys.argv[1] == '--probe-wired' and previous.get('routing') != {
                     'pc_route': 'WIRED', 'board_return': 'MISSING', 'dhcp_router': 'UNIQUE_ON_LINK'}:
                 raise RuntimeError('Wired peer route evidence differs')
+            if sys.argv[1] == '--probe-tcp' and previous.get('routing', {}).get('temporary_route') != 'REMOVED':
+                raise RuntimeError('Earlier probe cleanup unconfirmed')
     else:
         shutdown_evidence(evidence, sys.argv[3])
     token = secrets.token_hex(6)
@@ -268,18 +366,21 @@ def main():
         if result['status'] in ('CURRENT_WLAN_DHCP_OBSERVED', 'WLAN_DHCP_OBSERVED'):
             try:
                 result['routing'] = check_wired_route(helper, preflight, port, token, result,
-                                                      probe=sys.argv[1] == '--probe-wired')
+                                                      probe=sys.argv[1])
             except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as exc:
                 result['routing'] = {'status': 'QUERY_FAILED', 'error': type(exc).__name__}
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         result = {'status': 'COLD_OBSERVATION_STOP', 'failure': type(exc).__name__}
     name = 'e850-wifi-cold-observe-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + token + '.zip'
+    if sys.argv[1] == '--probe-tcp':
+        result = {'status': 'WIRED_TCP_' + result.get('routing', {}).get('tcp', 'STOP'),
+                  'routing': result.get('routing', {}), 'source': evidence.name}
     public_summary = {key: value for key, value in result.items() if key != 'ipv4'}
     with zipfile.ZipFile(port.PUBLIC / name, 'x', zipfile.ZIP_DEFLATED) as archive:
         archive.writestr('summary.json', json.dumps(result, indent=2) + '\n')
     print(json.dumps(public_summary, indent=2), flush=True)
     print('RESULT', port.PUBLIC / name)
-    return 0 if result['status'] in ('CURRENT_WLAN_DHCP_OBSERVED', 'WLAN_DHCP_OBSERVED') else 1
+    return 0 if result['status'] in ('CURRENT_WLAN_DHCP_OBSERVED', 'WLAN_DHCP_OBSERVED', 'WIRED_TCP_PASS') else 1
 
 
 if __name__ == '__main__':
