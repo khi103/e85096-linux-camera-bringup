@@ -1,0 +1,13 @@
+[Unit]
+Description=E850 private DHCP resolver for remote access
+After=e850-wifi.service systemd-networkd.service
+Requires=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=e850-remote-dns
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -I /opt/e850-remote/e850-dhcp-dns.py
+TimeoutStartSec=100

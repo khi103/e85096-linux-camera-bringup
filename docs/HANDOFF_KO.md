@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 14:55 KST)
+## 현재 재개 지점 (2026-12-15 15:01:25 KST)
+
+- **보드 VPN 설치 완료, 인증 대기** — `e850-remote-20261215-150125-2a351d0d59d1.zip` 400 B SHA-256 `a808fd16fe061fedb706ff59ee3f23fd3feb0c219da84a31b4847b7ab9702a9d`. 16단계 RC0, 기동 enabled/active NeedsLogin. 재설치 금지. 다음은 보드 인증과 PC 한 대에 한정한 SSH/SFTP·포트 전달 설정. Windows 사용자 전용 폴더에 별도 SSH 키 쌍 생성 완료.
 
 - **유선 Windows Tailscale 연결 PASS** — 1.106.6 트레이 앱 실행 후 Running·Online, IPv4 1개, health 0, ShieldsUp=true, DNS·서브넷 수용 false. 사용자 PC 재로그인 불필요. 보드에 기존 VPN 프로그램 없음. 다음은 Debian ARM64 설치와 같은 계정의 보드 연결이다. VNC 포트를 직접 노출하지 않는다.
 

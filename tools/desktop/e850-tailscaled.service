@@ -1,0 +1,27 @@
+[Unit]
+Description=E850 Tailscale node
+After=e850-wifi.service systemd-networkd.service
+Requires=e850-platform.service
+Requires=e850-remote-dns.service
+After=e850-remote-dns.service
+After=e850-platform.service
+
+[Service]
+Type=notify
+BindReadOnlyPaths=/run/e850-remote-dns/resolv.conf:/etc/resolv.conf
+Environment=PATH=/opt/e850-remote/usr/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=LD_LIBRARY_PATH=/opt/e850-remote/usr/lib/aarch64-linux-gnu
+Environment=XTABLES_LIBDIR=/opt/e850-remote/usr/lib/aarch64-linux-gnu/xtables
+RuntimeDirectory=tailscale
+RuntimeDirectoryMode=0700
+StateDirectory=tailscale
+StateDirectoryMode=0700
+CacheDirectory=tailscale
+CacheDirectoryMode=0700
+ExecStart=/opt/e850-remote/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --tun=tailscale0 --port=0
+ExecStopPost=/opt/e850-remote/tailscaled --cleanup
+TimeoutStartSec=40
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

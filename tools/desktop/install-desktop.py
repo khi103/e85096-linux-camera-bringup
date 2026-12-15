@@ -217,7 +217,14 @@ def plan(enable=False):
     content = (f"BOOT={boot!r}\nTOKEN={token!r}\nAPP={app!r}\nUNIT={unit!r}\nWORKER={wlan['CORRECTED_SHA']!r}\n"
                + f"ENABLE={enable!r}\nCAPTURE={CAPTURE if enable else ''!r}\n"
                + common + idle['IDLE'] + '\n' + probes + TARGET).encode()
-    compile(content, 'desktop deploy', 'exec')
+    lines, marks, sha = transfer(pre, port, boot, token, stage, content)
+    return wlan, helper, pre, port, token, lines, marks, sha
+
+
+def transfer(pre, port, boot, token, stage, content):
+    if not re.fullmatch(r'/run/e850-(desktop|remote)-stage-[0-9a-f]{12}', stage) or not stage.endswith(token):
+        raise RuntimeError('Invalid deployment stage')
+    compile(content, 'service deploy', 'exec')
     lines, marks, sha = pre.plan(content, stage, token, port.BOOT, port.RELEASE)
     old = f'test "$(cat /proc/sys/kernel/random/boot_id)" = {port.BOOT}'
     if lines[0].count(old) != 1 or ' --check && ' not in lines[-1]:
@@ -229,7 +236,7 @@ def plan(enable=False):
         if len(line.encode('ascii')) > 1000 or '\n' in line:
             raise RuntimeError('line length')
         subprocess.run(['bash','-n','-c',line],check=True)
-    return wlan, helper, pre, port, token, lines, marks, sha
+    return lines, marks, sha
 
 
 def main():

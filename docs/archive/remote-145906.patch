@@ -1,0 +1,62 @@
+--- a/tools/desktop/install-remote.py
++++ b/tools/desktop/install-remote.py
+@@ -28,5 +28,4 @@
+ root = Path('/opt/e850-remote')
+ unit = Path('/etc/systemd/system/e850-tailscaled.service')
+-dnsunit = unit.with_name('e850-remote-dns.service')
+ drop = Path('/etc/systemd/network/20-wlan0.network.d')
+ conf = drop/'40-remote-gateway.conf'
+@@ -86,6 +85,5 @@
+     need(ns['digest'](Path('/etc/systemd/network/20-wlan0.network'))==ns['DHCP_SHA'],'network profile')
+     need(not out('ip','-4','route','show','default') and Path('/dev/net/tun').is_char_device(),'default or tun')
+-    for item in (root,unit,dnsunit,drop,Path('/var/lib/tailscale'),Path('/run/tailscale'),
+-                 Path('/run/e850-remote-dns'),
++    for item in (root,unit,drop,Path('/var/lib/tailscale'),Path('/run/tailscale'),
+                  Path('/sys/class/net/tailscale0'),unit.parent/'multi-user.target.wants'/unit.name):
+         need(not os.path.lexists(item),'existing install')
+@@ -101,5 +99,4 @@
+         need(len(out('ip','-4','route','show','default').splitlines())==1,'route')
+         record('DNS')
+-        need(Path('/etc/resolv.conf').read_bytes()==(base/'resolv.conf').read_bytes(),'resolver binding')
+         ips=socket.getaddrinfo('pkgs.tailscale.com',443,socket.AF_INET,socket.SOCK_STREAM)
+         need(ips and all(ipaddress.ip_address(i[4][0]).is_global for i in ips),'DNS result')
+@@ -139,6 +136,4 @@
+             drop.chmod(0o755)
+             newfile(conf,GATEWAY)
+-            newfile(root/'e850-dhcp-dns.py',DNS)
+-            newfile(dnsunit,DNSUNIT)
+             newfile(unit,UNIT)
+             ns['command'](['systemctl','daemon-reload'],mon)
+@@ -179,9 +174,5 @@
+ if __name__=='__main__':
+     if len(sys.argv)==1:
+-        resolver={'__name__':'dhcp'}
+-        exec(compile(DNS,'dns','exec'),resolver)
+-        resolver['prepare'](base,1)
+         out('systemd-run','--unit='+base.name,'--no-block','--property=RuntimeMaxSec=210',
+-            '--property=BindReadOnlyPaths='+str(base/'resolv.conf')+':/etc/resolv.conf',
+             '--property=UMask=0077','/usr/bin/python3','-I',__file__,'worker')
+         print('REMOTE=LAUNCHED')
+@@ -213,7 +204,5 @@
+     common=wlan['REPAIR_TARGET'].split('def replace_worker(')[0]
+     inputs=dict(BOOT=boot,WORKER=wlan['CORRECTED_SHA'],DEBS=DEBS,TGZ=TGZ,BIN=BIN,
+-        UNIT=checked(HERE/'e850-tailscaled.service','2b215d6b83fb6a9d7ed24c4142a24666643f8ab99940ecc4774d611fd489b6da'),
+-        DNS=checked(HERE/'e850-dhcp-dns.py','60cebf0efdfb0e3e6f2abd069a5737b27bf83473982e1221f9f1440e08b687be'),
+-        DNSUNIT=checked(HERE/'e850-remote-dns.service','a177f9ec242660979e2d9b467f51264bb2fc7e041a7b975541109006b49fc506'),
++        UNIT=checked(HERE/'e850-tailscaled.service','cf077f67ab385ec2f6208d91dc542d760d6ce60e8f6d6c074160b1ed9e824b70'),
+         GATEWAY=checked(HERE/'40-remote-gateway.conf','189a341575428d22d25b500c93edb9ee6a6fe0888da950536ae0e6ba1cf87990'))
+     body=(''.join(k+'='+repr(v)+'\n' for k,v in inputs.items())+common+idle['IDLE']+'\n'+TARGET).encode()
+--- a/tools/desktop/e850-tailscaled.service
++++ b/tools/desktop/e850-tailscaled.service
+@@ -3,11 +3,8 @@
+ After=e850-wifi.service systemd-networkd.service
+ Requires=e850-platform.service
+-Requires=e850-remote-dns.service
+-After=e850-remote-dns.service
+ After=e850-platform.service
+
+ [Service]
+ Type=notify
+-BindReadOnlyPaths=/run/e850-remote-dns/resolv.conf:/etc/resolv.conf
+ Environment=PATH=/opt/e850-remote/usr/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+ Environment=LD_LIBRARY_PATH=/opt/e850-remote/usr/lib/aarch64-linux-gnu

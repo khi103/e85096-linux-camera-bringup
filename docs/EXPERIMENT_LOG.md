@@ -3602,3 +3602,25 @@ COM12 조회 3/3 RC0, PowerShell RC0, 동일 boot와 HEALTH 확인. networkd act
 CLI가 Windows 브라우저를 연 뒤에 트레이 클라이언트가 없어 NoState와 client disconnected, context canceled가 관찰됐다. 서명 확인한 tailscale-ipn.exe 실행 후 기존 로그인으로 Running, Online, IPv4 1개, health 0, ShieldsUp=true, CorpDNS=false, RouteAll=false 확인. 인증 URL·기기 주소·개인 계정은 제외했다. PC 측 확인만 완료했다.
 
 보드 r3은 CONFIG_TUN=y, IP_MULTIPLE_TABLES와 IP_NF_IPTABLES, IP6_NF_IPTABLES, v4 NAT 사용 가능, NF_TABLES와 IP6_NF_NAT는 꺼져 있다. [v1.106.6 netstack](https://github.com/tailscale/tailscale/blob/v1.106.6/wgengine/netstack/netstack.go)은 사용자 공간 모드에서 루프백으로 전달할 수 있으므로 VNC의 경계를 보존하는 일반 TUN 방식을 택했다. 방화벽을 끄지 않는다. Ubuntu apt-cache에서 검증한 debian-archive-keyring 2023.4ubuntu1로 Bookworm InRelease 서명 두 개 유효, 세 번째 추가 키 78DBA3BC47EF2265 부재. InRelease SHA-256 `77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa`, main/binary-arm64/Packages.xz SHA-256 `2ddb1737692e8c45c53e8d57c0ce4cd21c78c5703b830c3226b1423566a06c00` 일치. iptables·libip4tc2·libip6tc2·libxtables12 1.8.9-2 ARM64 패키지의 SHA와 readelf NEEDED 및 XTABLES_LIBDIR를 확인했다. 시스템 전체 패키지나 alternatives를 교체하지 않고 서비스 전용으로 압축 해제한다.
+
+### 보드용 원격 서비스 설치 준비 (2026-12-15 14:58 KST)
+
+`33a5d62` 이후 WSL `python3 -I tools/desktop/install-remote.py --install`. [Bookworm networkd](https://manpages.debian.org/bookworm/systemd/systemd.network.5.en.html)의 UseGateway만 별도 drop-in에 지정해 보존된 20-wlan0.network 및 원래 라우트·DNS 제한과 양립시킨다. 현 세션은 on-link DHCP 게이트웨이 확인 후 단일 default metric 1024, 기존 기본 경로 존재 시 중단한다. 실패 시 신규 경로만 제거한다. 전용 설치 worker는 systemd-run 최대 210초이며 platform·현재 worker·온도·커널·idle 및 원본 SHA를 확인한다. 서비스를 별도 unit으로 둔다. 외부 SSH·VNC 공개, 계정 등록, 전원 조작은 없다.
+
+`tools/desktop/` SHA-256. install-remote.py 12349 B `a475b5e31377cbf491a82b52df85e6155c3da2209ddba0c834d937d3f88f5435`, install-desktop.py 14251 B `4048210aaf7eb45522ae15b9f6bea0abe2b2ecf7d889522807665617c11021af`, 40-remote-gateway.conf 41 B `189a341575428d22d25b500c93edb9ee6a6fe0888da950536ae0e6ba1cf87990`, e850-tailscaled.service 810 B `cf077f67ab385ec2f6208d91dc542d760d6ce60e8f6d6c074160b1ed9e824b70`. 데스크톱의 preflight.plan 전송부를 추출해 공유한다. WSL에서 이전 ZIP 및 5개 설치 입력 SHA, 잘못된 해시 거부, 라우터 정상·자기 주소·외부 주소·복수 거부, 14줄 최대 726 B Bash 파싱과 payload 전송 복원, 모의 systemd 의존성 및 PowerShell invoke, 기존 GUI 계획 18단계 PASS. 보드 실제 기동 대기.
+
+### 보드의 실제 주소 해석 실패 (2026-12-15 14:59:06 KST)
+
+`e850-remote-20261215-145906-b399129ada46.zip` 349 B SHA-256 `1aa3e12ba6ae7ccc43455492bea2f858eda4f60dcac423e8cb67a473076a29d7` CRC PASS. payload `e4073978749ec814863f632975f319794466a0472c67bcc382726143d1d9e25e`, 전송 14/14 RC0, 폴링 1/1 RC0. 실제 KMSG 662–2476, GATEWAY_CHECKED, DNS, RESTORED, HOLD gaierror. 다운로드 전 실패다. 기존 COM12 exchange로 파일·임대 DNS의 주소 분류와 교집합, NSS 설정과 잔류 상태를 조회한다. Bash -n 765/647 B, 주소 원문 불포함.
+
+### DNS 원인 확인과 서비스별 수정 (2026-12-15 15:00 KST)
+
+실제 COM12 2/2 RC0. 시스템 resolv.conf는 일반 파일(root:0644), 사설 주소 하나로 DHCP DNS 두 개와 교집합이 없고 NSS dns 사용 중이다. 기본 경로 0, 신규 설치 파일 없음. 14:42 PC가 해석한 주소로만 성공한 HTTPS와 구분한다. 설치 worker와 tailscaled에 한해 인증 완료 후 현재 DHCP DNS를 /run에 생성해 BindReadOnlyPaths로 읽는다. 기존 파일·NSS 설정·프로필은 변경하지 않는다.
+
+`tools/desktop/` 수정 install-remote.py 13096 B SHA-256 `4136105d3aa033bc9b4993f8dee8a660c502cbd038ab5ce10b61e2c045d530d4`, e850-tailscaled.service 941 B `2b215d6b83fb6a9d7ed24c4142a24666643f8ab99940ecc4774d611fd489b6da`, e850-dhcp-dns.py 1646 B `60cebf0efdfb0e3e6f2abd069a5737b27bf83473982e1221f9f1440e08b687be`, e850-remote-dns.service 345 B `a177f9ec242660979e2d9b467f51264bb2fc7e041a7b975541109006b49fc506`. WSL에서 16줄 최대 726 B 전송 복원, systemd 의존성 모의 및 임대 DNS 정상·루프백·미지정·멀티캐스트·중복·누락 여섯 분기 확인. 새 payload만 실행하며 기존 GUI·PC 로그인을 반복하지 않는다.
+
+### 실보드 VPN 설치·기동 완료 (2026-12-15 15:01:25 KST)
+
+수정 --install로 `e850-remote-20261215-150125-2a351d0d59d1.zip` 400 B SHA-256 `a808fd16fe061fedb706ff59ee3f23fd3feb0c219da84a31b4847b7ab9702a9d` CRC PASS, payload `e78a2fe5fa275a8676917dd252c64f7a764d2eec65f30972f336102202903e79`. 실제 16/16 RC0, 폴링 RC0, KMSG 672–2491. 임대 DNS를 사용해 5개 파일과 바이너리 해시 일치, iptables 및 ip6tables legacy 1.8.9와 CLI 1.106.6 확인. e850-tailscaled enabled/active NeedsLogin. docs/archive/remote-145906.patch는 최초 실패 버전 복원용으로 git apply --check 확인했다. Windows 본인 전용 ACL 폴더에 별도 Ed25519 키 쌍 생성 및 공개키 형식 확인. 개인키는 PC 외부로 내보내지 않는다.
+
+다음은 동일 boot, 온도와 설치된 CLI 해시, NeedsLogin을 확인하고 제한 시간 6분으로 `/opt/e850-remote/tailscale up --accept-dns=false --accept-routes=false --shields-up --hostname=e850-96 --timeout=6m` 실행. 브라우저로 로그인 링크를 전달할 때 도메인과 경로를 검사한다. 링크는 root 전용 /run 임시 영역에서 읽어 Windows 표준입력으로만 전달한다. 기존 ACM exchange Bash -n 685/946/629 B.
