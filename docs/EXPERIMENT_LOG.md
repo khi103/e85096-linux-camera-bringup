@@ -4175,3 +4175,8 @@ done
 
 - a1d06ae Windows BACKUP_OK_LAUNCHER_OK, .before-b8fa35f7, 리스너와 뷰어 각 1. AppTitleMatch=False Blank=True였지만 Unique=True Desktop=True. [실제 입력·화면](REPORT_EVIDENCE_KO.md) 확인. 연결을 직접 재개한 결과다.
 - [R101](archive/20261215-itmon-pair-live_KO.md). e850-ov-functional-trial.py 46ec5fd3b9000b2b5d4f2b9779d9f86b28323d5e0cab264c8e7de277567969a2. 보존 자료로 WSL --review-pair-post 23713 B 2b916230b7c34a980e37f1edbd5fcc8dfe786b3296825f5c3e4fe80b17d97e20. 두 경계에서 정상·고온·시간초과·저장소 등 모의 14건 통과. --resume-pair-post는 재부팅 없이 131072 B 재판독까지 수행한다.
+
+## 2026-12-15 23:33 KST — 인계 감시 파일 중복 수정
+
+- d93bffc handoff.log 28594 B 32fffb4222c15081d3a273960997042a2b1bcd7ca6e531596f4acd909dcd22b4. ITMON_OBSERVED 1 1 1 1, 39/43/41°C 통과. 두 번째 Monitor가 kernel.kmsg를 다시 xb로 열어 FileExistsError. 기존 모의시험이 다음 감시기 생성까지 포함하지 못했다.
+- R102. e850-ov-functional-trial.py ab4c9088b5d96499bb95ed7ba1e03d83f24884446d61d0c3e95893474adbb41b. 실제 WSL 최종 생성 23600 B d9833fd28c57cb7cf3b31f98dba020a8c9ff2828fde0d805dc20970e9d8dff3f. 최종 감시 구간 생성·종료 1회 및 오류 중단 7건 통과. 같은 부팅 상태 확인 23개 명령 최대 836 B bash -n 통과. ECT 메시지 두 건은 과거 DT 계수 0x7d와 냉각 장치 등록 실측에 대응한다. 시작 시 MMC 지연 한 건은 기존 dw_mci_cto_timer 경로이며 부팅 이후 오류와 구분한다.

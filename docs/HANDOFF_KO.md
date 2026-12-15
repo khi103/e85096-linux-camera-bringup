@@ -2,7 +2,7 @@
 
 ## 현재 재개 지점 (2026-12-15 23:30 KST)
 
-- a1d06ae [ITMON 실측](archive/20261215-itmon-pair-live_KO.md). e850-itmon-boot-1be8c2af6c 일회 적용 중. PC 실행기 149dbea8… 적용 및 입력·화면 변화 확인. Windows 자동 복귀는 차기 정상 전환에서 본다. 44°C 인계 판정 보완, WSL --resume-pair-post로 같은 부팅에서 후속 검사와 환경 대조만 진행한다. 온도·저장소·부팅 불일치 시 보류한다.
+- d93bffc [ITMON 실측](archive/20261215-itmon-pair-live_KO.md). e850-itmon-boot-1be8c2af6c 일회 적용 중. PC 실행기 149dbea8… 적용 및 입력·화면 변화 확인. 인계 39/43/41°C 통과 뒤 감시 파일 중복 생성으로 중단. R102 적용 후 동일 부팅의 --resume-pair-post 및 상태 확인. 기존 감시 파일을 보존한다.
 - 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.
 
 - [비활성 배치](archive/20261215-pair-stage_KO.md) 7bff23e 보드 SSH RAM 전송·재판독 통과. 저장 경로 배치 검토 30489 B. /boot/e850-r3-tmu-trial.next-itmon 및 /opt/e850-ov-dvfs-test가 목적지다. 기존 부팅 구성과 별개다.

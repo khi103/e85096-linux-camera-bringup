@@ -213,7 +213,13 @@ def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False,cached
         s=csi_monitor(f,s)
     s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)","for p,v in STAGED.items():need(P(p).resolve(strict=True)==P(p) and ident(p)==v,'Staged identity changed '+p)\nfor p in ABSENT:need(not os.path.lexists(p),'Unexpected authorization/unit '+p)\nbackup();print('DEFAULT_GUARD_PASS',flush=True)")
     # Fresh-startup monitor: anchor to the new actual service records, not old boot.
-    s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)","mon=Monitor()\ntry:mon.drain();state();mon.drain()\nfinally:mon.close()\nbackup();print('DEFAULT_GUARD_PASS',flush=True)")
+    watch="mon=Monitor()\ntry:mon.drain();state();mon.drain()\nfinally:mon.close()\n"
+    if result.name.startswith('e850-itmon-'):
+        watch=watch.replace('state();mon.drain()', 'wait_thermal(mon);mon.drain()')
+    s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",watch+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
+    if cached_pair:
+        need(s.count('AFTER=True\n')==1 and s.split('if AFTER:')[-1].count('mon=Monitor()')==2 and
+             s.count('wait_thermal(mon)')==2 and 'check_handoff(' not in s,'one handoff monitor')
     # Promote guard Monitor references LAST/KMSG_SHA; bind to exact newly collected startup.
     records=prep.records(startup);need(records and records[0][0]==0,'Restored startup records invalid')
     s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(records[-1][0])+'\n');s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(sha(startup)))
@@ -227,7 +233,7 @@ def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False,cached
         need(not any(x in s for x in ('systemctl reboot','saveenv','insmod ','poweroff','renameat2')),'readback only')
         note('PAIR_POST_REVIEW '+sha(s.encode())+' '+str(len(s.encode())))
         return
-    st='/run/'+result.name+('-handoff' if cached_pair else '-restored-guard')
+    st='/run/'+result.name+('-handoff-shared' if cached_pair else '-restored-guard')
     out=ins.run_code(e,q,r15,st,s.encode(),timeout=150);ins.assert_rc(out,'DEFAULT_GUARD_PASS');rows=re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out);need(rows==[('131072',sha(env))],'Restored saved env marker differs')
     if result.name.startswith('e850-itmon-'):
         row,=re.findall(r'(?m)^ITMON_OBSERVED [01] [01] [0-9]+ [0-9]+\s*$',out)
@@ -1225,13 +1231,6 @@ lines=[sum(bool(re.search(r'\b'+num+r'\s+Level\s+'+name+r'\s*$',s)) for s in irq
 need(opt==TRIAL,'trial selection')
 print('ITMON_OBSERVED',int(opt),int(bound),*lines,flush=True)
 if not opt:need(not os.path.lexists(dev/'driver') and lines==[0,0],'original driver state')
-def check_handoff():
-    mon=Monitor()
-    try:
-        wait_thermal(mon)
-    finally:
-        mon.close()
-check_handoff()
 """
 
 ITMON_DISK=r"""
@@ -1555,7 +1554,8 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
             result=private/'e850-itmon-boot-1be8c2af6c'
             if review:return collect_restored(f,ctx,result,boot,cached_pair=True,review=True)
             e.CHUNK=4096
-            with (result/'handoff.log').open('xb') as log,(result/'handoff-progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+            checked(result/'handoff.log','32fffb4222c15081d3a273960997042a2b1bcd7ca6e531596f4acd909dcd22b4',28594)
+            with (result/'handoff-shared.log').open('xb') as log,(result/'handoff-shared-progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
                 a.LOG=log;a.host_guard()
                 collect_restored(f,ctx,result,boot,cached_pair=True)
                 need(f.native(m,a,d,expected,boot)==json.loads((result/'restored-boot.json').read_text())['boot'],'handoff boot changed')
