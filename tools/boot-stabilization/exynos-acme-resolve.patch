@@ -1,0 +1,35 @@
+--- a/drivers/cpufreq/exynos-acme.c
++++ b/drivers/cpufreq/exynos-acme.c
+@@ -439,0 +440,30 @@
++/* Resolve schedutil requests before passing them to ACME or the DM.
++ * Never advertise a frequency outside the current policy to the governor.
++ */
++static unsigned int exynos_cpufreq_resolve_freq(struct cpufreq_policy *policy,
++					       unsigned int target_freq)
++{
++	struct cpufreq_frequency_table *pos;
++	unsigned int min_khz = READ_ONCE(policy->min);
++	unsigned int max_khz = READ_ONCE(policy->max);
++	unsigned int freq, best = 0;
++	int idx, selected = -1;
++
++	cpufreq_for_each_valid_entry_idx(pos, policy->freq_table, idx) {
++		freq = pos->frequency;
++		if (freq < min_khz || freq > max_khz)
++			continue;
++		if (selected < 0 || (best < target_freq && freq > best) ||
++		    (freq >= target_freq && freq < best)) {
++			best = freq;
++			selected = idx;
++		}
++	}
++
++	if (unlikely(selected < 0))
++		return 0;
++
++	policy->cached_resolved_idx = selected;
++	return best;
++}
++
+@@ -445,0 +476 @@
++	.resolve_freq	= exynos_cpufreq_resolve_freq,

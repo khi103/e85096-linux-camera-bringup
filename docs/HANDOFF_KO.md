@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 00:21 KST)
+## 현재 재개 지점 (2026-12-16 00:25 KST)
 
-- 80bbda0 비루트 Xfce 임시 화면과 Windows 클릭 통과. [실측](REPORT_EVIDENCE_KO.md). --enable-panel에서 기존 Xtigervnc PID 보존과 PANEL_ACTIVE_ENABLED 확인 후 Thunar 확인.
+- 84c4489 e850-panel-c2bcd389cf 기존 PID 보존, 실제 Xfce 표시와 enabled active. --enable-panel 반복 금지. Thunar 실행 확인. [ACME 후보](archive/20261216-cpu-rail_KO.md) /tmp/e850-acme-cyAiBUTv/exynos_acme.ko 54794262… 호스트 시험만 완료. 동작 중 교체 금지.
 
 - cc9a8cc e850-xfce-853d59e47f 49개 설치 완료. 남은 루트 공간 361103360 B. --install-xfce 반복 금지. [원격 창 실측](archive/20261216-xfce_KO.md)과 서비스 연동을 진행한다.
 

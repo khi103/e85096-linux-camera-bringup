@@ -4241,3 +4241,8 @@ done
 
 - 80bbda0 [실측 화면 두 장](REPORT_EVIDENCE_KO.md), PS 0, SSH 0, mapped True, click True. timeout 42초 종료 124, panel·xfdesktop·Thunar·xfconfd 잔류 0, 원본 서비스와 해시 불변. e850-xfce-gof8nnk_.log a312baca214b83b3797791224b0f0cb247e15feb86b41545c83f92c1dac43328. AT-SPI 버스, SESSION_MANAGER, 썸네일 공급자는 최소 구성에 없고 실제 화면·클릭 정상. Thunar 버스 이름 획득 실패는 파일 관리자 표시로 추가 판정한다. 원본은 로컬 비공개 보존. Library 별도 확인 불가.
 - [서비스 연동](archive/20261216-xfce_KO.md) e850-ov-functional-trial.py fdd67463468cb69aec98b43d71caa00dc37ff1ad0cf10b669ea79f302992edc1, WSL --review-panel 41887 B 8687c5988f03193f3d8daf68d8127ce70fa119dc52a0af08bec2108a6dac7204. 모의 기본 해시 변경·경로 거부, 실기기 LoadState not-found와 원본 enabled 확인.
+
+## 2026-12-16 00:25 KST — 패널 서비스 적용 및 ACME 후보 빌드
+
+- 84c4489 WSL --enable-panel e850-panel-c2bcd389cf PANEL_ACTIVE_ENABLED. 같은 부팅과 기존 Xtigervnc 서비스 PID 유지. 실제 SSH enabled active, 패널·바탕화면 각 1, Thunar 0. WSL 비공개 e850-xfce-h_xraeov.png 19345 B 3b9fb7ac98145facc19b7005aede5e982cda3da4906b87ad30b873149cca8288. 실제 메뉴·아이콘·터미널 확인, 다음 부팅 자동 시작 미확인. [파일 관리자 입력](archive/20261216-xfce_KO.md) PowerShell ParseInput 통과, 기존 클릭 경로 재사용.
+- [ACME 선택 함수](archive/20261216-cpu-rail_KO.md). exynos-acme-resolve.patch 60b5f53dae1cbe4f6987442db7042c280ef3519ae7cfacd9fe597f996b8819fe. /tmp/e850-acme-cyAiBUTv/exynos_acme.ko 547942623b520cc461c19d301f191e0a732c08348c18adc9372d8fbcddb7c8ee. 원래 모듈과 ABI 110개, 의존성·이름·vermagic 일치. 실측 중간값 15개 포함 7956건 및 빈 표 1건 C 모의 통과. 보드 적용 전.
