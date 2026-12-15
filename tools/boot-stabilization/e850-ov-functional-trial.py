@@ -174,6 +174,9 @@ def collect_restored(f,ctx,result,boot,retained=None):
     # The old guard's AFTER branch reads fresh startup records and environment.
     # Additionally confirm every separately staged file and authorization absence.
     s=promote.guard_source(base,expected,mf,required,restored,True).decode()
+    if result.name.startswith('e850-i2c-boot-'):
+        need(b'modalias failure on /acpm_mfd_bus@11A50000/but_zones' not in startup,'I2C error persists')
+        s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",I2C_POST+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
     if r.AUTH==CSI_DIR+'/authorized':
         s=csi_monitor(f,s)
     s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)","for p,v in STAGED.items():need(P(p).resolve(strict=True)==P(p) and ident(p)==v,'Staged identity changed '+p)\nfor p in ABSENT:need(not os.path.lexists(p),'Unexpected authorization/unit '+p)\nbackup();print('DEFAULT_GUARD_PASS',flush=True)")
@@ -835,8 +838,89 @@ def hdmi_exchange(mon):
     print('HDMI_FILES_UPDATED',flush=True)
 """
 
-def tmu_boot(review,*,settled=False,hdmi=False):
-    """One orderly saved-profile boot. Never enter U-Boot or enable a trial."""
+I2C_DTB='/boot/e850-r3-tmu-trial/ov5647.dtb'
+I2C_BASE=[161412,'e5a9f318317398874a2c8ea85f7c1283171578e7d78ffdac37b545ffa145ff41']
+I2C_POST=r"""
+bus=P('/proc/device-tree/acpm_mfd_bus@11A50000')
+codec=bus/'aud3004x@07'
+meta=codec/'but_zones'
+need(not (bus/'but_zones').exists() and meta.is_dir(),'metadata path')
+need((meta/'#list-but-cells').read_bytes()==bytes.fromhex('00000003'),'list cells')
+ph=(meta/'phandle').read_bytes()
+refs=(codec/'but-zones-list').read_bytes()
+need(ph==bytes.fromhex('00000160') and len(refs)==64 and all(refs[i:i+4]==ph for i in range(0,64,16)),'button references')
+need(P('/proc/device-tree/__symbols__/but_zones').read_bytes()==b'/acpm_mfd_bus@11A50000/aud3004x@07/but_zones\0','symbol')
+need(not P('/sys/module/debug_snapshot_debug_kinfo').exists(),'unexpected provider reload')
+print('I2C_LIVE_METADATA_PASS',flush=True)
+"""
+
+def i2c_edit(send,marker):
+    """Operate only on the already verified working FDT, never on its storage."""
+    bus='/acpm_mfd_bus@11A50000'
+    codec=bus+'/aud3004x@07'
+    old=bus+'/but_zones'
+    new=codec+'/but_zones'
+    def command(line):
+        need(len(line.encode('ascii'))<=150,'FDT command length')
+        return send(line)
+    def ok(line):
+        marker(command('if '+line+'; then echo Z_OK; else echo Z_BAD; fi'),'Z_OK','Z_BAD')
+    def verify(p):
+        for prop,value in [('phandle','0x00000160'),('#list-but-cells','0x00000003')]:
+            ok("fdt get value zcheck "+p+" '"+prop+"'")
+            ok('test "${zcheck}" = "'+value+'"')
+        ok('fdt get value zcheck /__symbols__ but_zones')
+        ok('test "${zcheck}" = "'+p+'"')
+    verify(old)
+    ok('fdt rm '+old)
+    ok('fdt mknode '+codec+' but_zones')
+    ok("fdt set "+new+" '#list-but-cells' '<0x00000003>'")
+    ok("fdt set "+new+" phandle '<0x00000160>'")
+    ok('fdt set /__symbols__ but_zones '+new)
+    verify(new)
+    ok('fdt get value zcheck /chosen bootargs')
+    ok('test "${zcheck}" = "${bootargs}"')
+    ok('setenv zcheck')
+
+def i2c_loaded(a,fd,resume,prof,plan,saved):
+    need(saved['e850_fdt']==resume.FDT_ENV and saved['bootargs']==resume.ARGS and
+         saved['fdt_high']==saved['initrd_high']=='0x90000000','FDT environment')
+    files=((0x80000000,'Image-r3',46926148,'7ab0f2cf'),(0x8c000000,'ov5647.dtb',161412,'65522f5b'),
+           (0x8c300000,'trial-initramfs.cpio.gz',2764600,'1eb20199'))
+    need(resume.BOOT_FILES==files and 'zcheck' not in saved,'boot inputs')
+    for addr,name,n,crc in files:
+        path='/boot/'+name if name=='Image-r3' else '/boot/e850-r3-tmu-trial/'+name
+        text=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
+        need(re.search(r'\b'+str(n)+r' bytes read\b',text),'load size '+name)
+        a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
+    prof.configure_extended_args(a,fd,resume,saved['bootargs'])
+    i2c_edit(lambda line:a.command(fd,line),resume.exact_marker)
+    for i,v in enumerate((0,1,2,3,256,257,258,259)):
+        text=a.command(fd,f'fdt print /cpus/cpu@{i:04d} reg').replace('\r','')
+        need(re.findall(r'(?m)^reg = <0x00000000 0x([0-9a-fA-F]{8})>\s*$',text)==[f'{v:08x}'],'PSCI map')
+    a.verify_header(a.command(fd,'fdt header'))
+    a.note('I2C_RAM_FDT_READBACK_PASS')
+    return 'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'
+
+def i2c_review(resume):
+    lines=[]
+    def mock(line):
+        lines.append(line)
+        return line+'\nZ_OK\n=> '
+    i2c_edit(mock,resume.exact_marker)
+    need(len(lines)==20 and not any('saveenv' in c or 'mmc' in c for c in lines),'command scope')
+    for stop in range(len(lines)):
+        seen=[]
+        def reject(line):
+            seen.append(line)
+            return line+('\nZ_BAD\n=> ' if len(seen)==stop+1 else '\nZ_OK\n=> ')
+        try:i2c_edit(reject,resume.exact_marker)
+        except RuntimeError:need(seen==lines[:stop+1],'unexpected retry')
+        else:raise RuntimeError('negative FDT marker accepted')
+    note('I2C_MARKERS_PASS '+str(len(lines))+' max='+str(max(map(len,lines))))
+
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False):
+    """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
     private=Path.home()/'.local/share/e850-evidence'
@@ -870,6 +954,17 @@ def tmu_boot(review,*,settled=False,hdmi=False):
         need(status['boot_sha256']==sha(boot.encode()) and status['status']=='WLAN_DHCP_OBSERVED' and
              {'SAMPLES=3','MODULES=22','FAILED=1','SERVICE=e850-hdmi-init:failed:exit-code','HDMIPASS=0','OPS=0','WRITES=0','RESULT=absent',
               'HDHASH='+hdsha,'LOGHASH='+prefix[1],'LOGSIZE='+str(prefix[0]),'LAST='+str(last)}<=set(status['details']),'HDMI boot evidence')
+    if i2c:
+        need(settled and not hdmi,'incompatible modes')
+        boot=json.loads(checked(private/'e850-tmu-boot-14584e0733/restored-boot.json','9f93811859a53ae29a542e5e35260c5483570b6ef7490d920cceb286609db434',484))['boot']
+        status=json.loads(checked(private/'e850-tmu-status-1a0822033f29.json','8509b4552ab6812cc22fb2a19b195a9d8d6cc5f533cf5bac5a393c588bf78302',8192))
+        obs=json.loads(checked(private/'e850-tmu-readiness-449c25b17a83.json','d5bad794ba18123b15269fee7d74056f2274eb721d04e1815833b0f3720b7b79',4096))
+        prefix=[146666,'9d3e387e210cd069e3eb6d05b6574678c172a8656eb370199ad2129b761ad78b']
+        last=1827
+        hdsha='e6f8d1a1998bdded43bb710c24890d716e8c1b091d8b8be7d7dd389fd0120aa8'
+        need(status['boot_sha256']==obs['boot_sha256']==sha(boot.encode()) and obs['status']=='COLLECTED' and
+             {'FILE=161412:'+I2C_BASE[1],'COUNT=77','BOUND=debug-kinfo','ACTIVE=0','GUIAPP=0','EXT4=0'}<=set(obs['details'])
+             and {'HDHASH='+hdsha,'FAILED=0','LOGHASH='+prefix[1],'HDMIPASS=1'}<=set(status['details']),'I2C evidence')
     f,ctx=context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -884,6 +979,10 @@ def tmu_boot(review,*,settled=False,hdmi=False):
     _,_,combined=csi_files(f,plan,manifest)
     combined['/usr/local/libexec/e850-wlan-boot.py']=f.ident(tmu_worker())
     # Check HDMI before reboot. Postboot observation also checks HDMI.
+    if i2c:
+        combined['/opt/e850-hdmi-init/startup.py']=[26185,hdsha]
+        combined['/etc/systemd/system/e850-hdmi-init.service']=[666,'eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760']
+        combined[I2C_DTB]=I2C_BASE
     r.AUTH=CSI_DIR+'/authorized'
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
     src=csi_guard(f,ctx,boot,combined,prefix=prefix,last=last)
@@ -900,10 +999,14 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')
     if review:
         need(not any(x in ps for x in ['saveenv','poweroff','--force']),'unsafe command')
+        if i2c:
+            i2c_review(resume)
+            need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and 'zcheck' not in new,'profile')
+            compile(I2C_POST,'I2C post','exec')
         need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         note('TMU_BOOT_REVIEW_PASS '+sha(src)+' '+str(len(src)))
         return
-    result=private/('e850-tmu-boot-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    result=private/(('e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
     note('PRIVATE '+result.name)
     console=sys.stdout
     with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
@@ -923,13 +1026,17 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
              promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         ctl.uart_guard(a,as_root=True)
         print('SAVED_PROFILE_VERIFIED',file=console,flush=True)
-        with f.serial(a) as fd:passive_restore(a,ps,cold,expected,fd)
+        with f.serial(a) as fd:
+            if i2c:
+                adapter=types.SimpleNamespace(configure_loaded=i2c_loaded)
+                f.trial_boot(m,a,b,ctl,d,default,saved,new,resume,adapter,integration,plan,expected,boot,fd)
+            else:passive_restore(a,ps,cold,expected,fd)
         fresh=f.native(m,a,d,expected,boot)
         f.jwrite(result/'restored-boot.json',{'boot':fresh,'args':expected})
         print('SAVED_BOOT_NEW_KERNEL',file=console,flush=True)
         e.CHUNK=4096
         collect_restored(f,ctx,result,boot)
-    note('TMU_BOOT_AND_ENV_PASS')
+    note('I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
 
 
 def stable_startup(source):
@@ -1131,6 +1238,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-i2c-boot'],['--approved-i2c-boot']):
+        tmu_boot(args==['--review-i2c-boot'],settled=True,i2c=True)
+        return 0
     if args in (['--review-kinfo'],['--approved-kinfo']):
         kinfo_trial(args==['--review-kinfo'])
         return 0

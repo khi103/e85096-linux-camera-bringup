@@ -4,6 +4,8 @@
 
 ## U-Boot 설치 후 단일 파일로 설치하는 목표
 
+debug-kinfo는 삼성의 debug-snapshot-debug-kinfo.ko가 공유 예약 RAM을 매핑한 뒤 내장 Google 드라이버가 결합한다. [6bb98d1의 실제 결합](archive/20261215-i2c-ram_KO.md)은 한 부팅에서 검증했다. 자동 적재와 저장된 DTB 교체는 릴리스 확정 항목에 넣지 않았다.
+
 현재 보드에서 17224 B snapshot.ko, startup-plan.json, 10478 B 플랫폼 startup.py와 WLAN 워커가 자동 기동한다. [실기기 해시](EXPERIMENT_LOG.md)는 17:42 이후 기록에 있다. 9887937의 HDMI startup.py 26185 B, unit 666 B로 새 부팅에서 자동 초기화와 모드 판독에 성공했다. 플랫폼 필수 기동 → 무선 드라이버 작업 종료 → HDMI 온도 준비 → LT8912B 전송 순서다. AP 인증과 DHCP는 HDMI의 선행 조건에 포함되지 않는다. [원인과 교체 경로](archive/20261215-hdmi-temperature_KO.md) 참조. [I²C 수정](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)을 반영한 OV 병합 DTB는 기존 후보와 1035개 노드 속성이 일치했다. 원본 기본 DTB의 CPU 번호, CQE, 부팅 인자를 그대로 사용할 수 없다. 내장된 초기 준비용 maxcpus=1과 저장 부팅에서 U-Boot가 적용하는 8코어 인자를 구분한다. 해당 후보는 보드 미설치다.
 
 후보를 구성할 때 TMU 모듈과 시작 계획·검사 코드, HDMI 내장 MANIFEST의 길이·해시를 한 묶음으로 검증한다. 무선 기동 코드는 원본에 verified-wlbt-apm-progress.patch, verified-storage-history.patch 순으로 적용한다. [복구 기록](archive/20261215-tmu-restore_KO.md)의 학생 보드별 사전 조건과 시험용 제어기는 최종 이미지에 포함하지 않는다.

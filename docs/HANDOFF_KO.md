@@ -1,11 +1,12 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 19:47 KST)
+## 현재 재개 지점 (2026-12-15 20:01 KST)
 
 - **9887937 적용 후 저장 프로필 정상 재부팅 완료**. `--approved-hdmi-recovery` 두 버전 모두 재실행 금지. [실험 로그](EXPERIMENT_LOG.md), [온도·기동 순서 및 재현 근거](archive/20261215-hdmi-temperature_KO.md). WSL 비공개 e850-tmu-boot-14584e0733, e850-tmu-status-1a0822033f29.json. 22개 자동 적재, 76/76 Live, 실패 unit 0개, boot1 앞 128 KiB 보존. 3개 온도 정상, emul_call=0, ext4 오류 0.
 - **HDMI 자동 초기화 통과**. Wi-Fi 드라이버 이후 기동, 42.233초 최종 40/44/42°C, 43.807초 완료. 123/123 RC0, 쓰기 115회, 동기 3·모드 1. HPD false로 이번 실물 화면 미확인. 다음 통합 시 물리 화면과 사진 확보. Wi-Fi 인증 34.46초, DHCP 35.69초. 유선 PC의 SSH와 800×600 원격 GUI 클릭·색 변화 확인. PC에서 기존 바로가기를 다시 열었다. 뷰어 무인 복귀와 독립 DC POWER 미확인.
-- **debug-kinfo 이번 부팅 1회 적재 승인 확인**. [예약 및 모듈 대조](archive/20261215-hdmi-runtime_KO.md). WSL Ubuntu root `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --approved-kinfo` 1회 예정. 응답이 끊기면 /run/e850-kinfo-attempted와 양쪽 driver 링크 및 devices_deferred를 읽고 기존 로그와 대조한다. 다시 적재하지 않는다. ITMON 변경, 영구 등록, 강제 언로드, 재부팅 제외.
-- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영, 온도 복구 및 60초 절전 비교 재실행 금지. ITMON 표·debug-kinfo 공급자·I²C DT·ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU는 이번 시험에서 제외했다.
+- **6bb98d1 debug-kinfo 이번 부팅 실측 통과**. 승인받은 원본 공급자 적재 1회 종료. [예약과 파일 대조](archive/20261215-hdmi-runtime_KO.md), [실험 증거](EXPERIMENT_LOG.md). WSL 비공개 e850-kinfo-307c3f7004. Live 76→77, dss-debug-kinfo와 debug-kinfo 모두 결합, 지연 1→0. 영구 등록하지 않았다. `--approved-kinfo` 재실행 및 언로드 금지. 이후 정상 재부팅 시 자동 적재가 보장되지 않는다. ITMON은 별도 미결합이다.
+- **다음**. [I²C RAM 시험](archive/20261215-i2c-ram_KO.md) 1회 승인. WSL Ubuntu root `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --approved-i2c-boot` 실행 예정. 저장 설정 유지, U-Boot RAM에서 메타데이터만 이동. 실패 시 재부팅 반복 금지, 현재 UART 상태와 로그부터 확인. debug-kinfo 자동 재적재 금지.
+- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영, 온도 복구 및 60초 절전 비교 재실행 금지. ITMON 표·I²C DT·ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU는 이번 시험에서 제외했다.
 - **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
 - **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.

@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+진단 모듈의 적재와 장치 결합은 별도로 확인한다. [debug-kinfo 판정과 I²C 수정 근거](archive/20261215-i2c-ram_KO.md)를 참고한다. 자동 적재를 설정하지 않은 보드에서 debug-kinfo가 재부팅 뒤 다시 지연될 수 있다. 이전 보드용 시험 스위치를 설치 명령으로 사용하지 않는다.
+
 정상 재부팅의 판정 예시는 9887937 실측을 사용한다. 보드 Linux 셸에서 `systemctl --failed --no-pager`에 실패 서비스가 없고 `grep -E '^HDMI_BEFORE_IO|^AUTONOMOUS_HDMI_INIT_PASS' /run/e850-hdmi-init.log`에 최종 온도와 완료 표식이 있어야 한다. 관리자 권한으로 `cat /run/e850-hdmi-init/result.json`에서 bridge의 writes 115, transactions 123, sync_bits 3, hdmi_mode_bit 1을 확인한다. 원문에는 장치 정보가 있으므로 공개하지 않는다. 모니터 연결 여부는 hpd_after와 실제 화면을 함께 본다. HDMI를 쓰지 않는 원격 실습에서는 유선 PC의 E850 Linux 바로가기를 열고 입력에 대한 응답을 확인한다.
 
 원격 조작을 판정할 때는 실제 입력에 따라 보드 화면이 바뀌는지 확인한다. 창만 남고 연결이 끊어지면 Windows PowerShell에서 `Get-NetTCPConnection -LocalPort 15990 -State Established`로 전용 터널 연결을 확인한다. 주소나 키를 공개하지 않는다. 보드의 `iw dev wlan0 get power_save`는 현재 설정 조회용이다. 실험 후 절전은 on으로 복구했다.
