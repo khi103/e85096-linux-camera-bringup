@@ -1,0 +1,87 @@
+--- a/drivers/soc/samsung/debug/exynos-itmon.c
++++ b/drivers/soc/samsung/debug/exynos-itmon.c
+@@ -1703,0 +1704,44 @@
++#include "e850-itmon-tables.h"
++
++/* Use only the explicitly selected ERD3830 layout. Never synthesize a
++ * firmware header or modify the debug snapshot / keepdata reservation.
++ */
++static int e850_itmon_tables(struct itmon_dev *itmon)
++{
++	struct device *dev = itmon->dev;
++	struct device_node *np = dev->of_node;
++	struct itmon_platdata *pdata = itmon->pdata;
++	const u32 expected[] = { 0, 462, 4, 0, 461, 4 };
++	u32 spec[ARRAY_SIZE(expected)];
++
++	if (!IS_ENABLED(CONFIG_SOC_S5E3830) ||
++	    !of_machine_is_compatible("samsung,exynos3830") ||
++	    !of_device_is_compatible(np, "samsung,exynos-itmon") ||
++	    of_property_read_bool(np, "big-bus-supporting") ||
++	    of_property_read_bool(np, "support-irq-oring") ||
++	    of_property_read_bool(np, "interrupt-affinity") ||
++	    of_property_read_bool(np, "interrupts-extended") ||
++	    of_property_count_u32_elems(np, "interrupts") != ARRAY_SIZE(expected) ||
++	    of_property_read_u32_array(np, "interrupts", spec, ARRAY_SIZE(spec)) ||
++	    memcmp(spec, expected, sizeof(spec)))
++		return dev_err_probe(dev, -EINVAL, "E850 ITMON layout mismatch\n");
++
++#define E850_DUP(t) devm_kmemdup(dev, t, sizeof(t), GFP_KERNEL)
++	pdata->rpathinfo = E850_DUP(erd_rpathinfo);
++	pdata->masterinfo = E850_DUP(erd_masterinfo);
++	pdata->nodegroup = E850_DUP(erd_groups);
++	if (!pdata->rpathinfo || !pdata->masterinfo || !pdata->nodegroup)
++		return -ENOMEM;
++	pdata->nodegroup[0].nodeinfo = E850_DUP(erd_data_path);
++	pdata->nodegroup[1].nodeinfo = E850_DUP(erd_peri_path);
++#undef E850_DUP
++	if (!pdata->nodegroup[0].nodeinfo || !pdata->nodegroup[1].nodeinfo)
++		return -ENOMEM;
++	pdata->num_rpathinfo = ARRAY_SIZE(erd_rpathinfo);
++	pdata->num_masterinfo = ARRAY_SIZE(erd_masterinfo);
++	pdata->num_nodegroup = ARRAY_SIZE(erd_groups);
++	dev_info(dev, "E850 ITMON static layout: %u + %u nodes\n",
++		 pdata->nodegroup[0].nodesize, pdata->nodegroup[1].nodesize);
++	return 0;
++}
++
+@@ -1720,0 +1765,5 @@
++	if (of_property_read_bool(dev->of_node, "samsung,exynos3830-static-itmon") &&
++	    !of_property_read_bool(rmem_np, "no-map")) {
++		of_node_put(rmem_np);
++		return dev_err_probe(dev, -EINVAL, "E850 no-map missing\n");
++	}
+@@ -1729,0 +1779,5 @@
++	if (of_property_read_bool(dev->of_node, "samsung,exynos3830-static-itmon")) {
++		if (rmem->base != 0xeffef000 || rmem->size != SZ_64K)
++			return dev_err_probe(dev, -EINVAL, "E850 reservation mismatch\n");
++		return e850_itmon_tables(itmon);
++	}
+@@ -2100,0 +2155 @@
++	bool erd = of_property_read_bool(pdev->dev.of_node, "samsung,exynos3830-static-itmon");
+@@ -2160,0 +2216,3 @@
++		if (erd && (!irq || irq > U16_MAX ||
++			    (i && irq == GET_IRQ(pdata->nodegroup[0].irq))))
++			return dev_err_probe(&pdev->dev, -EINVAL, "E850 IRQ mismatch\n");
+@@ -2165,7 +2223,7 @@
+-		of_property_read_u32_index(pdev->dev.of_node, "interrupt-affinity", i, &val);
+-		itmon_set_irq_affinity(itmon, irq, val);
+-
+-		pdata->nodegroup[i].irq |= SET_AFFINITY(val);
+-
+-		irq_set_status_flags(irq, IRQ_NOAUTOEN);
+-		disable_irq(irq);
++		if (!erd) {
++			of_property_read_u32_index(pdev->dev.of_node, "interrupt-affinity", i, &val);
++			itmon_set_irq_affinity(itmon, irq, val);
++			pdata->nodegroup[i].irq |= SET_AFFINITY(val);
++			irq_set_status_flags(irq, IRQ_NOAUTOEN);
++			disable_irq(irq);
++		}
+@@ -2174 +2232,2 @@
+-				       IRQF_NOBALANCING, dev_name, itmon);
++				       IRQF_NOBALANCING | (erd ? IRQF_NO_AUTOEN : 0),
++				       dev_name, itmon);
+@@ -2254 +2313 @@
+-		if (irq)
++		if (irq && !of_property_read_bool(dev->of_node, "samsung,exynos3830-static-itmon"))

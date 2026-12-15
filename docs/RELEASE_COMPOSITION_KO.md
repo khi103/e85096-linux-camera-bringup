@@ -2,6 +2,8 @@
 
 2026-12-15 갱신. 기존 성공 산출물을 보존한다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
 
+[ITMON 정적 표의 원본·변경·검증 및 카메라 DVFS 후보](archive/20261215-itmon-dvfs_KO.md)는 호스트 시험 구성이다. 현행 initramfs와 DTB를 유지한다. 새 보드용 출하 조건에는 실기기 ITMON 결합, 지원 주파수와 QoS 수명 확인, 실제 ISP 영상이 남아 있다.
+
 ## U-Boot 설치 후 단일 파일로 설치하는 목표
 
 0936ac9에서 [debug-kinfo 기동 코드와 설치 이력](archive/20261215-platform-install_KO.md)을 일반 부팅으로 확인했다. e850-platform.service와 e850-wifi.service, e850-hdmi-init.service의 작업 후 e850-debug-kinfo.service가 기존 삼성 debug-snapshot-debug-kinfo.ko를 1회 적재한다. 내장 Google 드라이버까지 결합해 지연 목록이 비었다. ITMON은 별도 예약 데이터가 필요한 미해결 항목이다.

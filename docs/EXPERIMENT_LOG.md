@@ -44,6 +44,13 @@ Unverified points:
 Next safe action:
 ```
 
+## 2026-12-15 20:54 KST — ITMON·DVFS 원인 분리 및 WSL 후보
+
+- 6965493, 7f5543f 포함. [출처·코드·조건](archive/20261215-itmon-dvfs_KO.md). 저장된 restored-service.zip 38739 B SHA256 66ac6f1f915f7d2a0cc7a3a1e20955da7c8a38cfb18bebcc7b1d7ee63150d5ad, 1828개 kmsg. ITMON keepdata 오류와 probe -12는 413–414. thermal -22는 925–971의 6건으로 TMU 완료 1255 이전이다. is_resource_open -11은 CORE_READY 1728 이전 23건, SENSOR_READY 1766 이전 5건이다. is-resourcemgr.c의 -EAGAIN 조건과 일치한다. 센서 0·2의 id 부재 -22는 1740·1778의 별도 실패다. 로그 억제 없음.
+- COM12 동일 부팅 읽기만 실행. e850-tmu-readiness-c65bb6cd4731.json 9422718a6242acc7f632ba46d72378b7298eced8754da72e723a66d0e8d57e23 3/3 최대 893 B, 40/39/38°C enabled, ext4 0, 영상 노드 28, journal 전체 -11 28건·온도 6건. e850-tmu-readiness-90c05c06bfc4.json 8e06eb43ec3071e7ed9f96e16ea73f263a0fa0072e935b249425f310d2f25f80 2/2 최대 547 B. 넓은 범위 안의 17개 BTS와 16 KiB 창 46개는 실제 교집합 0. 경계점 양·음성 확인. IRQ 등록 충돌 미관측. 레지스터 접근 가능성 미확정. 원본은 WSL에만 보존, Library 도구 없음.
+- e850-itmon-tables.py 15b89b5dbf88118898fe18a9140a5904402cfeb9060b25919edfcd352aedf273, exynos3830-itmon-static.patch 1229e1dd24c5decd67a5add2bef485f38a2b59c7a7d7485b2d35556984586a87. 초기 101928 B 4c1ac1e03d6ca0f6030356c8d92e56d5628669405c1802fa8e6a4508a8710eef 이후 resume의 affinity 포인터 수명과 no-map 조건 보강. 최종 소스 089dd5aa494077c455d5e06253216b4c146e538327b668985a302a7b316aa2a0, 헤더 950545c2aaed787241ec74da3e358aa739ca41889a85eae8cba5b1b07dd666a0. 재적용 바이트 일치. build.log cac9b99cc4dc08c9f289537d868291aed71750bf90c1425617d912c976f6bbe6. exynos-itmon.ko 102296 B bb5ec3d626437ba7ac4e3c64ba2bf871a2cdbca05d7d31c46758fc373a146814. ARM64 CRC 69/69, R89 수정 후 경로 37·마스터 44·그룹 2·노드 44, 변형 3건 거부.
+- /tmp/e850-itmon-6QTi1MnY/itmon-trial.cpio.gz 2767055 B beb317d2 9d1224736d1db9653a41aa57cffa088246ccfcf0b856811bed686d8d7ca212d3, 130항목 중 1개 변경. itmon-only.dtb 161455 B 7e3f0c77 d61885fb3639e96bd609e9a96c2a840a1f357c7d4a2fe623287d42b3a02531bf 속성 1개 추가. ov5647-port-config.dtb 161538 B 9de339a3 ed3d3ac0496960f2b9007822fd71863d0677eb2cc3a6fec4ee393d00fabb90b4. ov5647-dvfs-review.dtb 170450 B b901e35e 2df9964c71d3335fbe2be2609f4571f5cc406e6240c09e43169d4c55511383ed. 236개 중 46개 MIF 조정, 3개 변형 거부, DT 전 노드·예약 구조 대조 통과. **HOST ONLY**. 신규 부팅·실기기 적용·ISP·영상 시험 미실시.
+
 ## DOC-002: 강의자료 원문 확보 및 현재 하드웨어 상태 확인
 
 - 날짜: 2026-11-11 (KST)

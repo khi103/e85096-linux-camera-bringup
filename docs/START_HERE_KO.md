@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+일반 부팅에서 보드 Linux 셸의 `cat /sys/class/devfreq/*.devfreq_mif/available_frequencies`로 주파수 목록을 확인한다. 학생 보드의 최고값은 1539000 kHz였다. `ls -l /sys/bus/platform/devices/*ITMON*/driver`에서 결합 여부를 확인한다. 모듈 목록에 있어도 링크가 없으면 부팅 로그에서 keepdata와 probe 결과를 확인한다. [ITMON과 DVFS 후보](archive/20261215-itmon-dvfs_KO.md)는 실험 단계로 기본 설치에서 제외한다.
+
 ### 일반 부팅의 I²C와 진단 서비스 확인
 
 Linux가 부팅되면 보드 Linux 셸에서 `ls /proc/device-tree/acpm_mfd_bus@11A50000/aud3004x@07/but_zones`를 실행한다. `#list-but-cells`와 `phandle`이 보여야 한다. `test ! -e /proc/device-tree/acpm_mfd_bus@11A50000/but_zones && echo OK`로 이전 위치가 사라졌는지 확인한다. 새 보드의 phandle과 예약 영역은 해당 빌드에서 확인한다.
