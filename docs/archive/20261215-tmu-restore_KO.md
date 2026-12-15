@@ -251,6 +251,210 @@ Start-Sleep 10
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
 
+## 동일 부팅 복구와 터널 단절 재확인
+
+앞선 부팅의 초기 중단이 기록된 경우를 보존하고 재생했다. 아래 WSL Python 본문은 순서대로 실제 재생, 복구 결과, TCP·무선 관측이다. d는 WSL 비공개 e850-tmu-boot-e8a176aad6 경로다. 앞선 Windows 실행 코드에서 실행기 해시를 ea76cd1a434dbfdd9dea81b8326fde85945bfe217b7adb8f1854ffe52671f448로 갱신했다. 클릭 시험의 두 번째 관측은 초록 화면 유지 시간을 2300에서 11000 ms로 늘려 전송 지연을 구분한다.
+
+```python
+import runpy
+m=runpy.run_path("tools/boot-stabilization/e850-ov-functional-trial.py")
+test=m['restored_records']
+bad=(d/'restored-service.zip').read_bytes()
+good=(d.parent/'e850-ov-trial-20261215-155945-08f310/restored-service.recovered.zip').read_bytes()
+assert m['sha'](bad)=='53cd39966a5f87bdab6e18423ad2f1fddae229f29c7f0676b7ef6b179ce2cc9a'
+assert m['sha'](good)=='fc1d033426889cc97fe388cd32273ea2241b34749dd3e24a41a9bf6a905a2707'
+def boot(b):
+ with zipfile.ZipFile(io.BytesIO(b)) as z:return json.loads(z.read('result.json'))['boot']
+assert test(good,boot(good),['0'])[0]['rc']==0
+for b,want,rc,msg in [(bad,boot(bad),'1','Pre-monitor temperature STOP LITTLE1 mC=unrecorded'),(bad,boot(bad),'0','Missing startup'),(bad,boot(good),'1','Restored service boot differs'),(good,boot(bad),'0','Restored service boot differs')]:
+ try:test(b,want,[rc])
+ except RuntimeError as e:assert str(e).startswith(msg)
+ else:raise AssertionError('accepted')
+print('R83_ARCHIVE_PASS 1+4')
+```
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=[
+"""echo FAILED=$(systemctl list-units --failed --no-legend --plain --no-pager |wc -l); for u in e850-platform e850-hdmi-init wpa_supplicant@wlan0 e850-wifi e850-remote-dns e850-tailscaled e850-access; do echo SERVICE=$u:$(systemctl show --value -p ActiveState $u.service):$(systemctl show --value -p Result $u.service); done; systemctl list-units --all 'e850-desktop@*.service' --no-legend --plain --no-pager|awk '{print "GUI="$2":"$3":"$4}'; awk '{n++;if($5!="Live") b++} END {print "LIVE="(n-b)":"n}' /proc/modules; echo TAINT=$(cat /proc/sys/kernel/tainted)""",
+"""for n in dss-debug-kinfo debug-kinfo ITMON.0 ITMON@0; do d=/sys/bus/platform/devices/$n; if test -d "$d"; then if test -L "$d/driver"; then echo BOUND=$n; else echo UNBOUND=$n; fi; fi; done; if test -r /sys/kernel/debug/devices_deferred; then awk '{print "DEFER="$1}' /sys/kernel/debug/devices_deferred; fi; find /lib/modules/$(uname -r) -name '*kinfo*.ko*' -printf 'KINFO=%f\\n'; echo KINFO_MODULE=$(test -d /sys/module/debug_snapshot_debug_kinfo && echo Y || echo N); echo ITMON_MODULE=$(test -d /sys/module/exynos_itmon && echo Y || echo N)""",
+"""journalctl -k -b -o cat --no-pager |grep -Eio 'Invalid Keep data of ITMON|modalias failure on .*/but_zones|probe of ITMON[^ ]* failed with error -[0-9]+|Unexpected interrupt latency|I/O error|EXT4-fs error|DTP detected|[[:space:]]BUG:|Oops:|kernel panic|thermal shutdown|deferred probe pending|Failed to register cpuidle|regulatory.db is malformed|firmware: failed to load [A-Za-z0-9._/-]+' |sort |uniq -c |awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}'; echo JOURNAL=$(journalctl -k -b -o cat --no-pager|wc -l)"""]
+extra.append("""echo SAMPLES=$(grep -c '^E850_THERMAL_READY_SAMPLE' /run/e850-platform-startup.log);echo HDHASH=$(sha256sum /opt/e850-hdmi-init/startup.py|cut -d" " -f1); echo START=$(sha256sum /opt/e850-platform/startup.py|cut -d" " -f1); echo LOGHASH=$(sha256sum /run/e850-platform-startup.kmsg|cut -d" " -f1);echo LOGSIZE=$(stat -c %s /run/e850-platform-startup.kmsg);echo LAST=$(grep -aE '^[0-9]+,[0-9]+,' /run/e850-platform-startup.kmsg|tail -1|cut -d, -f2)""")
+extra.append("""echo MODULES=$(grep -c '^MODULE_LOAD_PASS ' /run/e850-platform-startup.log); echo HDMIPASS=$(grep -c '^AUTONOMOUS_HDMI_INIT_PASS' /run/e850-hdmi-init.log); echo TMU=$(journalctl -b -k --no-pager -o cat|grep -c '^E850_TMU_INIT COMPLETE'); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); echo WARN=$(journalctl -b -u e850-wifi --no-pager -o cat |grep -c '^WLAN_KMSG_EARLY_MMC_REVIEW'); for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat "$z/type"):$(cat "$z/temp"):$(cat "$z/mode"); done; echo BOOTRO=$(cat /sys/block/mmcblk0boot1/force_ro)""")
+lines,marks=m['commands'](helper,port,token)
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:SAMPLES|HDHASH|START|LOGHASH|LOGSIZE|LAST|TEMP|MODULES|HDMIPASS|TMU|EXT4|WARN|BOOTRO|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels,optional_index=3)
+res=m['parse'](preflight,rc,stdout,count)
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-status-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res.get('observations'),res['details'])
+```
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""for i in 1 2; do ss -ntio state established|awk '/:(2222|15990)[[:space:]]/{print "QUEUE="$1":"$2;getline;for(k=1;k<=NF;k++)if($k~/^(rtt:|rto:|bytes_sent:|bytes_retrans:|bytes_acked:|retrans:|pmtu:|mss:|lastack:|lastsnd:|lastrcv:)/) print "SOCK="$k}';iw dev wlan0 link |awk '/signal:/{print "SIGNAL="$2}'; iw dev wlan0 get power_save|awk '{print "PS="$3}'; sleep 1; done; for n in rx_errors tx_errors rx_dropped tx_dropped; do echo NET=$n:$(cat /sys/class/net/wlan0/statistics/$n);done""",r"""journalctl -b -u e850-tailscaled -u e850-access -u wpa_supplicant@wlan0 --no-pager -o cat|grep -Eio 'CTRL-EVENT-[A-Z-]+|Authentication failed|timed out|link change|magicsock: derp-[0-9]+ connected|Connection reset|no route to host|connection closed|handshake failed|accepted publickey|session opened|session closed|failed to connect|dial tcp|i/o timeout|client not responding|broken pipe|timeout, client not responding'|sort|uniq -c|awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}';journalctl -b -k -o cat --no-pager|grep -Eio 'scsc.*panic|firmware panic|thermal shutdown|Unexpected interrupt latency|timed out|TX queue timeout|[[:space:]]BUG:|WARNING: CPU:' |wc -l|sed s/^/REVIEW=/"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:QUEUE|SOCK|SIGNAL|PS|NET|REVIEW|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$c=Get-Content "$d\ssh_config"
+$hname=@($c | Where-Object {$_ -match "^\s*HostName\s+([0-9.]+)\s*$"} | ForEach-Object { $_.Trim().Split(" ")[-1] })
+if($hname.Count -ne 1 -or $hname[0] -notmatch "^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+$"){throw "configuration"}
+$t="$env:ProgramFiles\Tailscale\tailscale.exe"
+$j=(& $t status --json|Out-String|ConvertFrom-Json)
+"TS="+$j.BackendState+" SELF="+$j.Self.Online
+$matchesPeer=@($j.Peer.psobject.Properties.Value|Where-Object {$_.TailscaleIPs -contains $hname[0]})
+if($matchesPeer.Count -ne 1){throw "peer"}
+$p=$matchesPeer[0]
+"Online="+$p.Online+" Active="+$p.Active+" RelayPresent="+[bool]$p.Relay+" DirectPresent="+[bool]$p.CurAddr
+$reply=& $t ping --timeout=4s --c=3 --until-direct=false $hname[0] 2>&1
+foreach($line in $reply){if($line -match " in ([0-9.ms]+)$"){"Delay="+$Matches[1]+" Relay="+[bool]($line -match "DERP")}elseif($line -match "timed out|timeout"){"TIMEOUT"}else{"OTHER"}}
+
+$ErrorActionPreference="Continue"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+if(!(Test-Path "$d\ssh_config")){throw "No config"}
+$cli="ssh.exe"
+$r=& $cli -T -o ConnectTimeout=7 -o BatchMode=yes -F "$d\ssh_config" e850  "test `$(id -u) -ge 1000 && systemctl is-active --quiet e850-desktop@`$(id -un).service && test -r /run/e850-desktop-`$(id -un)/vncpasswd && echo E850_SSH_DESKTOP" 2>&1
+"SSH_RC="+$LASTEXITCODE
+"SSH_DESKTOP="+($r -contains "E850_SSH_DESKTOP")
+if($LASTEXITCODE -ne 0 -or !($r -contains "E850_SSH_DESKTOP")){exit 3}
+
+"Launcher="+(Get-FileHash "$d\Open-E850.ps1").Hash
+"Listeners="+@(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue).Count
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$path="$d\Open-E850.ps1"
+if((Get-FileHash $path).Hash -ne "ea76cd1a434dbfdd9dea81b8326fde85945bfe217b7adb8f1854ffe52671f448"){throw "launcher"}
+$lnk=Join-Path ([Environment]::GetFolderPath("Desktop")) "E850 Linux.lnk"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if($s.TargetPath -ne "$PSHOME\powershell.exe" -or $s.Arguments -ne ("-NoProfile -NonInteractive -WindowStyle Hidden -File "+[char]34+$path+[char]34)){throw "shortcut"}
+$v=@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){throw "listener"}
+if($v.Count -eq 1){
+$p=$v[0]
+if($p.MainWindowTitle -ne "TigerVNC" -or $p.StartTime -gt (Get-Date).AddMinutes(-10) -or (Get-NetTCPConnection -OwningProcess $p.Id -State Established -ErrorAction SilentlyContinue) -or (Get-FileHash $p.Path).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9" -or (Get-CimInstance Win32_Process -Filter ("ProcessID="+$p.Id)).CommandLine -notmatch "127\.0\.0\.1::15990"){throw "not orphaned viewer"}
+if(!$p.CloseMainWindow() -or !$p.WaitForExit(4000)){throw "viewer still open"}
+}elseif($v.Count -gt 1){throw "viewer count"}
+Start-Process -FilePath $lnk
+Start-Sleep 10
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+```
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$c=Get-Content "$d\ssh_config"
+$hname=@($c | Where-Object {$_ -match "^\s*HostName\s+([0-9.]+)\s*$"} | ForEach-Object { $_.Trim().Split(" ")[-1] })
+if($hname.Count -ne 1 -or $hname[0] -notmatch "^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+$"){throw "configuration"}
+$t="$env:ProgramFiles\Tailscale\tailscale.exe"
+$j=(& $t status --json|Out-String|ConvertFrom-Json)
+"TS="+$j.BackendState+" SELF="+$j.Self.Online
+$matchesPeer=@($j.Peer.psobject.Properties.Value|Where-Object {$_.TailscaleIPs -contains $hname[0]})
+if($matchesPeer.Count -ne 1){throw "peer"}
+$p=$matchesPeer[0]
+"Online="+$p.Online+" Active="+$p.Active+" RelayPresent="+[bool]$p.Relay+" DirectPresent="+[bool]$p.CurAddr
+$reply=& $t ping --timeout=4s --c=3 --until-direct=false $hname[0] 2>&1
+foreach($line in $reply){if($line -match " in ([0-9.ms]+)$"){"Delay="+$Matches[1]+" Relay="+[bool]($line -match "DERP")}elseif($line -match "timed out|timeout"){"TIMEOUT"}else{"OTHER"}}
+
+$ErrorActionPreference="Continue"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+if(!(Test-Path "$d\ssh_config")){throw "No config"}
+$cli="ssh.exe"
+$r=& $cli -T -o ConnectTimeout=7 -o BatchMode=yes -F "$d\ssh_config" e850  "test `$(id -u) -ge 1000 && systemctl is-active --quiet e850-desktop@`$(id -un).service && test -r /run/e850-desktop-`$(id -un)/vncpasswd && echo E850_SSH_DESKTOP" 2>&1
+"SSH_RC="+$LASTEXITCODE
+"SSH_DESKTOP="+($r -contains "E850_SSH_DESKTOP")
+foreach($test in "timed out","Connection refused","Connection closed","no route","denied","verification failed","reset","not resolve"){if($r -match $test){"SSH="+$test}}
+
+"Launcher="+(Get-FileHash "$d\Open-E850.ps1").Hash
+"Listeners="+@(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue).Count
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+
+$v=@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if($v.Count -eq 1){
+$p=$v[0]
+"Age="+[int]((Get-Date)-$p.StartTime).TotalSeconds
+"OnlyTiger="+($p.MainWindowTitle -eq "TigerVNC")
+"Target="+((Get-CimInstance Win32_Process -Filter ("ProcessID="+$p.Id)).CommandLine -match "127\.0\.0\.1::15990")
+"ActiveSockets="+@(Get-NetTCPConnection -OwningProcess $p.Id -State Established -ErrorAction SilentlyContinue).Count
+}
+if($v.Count -eq 1){"Responding="+$v[0].Responding}
+$remote=& ssh.exe -T -F "$d\ssh_config" e850 "cd /run/e850-desktop-`$(id -un) && DISPLAY=:90 XAUTHORITY=`$PWD/Xauthority xdpyinfo 2>/dev/null |grep dimensions; ss -ntio state established 2>/dev/null" 2>&1
+foreach($line in $remote){if($line -match "dimensions: +([0-9]+x[0-9]+)"){"Remote="+$Matches[1]}elseif($line -match "^\d+ \d+$"){"Queues="+$line}elseif($line -match "rtt:([0-9./]+)"){"RTT="+$Matches[1]}}
+
+```
+
+```diff
+- w.after(2300,w.destroy)
++ w.after(11000,w.destroy)
+-w.after(23000,w.destroy)
++w.after(34000,w.destroy)
+-cmd='cd /run/e850-desktop-$(id -un) && DISPLAY=:90 XAUTHORITY=$PWD/Xauthority HOME=$PWD timeout 28 python3 -I -c \x27import base64;exec(base64.b64decode("'+base64.b64encode(tk.encode()).decode()+'"))\x27'
++cmd='cd /run/e850-desktop-$(id -un) && DISPLAY=:90 XAUTHORITY=$PWD/Xauthority HOME=$PWD timeout 40 python3 -I -c \x27import base64;exec(base64.b64decode("'+base64.b64encode(tk.encode()).decode()+'"))\x27'
+- for($i=0;$i -lt 24;$i++){
++ for($i=0;$i -lt 50;$i++){
+- r=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=20)
++ r=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=30)
+-out,err=p.communicate(timeout=33)
++out,err=p.communicate(timeout=44)
+```
+
 ## 부팅 초기 온도 판정 및 I²C 소스
 
 615b720에서 한 차례 정상 재부팅했다. systemd의 e850-platform 실행은 14.392207초에 시작해 Temperature STOP LITTLE1로 중단했다. 7.4초 단계에서 온도 영역 등록 중 -22가 확인됐으나 직전의 -16과 다른 경로이며 최초 온도는 출력하지 않았다. 118초 시점에는 3회 모두 37–38°C, enabled, emul_call=0이었다. 과거 READ_TEMP의 10°C 사례를 이번 수치로 가정하지 않는다. 안정화 시간은 가설이다. 활성화 시작을 22초 이후로 옮기고 세 번의 연속 정상 판독과 각 단계의 기존 검사를 모두 요구한다. 원래 기준을 통과하지 못하면 1회라도 즉시 중단한다. 이전 실패의 원본이 없는 경우 강제로 성공 판정을 만들지 않는다.

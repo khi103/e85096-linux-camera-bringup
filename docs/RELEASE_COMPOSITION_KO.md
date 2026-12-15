@@ -4,6 +4,8 @@
 
 ## U-Boot 설치 후 단일 파일로 설치하는 목표
 
+현재 보드의 동일 부팅 복구에는 17224 B snapshot.ko, startup-plan.json, 10478 B startup.py 및 이에 맞춘 HDMI 검사 코드와 WLAN 워커가 적용돼 있다. [실기기 해시](EXPERIMENT_LOG.md)는 17:42 항목에 기록했다. [I²C 수정](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)은 DTBO 소스 비교 단계다. 온도 수정 적용 후 초기 자동 기동, 무선 화면 안정성, 최종 병합 DTB는 릴리스 합격 전 확인한다.
+
 후보를 구성할 때 TMU 모듈과 시작 계획·검사 코드, HDMI 내장 MANIFEST의 길이·해시를 한 묶음으로 검증한다. 무선 기동 코드는 원본에 verified-wlbt-apm-progress.patch, verified-storage-history.patch 순으로 적용한다. [복구 기록](archive/20261215-tmu-restore_KO.md)의 학생 보드별 사전 조건과 시험용 제어기는 최종 이미지에 포함하지 않는다.
 
 16:36 후속 촬영에서 복귀한 기본 부팅이 LITTLE1 상태 확인에 실패했다. 온도 확인 [호스트 수정본](../tools/platform/e850_tmu_init_read.c)과 서비스 파일 2개는 함께 검증해야 하며 단일 설치 후보에 아직 채택하지 않는다. [ITMON·debug-kinfo 수정](../tools/boot-stabilization/exynos-debug-probe-errors.patch)은 호스트 빌드 단계다. ITMON 표의 적법한 공급과 부팅 중 전달, debug-kinfo 예약 메모리 사용 및 실제 장치 바인딩은 미검증이다.

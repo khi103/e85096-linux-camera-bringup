@@ -139,6 +139,26 @@ def worker(result,mode,boot=None):
             with f.serial(a) as fd:passive_restore(a,code,cold,expected,fd)
             restored=f.native(m,a,d,expected,boot);need(restored!=cold.BOOT,'Not a new restored boot');f.jwrite(result/'restored-boot.json',{'boot':restored,'args':expected})
 
+def restored_records(raw,restored,rc):
+    """Accept only full success. Diagnose a pre-monitor STOP separately."""
+    with zipfile.ZipFile(io.BytesIO(raw)) as zz:
+        names=set(zz.namelist())
+        common={'result.json','e850-platform-startup.log'}
+        need(zz.testzip() is None and len(names)==len(zz.namelist()) and
+             names in (common,common|{'e850-platform-startup.kmsg'}),'Restored service archive invalid')
+        meta=json.loads(zz.read('result.json'))
+        need(meta.get('boot')==restored,'Restored service boot differs')
+        if names==common:
+            need(rc==['1'] and meta.get('rc')==1 and meta.get('service',{}).get('ActiveState')=='failed',
+                 'Missing startup kernel log without confirmed service failure')
+            log=zz.read('e850-platform-startup.log')
+            reason=re.fullmatch(rb'STOP: Temperature STOP (LITTLE0|LITTLE1|G3D)(?: mC=(-?\d+))?\s*',log)
+            if reason:
+                raise RuntimeError('Pre-monitor temperature STOP '+reason[1].decode()+
+                                   ' mC='+(reason[2] or b'unrecorded').decode())
+            raise RuntimeError('Service failed before kernel archive; inspect private startup log')
+        return meta,zz.read('e850-platform-startup.kmsg')
+
 def collect_restored(f,ctx,result,boot,retained=None):
     z,promote,ins,x,mf,new,env=ctx;t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -148,8 +168,7 @@ def collect_restored(f,ctx,result,boot,retained=None):
     rows=re.findall(r'(?m)^AUTONOMOUS_ARCHIVE (\d+) ([0-9a-f]{64})\s*$',out);rc=re.findall(r'(?m)^AUTONOMOUS_RC=(\d+)\s*$',out);need(len(rows)==len(rc)==1,'Restored service archive marker absent')
     local=result/('restored-service.zip' if retained is None else 'restored-service.recovered.zip')
     raw=promote.read_file(e,q,stage+'/result.zip',local,int(rows[0][0]),rows[0][1])
-    with zipfile.ZipFile(io.BytesIO(raw)) as zz:
-        need(zz.testzip() is None and set(zz.namelist())=={'result.json','e850-platform-startup.log','e850-platform-startup.kmsg'} and len(zz.namelist())==3,'Restored service archive invalid');meta=json.loads(zz.read('result.json'));startup=zz.read('e850-platform-startup.kmsg')
+    meta,startup=restored_records(raw,restored,rc)
     need(meta=={'boot':restored,'rc':0,'service':{'ActiveState':'active','ConditionResult':'yes','ExecMainStatus':'0','Result':'success','SubState':'exited'}} and rc==['0'],'Saved service failed')
     ctl.samples(m,a,d);ctl.faults(m,a,d)
     # The old guard's AFTER branch reads fresh startup records and environment.
@@ -732,7 +751,7 @@ def tmu_repair(review):
     note('TMU_PLATFORM_PASS; dependent services requested, check actual state')
 
 
-def tmu_boot(review):
+def tmu_boot(review,*,settled=False):
     """One orderly saved-profile boot. Never enter U-Boot or enable a trial."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -744,6 +763,19 @@ def tmu_boot(review):
         boot=json.loads(archive.read('result.json'))['boot']
     status=json.loads(checked(private/'e850-tmu-readiness-69bdc7d55c2f.json','254c365b7a0b4661ab2e93604fd324943ecd8dcb152c9ddade4f98efe2e6dfcf',4096))
     need(status['boot_sha256']==sha(boot.encode()) and status['status']=='COLLECTED','Restored boot')
+    prefix=[148907,'bdecdebcd83da4a81c9e2e3b4ef14b943459203fb23e85ec546561d410c31269']
+    last=1842
+    hdsha='7e00d152f12a8b8a882f1666ad12f1a73fc5121889d3801d55889e81d7297104'
+    if settled:
+        prevboot=private/'e850-tmu-boot-e8a176aad6/restored-boot.json'
+        boot=json.loads(checked(prevboot,'20ef68d210ca31543963d9c0c3eae52458c1e37553aba2e31699d40e1b30f909',484))['boot']
+        status=json.loads(checked(private/'e850-tmu-status-afda781918ab.json','3bda66f2c8053ced6f57fd574e73eacb5c33792dfe1d736a866bdfc6656b9ec6',8192))
+        need(status['boot_sha256']==sha(boot.encode()) and status['status']=='WLAN_DHCP_OBSERVED','Settled boot')
+        prefix=[147884,'5995acebd1f6e434344bd3f0b199f31d87465866d12a249d2c7fcf91ef2e9a2c']
+        last=1836
+        hdsha='11bdf77b4342f9d8c0902d09c2235f0ddb60029a067a73d6b1c20dfefb9c1d37'
+        need({'SAMPLES=3','MODULES=22','FAILED=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
+              'LOGSIZE='+str(prefix[0]),'LAST='+str(last)}<=set(status['details']),'Settled service evidence')
     f,ctx=context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -752,13 +784,16 @@ def tmu_boot(review):
     mf=mf.copy()
     for h,n in (line.split() for line in sums.decode().splitlines()):
         if n.startswith('candidate/'):mf[Path(n).name]=f.ident(checked(root/n,h,32768))
+    if settled:
+        mf['startup.py']=f.ident(stable_startup((root/'candidate/startup.py').read_bytes()))
+        need('START='+mf['startup.py'][1] in status['details'],'Settled startup changed')
     _,_,combined=csi_files(f,plan,manifest)
     combined['/usr/local/libexec/e850-wlan-boot.py']=f.ident(tmu_worker())
     # Check HDMI before reboot. Postboot observation also checks HDMI.
     r.AUTH=CSI_DIR+'/authorized'
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
-    src=csi_guard(f,ctx,boot,combined,prefix=[148907,'bdecdebcd83da4a81c9e2e3b4ef14b943459203fb23e85ec546561d410c31269'],last=1842)
-    check="""need(ident('/opt/e850-hdmi-init/startup.py')[1]=='7e00d152f12a8b8a882f1666ad12f1a73fc5121889d3801d55889e81d7297104','HDMI startup changed')
+    src=csi_guard(f,ctx,boot,combined,prefix=prefix,last=last)
+    check=f"""need(ident('/opt/e850-hdmi-init/startup.py')[1]=='{hdsha}','HDMI startup changed')
 need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','Storage errors')
 need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=6).strip()=='running','system state')
 need(not subprocess.check_output(['systemctl','list-jobs','--no-legend','--no-pager'],timeout=6).strip(),'pending jobs')
@@ -893,6 +928,9 @@ def tmu_settle(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-settled-boot'],['--approved-settled-boot']):
+        tmu_boot(args==['--review-settled-boot'],settled=True)
+        return 0
     if args in (['--review-tmu-settle'],['--approved-tmu-settle']):
         tmu_settle(args==['--review-tmu-settle'])
         return 0

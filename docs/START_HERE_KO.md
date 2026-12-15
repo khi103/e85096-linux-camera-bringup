@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+현재 실험 기동 코드는 부팅 후 22초가 지나면 온도 검사를 시작한다. 각 영역의 enabled 상태와 정상 범위가 유지돼야 하며 `grep -E 'E850_THERMAL_READY_SAMPLE|AUTONOMOUS_DRIVER_INIT_PASS|STOP' /run/e850-platform-startup.log`에서 준비 표식 3개와 완료 표식 1개를 확인한다. 온도 오류가 있으면 전원이나 서비스를 반복해서 켜지 않는다. 기동 직후의 자동 성공은 아직 확인 중이다.
+
 기동 중단 원인을 확인할 때는 플랫폼 → HDMI와 무선 드라이버 → 인증 및 DHCP → DNS·VPN·SSH 순서로 확인한다. 데스크톱은 플랫폼에 의존하며 네트워크가 없어도 시작할 수 있다. `cat /sys/fs/ext4/mmcblk0p24/errors_count`는 이 보드의 root에서 확인한 예다. 다른 보드에서는 먼저 `findmnt -n -o SOURCE /`로 실제 장치를 확인한다. [과거 경고와 현재 장애의 구분](archive/20261215-tmu-restore_KO.md)을 참조한다.
 
 원격 화면이 나타나지 않을 때는 복구 콘솔에서 먼저 대상 Linux 셸의 `systemctl --failed --no-pager`, `systemctl status e850-platform.service --no-pager`, `cat /run/e850-platform-startup.log`를 확인한다. 정상 완료 시 `AUTONOMOUS_DRIVER_INIT_PASS`가 남는다. 온도 확인 중 실패했다면 무선 계정을 재등록하지 않는다. `journalctl -b -k --no-pager -g E850_TMU_INIT`에서 마지막 영역과 반환값을 확인하고 부팅별 원본을 보존한다. [이번 -16 사례](archive/20261215-tmu-debug_KO.md)는 자동 재시작하지 않는다. 복구에 앞서 온도 보호·기존 모듈 상태·실패 로그 보존과 승인을 확인한다.
