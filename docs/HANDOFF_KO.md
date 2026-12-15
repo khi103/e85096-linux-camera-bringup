@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 07:56 KST)
+## 현재 재개 지점 (2026-12-16 08:04 KST)
+
+- 2d0222d 이후 [공개 OV5647 JSON](https://github.com/raspberrypi/libcamera/blob/670581c2f85fed5b4596bc19275748a7b8316579/src/ipa/rpi/vc4/data/ov5647.json)의 target은 bcm2835로 확인했다. Exynos 850용 setfile로 직접 사용할 수 없다. [실험 기록](EXPERIMENT_LOG.md)에 원본 해시와 취득·문의 경로를 남겼다.
 
 - f62f6c9 이후 **OV5647 하드웨어 ISP 우선**. [연결·튜닝 처리·공급처 확인 사양](archive/20261216-isp-tuning_KO.md). video130 → 14430000.exynos_is, 센서와 그룹 2 확인. 3AA·ISP, MCSC 및 보정 패치는 호스트 시험과 증분 빌드 통과. 최종 WSL e850-inactive-ispcal-ffs8lr3z의 OV da1e9560…, DVS 8cb42e3e… 모두 미설치다. ZIP 160개와 공식 이력에서도 OV5647 모듈·렌즈용 튜닝을 확보하지 못했다. 우선 지원 튜닝·보정 사양과 DDK·RTA 호환 근거를 대조한다. 현재 부팅에서 ISP 열기, 타 센서 파일 대체, DISABLE_SETFILE 사용 금지.
 

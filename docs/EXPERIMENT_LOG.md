@@ -4366,3 +4366,13 @@ R115 보완. 최초 모의시험의 SSH·커널은 일치했으나 VPN sed 구�
 ### 07:56 KST — ISP 보정 포함 비활성 후보 보존
 
 - 최종 두 프로필의 증분 빌드 및 309/52 심벌 대조 통과. WSL e850-inactive-ispcal-ffs8lr3z에 두 모듈과 로그를 복사하고 재해시했다. [입력·실행·산출물](archive/20261216-isp-tuning_KO.md) SHA256 00b6776cd7a835b8100bf45dc4ba6ab4a8bb008cf12165283b105853e23e8bcd. 프로그램 실행 기록의 Bash와 Python 구문, 내부 링크, 빌드 산출물 해시 18개 수록을 검사했다. 상위 종료 오류 처리와 센서 보정 유효성, 실제 ISP 영상은 미검증이다. 활성 부팅 변경 없음.
+
+## 2026-12-16 08:04 KST — 공개 OV5647 튜닝 자료의 대상 ISP 확인
+
+- 기준 2d0222d. [Raspberry Pi libcamera 공식 파일](https://github.com/raspberrypi/libcamera/blob/670581c2f85fed5b4596bc19275748a7b8316579/src/ipa/rpi/vc4/data/ov5647.json). WSL Ubuntu에서 아래와 같이 공개 원본을 메모리에서 읽었다. 35389 B, SHA256 9a0026dd6159e3c3752c54f6b0613a12beab4a42b9eee16fb22f66edabd61817, version 2.0, target bcm2835, algorithms 15개다. [PABLO 경로와 실제 파일 형식](archive/20261216-isp-tuning_KO.md)은 바이너리 헤더·시나리오·블록별 항목을 요구한다. OV5647이라는 센서명만 일치하며 JSON 직접 사용이나 확장자 변경은 불가하다. 해당 자료를 Exynos 850용으로 변환하는 검증된 도구 또는 규격도 확인하지 못했다. 출처 대조용으로만 기록하며 보드와 빌드는 변경하지 않았다.
+- [Samsung Exynos 개발자 문의](https://soc-developer.semiconductor.samsung.com/community/support/qna)와 [보드 지원 안내](https://www.96boards.org/documentation/consumer/e850-96b/support/)는 공급 가능 여부를 확인할 후보 경로다. OV5647 지원·파일 제공·이용 권한 미확정. 문의 전송 없음.
+
+```bash
+ref=670581c2f85fed5b4596bc19275748a7b8316579
+curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamera/$ref/src/ipa/rpi/vc4/data/ov5647.json" | python3 -I -c 'import sys,json,hashlib;b=sys.stdin.buffer.read();d=json.loads(b);print(len(b),hashlib.sha256(b).hexdigest(),d.get("version"),d.get("target"),len(d.get("algorithms",[])))'
+```
