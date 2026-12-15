@@ -1494,6 +1494,25 @@ def opp_stage(f,src,active,*,dm=False):
     writer=f.once(writer,'|set(CAMHASH)','')
     writer=f.once(writer,'((d,DEST,0o755),(cam,CAMHASH,0o700))','((d,OPPHASH,0o755),)')
     writer=f.once(writer,'k for k in DEST if DEST[k]!=ORIG[k]','k for k in OPPHASH if OPPHASH[k]!=ORIG[k]')
+    if dm=='ports':
+        retired=itmon_pair_files(Path.home()/'.local/share/e850-evidence/e850-retired-dm-lrzaup_n/candidate','dm')
+        inherited={n:h for n,h in retired.items() if n not in parts}
+        need(len(inherited)==14 and all(active[n]==items[n]==h for n,h in inherited.items()),'exact reusable inputs')
+        writer='RETIRED='+repr(DM_DIR)+'\nDMFILES='+repr(retired)+'\n'+writer
+        writer=f.once(writer,'    pair_inventory(old,ORIG,0o755,dev)\n    tmp=P(TMP)',
+            "    pair_inventory(old,ORIG,0o755,dev)\n    pair_inventory(P(RETIRED),DMFILES,0o755,dev)\n    tmp=P(TMP)")
+        writer=f.once(writer,"            with (folder/k).open('xb') as fp:", """            if k not in incoming:
+                orig=P(RETIRED)/k
+                need(DMFILES[k]==h and ident(orig)==[len(b),h] and not os.path.lexists(folder/k),'reused input')
+                os.rename(orig,folder/k)
+                syncdir(orig.parent);syncdir((folder/k).parent)
+                mon.drain()
+                continue
+            with (folder/k).open('xb') as fp:""")
+        writer=f.once(writer,"    print('PAIR_INACTIVE_VERIFIED',flush=True)",
+            "    pair_inventory(P(RETIRED),{n:DMFILES[n] for n in incoming},0o755,dev,{'dvs'})\n    print('PAIR_INACTIVE_VERIFIED',flush=True)")
+        src=f.once(src,'def pair_inventory(d,hashes,mode,dev):','def pair_inventory(d,hashes,mode,dev,empty=frozenset()):')
+        src=f.once(src,"    for n in sub:checkdir(d/n)","    sub.update(empty)\n    for n in sub:checkdir(d/n)")
     vals=dict(OPP=PORT_DIR if dm=='ports' else DM_DIR if dm else OPP_DIR,OPPHASH=items,TMP=tmp,BLOB_ID=f.ident(blob),PARTS={n:f.ident(v) for n,v in parts.items()})
     body=''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+writer
     src=f.once(src,'state();mon=Monitor()\n',body+'state();mon=Monitor()\n')
@@ -1843,6 +1862,10 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
                     combined[(PORT_DIR if dm=='ports' else DM_DIR if dm else OPP_DIR)+'/'+n]=[((PORT_ROOT if dm=='ports' else DM_ROOT if dm else OPP_ROOT)/n).stat().st_size,h]
                 combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
                 need('fdt apply' not in new['e850_fdt'] and promote.env_check(env,saved,new)==[(0,5),(65536,4)],'boot environment')
+                if dm=='ports':
+                    for n,h in itmon_pair_files(DM_ROOT,'dm').items():
+                        if items[n]==h:del combined[DM_DIR+'/'+n]
+                    need(sum(k.startswith(DM_DIR+'/') for k in combined)==6,'retired inventory')
                 note('OPP_PRE_REVIEW '+sha(src.encode())+' '+str(len(src.encode()))+' '+sha(blob)+' '+str(len(blob)))
                 if review:
                     previous=private/'e850-itmon-boot-1be8c2af6c'
@@ -1922,7 +1945,11 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(f.native(m,a,d,expected)==boot,'boot changed')
         ctl.samples(m,a,d);ctl.faults(m,a,d)
         q=lambda c,t=45:m.query(a,c,t)
-        if itmon or opp:csi_transfer(blob,tmp)
+        # The previous guard stopped before the first write. Reuse only the
+        # exact tmpfs payload verified again by pair_write on the same boot.
+        if dm=='ports':
+            need(tmp=='/dev/shm/e850-opp-49a31891b26e5ce28db1' and len(blob)==2995762,'retained transfer')
+        elif itmon or opp:csi_transfer(blob,tmp)
         stage='/run/'+result.name+'-preboot'
         out=ins.run_code(e,q,r15,stage,src,timeout=150)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')

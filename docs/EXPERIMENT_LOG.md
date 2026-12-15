@@ -4302,3 +4302,8 @@ done
 
 - 53c271e [포트 시험과 PC 실측](archive/20261216-dm-ready_KO.md). Windows Open-E850.ps1 50ff3c08a21295c058ffeb300711fbc749feae76f3d1c1231d8d1df261268812. R110 모의 4+25건, 백업과 설치 확인. 실제 SSH_RC=0, SSH_DESKTOP=True, Connected=True, Viewers=1. 직전 세션 한도 도달 뒤 관리자가 실행기를 다시 열었다.
 - e850-ov-functional-trial.py 38136e0925e5769eb3356831155289b53ff13249af79a3e4089e2611805d4499. 복귀 상태 26/26. 20개 파일 모의, 입력 반례 4개, 복귀 5개, UART 52개 및 반례 11개 통과. --review-ports 전 44209 B 49a630149634c104f366b0281e41ced4d915c73435c5aa0aa720031a9c521f37 후 39289 B e115cd7c8643718c3ae634cecaeff8d567d89df39fc152f532fa78166212ed7a. 검증한 6개 변경 입력 2995762 B 49a31891b26e5ce28db11a70b38eeb220927ab73dbfe1cbbbf94265b7f524e7a. 이 시점 실보드 통합 부팅 전.
+
+## 2026-12-16 02:41 KST — 공간 부족 원인과 캐시 복원
+
+- 29b6575 [디스크·전송·재개 근거](archive/20261216-space_KO.md). e850-itmon-boot-2d6de519b4 사전 검사 disk space. 폴더 변경·재부팅 없음. e850-platform-obs-b46ec74b2739.json 93712edf… 공간, 9716b5f4bb78 9dfe80d4… 분류, b15f2f148b5a b1549ab1… 네트워크, 913e0fb89d23 단일 응답 실패, f6134463d9f8 4be4df3b… 10/10 성공. Debian 캐시 183개 615ea909e8236ac541415055acfb65c9483e4434cca3cf9421dbb3cfa9bfbe54 일치. TSV 27bd4054a13061682885dbdaf342b5d3cf8581cf0be89aa79d8ddf27f8b84dea. 캐시 정리 전 bash -n 2건 최대 774 B.
+- R111 e850-ov-functional-trial.py e91ca95873f21cb51f709ac7ef87f2f0d1e0aadd6d109e1874f31cf311f4b3b4. 대역 함수 경로와 bytes 인수 혼동 수정 후 비활성 파일 권한 반례 포함 5개 거부, 20개 재구성, 이전 차이 6개 보존과 복귀 분기 5개, UART 52개 및 반례 11개. --review-ports 전 46519 B 8127ba291443790f768a806d3f4ffda69bdad2ef4799589724546919a03733a4 후 37666 B 03e09253e936267ad1d9f545a0ee49df9d0f383da7adebb70300e3b269aab56c.

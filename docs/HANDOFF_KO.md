@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 02:31 KST)
+## 현재 재개 지점 (2026-12-16 02:41 KST)
 
-- 53c271e [DM 시험과 통합 입력](archive/20261216-dm-ready_KO.md) DM_MEASURED_DEFAULT_RESTORED 후 복귀 상태 26/26. Windows 50ff3c08… 실제 설치와 뷰어 연결 확인. --review-ports 검토 통과. --trial-ports 1회만 진행한다. /boot/e850-ports-test 존재 시 재시도 금지. 시험에서 센서1, 포트 0·2 제외, 초기 ACME 오류와 전환, 열 보호 및 기본 부팅 복귀를 대조한다.
+- 29b6575 [통합 시험 전 공간 부족](archive/20261216-space_KO.md) e850-itmon-boot-2d6de519b4. 신규 폴더·재부팅 전. 183개 원본 일치. APT 캐시만 정리한 뒤 수정한 --trial-ports를 1회 진행한다. /boot/e850-dm-test는 재사용 후 직접 부팅 금지. WSL 원본 e850-retired-dm-lrzaup_n. Windows 50ff3c08… 실제 연결과 단절 후 자동 재연결 확인.
 
 - c92b93b [검증본 일반 부팅 적용](archive/20261216-opp-live_KO.md). e850-itmon-boot-77cf874798. 활성 /boot/e850-r3-tmu-trial DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. **/boot/e850-opp-test가 직전 ITMON** 2dec5959…, .next-itmon은 최초 6c888940…. 기존 교환·설치·복구 명령 재실행 금지.
 - be46db7 일회 시험 완료. CPU4 전환 168, CPU0 354, 표 밖 0, TMU 최고 42/41/38°C. ITMON 결합과 IRQ, 카메라 표 237개 확인. 부하 시험 반복 금지. 일반 부팅 1087–1089의 초기 정책 참조 오류 원인 추적 중.
