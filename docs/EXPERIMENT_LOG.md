@@ -4307,3 +4307,7 @@ done
 
 - 29b6575 [디스크·전송·재개 근거](archive/20261216-space_KO.md). e850-itmon-boot-2d6de519b4 사전 검사 disk space. 폴더 변경·재부팅 없음. e850-platform-obs-b46ec74b2739.json 93712edf… 공간, 9716b5f4bb78 9dfe80d4… 분류, b15f2f148b5a b1549ab1… 네트워크, 913e0fb89d23 단일 응답 실패, f6134463d9f8 4be4df3b… 10/10 성공. Debian 캐시 183개 615ea909e8236ac541415055acfb65c9483e4434cca3cf9421dbb3cfa9bfbe54 일치. TSV 27bd4054a13061682885dbdaf342b5d3cf8581cf0be89aa79d8ddf27f8b84dea. 캐시 정리 전 bash -n 2건 최대 774 B.
 - R111 e850-ov-functional-trial.py e91ca95873f21cb51f709ac7ef87f2f0d1e0aadd6d109e1874f31cf311f4b3b4. 대역 함수 경로와 bytes 인수 혼동 수정 후 비활성 파일 권한 반례 포함 5개 거부, 20개 재구성, 이전 차이 6개 보존과 복귀 분기 5개, UART 52개 및 반례 11개. --review-ports 전 46519 B 8127ba291443790f768a806d3f4ffda69bdad2ef4799589724546919a03733a4 후 37666 B 03e09253e936267ad1d9f545a0ee49df9d0f383da7adebb70300e3b269aab56c.
+
+## 2026-12-16 02:42 KST — 캐시 정리 확인
+
+4adef03 [보드 명령](archive/20261216-space_KO.md). e850-platform-obs-b104ed4415e3.json e66675976326fcacb1590e3a9d6d7ca2aafd4f2add7e641f235d52a5f0c869fb. 2/2 성공, dpkg 상태 불변, EXT4 오류 0, 여유 299712512 B. 2995762 B 새 입력과 파일시스템 메타데이터를 포함해 256 MiB 보호 기준 위에서 작업 가능하다. 기존 전송을 재사용한다.
