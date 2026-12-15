@@ -1,6 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 15:16 KST)
+## 현재 재개 지점 (2026-12-15 15:25 KST)
+
+- **실측과 수정** — `e907523` 이후 COM12로 CPUIdle off와 CPUFreq 두 정책, OV5647 DT의 `setfile_ov5647.bin` 참조를 확인했다. 이전 vendor.img에 is_lib.bin·is_rta.bin은 있으나 OV 세트파일과 r3 호환성은 미확인이다. 복사·적재 없음. I²C8 but_zones 오열거는 [두 DTB 복사본에서 수정](archive/20261215-host-evidence_KO.md)하고 호스트 검증 완료. 원본 및 출력 해시는 실험 로그, 비공개 후보는 WSL `~/.local/share/e850-evidence/i2c-dt-gcqebbtf/`. 설치·재부팅하지 않았다.
+- **다음** — 기존 17:53 CSI 첫 프레임 오류와 수정 후보의 overlap을 큐 처리 및 DVFS 경로와 대조한다. I²C 수정은 다음 승인된 통합 후보에서 확인한다. [단일 설치 패키지](RELEASE_COMPOSITION_KO.md)는 설계 단계다. 현재 보드의 eMMC를 다시 굽지 않는다.
 
 - **PC 원격 GUI 입력 실측 PASS** — Windows 바탕화면의 `E850 Linux` 바로가기 확인. SSH/SFTP·GUI 표시·실제 클릭까지 완료. 800×600 화면의 검은 배경은 Openbox이고 `E850 $`는 일반 계정 xterm이다. 케이블이 연결된 현 boot의 수동 Wi-Fi 시작 이후 결과다. 독립 POWER, 네트워크 중단 후 복귀, 카메라 영상은 별도다. 사용자가 OV5647·냉각·복구 연결을 확인했다. 다음은 현 boot 모듈과 12월 14일 첫 프레임 전 CSI 오류 대조. 위험한 재적재·재부팅·센서 조작은 승인 없이 진행하지 않는다.
 

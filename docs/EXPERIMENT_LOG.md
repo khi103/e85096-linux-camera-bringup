@@ -3676,3 +3676,39 @@ PowerShell 2/2 RC0. 광범위한 대소문자 무시 BUG: 부분 검색 10건은
 ### 모듈 및 ISP 현재 상태 (2026-12-15 15:17 KST)
 
 실보드 COM12 3/3 RC0. /proc/modules 76개 Live, taint 12288, journal 커널 행 2569. 실패 unit은 기존 e850-wifi와 처음 DNS가 실패한 임시 설치 worker이며 둘 다 이력 보존. platform, wpa_supplicant@wlan0, networkd, e850-remote-dns, e850-tailscaled, e850-access는 active이다. deferred 1개. 커널에서 CPUIdle 등록 실패, ITMON -12, ECT power coeff 2건, 초기 온도 -22, ACME 정책 조회, I2C8 및 USB PHY/TCXO·UFS가 아닌 dwmmc DT, ABOX 펌웨어 및 WLBT 진단이 관찰됐다. 단순 단어 일치와 모듈 Live를 기능 판정에 쓰지 않는다. 3AA·i0·MCSC 노드는 있으나 조사한 펌웨어 경로에 is_lib*.bin과 OV ISP 세트파일은 미발견. 실제 빌드와 기존 벤더 백업을 추가 대조한다. 인계 문서의 중복 역사는 `785fdaf`와 실험 로그에 유지했다.
+
+### 현재 r3 대상과 ISP 원본 확인 (2026-12-15 15:20 KST)
+
+후보 모듈 strings의 is_lib.bin·is_rta.bin, PABLO_V8_20_0와 is-config.h USE_ONE_BINARY·USE_RTA_BINARY, is-resourcemgr.c RESOURCE_TYPE_ISCHAIN의 is_load_bin 경로 확인. e850_raw_sensor_only는 OV5647, ischain 미연결 및 sensor-only group일 때만 참이다. RAW 전용 DVFS 보정은 정상 ISP 체인을 대신하지 않는다. 기존 r3-wlbt-firmware-3zdk8gm5/vendor.img의 debugfs -R 'ls -p /firmware' 결과에서 두 바이너리와 setfile_3l6.bin·setfile_4ec.bin 확인. 보드에 복사하거나 실행하지 않았다. 다음은 동일 boot 한정으로 원문 ITMON·CPUIdle·냉각장치·실제 모듈 파일 문자열을 조회한다. 기존 COM12, Bash -n 552/753/713 B.
+
+### ECT·ITMON과 실제 적용 모듈 확인 (2026-12-15 15:20 KST)
+
+3/3 RC0. ITMON 예약 64 KiB 존재. Invalid Keep data of ITMON 이후 -12. vendor drivers/soc/samsung/debug/exynos-itmon.c의 itmon_load_keepdata가 magic 불일치에서 -EFAULT를 반환하고 itmon_probe가 이를 -ENOMEM으로 변환한다. 일반 메모리 부족이라는 근거가 없으며 stage1 모듈 로드는 장치 등록의 증명이 아니다. keepdata 조작 금지. I2C8의 잘못 열거된 노드는 but_zones. 유일한 deferred는 debug-kinfo. CPU0/4 schedutil 정책, 2002000/546000 kHz 표본, thermal-cpufreq 2개 max_state 11 및 thermal-gpufreq max_state 5 실재, LITTLE0·LITTLE1·G3D 41/41/40°C enabled, 각각 cdev 링크 8개. drivers/thermal/samsung/cpu_cooling.c는 ECT DTM_PWR_Coeff가 없을 때 이미 읽은 CPU DT 값을 유지해 등록한다. 실제 dynamic-power-coefficient 0x7d 두 건 확인. 실제 과열 보호 검증은 별도다.
+
+현재 fimc-is 파일에서 grep -a로 is_lib.bin·is_rta.bin 확인. 보드에 strings 미설치로 이전 LIBREF 공란이 나온 것이며 바이너리 미참조로 판정하지 않는다. 다음은 CPUIdle off 인자와 DT setfile 파일명, 실제 모듈과 thermal governor 한정 확인. 743/714 B Bash -n 통과.
+
+### 2026-12-15 15:25 KST — CPUIdle·ISP 실측 및 I²C 수정 후보
+
+기준 main `e907523`, 출처 규칙 `7f5543f` 포함. 같은 부팅 COM12 추가 2/2 PowerShell RC0. `/sys/module/cpuidle/parameters/off` 값 1과 `/proc/cmdline`의 `cpuidle.off=1` 일치. r3의 drivers/cpuidle/cpuidle.c와 driver.c에서 비활성화 시 등록이 -ENODEV로 끝난다. 이 부팅의 등록 메시지로 CPUFreq 장애를 확정하지 않는다. 인자를 변경하지 않았다. CPU 0-7, exynos_cpufreq 두 정책, 두 scaling_available_frequencies 합계 24항목, thermal governor step_wise 3건. drivers/cpufreq/exynos-acme.c의 dm_scaler에서 초기 cpufreq_cpu_get 실패 시점과 현재 정책 존재를 구분한다. 실제 전압 변화와 카메라 DVFS는 미검증이다.
+
+실제 DT에서 ov5647@36의 setfile은 setA이고 is_sensor_ov5647@36의 setfile_name은 setfile_ov5647.bin이다. 센서 레지스터 표와 ISP 세트파일은 용도가 다르다. drivers/media/platform/exynos/camera 아래 sensor/module_framework/modules/is-device-module-base.c의 module->setfile_name을 is-device-ischain.c에서 사용한다. is-resourcemgr.c 및 interface/is-interface-library.c의 DDK·RTA 경로와 대조했다. 보드 /lib/firmware 및 /vendor/firmware 양쪽에 is_lib.bin·is_rta.bin 없음. WSL 소스 및 Windows Public의 검색 범위에서 추가 독립 파일도 찾지 못했다. 압축 파일 전수 검사 결과로 해석하지 않는다.
+
+WSL Ubuntu의 `~/soc-project/linux510-out-base/r3-wlbt-firmware-3zdk8gm5/vendor.img` 314572800 B, SHA-256 `083e38d1eb4d6907951af5314d3362b80d5cfc9e70077d0ec5e55711dc7155e1`. 기존 e850-wlbt-firmware-20261212-155924-6atl6bfy.log와 대조. 각 파일명 f와 위 이미지 경로 img에 대해 읽기 전용 `debugfs -R "stat /firmware/$f" "$img"` 및 `debugfs -R "cat /firmware/$f" "$img" | sha256sum` 사용.
+
+| 파일 | 바이트 | SHA-256 |
+|---|---:|---|
+| is_lib.bin | 4698730 | `20fe314e46b9b00ff19bce3e025baf86e7daba2b94490b75ffef00308ac9ba23` |
+| is_rta.bin | 2496134 | `af6d6c0dcf4330dfd53d23d399deca79d40ef714d0cba93696d574ca4b81e96f` |
+| setfile_3l6.bin | 642388 | `fa0ee16c765dc7b7d1e05dde1ff1c3588bcfc1c9fb84cca77cb3cdf0b3d1f874` |
+| setfile_4ec.bin | 642388 | `f0fbe05aad348da22eab7ed8727b77baa5e5c56922fa29a98d0f28465cd91c7f` |
+
+구형 Android 백업의 /firmware에 OV5647용 파일은 없었다. 다른 센서용 파일의 이름 변경이나 미검증 DDK 실행 금지. r3와 호환되는 벤더 원본과 적법한 공급 경로 확인이 남았다. 펌웨어 복사·적재 없음.
+
+실기기 `of_i2c: modalias failure on /acpm_mfd_bus@11A50000/but_zones` 원인 확인. WSL linux510-vendor의 arch/arm64/boot/dts/exynos/board/erd/erd3830-pmic.dtsi에서 버튼 구간 메타데이터가 버스 직계 자식이다. drivers/i2c/i2c-core-of.c가 사용 가능한 자식을 열거해 compatible·reg가 없는 노드의 등록을 시도한다. sound/soc/codecs/aud3004x-{5pin,6pin}.c는 but-zones-list의 phandle로 읽는다. 학생 수정은 메타데이터를 aud3004x@07 아래로 이동하고 /__symbols__/but_zones 경로만 갱신했다. 두 복사본에서 phandle 0x160과 4개 참조, 나머지 해석 결과, 메모리 예약, 버전 및 boot CPU 보존, fdtget과 중복 적용 거부 확인. HOST PASS. 실기기에서 다음 통합 부팅 시 해당 등록 오류 해소와 기존 필수 장치 상태 확인 필요. 활성 DT와 eMMC 변경 없음.
+
+[실험 코드 보존본](archive/20261215-host-evidence_KO.md) SHA-256 `3780a5a8e117cb0876d9ab8f8c843db5e5999545cb526e910a97ed1d4e94a0af`. 각 Python 블록의 마지막 줄바꿈을 제외하고 I²C `2427 0d64793c4c402505e60212aaf41f1eb360dc93d14fcc04325784e5fe67fb3f4e`, 앞선 GUI 입력 `3597 e391649dd42d224acdb9a8e46d286e2037508c0cd6481f445701acb0c1fa0473` 순으로 바이트 수와 SHA-256을 기록했다. 두 블록 재컴파일 통과. 입력 경로와 해시는 보존본에 있다. 비공개 WSL `~/.local/share/e850-evidence/i2c-dt-gcqebbtf/`로 복사 후 다시 읽어 확인했다. Library 사용 불가. 바이너리는 공개하지 않는다.
+
+- ov5647-inactive-ports-candidate-metadata.dtb 161472 B `7bb3248f9d21727af9f62aec0b1c39fd8910f0defd729f24f7cc85fd8554c632`
+- dvs-inactive-ports-candidate-metadata.dtb 160938 B `ff0f00b660cae09bf19cc371a81944b04b52dab3fb77d99cd18ef1cbccfa0356`
+
+최종 배포는 U-Boot 이후 PC에서 단일 파일로 시작하도록 설계한다. 새 보드의 파티션 유무와 용량, 합법적 펌웨어 입력, 복구, 최초 키·계정 등록, 독립 기능 시험은 [구성 문서](RELEASE_COMPOSITION_KO.md)에 반영했다. 설치기 제작·실행 및 신규 보드 검증은 미완료다.
