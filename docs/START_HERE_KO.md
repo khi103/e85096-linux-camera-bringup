@@ -105,6 +105,28 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 
 ## 6. WLAN 및 원격 GUI 재현 상태 (2026-12-15)
 
+### 6.1 일반 계정 데스크톱
+
+12월 15일 14:46 현재 보드에서 서비스 설치와 실행을 확인했다. 아래는 새 보드에서 동일 파일을 적용하기 위한 명령 예시다. 기존 보드에 다시 적용하지 않는다. 별도 보드의 재현과 독립 POWER 후 자동 실행 검증은 남아 있다.
+
+1. Debian에서 `systemctl is-active e850-platform.service`가 active인지 확인한다. `getent passwd`에서 이 보드의 사용자가 관리하는 일반 로그인 계정(UID 1000 이상 60000 미만)을 찾는다. `command -v Xtigervnc tigervncpasswd xauth openbox xterm python3`와 로컬 TCP 15990 및 X :90 미사용을 확인한다.
+2. 관리자 셸에서 `account=일반계정명`에 본인의 계정을 지정한다. `runuser -u "$account" -- test -x /usr/local/bin`이 성공해야 한다. 기존 관리자 전용 libexec는 그대로 둔다. 설치할 두 파일, 서비스 인스턴스, 부팅 링크가 이미 있으면 설치를 중지하고 기존 설정을 대조한다.
+3. 보드에 전달한 저장소의 tools/desktop에서 파일을 적용한다. 아래 명령은 설치 단계를 풀어 쓴 예시다. 학생 보드에서는 같은 파일을 배타 생성하고 실행 계정 접근권·열·커널·설치 결과를 검사하는 `install-desktop.py --enable`을 사용했다.
+
+```sh
+install -o root -g root -m 0644 e850-desktop.py /usr/local/bin/e850-desktop.py
+install -o root -g root -m 0644 e850-desktop@.service /etc/systemd/system/e850-desktop@.service
+runuser -u "$account" -- test -r /usr/local/bin/e850-desktop.py
+systemctl daemon-reload
+systemctl start "e850-desktop@$account.service"
+systemctl is-active "e850-desktop@$account.service"
+ss -ltn 'sport = :15990'
+```
+
+4. active, 루프백 전용 수신, VncAuth 단독, 비루트 창 표시를 확인하고 `systemctl enable "e850-desktop@$account.service"` 후 `systemctl is-enabled "e850-desktop@$account.service"`의 enabled를 확인한다. 실패하면 `journalctl -b -u "e850-desktop@$account.service"`와 경로 권한을 확인한다. 이 절차에서 새로 등록한 인스턴스만 되돌릴 때는 `systemctl disable --now "e850-desktop@$account.service"`를 사용한다. 세션 비밀은 /run에 있으며 재시작하면 바뀐다. VNC를 네트워크에 직접 노출하지 않는다.
+
+### 6.2 네트워크와 원격 접속 판정
+
 유선 PC와 보드의 Wi-Fi는 서로 다른 망이어도 된다. 각 장치에서 외부 HTTPS가 성공해도 두 장치 사이의 통신은 별도로 확인한다. 실습 보드는 DHCP 기본 경로와 DNS 수용을 제한해 외부 HTTPS 확인에 임시 목적지 경로가 필요했다. 이때 사용한 주소를 부팅 설정에 고정하지 않는다. 유선 PC의 직접 TCP 접속은 시간 초과였고, 승인된 VPN 연결은 아직 확인하지 않았다.
 
 보드의 가상 데스크톱에는 Debian의 Xtigervnc·tigervncpasswd·xauth·Openbox·xterm이 필요하다. [서비스 정의](../tools/desktop/e850-desktop@.service)는 e850-platform 이후 일반 사용자로 [세션 프로그램](../tools/desktop/e850-desktop.py)을 시작한다. Wi-Fi가 늦어도 로컬 데스크톱을 시작할 수 있게 두 서비스를 분리했다. 현재 보드용 `install-desktop.py --runtime`은 과거 증거에 묶인 임시 배치 명령이다. 새 보드에는 적용하지 않는다.

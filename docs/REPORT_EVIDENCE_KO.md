@@ -4,6 +4,8 @@
 
 ## 현재 재사용할 증거
 
+2026-12-15 14:46:37 KST의 `e850-desktop-20261215-144637.png`는 [학생 작성 서비스](../tools/desktop)의 800×600 가상 화면 원본이다. `856d6ba` 이후 R73 수정과 같은 체크포인트에 해당한다. e850-platform 활성, 일반 계정 Openbox, X :90, 24비트, E850 Linux xterm 창과 E850 프롬프트가 보인다. 보드 XGetImage → ACM → 비공개 WSL 보관본 SHA-256 `0d1cc8782215b7d234435c7560784f42dcc003cfc655bb248fbe7587f7625fa5`. 보고서의 보드측 GUI 실행 증거로 사용한다. HDMI 물리 출력, 유선 PC에서의 인증·키 입력, OV5647 영상 증거는 별도로 확보한다.
+
 | 기능 | 보존된 실제 자료 및 기록 commit | 보고서 활용 |
 | --- | --- | --- |
 | Debian, CPU8, 저장장치 및 POWER | STEP52의 systemd PID 1, CPU0–7 affinity, p24 임시 파일 R/W 기록. `e850-autonomous-hdmi-power-20261214-125343-ffe3c2.zip`의 `acceptance.json`과 UART 로그, `4d6c517`. | 부트 단계, Linux 진입 및 기존 프로필의 전원 단독 부팅을 설명한다. WLAN·원격까지 포함한 최종 프로필은 별도 결과가 필요하다. |

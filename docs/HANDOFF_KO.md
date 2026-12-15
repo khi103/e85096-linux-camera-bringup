@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 14:42:04 KST)
+## 현재 재개 지점 (2026-12-15 14:46:37 KST)
+
+- **GUI 설치 및 실행 실측 성공** — WSL `python3 -I tools/desktop/install-desktop.py --enable` 수정본 18/18 RC0. `e850-desktop-20261215-144637-5d4801274e61.zip` 462 B SHA-256 `d4f081a5b404421e1eaae936c31464a016a3d74d109103b3a015fc32a585120a`. 비루트 Openbox·Tk 창, 15990 루프백 VncAuth, systemd enabled 및 active, 800×600 PNG 저장. 재설치·재시작하지 않는다. 다음은 캡처 회수 후 승인된 통신 경로로 유선 PC 접속 및 SSH/SFTP·GUI 입력, OV5647 컬러 창 확인이다. 독립 POWER 이후 자동 실행은 미실측.
 
 - **유선 PC와 보드 모두 외부 HTTPS PASS** — `e850-wifi-cold-observe-20261215-144204-24cd74688cf0.zip` 421 B SHA-256 `fea67631650a710afc019fa024a0332d239ac2998b3205acabc52b71b86cfc92`. Windows와 wlan0에서 Tailscale 제어 서버 TLS·HTTP 200, 한시적 /32 제거 확인. 사용자 요청으로 등록 없이 시험했다. 보드 자체 DNS, 자동 경로, VPN 기기 등록 허가 및 PC↔보드 SSH/SFTP·GUI는 미확정. Tailscale 계정 연결이나 방화벽 변경은 하지 않았다. 다음은 GUI 부팅 활성화와 승인된 연결 경로 구성이다.
 

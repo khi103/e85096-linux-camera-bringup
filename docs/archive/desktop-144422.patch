@@ -1,0 +1,57 @@
+--- a/tools/desktop/install-desktop.py
++++ b/tools/desktop/install-desktop.py
+@@ -67,11 +67,6 @@
+         f.flush()
+         os.fsync(f.fileno())
+     need(path.read_bytes() == raw, 'readback mismatch')
+-
+-def user_access(u, flag, path):
+-    child = subprocess.run(['/usr/bin/test',flag,str(path)], user=u.pw_uid,group=u.pw_gid,
+-                           extra_groups=[],timeout=3)
+-    need(child.returncode == 0, 'desktop path access ' + flag)
+
+ def deploy():
+     need(digest(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()) == BOOT, 'boot changed')
+@@ -100,11 +95,10 @@
+          not unit.parent.stat().st_mode & 0o022, 'unit directory')
+     keep = False
+     if ENABLE:
+-        script = P('/usr/local/bin/e850-desktop.py')
++        script = P('/usr/local/libexec/e850-desktop.py')
+         unit = P('/etc/systemd/system/e850-desktop@.service')
+         link = unit.parent/'multi-user.target.wants'/name
+         need('rw' in out('findmnt','-rn','-o','OPTIONS','/').split(','), 'read only root')
+-        user_access(u, '-x', script.parent)
+         for f in (script,unit,link):
+             need(not os.path.lexists(f) and f.parent.resolve() == f.parent and
+                  f.parent.stat().st_uid == 0 and not f.parent.stat().st_mode & 0o022,'destination conflict')
+@@ -113,18 +107,14 @@
+         monitor.drain()
+         ns['temperature']()
+     def command(*args):
+-        try:
+-            return ns['command'](list(args), monitor, timeout=10)
+-        except RuntimeError as exc:
+-            raise RuntimeError(args[1] + ' ' + str(exc)) from exc
++        return ns['command'](list(args), monitor, timeout=10)
+     print('DESKTOP=KMSG %d %d %d' % (begin, monitor.last, monitor.review_count), flush=True)
+     try:
+         idle(monitor, ns['temperature'])
+         check()
+         write_new(script, APP)
+         try:
+-            user_access(u, '-r', script)
+-            write_new(unit, UNIT if ENABLE else UNIT.replace(b'/usr/local/bin/e850-desktop.py', bytes(script))
++            write_new(unit, UNIT if ENABLE else UNIT.replace(b'/usr/local/libexec/e850-desktop.py', bytes(script))
+                       + b'\n[Service]\nRuntimeMaxSec=45\n')
+             try:
+                 command('systemctl','daemon-reload')
+@@ -201,7 +191,7 @@
+     idle = prior('wifi-boot-apply-resume','65afd081073e45e95f6a77230574459312d2f2cee81ebebd5267023fc5c2f738')
+     gui = prior('gui-functional','4f9feb397f4bf705a929b40d6d52d84865ee793725373d9146fb24939fb8e201')
+     app = checked(HERE/'e850-desktop.py','c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f')
+-    unit = checked(HERE/'e850-desktop@.service','05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509')
++    unit = checked(HERE/'e850-desktop@.service','68d9199cf9371eff15fc5ede42d979846bd3c3c94d460bf358ed09485cbd982d')
+     helper, pre, port, boot, _ = wlan['context']()
+     if enable:
+         proof = port.PUBLIC / 'e850-desktop-20261215-143848-ab8ba9684b53.zip'

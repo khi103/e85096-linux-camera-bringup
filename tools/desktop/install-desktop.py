@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the headless desktop to the current board's volatile systemd tree."""
+"""Deploy a tested headless desktop through the current board's ACM shell."""
 from datetime import datetime
 import hashlib
 import json
@@ -29,6 +29,33 @@ def prior(name, sha):
     return runpy.run_path(str(path))
 
 
+CAPTURE = r"""
+import ctypes as c, struct, sys, zlib
+x=c.CDLL('libX11.so.6')
+ptr=c.c_void_p
+x.XOpenDisplay.restype=ptr
+d=ptr(x.XOpenDisplay(None))
+if not d: raise RuntimeError('no display')
+x.XDefaultRootWindow.restype=c.c_ulong
+root=c.c_ulong(x.XDefaultRootWindow(d))
+class Image(c.Structure):
+    _fields_=[(k,c.c_int) for k in ('w','h','offset','format')]+[('data',ptr)]+[
+      (k,c.c_int) for k in ('order','unit','bitorder','pad','depth','stride','bpp')]+[
+      (k,c.c_ulong) for k in ('red','green','blue')]
+x.XGetImage.restype=c.POINTER(Image)
+im=x.XGetImage(d,root,0,0,800,600,c.c_ulong(-1),2).contents
+if (im.order,im.depth,im.stride,im.bpp,im.red,im.green,im.blue)!=(0,24,3200,32,0xff0000,0xff00,0xff):
+    raise RuntimeError('pixel layout')
+raw=c.string_at(im.data,600*3200)
+rgb=bytearray(600*2400)
+for i in range(3): rgb[i::3]=raw[2-i::4]
+def chunk(k,b):
+    return struct.pack('>I',len(b))+k+b+struct.pack('>I',zlib.crc32(k+b))
+pixels=b''.join(b'\0'+rgb[i:i+2400] for i in range(0,len(rgb),2400))
+sys.stdout.buffer.write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',800,600,8,2,0,0,0))
+                        +chunk(b'IDAT',zlib.compress(pixels,9))+chunk(b'IEND',b''))
+"""
+
 TARGET = r'''
 import pwd, socket, time
 P = Path
@@ -37,7 +64,14 @@ def write_new(path, raw):
     with path.open('xb') as f:
         f.write(raw)
         os.fchmod(f.fileno(), 0o644)
+        f.flush()
+        os.fsync(f.fileno())
     need(path.read_bytes() == raw, 'readback mismatch')
+
+def user_access(u, flag, path):
+    child = subprocess.run(['/usr/bin/test',flag,str(path)], user=u.pw_uid,group=u.pw_gid,
+                           extra_groups=[],timeout=3)
+    need(child.returncode == 0, 'desktop path access ' + flag)
 
 def deploy():
     need(digest(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()) == BOOT, 'boot changed')
@@ -64,19 +98,33 @@ def deploy():
          not os.path.lexists(home) and not listeners(15990), 'existing desktop')
     need(unit.parent.resolve() == unit.parent and unit.parent.stat().st_uid == 0 and
          not unit.parent.stat().st_mode & 0o022, 'unit directory')
+    keep = False
+    if ENABLE:
+        script = P('/usr/local/bin/e850-desktop.py')
+        unit = P('/etc/systemd/system/e850-desktop@.service')
+        link = unit.parent/'multi-user.target.wants'/name
+        need('rw' in out('findmnt','-rn','-o','OPTIONS','/').split(','), 'read only root')
+        user_access(u, '-x', script.parent)
+        for f in (script,unit,link):
+            need(not os.path.lexists(f) and f.parent.resolve() == f.parent and
+                 f.parent.stat().st_uid == 0 and not f.parent.stat().st_mode & 0o022,'destination conflict')
     monitor, begin = current_kernel(ns, 2181)
     def check():
         monitor.drain()
         ns['temperature']()
     def command(*args):
-        return ns['command'](list(args), monitor, timeout=10)
+        try:
+            return ns['command'](list(args), monitor, timeout=10)
+        except RuntimeError as exc:
+            raise RuntimeError(args[1] + ' ' + str(exc)) from exc
     print('DESKTOP=KMSG %d %d %d' % (begin, monitor.last, monitor.review_count), flush=True)
     try:
         idle(monitor, ns['temperature'])
         check()
         write_new(script, APP)
         try:
-            write_new(unit, UNIT.replace(b'/usr/local/libexec/e850-desktop.py', bytes(script))
+            user_access(u, '-r', script)
+            write_new(unit, UNIT if ENABLE else UNIT.replace(b'/usr/local/bin/e850-desktop.py', bytes(script))
                       + b'\n[Service]\nRuntimeMaxSec=45\n')
             try:
                 command('systemctl','daemon-reload')
@@ -103,13 +151,36 @@ def deploy():
                     check()
                     need(local_only(listeners(15990)) and out('systemctl','is-active',name)=='active','desktop lost')
                     print('DESKTOP=NONROOT_WM_WINDOW', flush=True)
+                    if ENABLE:
+                        check()
+                        command('systemctl','enable',name)
+                        need(link.is_symlink() and link.resolve(strict=True)==unit and
+                             out('systemctl','is-enabled',name)=='enabled' and
+                             out('systemctl','is-active',name)=='active','enable readback')
+                        for d in (unit.parent,script.parent,link.parent): sync_directory(d)
+                        check()
+                        keep = True
+                        print('DESKTOP=ENABLED_ACTIVE %d' % monitor.last,flush=True)
+                        try:
+                            image = subprocess.check_output(client[:-1]+[CAPTURE],env=env,timeout=5)
+                            need(image.startswith(b'\x89PNG\r\n\x1a\n') and len(image)<1500000,'screenshot')
+                            with P(__file__).with_name('desktop.png').open('xb') as f: f.write(image)
+                            print('DESKTOP=PNG %d %s' % (len(image),digest(image)),flush=True)
+                        except Exception as exc:
+                            print('DESKTOP=CAPTURE_HOLD '+type(exc).__name__,flush=True)
                 finally:
-                    subprocess.run(['systemctl','stop',name],check=True,timeout=10)
+                    if not keep:
+                        subprocess.run(['systemctl','stop',name],check=True,timeout=10)
             finally:
-                unit.unlink()
-                subprocess.run(['systemctl','daemon-reload'],check=True,timeout=10)
+                if not keep:
+                    if ENABLE and link.is_symlink() and link.resolve()==unit:
+                        link.unlink()
+                    unit.unlink()
+                    subprocess.run(['systemctl','daemon-reload'],check=True,timeout=10)
         finally:
-            script.unlink()
+            if not keep:
+                script.unlink()
+        if keep: return
         check()
         need(not listeners(15990) and not os.path.lexists(home) and not os.path.lexists(unit), 'cleanup')
         print('DESKTOP=CLEAN %d' % monitor.last,flush=True)
@@ -125,19 +196,26 @@ except Exception as exc:
 '''
 
 
-def plan():
+def plan(enable=False):
     wlan = prior('wifi-boot-fault','35354fc4c16e8b9574ea31db74a94cd0e38110350cc43d2930935a5b86d5de29')
     idle = prior('wifi-boot-apply-resume','65afd081073e45e95f6a77230574459312d2f2cee81ebebd5267023fc5c2f738')
     gui = prior('gui-functional','4f9feb397f4bf705a929b40d6d52d84865ee793725373d9146fb24939fb8e201')
     app = checked(HERE/'e850-desktop.py','c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f')
-    unit = checked(HERE/'e850-desktop@.service','68d9199cf9371eff15fc5ede42d979846bd3c3c94d460bf358ed09485cbd982d')
+    unit = checked(HERE/'e850-desktop@.service','05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509')
     helper, pre, port, boot, _ = wlan['context']()
+    if enable:
+        proof = port.PUBLIC / 'e850-desktop-20261215-143848-ab8ba9684b53.zip'
+        checked(proof,'ecf748731e325e2d3c75ac6655c67a474ce3ec5d01253035476abb5ffbedd165')
+        with zipfile.ZipFile(proof) as z:
+            if z.testzip() or json.loads(z.read('summary.json'))['status'] != 'RUNTIME_DESKTOP_PASS':
+                raise RuntimeError('Runtime acceptance missing')
     token = secrets.token_hex(6)
     stage = '/run/e850-desktop-stage-' + token
     common = wlan['REPAIR_TARGET'].split('def replace_worker(')[0]
     runtime = gui['RUNTIME']
     probes = runtime[runtime.index('def listeners('):runtime.index('def gui_trial(')]
     content = (f"BOOT={boot!r}\nTOKEN={token!r}\nAPP={app!r}\nUNIT={unit!r}\nWORKER={wlan['CORRECTED_SHA']!r}\n"
+               + f"ENABLE={enable!r}\nCAPTURE={CAPTURE if enable else ''!r}\n"
                + common + idle['IDLE'] + '\n' + probes + TARGET).encode()
     compile(content, 'desktop deploy', 'exec')
     lines, marks, sha = pre.plan(content, stage, token, port.BOOT, port.RELEASE)
@@ -155,9 +233,10 @@ def plan():
 
 
 def main():
-    if sys.argv[1:] != ['--runtime']:
-        raise SystemExit('Usage: install-desktop.py --runtime')
-    wlan, helper, pre, port, token, lines, marks, sha = plan()
+    if sys.argv[1:] not in (['--runtime'],['--enable']):
+        raise SystemExit('Usage: install-desktop.py --runtime | --enable')
+    enable = sys.argv[1] == '--enable'
+    wlan, helper, pre, port, token, lines, marks, sha = plan(enable)
     result = {'status':'HOLD', 'payload_sha256':sha}
     try:
         rc, out, count = wlan['invoke'](helper,pre,port,lines,marks,FIELDS,token,45000)
@@ -170,6 +249,11 @@ def main():
                 and evidence[-3:-1] == ['DESKTOP=LOCAL_VNCAUTH RFB 003.008','DESKTOP=NONROOT_WM_WINDOW']
                 and re.fullmatch('DESKTOP=CLEAN [0-9]+',evidence[-1])):
             result['status'] = 'RUNTIME_DESKTOP_PASS'
+        elif (enable and rc == 0 and parsed['steps'] == [(i,0) for i in range(count)]
+              and rows.count('PHASE=COMPLETE') == 1 and
+              evidence[-4:-2] == ['DESKTOP=LOCAL_VNCAUTH RFB 003.008','DESKTOP=NONROOT_WM_WINDOW']
+              and re.fullmatch('DESKTOP=ENABLED_ACTIVE [0-9]+',evidence[-2])):
+            result['status'] = 'DESKTOP_ENABLED_ACTIVE'
     except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
         result['error'] = type(exc).__name__
     path = port.PUBLIC / ('e850-desktop-' + datetime.now().strftime('%Y%m%d-%H%M%S-') + token + '.zip')
@@ -179,7 +263,7 @@ def main():
         if archive.testzip() is not None:
             raise RuntimeError('archive CRC')
     print(result, path.name, path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest())
-    return int(result['status'] != 'RUNTIME_DESKTOP_PASS')
+    return int(result['status'] != ('DESKTOP_ENABLED_ACTIVE' if enable else 'RUNTIME_DESKTOP_PASS'))
 
 
 if __name__ == '__main__':

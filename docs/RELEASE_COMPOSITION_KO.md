@@ -4,6 +4,8 @@
 
 ## 1. 기준 및 별도 빌드 소비자
 
+2026-12-15 14:46:37 설치 확인. 학생 작성 `/usr/local/bin/e850-desktop.py` SHA-256 `c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f`, `/etc/systemd/system/e850-desktop@.service` `05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509` 두 파일 모두 root:root 0644. 일반 사용자별 인스턴스가 multi-user.target.wants에 등록됐다. Wi-Fi와 독립적으로 실행한다. /usr/local/libexec는 기존 root 전용이어서 GUI 설치 위치에서 제외했다. 이 구성의 로컬 가상 화면을 확인했고 재부팅 후 자동 실행과 PC 접속은 아직 미확인이다.
+
 원격 데스크톱의 학생 작성 후보는 [tools/desktop](../tools/desktop)이다. systemd → 비루트 Python 세션 → Xauthority 및 일회성 VNC 파일 → Xtigervnc :90(800×600, 24비트, 루프백 15990) → Openbox·xterm → systemd READY 순서다. 개인별 /run 디렉터리의 파일은 비밀로 관리하며 서비스가 끝나면 폐기한다. SSH 터널을 통한 접속과 자동 부팅은 별도 합격 조건이다. 실험에만 쓰는 설치 도구와 Tk 검사는 부팅 의존성에서 제외한다.
 
 공통 vendor kernel base: `3b6b9ca5103485746684be1921bc01c0c04c8420` (출처: [START_HERE_KO.md](START_HERE_KO.md)). 실제 release `5.10.157-debian-r3-g3b6b9ca51034-dirty`. LLVM clang-r450784e, LLD 14.0.7. 기존 base Image 46926148 B, SHA256 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1, CRC32 7ab0f2cf. base .config SHA256 ce14f5e364b6dfc5f4800ed1f29428fb3d725ac1fcef48c8fcfd759153147777; Module.symvers 15329 rows, SHA256 cc7dac67bef9edc0346dbafb8f5d5deb1f7290001849174e50dcca4180edc9e6.

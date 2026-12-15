@@ -308,3 +308,7 @@ R49 recurrence (2026-12-15 WLAN boot apply): the full actual payload staged succ
 ### R72 — WLAN firmware priority during APM initialization
 
 Actual boot stopped at seq2000 with all six WLAN modules already Live. The vendor WLBT firmware mapped normal APM IPC setup and valid ACK messages to kernel priority 0. Keep the kernel fault predicate, detect the exact records using the firmware prefix and complete body only during verified link startup, and report the number classified as progress. Replay the actual STOP and two successful firmware-start logs, and test unexpected WLBT priority 0, actual faults, other priority levels, phase boundaries and sequence gaps. Preserve installed modules and inspect the current interface before any recovery.
+
+### R73 — 서비스 계정의 실제 경로 접근권
+
+관리자 계정으로 파일을 쓸 수 있어도 서비스 계정이 상위 디렉터리를 통과할 수 없으면 실행이 실패한다. 14:44 GUI 서비스의 journal은 Permission denied, 기존 libexec는 root:0700이었다. 임시 경로에서 최종 경로로 이동할 때 서비스 UID/GID로 설치 전 디렉터리 탐색과 설치 후 파일 읽기를 각각 검증한다. 기존 전용 폴더의 권한은 유지한다. 0700 거부 및 정상 경로, 실패 후 잔류 파일·링크·리스너와 systemctl 하위 명령 단계를 확인한다.

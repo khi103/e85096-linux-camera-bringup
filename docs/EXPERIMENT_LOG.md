@@ -3558,3 +3558,27 @@ Windows Public `e850-desktop-20261215-143848-ab8ba9684b53.zip` 408 B SHA-256 `ec
 ### 실측 CONTROL_HTTPS_PASS (2026-12-15 14:42:04 KST)
 
 직전 --probe-https 명령 결과 Windows Public `e850-wifi-cold-observe-20261215-144204-24cd74688cf0.zip` 421 B SHA-256 `fea67631650a710afc019fa024a0332d239ac2998b3205acabc52b71b86cfc92`, CRC PASS. Windows Ethernet, pc_https_rc=0, VERIFIED_HTTP_200. 동일 boot·동일 동적 wlan0 주소에서 DHCP가 제안한 on-link 라우터 1개로 단일 목적지 /32 임시 경로를 사용했다. TCP_BOARD=HTTPS_OK, TCP_ROUTE=REMOVED, 3/3 RC0. 보드 Wi-Fi 외부 데이터 왕복 실측이며 PC와 직접 접속하거나 VPN을 이용한 결과는 아니다. Windows가 해석한 주소 사용, 보드의 DNS·지속 경로·VPN 연결은 미시험이다. 기존 TCP 시간 초과 결과를 유지한다. Library 별도 저장 미확인.
+
+### 데스크톱 자동 시작 설치 준비 (2026-12-15 14:44 KST)
+
+`856d6ba` 기준. 사용자가 요청한 프로그램 설치와 부팅 시 자동 GUI를 위해 기존 설치기의 --enable 분기를 추가했다. WSL `python3 -I tools/desktop/install-desktop.py --enable`. 설치기 13490 B SHA-256 `5d2a81401c7f05e04b92abc0e056b1ca3a5254431f265282156050f17da037e9`. 실제 14:38 ZIP·worker·서비스·앱 해시 고정. 기존 rw root와 일반 계정 1개, 안전한 상위 경로 및 파일 부재 필요. 대상 앱과 unit만 배타 생성한 다음 일반 계정 인스턴스를 기동한다. 루프백·인증·창과 온도·커널 확인 후 multi-user.target.wants에 등록하고 readback한다. 등록 전 실패 시 새 인스턴스를 중단하고 신규 파일을 정리한다. 전원 장애나 부분 쓰기 시 재시도 전 실제 경로와 링크를 점검한다. 캡처는 비루트 XGetImage, 원본은 root 전용 /run stage다. WSL 모의 전송 18줄 최대 727 B, Bash 파싱·실제 복원 SHA·앱/유닛·루트 거부·배타 생성과 기존 파일 보존·비루프백 거부·systemd 모의 의존성 및 모의 invoke PASS. 실제 부팅 등록과 PNG 확인은 대기다.
+
+### 자동 시작 배치 중 systemctl 실패 (2026-12-15 14:44:22 KST)
+
+`e850-desktop-20261215-144422-aeef159f96ee.zip` 375 B SHA-256 `363d64f5b1f8401bac5d76a4953c16241e05e1141ff7b5baf6f9e636f34b06bf` CRC PASS. payload `e1a5afd0250fa963cc3191f094f8b83dbee749b1a5ca131a9e6a1d181f415822`. 전송 0–16 RC0, 17 RC1, KMSG 530–2412, 루프백 검사 도달 전 systemctl 오류. 기존 exchange로 동일 boot에서 설치 파일·상위 권한·링크·포트와 해당 unit의 journal 원인 필드만 조회한다. Bash -n 578/657 B, 주소·계정 제외. 재설치하지 않는다.
+
+### 실측 실패 원인과 R73 교정 (2026-12-15 14:45 KST)
+
+동일 boot PowerShell 2/2 RC0, journal은 Permission denied, status=2/INVALIDARGUMENT였다. /usr/local 0755, /usr/local/libexec root:0700, 신규 파일 2개와 링크·포트 부재 확인. 관리자 쓰기 성공과 일반 계정 경로 접근을 혼동했다. 권한을 넓히지 않고 /usr/local/bin에 앱을 배치하며 실제 UID/GID로 test -x와 -r을 확인하도록 수정했다. 이전 설치기는 이번 체크포인트에서 docs/archive/desktop-144422.patch를 적용해 SHA-256 `5d2a81401c7f05e04b92abc0e056b1ca3a5254431f265282156050f17da037e9`로 복원할 수 있으며 이전 unit은 `856d6ba`에 있다. 실행용이 아니다.
+
+수정 설치기 13927 B `844af96d5130051f6b47a1bfd437869576f47d8e3789db9289f08dc38e7f2afb`, unit 413 B `05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509`. 앱 불변. 경로 허용/거부 모의, 앱·최종 unit 경로 일치와 구 경로 배제, 18줄 최대 727 B, 전송 복원 및 배타 생성·모의 systemd PASS. 수정본 --enable 실측 대기.
+
+### DESKTOP_ENABLED_ACTIVE 실보드 성공 (2026-12-15 14:46:37 KST)
+
+동일 WSL --enable 수정본 적용. `e850-desktop-20261215-144637-5d4801274e61.zip` 462 B SHA-256 `d4f081a5b404421e1eaae936c31464a016a3d74d109103b3a015fc32a585120a` CRC PASS, payload `393a0f41978ed8fca6d1474b0b5a43b4a654be01d92006ebe47ab04c13d50e23`. PowerShell RC0, 18/18 RC0. KMSG 551–2424, RFB 003.008 VncAuth loopback, 비루트 WM 및 창, systemctl is-enabled 및 is-active, 링크 readback과 XGetImage 성공. 부팅 이후 자동 실행과 PC 원격 접속은 별도다. 14:44 실패 설치기 역패치도 WSL patch --fuzz=0 및 해시 일치 확인.
+
+보드 /run/e850-desktop-stage-5d4801274e61/desktop.png 4826 B SHA-256 `0d1cc8782215b7d234435c7560784f42dcc003cfc655bb248fbe7587f7625fa5`. 기존 exchange와 동일 boot 검사 후 dd bs=2700 skip=0,1 count=1 및 base64 두 조각으로 읽고 SHA 일치 때만 비공개 원본 저장. Bash -n 각 496 B, 응답 본문 최대 3600자. 외부 공개 없음.
+
+### 데스크톱 캡처 회수 확인
+
+PowerShell RC0, 2/2 RC0. WSL `~/.local/share/e850-evidence/e850-desktop-20261215-144637.png` 개인 전용 폴더에 원본 4826 B 저장 및 재조회 SHA-256 일치. 800×600 화면의 Openbox 제목 표시줄 E850 Linux와 xterm 프롬프트 확인. 개인 식별자와 암호가 화면에 나타나지 않았다. 원본은 공개 저장소로 올리지 않았다. Library 별도 저장은 확인할 수 없다.
