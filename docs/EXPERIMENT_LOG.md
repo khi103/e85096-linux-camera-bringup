@@ -3524,3 +3524,9 @@ WSL에서 `python3 -I tools/functional-acceptance/e850-wifi-boot-apply-resume.py
 `fad8748`의 기존 관측기로 `e850-wifi-cold-observe-20261215-142753-685cd72c5328.zip` 402 B SHA-256 `ba0f356a5a47dfa44060793acc62eb78c624b563d10fe5adaaa6fbac68c2ed8e`, CRC PASS. 현재 boot·동적 WLAN IP 일치, 실제 supplicant COMPLETED, 물리 Ethernet 선택, 회신 경로 부재와 DHCP가 제안한 on-link 라우터 1개 확인. 보드의 한시적 2222/TCP 수신 준비 후 Windows에서 연결을 시도했다. `TCP_PC=TIMEOUT`, `TCP_BOARD=TIMEOUT`, `TCP_ROUTE=REMOVED`. 제어 단계 3/3 RC0, 실제 데이터 경로는 `WIRED_TCP_UNCONFIRMED`. 보드가 임시 경로를 제거하고 기존 상태로 돌아왔다. 같은 실험을 반복하지 않는다. 이 결과로 차단 위치나 다른 TCP 서비스의 연결 여부를 확정할 수 없다. Windows에 ACM COM12·FTDI COM9가 표시되며 이번 측정 때 WSL의 /dev/ttyUSB0는 없었다. 원본은 Windows Public에 보존했다. 별도 Library 저장은 이 환경에서 확인할 수 없었다.
 
 이전 12월 14일 12:53의 POWER/CPU8 Debian/HDMI 실측은 DC를 유지한 정상 종료 상태에서 시작했다. DC를 완전히 분리했다가 다시 공급하는 조건, 이번 수정 후 POWER 자동 인증 및 GUI 재접속은 미검증이다. eMMC에는 계정·부팅 파일·수정 서비스가 남지만 현재 수동으로 시작한 세션과 DHCP 주소의 복귀는 별도 관측 대상이다. 이번 확인에서 실제 전원 조작이나 종료는 수행하지 않았다.
+
+### 유선 경로와 GUI 상태 대조 (2026-12-15 14:32 KST)
+
+`8dfcaaa` 기준. Windows PowerShell `Find-NetRoute -RemoteIPAddress <board-ip>` 선택 출발지는 공인 IPv4, 대상은 14:21 DHCP 증거의 사설 IPv4, 선택 경로는 /0이다. 동일 서브넷이 아니며 이 결과만으로 VPN 필요 여부나 차단 지점을 확정하지 않는다. Windows OpenSSH 확인. Tailscale, ZeroTierOneService, WireGuardManager라는 Windows 서비스는 발견되지 않았다. 계정 등록, 방화벽 및 라우팅 변경 없음.
+
+`e850-gui-idle-resume-20261214-213829-97231e.zip` 2715 B SHA-256 `a1c934fff1f49080dad3909b765357fb19d93879a6ee6cacbfb5e85025a1cb20` CRC 및 기존 창 증거 재확인. 임시 GUI와 PC에서의 원격 조작은 별도 항목이다. GUI 재설치·임시 시험·TCP 시험 반복 없이 동일 boot 및 비루트 서비스 실행 조건을 확인한다. 원본은 Windows에 유지하고 주소·계정·비밀은 기록에서 제외했다.

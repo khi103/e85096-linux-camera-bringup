@@ -1,6 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 14:27:53 KST)
+## 현재 재개 지점 (2026-12-15 14:32 KST)
+
+- **여기서 재개** — `8dfcaaa` 이후 유선 Windows의 보드 방향 IPv4는 공인 출발지·기본 경로(/0), 보드 DHCP는 사설 주소다. 2222/TCP 시간 초과로 차단 위치는 확정할 수 없다. 승인된 경로가 확보되기 전까지 직접 접속을 재시도하거나 포트를 공개하지 않는다.
+- **데스크톱** — 12월 14일 보드의 비루트 임시 TigerVNC + Openbox + xterm + Tk 창 실측 PASS 후 정리 완료. Windows OpenSSH 있음, 서명 확인한 TigerVNC Viewer 1.16.2 준비. 다음은 기존 ACM 관측기로 서비스 실행 조건만 확인하고 보드 전용 비루트 systemd 데스크톱을 구성하는 단계다. 외부망 등록·인증 SSH/SFTP·GUI 원격 입력·OV5647 창·독립 전원 자동 재접속은 미검증이다. 아래 기록의 과거 다음 단계는 재실행하지 않는다.
 
 - **유선 PC → 보드 TCP 연결 시간 초과.** `e850-wifi-cold-observe-20261215-142753-685cd72c5328.zip` 402 B SHA-256 `ba0f356a5a47dfa44060793acc62eb78c624b563d10fe5adaaa6fbac68c2ed8e`, CRC PASS. 현 boot에서 동일 WLAN 주소와 인증 유지, Ethernet 선택 확인. PC의 접속과 보드의 2222/TCP 수신 모두 시간 초과, 임시 /32 경로 제거 확인. 다음은 승인된 유선망↔무선망 통신 경로 확인과 SSH·GUI 검증이다. 같은 연결 시험의 단순 반복은 피한다. Windows COM12·FTDI COM9 확인, WSL /dev/ttyUSB0 부재. 이전 종료 도구는 다른 boot에 고정돼 있으므로 현재 상태에서 재사용하려면 현 boot와 FTDI 관찰 경로를 먼저 반영해야 한다. 이번에 종료를 요청하지 않았다.
 - **현 boot Wi-Fi 및 DHCP PASS, 유선 PC TCP/GUI는 미확인.** `e850-wifi-cold-observe-20261215-142130-77f63c3cb86f.zip` 729 B SHA-256 `a517f57fdff9ef8bc82aa5669e61ed446bfbfc0ab820f5174ff223c00a76a8ca` CRC PASS. Windows가 보드 IP로 실제 유선 경로를 선택했다. 보드의 기존 회신 경로는 부재하며, DHCP 제안 라우터로 PC 한 대에 임시 /32 경로를 둔 ICMP는 응답이 없었다. 임시 경로의 제거 및 기존 상태 복원 확인. 현 boot의 저장 프로필 WPA2-EAP/CCMP와 실제 동적 IPv4는 확인됐다. 다음은 승인된 유선망 경로의 TCP를 확인하고 인증된 SSH 터널로 GUI와 카메라를 검증하는 단계다. 수정 후 독립 POWER 실측도 남아 있다.
