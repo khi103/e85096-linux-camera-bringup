@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 14:38:48 KST)
+## 현재 재개 지점 (2026-12-15 14:42:04 KST)
+
+- **유선 PC와 보드 모두 외부 HTTPS PASS** — `e850-wifi-cold-observe-20261215-144204-24cd74688cf0.zip` 421 B SHA-256 `fea67631650a710afc019fa024a0332d239ac2998b3205acabc52b71b86cfc92`. Windows와 wlan0에서 Tailscale 제어 서버 TLS·HTTP 200, 한시적 /32 제거 확인. 사용자 요청으로 등록 없이 시험했다. 보드 자체 DNS, 자동 경로, VPN 기기 등록 허가 및 PC↔보드 SSH/SFTP·GUI는 미확정. Tailscale 계정 연결이나 방화벽 변경은 하지 않았다. 다음은 GUI 부팅 활성화와 승인된 연결 경로 구성이다.
 
 - **실보드 systemd GUI 시험 PASS** — `6e52e0d`에서 `python3 -I tools/desktop/install-desktop.py --runtime` 실행. 16/16 RC0, 비루트 Openbox/Tk 창·루프백 VncAuth·정리 완료. `e850-desktop-20261215-143848-ab8ba9684b53.zip` 408 B SHA-256 `ecf748731e325e2d3c75ac6655c67a474ce3ec5d01253035476abb5ffbedd165`. 반복하지 않는다. 다음은 기존 파일을 덮어쓰지 않는 자동 시작 설정과 실제 접속 경로 확보다. 유선 PC 원격 입력, 재부팅 자동 시작은 미검증이다.
 

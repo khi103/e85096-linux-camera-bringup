@@ -126,7 +126,7 @@ except Exception as exc:
 
 
 def plan():
-    wlan = prior('wifi-boot-fault','5f3a074f052773dd2acfd3f9ea5388b5fff367c24baf29c8c0e5a5424bf5a86c')
+    wlan = prior('wifi-boot-fault','35354fc4c16e8b9574ea31db74a94cd0e38110350cc43d2930935a5b86d5de29')
     idle = prior('wifi-boot-apply-resume','65afd081073e45e95f6a77230574459312d2f2cee81ebebd5267023fc5c2f738')
     gui = prior('gui-functional','4f9feb397f4bf705a929b40d6d52d84865ee793725373d9146fb24939fb8e201')
     app = checked(HERE/'e850-desktop.py','c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f')

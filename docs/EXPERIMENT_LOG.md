@@ -3550,3 +3550,11 @@ WSL에서 실제 이전 ZIP과 코드 해시 확인, 생성 16줄 최대 727 B, 
 `6e52e0d`의 WSL `python3 -I tools/desktop/install-desktop.py --runtime`. 실제 COM12, PowerShell RC0, 16/16 RC0, payload SHA-256 `015a35be2f7e3a99113b8be8e25d73b4ce4ac47fc8e13b988d02f1170404604b`. `DESKTOP=KMSG 470 2384 75`, `DESKTOP=LOCAL_VNCAUTH RFB 003.008`, `DESKTOP=NONROOT_WM_WINDOW`, `DESKTOP=CLEAN 2384`. 이름을 노출하지 않고 기존 일반 사용자의 systemd 인스턴스에서 X와 Openbox의 EWMH 속성·Tk 창을 확인했다. 시험 인스턴스와 포트 및 사용자 런타임 디렉터리를 정리했다. 셸 전송용 /run stage는 유지한다. 서비스 부팅 활성화·VNC 암호 인증 완료·PC 조작은 미검증이다.
 
 Windows Public `e850-desktop-20261215-143848-ab8ba9684b53.zip` 408 B SHA-256 `ecf748731e325e2d3c75ac6655c67a474ce3ec5d01253035476abb5ffbedd165`, CRC와 별도 SHA 재확인. 요약만 있으며 스크린샷은 미포함이다. 다음 실제 데스크톱 기동에서 자동 저장할 대상이다. Library 접근은 확인되지 않았다.
+
+### 외부 HTTPS 가능 여부 확인 준비 (2026-12-15 14:41 KST)
+
+`ecaeed1` 이후 기존 관측기 --probe-https 추가. WSL `python3 -I tools/functional-acceptance/e850-wifi-cold-observe.py --probe-https e850-wifi-cold-observe-20261215-142130-77f63c3cb86f.zip a517f57fdff9ef8bc82aa5669e61ed446bfbfc0ab820f5174ff223c00a76a8ca`. [공식 엔드포인트](https://tailscale.com/docs/reference/faq/firewall-ports)의 공개 /derpmap/default를 Windows curl로 확인하고 동일 목적지에 한해 보드에서 유효한 TLS 인증서와 200 응답을 요구한다. PC가 확인한 IPv4를 일시적으로 사용하므로 보드 DNS나 VPN 연결 합격은 아니다. 등록·로그인·기본 경로 변경은 없다. `e850-wifi-cold-observe.py` 23813 B SHA-256 `ba43d4d29c7a3f53df62ed6901828b9699abf8de60cdc4546ead11a6487394a3`, SHA 연결 갱신 `e850-wifi-boot-fault.py` 22965 B `35354fc4c16e8b9574ea31db74a94cd0e38110350cc43d2930935a5b86d5de29`, `tools/desktop/install-desktop.py` 9279 B `831804b79733bc3c549ff0ca6d14a936bafeb1dd7f5735f492e57145b5dc3bb4`. 실제 14:21 ZIP, GUI plan 16단계, 기존 TCP 정상 및 양측 시간 초과, 새 HTTPS 정상·인증서 오류·경로 정리 누락 모의 5건 PASS, Bash -n과 518/799/784 B 확인. 실제 시험 대기.
+
+### 실측 CONTROL_HTTPS_PASS (2026-12-15 14:42:04 KST)
+
+직전 --probe-https 명령 결과 Windows Public `e850-wifi-cold-observe-20261215-144204-24cd74688cf0.zip` 421 B SHA-256 `fea67631650a710afc019fa024a0332d239ac2998b3205acabc52b71b86cfc92`, CRC PASS. Windows Ethernet, pc_https_rc=0, VERIFIED_HTTP_200. 동일 boot·동일 동적 wlan0 주소에서 DHCP가 제안한 on-link 라우터 1개로 단일 목적지 /32 임시 경로를 사용했다. TCP_BOARD=HTTPS_OK, TCP_ROUTE=REMOVED, 3/3 RC0. 보드 Wi-Fi 외부 데이터 왕복 실측이며 PC와 직접 접속하거나 VPN을 이용한 결과는 아니다. Windows가 해석한 주소 사용, 보드의 DNS·지속 경로·VPN 연결은 미시험이다. 기존 TCP 시간 초과 결과를 유지한다. Library 별도 저장 미확인.

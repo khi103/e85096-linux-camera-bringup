@@ -206,7 +206,22 @@ if($e850Adapters.Count -ne 1){exit 5}
         on_link = sorted({gateway for gateway in gateways if gateway in interface.network and
                           gateway not in (address, interface.network.network_address, interface.network.broadcast_address)})
         result['dhcp_router'] = 'UNIQUE_ON_LINK' if len(on_link) == 1 else 'UNAVAILABLE_OR_AMBIGUOUS'
-        if probe == '--probe-tcp' and len(on_link) == 1:
+        if probe == '--probe-https' and len(on_link) == 1:
+            pc = subprocess.run(['/mnt/c/Windows/System32/curl.exe', '-4', '--silent', '--max-time', '8',
+                                 '--output', 'NUL', '--write-out', '%{remote_ip} %{http_code}',
+                                 'https://controlplane.tailscale.com/derpmap/default'],
+                                capture_output=True, timeout=12)
+            match = re.fullmatch(rb'([0-9.]+) 200', pc.stdout.strip())
+            result['pc_https_rc'] = pc.returncode
+            if pc.returncode or not match:
+                result['pc_https'] = 'UNCONFIRMED'
+                return result
+            remote = ipaddress.IPv4Address(match[1].decode())
+            if not remote.is_global or remote.is_multicast:
+                raise RuntimeError('Unexpected HTTPS endpoint')
+            result['pc_https'] = 'VERIFIED_HTTP_200'
+            result.update(probe_tcp(helper, preflight, port, token, boot, remote, interface, on_link[0], https=True))
+        elif probe == '--probe-tcp' and len(on_link) == 1:
             result.update(probe_tcp(helper, preflight, port, token, boot, peer, interface, on_link[0]))
         elif probe == '--probe-wired' and len(on_link) == 1:
             result.update(probe_wired_peer(helper, preflight, port, token, boot, peer, address, on_link[0]))
@@ -261,7 +276,21 @@ TCP_CLIENT = r"""
 """
 
 
-def probe_tcp(helper, preflight, port, token, boot, peer, interface, gateway):
+HTTPS_CLIENT = """import socket,ssl,sys
+a,p,_=sys.argv[1:]
+h='controlplane.tailscale.com'
+try:
+ with socket.create_connection((p,443),3,(a,0)) as s:
+  with ssl.create_default_context().wrap_socket(s,server_hostname=h) as c:
+   c.sendall(b'GET /derpmap/default HTTP/1.1\\r\\nHost: '+h.encode()+b'\\r\\nConnection: close\\r\\n\\r\\n')
+   ok=c.makefile('rb').readline(200).split()[1]==b'200'
+   print('TCP_BOARD='+('HTTPS_OK' if ok else 'HTTP_OTHER'))
+except ssl.SSLCertVerificationError: print('TCP_BOARD=CERT')
+except OSError as e: print('TCP_BOARD='+type(e).__name__.upper())
+"""
+
+
+def probe_tcp(helper, preflight, port, token, boot, peer, interface, gateway, https=False):
     # A data-only receiver lives for one connection. Its lifetime also bounds the host route.
     address = interface.ip
     checks = (fr"""test "$(tr -d '\n' </proc/sys/kernel/random/boot_id | sha256sum | cut -d' ' -f1)" = {boot} && """
@@ -270,7 +299,7 @@ def probe_tcp(helper, preflight, port, token, boot, peer, interface, gateway):
               'timeout 3 wpa_cli -i wlan0 status | grep -qx wpa_state=COMPLETED && '
               f'! ip -4 route get {peer} from {address} >/dev/null 2>&1')
     route = f'{peer}/32 via {gateway} dev wlan0 proto static'
-    payload = base64.b64encode(TCP_RECEIVER.encode()).decode()
+    payload = base64.b64encode((HTTPS_CLIENT if https else TCP_RECEIVER).encode()).decode()
     digest = hashlib.sha256(payload.encode()).hexdigest()
     run = (f'test "$(printf %s "$e850TcpData" | sha256sum | cut -c1-64)" = {digest} || exit 2; '
            f'ip -4 route add {route} || exit 3; '
@@ -292,9 +321,9 @@ def probe_tcp(helper, preflight, port, token, boot, peer, interface, gateway):
         raise RuntimeError('Unexpected serial response contract')
     client = TCP_CLIENT.replace('PC_IP', str(peer)).replace('BOARD_IP', str(address)).replace('NONCE', token)
     try:
-        preflight.QUERY = original.replace(wait, client.replace('ORIGINAL_WAIT', wait))
+        preflight.QUERY = original if https else original.replace(wait, client.replace('ORIGINAL_WAIT', wait))
         rc, raw, count = exchange(helper, preflight, port, token, lines, marks,
-                                  r'TCP_BOARD=(?:MATCH|MISMATCH|UNEXPECTED_SOURCE|TIMEOUT)|TCP_ROUTE=REMOVED')
+                                  r'TCP_BOARD=[A-Z_]{2,36}|TCP_ROUTE=REMOVED')
     finally:
         preflight.QUERY = original
     report = preflight.parse(rc, raw, count)
@@ -302,7 +331,10 @@ def probe_tcp(helper, preflight, port, token, boot, peer, interface, gateway):
     status = 'STOP'
     if (rc == 0 and report['steps'] == [(0, 0), (1, 0), (2, 0)] and rows.count('TCP_ROUTE=REMOVED') == 1
             and rows.count('PHASE=COMPLETE') == 1):
-        status = 'PASS' if rows.count('TCP_BOARD=MATCH') == rows.count('TCP_PC=ACK') == 1 else 'UNCONFIRMED'
+        if https:
+            status = 'PASS' if [r for r in rows if r.startswith('TCP_BOARD=')] == ['TCP_BOARD=HTTPS_OK'] else 'UNCONFIRMED'
+        else:
+            status = 'PASS' if rows.count('TCP_BOARD=MATCH') == rows.count('TCP_PC=ACK') == 1 else 'UNCONFIRMED'
     return {'tcp': status, 'events': [row for row in rows if re.fullmatch('TCP_[A-Z]+=[A-Z_]+', row)],
             'tcp_steps': report['steps'], 'tcp_rc': rc, 'stop': report.get('stop')}
 
@@ -334,10 +366,10 @@ def probe_wired_peer(helper, preflight, port, token, boot, peer, address, gatewa
 
 
 def main():
-    if (len(sys.argv) != 4 or sys.argv[1] not in ('--observe', '--route-existing', '--probe-wired', '--probe-tcp') or
+    if (len(sys.argv) != 4 or sys.argv[1] not in ('--observe', '--route-existing', '--probe-wired', '--probe-tcp', '--probe-https') or
             not re.fullmatch(r'e850-wifi-cold-(?:power-off|observe)-[0-9]{8}-[0-9]{6}-[0-9a-f]{12}\.zip', sys.argv[2]) or
             not re.fullmatch(r'[0-9a-f]{64}', sys.argv[3])):
-        raise SystemExit('Usage: --observe POWEROFF_ZIP SHA256 | (--route-existing | --probe-wired | --probe-tcp) OBS_ZIP SHA256')
+        raise SystemExit('Usage: --observe POWEROFF_ZIP SHA256 | (--route-existing | --probe-wired | --probe-tcp | --probe-https) OBS_ZIP SHA256')
     helper, preflight, port = load()
     evidence = port.PUBLIC / sys.argv[2]
     route_existing = sys.argv[1] != '--observe'
@@ -351,7 +383,7 @@ def main():
             if sys.argv[1] == '--probe-wired' and previous.get('routing') != {
                     'pc_route': 'WIRED', 'board_return': 'MISSING', 'dhcp_router': 'UNIQUE_ON_LINK'}:
                 raise RuntimeError('Wired peer route evidence differs')
-            if sys.argv[1] == '--probe-tcp' and previous.get('routing', {}).get('temporary_route') != 'REMOVED':
+            if sys.argv[1] in ('--probe-tcp', '--probe-https') and previous.get('routing', {}).get('temporary_route') != 'REMOVED':
                 raise RuntimeError('Earlier probe cleanup unconfirmed')
     else:
         shutdown_evidence(evidence, sys.argv[3])
@@ -372,15 +404,16 @@ def main():
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         result = {'status': 'COLD_OBSERVATION_STOP', 'failure': type(exc).__name__}
     name = 'e850-wifi-cold-observe-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + token + '.zip'
-    if sys.argv[1] == '--probe-tcp':
-        result = {'status': 'WIRED_TCP_' + result.get('routing', {}).get('tcp', 'STOP'),
+    if sys.argv[1] in ('--probe-tcp', '--probe-https'):
+        prefix = 'CONTROL_HTTPS_' if sys.argv[1] == '--probe-https' else 'WIRED_TCP_'
+        result = {'status': prefix + result.get('routing', {}).get('tcp', 'STOP'),
                   'routing': result.get('routing', {}), 'source': evidence.name}
     public_summary = {key: value for key, value in result.items() if key != 'ipv4'}
     with zipfile.ZipFile(port.PUBLIC / name, 'x', zipfile.ZIP_DEFLATED) as archive:
         archive.writestr('summary.json', json.dumps(result, indent=2) + '\n')
     print(json.dumps(public_summary, indent=2), flush=True)
     print('RESULT', port.PUBLIC / name)
-    return 0 if result['status'] in ('CURRENT_WLAN_DHCP_OBSERVED', 'WLAN_DHCP_OBSERVED', 'WIRED_TCP_PASS') else 1
+    return 0 if result['status'] in ('CURRENT_WLAN_DHCP_OBSERVED', 'WLAN_DHCP_OBSERVED', 'WIRED_TCP_PASS', 'CONTROL_HTTPS_PASS') else 1
 
 
 if __name__ == '__main__':

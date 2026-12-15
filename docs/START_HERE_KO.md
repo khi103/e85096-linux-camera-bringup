@@ -105,6 +105,8 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 
 ## 6. WLAN 및 원격 GUI 재현 상태 (2026-12-15)
 
+유선 PC와 보드의 Wi-Fi는 서로 다른 망이어도 된다. 각 장치에서 외부 HTTPS가 성공해도 두 장치 사이의 통신은 별도로 확인한다. 실습 보드는 DHCP 기본 경로와 DNS 수용을 제한해 외부 HTTPS 확인에 임시 목적지 경로가 필요했다. 이때 사용한 주소를 부팅 설정에 고정하지 않는다. 유선 PC의 직접 TCP 접속은 시간 초과였고, 승인된 VPN 연결은 아직 확인하지 않았다.
+
 보드의 가상 데스크톱에는 Debian의 Xtigervnc·tigervncpasswd·xauth·Openbox·xterm이 필요하다. [서비스 정의](../tools/desktop/e850-desktop@.service)는 e850-platform 이후 일반 사용자로 [세션 프로그램](../tools/desktop/e850-desktop.py)을 시작한다. Wi-Fi가 늦어도 로컬 데스크톱을 시작할 수 있게 두 서비스를 분리했다. 현재 보드용 `install-desktop.py --runtime`은 과거 증거에 묶인 임시 배치 명령이다. 새 보드에는 적용하지 않는다.
 
 정상 종료 후 DC를 유지한 POWER 부팅에서 CPU8 Debian 및 HDMI 화면을 확인했다. DC를 완전히 분리한 뒤 다시 공급하는 조건과 수정 후 자동 Wi-Fi·원격 GUI 접속은 검증을 기다린다. 종료할 때는 Debian에서 `systemctl poweroff`로 정상 종료하고, 파일시스템 해제와 `Power down` 완료를 확인한 뒤 전원을 분리한다. 전원 표시등만으로 Linux 종료 여부를 판단하기 어렵다. 부팅 뒤에는 현재 DHCP 주소와 PC로 향하는 회신 경로를 확인한다.
