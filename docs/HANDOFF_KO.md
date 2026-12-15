@@ -1,6 +1,6 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 21:52 KST)
+## 현재 재개 지점 (2026-12-15 21:56 KST)
 
 - **복귀 완료**. c9c1e6a [ITMON 일회 시험](archive/20261215-itmon-live_KO.md) 및 [기존 부팅 복귀](archive/20261215-itmon-return_KO.md). WSL e850-itmon-boot-26b625d472/e850-itmon-return-f08c318fd6. 실제 ITMON 결합 및 두 IRQ 등록 확인 후 정상 재부팅으로 원복했다. 두 단계 모두 저장 환경 일치. 현재 ITMON은 원래의 미결합 상태다. 기존 --approved-itmon-boot 및 --approved-itmon-return 재실행 금지.
 - **일반 재부팅 후 자동 접속 확인**. ccd6fa2 [실측·복구](archive/20261215-wlan-live_KO.md). e850-platform-boot-4c1dbfce19 및 e850-tmu-status-acea5d10c6c1.json. worker 374038a9…, DHCP 36.076초, DNS·VPN·SSH·GUI 서비스 정상. 수집 도중 종료 143, 같은 부팅에서 누락분만 읽어 환경 전체 일치 확인. 재부팅 반복 금지.
@@ -12,7 +12,7 @@
 - **0936ac9 일반 부팅 적용 완료**. [실행 코드·구성·복구 경로](archive/20261215-platform-install_KO.md), [실험 기록](EXPERIMENT_LOG.md). WSL 비공개 e850-platform-boot-37abc00e55, e850-tmu-status-4a182ac29e5d.json. 첫 쓰기 전 중단 후 R87 적용, 파일 교환과 정상 재부팅 각 1회. 이전 제어기 및 0936ac9 설치 재실행 금지. 원본 /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 유지, 새 ov5647.dtb 161412 B 6c888940…92d1. boot1 앞 128 KiB 동일.
 - **실측**. I²C8 자식 7개, 메타데이터 경로·심벌·참조 정상, modalias 오류 0. OV5647 결합. e850-debug-kinfo.service enabled, 요청 1회, 두 장치 결합, 지연 0. 77/77 Live, systemd 실패 0, 온도 41/41/40°C enabled, ext4 오류 0. HDMI 123/123, 쓰기 115, HPD false. 물리 출력은 이번에 관측하지 않았다.
 - **이전 일반 부팅의 원격 기록**. 20:30:06 수동 복구 실측은 [증거 목록](REPORT_EVIDENCE_KO.md)에 보존했다.
-- **ITMON 일반 부팅 후보**. [재포장](archive/20261215-itmon-fit_KO.md) /tmp/e850-itmon-fit-xp673q69. U-Boot의 두 크기와 시험본 내용 일치, 설치 전. 다음은 원본·후보 두 파일 전환 중 중단 시 복구 경로와 활성 프로필 검증을 기존 제어기에 반영하는 것이다. --approved-platform-install은 이전 I²C 전용이므로 재사용하지 않는다. 현재 일반 부팅 keepdata 불일치와 ITMON 미결합은 남아 있다. CPUIdle은 cpuidle.off=1 유지.
+- **ITMON 일반 부팅 후보**. [재포장](archive/20261215-itmon-fit_KO.md), [20개 파일 대조와 교환·복구](archive/20261215-itmon-pair_KO.md). WSL /tmp/e850-itmon-pair-7bnqyoow/current 및 candidate. 40351bd5… → 1e33d233… → 40351bd5… WSL만 통과. 기존 두 JSON은 I²C 이전 DTB를 가리킨다. 후보에서 수정. 실제 일반 부팅 ITMON 미결합. 다음은 파일·메타데이터·백업 양쪽 검증과 UART 원본 부팅 복구 경로를 기존 제어기에 반영하고 실보드에서 새 조합을 검증하는 것이다. 이전 I²C 전용 --approved-platform-install 재사용 금지. CPUIdle은 cpuidle.off=1 유지.
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU 제외. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
 - **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
