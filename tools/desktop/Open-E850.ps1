@@ -34,9 +34,45 @@ function Test-E850TransportLoss($window, $tunnel, $established) {
     if ($tunnel.ExitTime.ToUniversalTime() -ge $window.ExitTime.ToUniversalTime()) { return $false }
     return !(Get-E850Listener)
 }
+function Test-E850ViewerFrame($idNumber) {
+    # FLTK can select an untitled helper as Process.MainWindowHandle.
+    # Match the actual desktop among windows owned by this viewer only.
+    if (!("E850ViewerFrame" -as [type])) {
+        Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class E850ViewerFrame {
+    delegate bool Callback(IntPtr h,IntPtr arg);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Callback visit,IntPtr arg);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Rectangle rect);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder text,int length);
+    public static bool Matches(uint pid) {
+        int found=0;
+        bool complete=EnumWindows(delegate(IntPtr h,IntPtr arg){
+            uint owner;
+            GetWindowThreadProcessId(h,out owner);
+            if(owner!=pid || !IsWindowVisible(h)) return true;
+            Rectangle r;
+            var text=new StringBuilder(512);
+            if(GetClientRect(h,out r) && r.Width==800 && r.Height==600 &&
+               GetWindowText(h,text,text.Capacity)>11 && text.ToString().EndsWith(" - TigerVNC",StringComparison.Ordinal)) found++;
+            return true;
+        },IntPtr.Zero);
+        return complete && found==1;
+    }
+}
+"@
+    }
+    return [E850ViewerFrame]::Matches($idNumber)
+}
 function Test-E850Desktop($window) {
     $window.Refresh()
-    if ($window.HasExited -or $window.MainWindowTitle -notmatch ".+ - TigerVNC$") { return $false }
+    if ($window.HasExited -or ($window.MainWindowTitle -notmatch ".+ - TigerVNC$" -and
+        !(Test-E850ViewerFrame $window.Id))) { return $false }
     return @(Get-NetTCPConnection -OwningProcess $window.Id -State Established `
         -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count -eq 1
 }

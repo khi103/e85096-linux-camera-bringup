@@ -1,8 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 23:21 KST)
+## 현재 재개 지점 (2026-12-15 23:27 KST)
 
-- 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 저장 경로 변경 없이 두 폴더 배치·재판독 완료. 재전송하지 않는다. 다음은 WSL --approved-pair-trial로 별도 ITMON 후보 일회 선택, 실제 결합·IRQ 및 자동 재접속 검증이다. 원본·후보·카메라 해시/온도/사용 상태/복구 경로 불일치 시 재부팅 금지.
+- 512a677 [재포장본 실측](archive/20261215-itmon-pair-live_KO.md). e850-itmon-boot-1be8c2af6c에서 ITMON 일회 적용 중. 원본 경로 그대로, 시스템 running, IRQ 2개, SSH 및 데스크톱 서비스 확인. 44°C 인계 검사에서 중단했다. 부팅 재실행 금지. 같은 부팅에서 후속 검사·환경 백업 대조만 마친다. Windows 알림창 잔존으로 실행기 수정 중.
+- 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.
 
 - [비활성 배치](archive/20261215-pair-stage_KO.md) 7bff23e 보드 SSH RAM 전송·재판독 통과. 저장 경로 배치 검토 30489 B. /boot/e850-r3-tmu-trial.next-itmon 및 /opt/e850-ov-dvfs-test가 목적지다. 기존 부팅 구성과 별개다.
 

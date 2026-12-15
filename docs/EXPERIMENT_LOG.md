@@ -4161,3 +4161,12 @@ done
 
 - 8178c81 WSL --stage-inactive-pair. e850-pair-stage-c53ec76c60/session.log 35357 B 07a07c241c58497928513a735d59185b9a15228e118eef7c30a8e2c9ad5b9294. PAIR_INACTIVE_VERIFIED 20+6, rc=0. 후보와 원본을 구분한 상태다. 기능 적용 전이다. 원본 로그는 비공개 로컬 보관.
 - 다음 WSL 실행은 검토한 5246ac50… 입력으로 `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --approved-pair-trial`. 기존 저장 경로 유지, FTDI 한 번만 선택한다. 정상 전환과 일회 시험에 대한 사용자 지시를 적용한다. Windows는 기존 관찰 코드에서 승인된 런처 해시만 b8fa35f7…로 갱신해 단절과 복귀를 확인한다. 별도 전원 조작이나 강제 복구는 하지 않는다.
+
+## 2026-12-15 23:27 KST — 재포장 ITMON 결합 및 PC 복귀 판정 오류
+
+- 512a677 e850-itmon-boot-1be8c2af6c. session.log 281418 B 6dc956bc0bb21794d611fe649e30cb895deebfc19654eaf714ccec22a056605a, restored-boot.json 484 B 7144819db5078dba106201d2549ce4f6d38dc0c01739e375fea745de5f4af437, restored-service.zip 39384 B 5ebc02c818447bd44ec94b44f44144ed40db5853e00c00005ce28481faa52b79. 2.930318/2.939324초 DATA/PERI IRQ 등록, 2.955066초 probe 성공, ITMON_OBSERVED 1 1 1 1. Kernel panic은 grep 명령 문자열. ECT coeff 두 건은 별도 판정. temperature before handoff로 207행 중단. SSH에서 running, ITMON=Y, BOOT=6c88894030561c85, 카메라 DVFS 표 없음.
+- Windows e850-session-20261215-232239.txt 10ec86ebaf3622d05f1e7ed805717070e9e81f6e9837db5793e1ad2820fff0e1. 창 제목 공백이지만 뷰어 PID의 연결과 리스너 확인. 단절 뒤 팝업만 남음. VPN과 SSH 및 원격 GUI 서비스 자동 복귀, 뷰어 자동 복귀 실패. [R100](archive/20261215-itmon-pair-live_KO.md). Open-E850.ps1 149dbea85dd0ef23678c70d79e4c3982c258e02f20c48f459c621322419073f4. 모의 단절 뒤에도 소켓을 남겨 중단한 입력 수정 후 실제 PowerShell PARSE_ACL_PASS 및 모의 20건 통과. 기존 전용 뷰어 보존 조건 유지.
+
+### 전용 연결 단절 관찰 23:23:40 KST
+
+- e850-session-20261215-232340.txt 0308ef31e6d0549fe69ffe541758c042e6a032f375ccc50faae52bb446ab2f2d. 2초 연결, 5초 단절, 7초 리스너 소멸, 194초 뷰어 없음, 280초 내 복귀 없음. 이전 수동 입력 성공과 구분한다.
