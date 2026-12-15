@@ -377,8 +377,110 @@ def csi_stage_main():
         csi_stage(f,ctx,result,files,boot)
     note('CSI_STAGE_CONFIRMED; no activation or reboot')
 
+def csi_bind(f,ctx,boot):
+    z,promote,ins,x,mf,new,env=ctx
+    t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+    need(sha(boot.encode())==csi_boot_digest(),'Wrong starting boot')
+    files,updated,combined=csi_files(f,plan,manifest)
+    need(integration.verify_profile(prof,updated,new)==prof['uboot_args'],'CSI boot changed')
+    need(sha(b''.join(files.values()))=='7b53e857e6aca53516dacab0669f7676d3817268d573c0a2060f2c66711e43a1','Stage mismatch')
+    stage=Path.home()/'.local/share/e850-evidence/e850-ov-trial-20261215-155537-4b7469/stage.log'
+    checked(stage,'b73b4a54e243a90949a65af3f43b5a7179c4191122aa44d5ad80620ddb990d45',65536)
+    original=checked(P/t.READY/'capture-target.py',t.PAYLOAD_ID[1],65536)
+    old=t.literals(original,{'OLD_BOOT','OPTDIR','MANIFEST','FINITE','FINITE_ID','EXTRA_FAULT'})
+    need(old['OPTDIR']+'/authorized'==r.AUTH and all(manifest.get(n)==v for n,v in old['MANIFEST'].items()),'Original payload differs')
+    s=original.decode()
+    for key,value in [('OLD_BOOT',boot),('OPTDIR',CSI_DIR),('MANIFEST',combined)]:
+        s=f.once(s,key+'='+repr(old[key])+'\n',key+'='+repr(value)+'\n')
+    payload=s.encode()
+    bound=t.literals(payload,set(old))
+    need(bound==dict(old,OLD_BOOT=boot,OPTDIR=CSI_DIR,MANIFEST=combined),'Finite capture binding changed')
+    need(t.OLD_BOOT==r.OLD_BOOT==cold.BOOT==old['OLD_BOOT'],'Inconsistent historical boot')
+    prev=r.AUTH
+    r.AUTH=CSI_DIR+'/authorized'
+    r.AUTH_SOURCE=f.once(r.AUTH_SOURCE,"for p in ('/opt/e850-residual-trial/dvs/authorized',","for p in ("+repr(prev)+",'/opt/e850-residual-trial/dvs/authorized',")
+    t.TRANSFER=f.once(t.TRANSFER,"not os.path.lexists("+repr(prev)+")","not os.path.lexists("+repr(prev)+") and not os.path.lexists("+repr(r.AUTH)+")")
+    t.OLD_BOOT=r.OLD_BOOT=cold.BOOT=boot
+    prior_id=t.PAYLOAD_ID
+    t.PAYLOAD_ID=f.ident(payload)
+    transfer=t.packet(payload,prof['linux_args'])
+    r.PACKET_ID=f.ident(transfer)
+    wire=t.literals(transfer,{'OLD_BOOT','EXPECTED','FILES','IDS'})
+    need(wire['OLD_BOOT']==boot and wire['EXPECTED']==updated['bootargs'] and wire['FILES']['capture-target.py']==payload and wire['IDS']['capture-target.py']==t.PAYLOAD_ID,'Transfer mismatch')
+    orig=f.restore_guard
+    def restore(*args):
+        data=orig(*args).decode()
+        data=f.once(data,'PAYLOAD_ID='+repr(prior_id)+'\n','PAYLOAD_ID='+repr(t.PAYLOAD_ID)+'\n')
+        compile(data,'CSI restore','exec')
+        return data.encode()
+    f.restore_guard=restore
+    common=dict(BOOT=boot,EXPECTED=prof['linux_args'],MANIFEST=combined,ENV_SHA=r.ENV_SHA,AUTH=r.AUTH,AUTH_BYTES=r.AUTH_BYTES)
+    for code in (r.source(r.AUTH_SOURCE,**common),r.source(r.RESTORE_SOURCE,**common,ROOT='/run/check',PAYLOAD_ID=t.PAYLOAD_ID,KMSG_ID=f.ident(k)),restore(r,combined,prof,boot,Path('check'),k)):
+        compile(code,'bound target','exec')
+    updated_ctx=((t,r,cold,prep,integration,r15,prof,updated,combined,transfer,k),promote,ins,x,mf,new,env)
+    return updated_ctx,csi_guard(f,ctx,boot,combined).encode()
+
+def csi_cycle(review):
+    need(os.geteuid()==0,'Use approved WSL administrative invocation')
+    os.umask(0o077)
+    f,ctx=context()
+    z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    private=Path.home()/'.local/share/e850-evidence'
+    result=private/(PREFIX+time.strftime('%Y%m%d-%H%M%S')+'-'+os.urandom(3).hex())
+    result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    console=sys.stdout
+    def phase(text):print(text,file=console,flush=True)
+    with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log
+        a.host_guard();ctl.uart_guard(a,as_root=True)
+        boot=f.native(m,a,d,expected)
+        ctx,src=csi_bind(f,ctx,boot)
+        z=ctx[0]
+        t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+        q=lambda c,t=45:m.query(a,c,t)
+        for args in (expected,prof['linux_args']):
+            ps=f.reboot_code(ctl,m,a,default,saved,args,boot)
+            need(ps.count('ORDERLY_REBOOT_REQUEST_SENT')==1 and ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'Reboot guard differs')
+        phase('CSI_BIND_PASS '+sha(src)+' '+sha(packet))
+        if review:return
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        stage='/run/'+result.name+'-preboot'
+        out=ins.run_code(e,q,r15,stage,src,timeout=150)
+        ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+        need(out.splitlines().count('OV_SAVED_PREBOOT_GUARD_PASS')==1 and re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out)==[('131072',sha(env))],'Backup marker changed')
+        raw=promote.read_file(e,q,stage+'/boot1-env.bin',result/'before-boot1-env.bin',131072,sha(env))
+        need(raw==env and promote.env_check(raw,saved,new)==[(0,5),(65536,4)],'Actual recovery input differs')
+        ctl.uart_guard(a,as_root=True)
+        phase('SAVED_AND_RECOVERY_VERIFIED; entering approved volatile boot')
+        with f.serial(a) as fd:f.trial_boot(m,a,b,ctl,d,default,saved,new,resume,integration,prof,plan,expected,boot,fd)
+        fresh=f.native(m,a,d,prof['linux_args'],boot)
+        f.jwrite(result/'trial-boot.json',{'boot':fresh,'args':prof['linux_args']})
+        phase('FRESH_TRIAL_BOOT_VERIFIED; limited capture')
+        allowed=iter(('RUN-STAGED-OV','RESTORE-SAVED-OV'))
+        def approved(token):
+            ctl.uart_guard(a,as_root=True)
+            return next(allowed,None)==token
+        outcome=r.run_capture(t,prep,integration,r15,e,q,promote.read_file,approved,result,packet,prof,plan,manifest,fresh,recovery_confirmed=True)
+        need(outcome['boot']==fresh and outcome['restore_ready'] is True and outcome['reboot_sent'] is False,'Restore not ready')
+        f.jwrite(result/'capture-outcome.json',outcome)
+        restore_preboot(f,ctx,result,fresh)
+        ctl.uart_guard(a,as_root=True)
+        phase('CAPTURE_AND_CLEANUP_VERIFIED; overlap='+str(outcome['csi_overlap'])+'; restoring saved profile')
+        code=f.reboot_code(ctl,m,a,default,saved,prof['linux_args'],fresh)
+        with f.serial(a) as fd:passive_restore(a,code,cold,expected,fd)
+        restored=f.native(m,a,d,expected,fresh)
+        need(restored!=boot,'Saved boot not fresh')
+        f.jwrite(result/'restored-boot.json',{'boot':restored,'args':expected})
+        collect_restored(f,ctx,result,fresh)
+        phase('CSI_TRIAL_SAVED_RESTORE_PASS; no promotion')
+
 def main():
     args=sys.argv[1:]
+    if args in (['--review-csi-cycle'],['--approved-csi-cycle']):
+        csi_cycle(args==['--review-csi-cycle'])
+        return 0
     if args==['--stage-approved-csi-pair']:
         need(os.geteuid()!=0,'Stage from ordinary WSL user')
         csi_stage_main()
