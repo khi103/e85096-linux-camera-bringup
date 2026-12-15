@@ -907,7 +907,35 @@ def i2c_edit(send,marker):
     ok('test "${zcheck}" = "${bootargs}"')
     ok('setenv zcheck')
 
-def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False):
+PAIR_DIR='/boot/e850-r3-tmu-trial.next-itmon'
+PAIR_CRC={'candidate':('b94ad730','ca7e75b9'),'current':('2f08224f','1eb20199')}
+PAIR_HASH={'candidate':'1e33d2332a9a5896cea450b4bbd13323ca8af126bb22356f912ca0927a78b57f',
+           'current':'40351bd58eae8ce5d8560406e07842cc29d463f0a05278ae0be05405dcdfc2ac'}
+
+def itmon_pair_files(folder,role):
+    """The peer directory holds the candidate before exchange, the original after."""
+    import zlib
+    need(role in PAIR_HASH and folder.resolve(strict=True)==folder,'ITMON pair role/path')
+    rows={}
+    for p in folder.rglob('*'):
+        key=p.relative_to(folder).as_posix()
+        need(not p.is_symlink(),'pair symlink')
+        if p.is_dir():
+            need(key in ('core','dvs'),'unexpected directory')
+            continue
+        need(p.is_file() and p.stat().st_nlink==1,'pair file type')
+        data=p.read_bytes()
+        rows[key]=sha(data)
+        if key in ('ov5647.dtb','trial-initramfs.cpio.gz'):
+            i=int(key!='ov5647.dtb')
+            need(len(data)==(161412,2764600)[i] and
+                 '%08x'%zlib.crc32(data)==PAIR_CRC[role][i],'pair CRC or length')
+    digest=sha(''.join(rows[k]+'  ./'+k+'\n' for k in sorted(rows)).encode())
+    need(len(rows)==20 and digest==PAIR_HASH[role],'mixed ITMON directory')
+    return rows
+
+def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None):
+    need(pair is None or (not itmon and pair in PAIR_CRC),'ambiguous ITMON load')
     need(saved['e850_fdt']==resume.FDT_ENV and saved['bootargs']==resume.ARGS and
          saved['fdt_high']==saved['initrd_high']=='0x90000000','FDT environment')
     files=((0x80000000,'Image-r3',46926148,'7ab0f2cf'),(0x8c000000,'ov5647.dtb',161412,'65522f5b'),
@@ -916,18 +944,25 @@ def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False):
     if itmon:
         files=files[:1]+tuple((addr,n,size,crc) for addr,(n,(size,_,crc)) in
                               zip((0x8c000000,0x8c300000),ITMON_FILES.items()))
+    elif pair is not None:
+        files=files[:1]+tuple((addr,n,size,crc) for (addr,n,size,_),crc in
+                              zip(files[1:],PAIR_CRC[pair],strict=True))
     for addr,name,n,crc in files:
         path='/boot/'+name if name=='Image-r3' else '/boot/e850-r3-tmu-trial/'+name
         if itmon and name!='Image-r3':path=ITMON_DIR+'/'+name
+        if pair is not None and name!='Image-r3':path=PAIR_DIR+'/'+name
         text=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
         need(re.search(r'\b'+str(n)+r' bytes read\b',text),'load size '+name)
         a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
     prof.configure_extended_args(a,fd,resume,saved['bootargs'])
-    if not itmon:i2c_edit(lambda line:a.command(fd,line),resume.exact_marker)
+    if not itmon and pair is None:i2c_edit(lambda line:a.command(fd,line),resume.exact_marker)
     for i,v in enumerate((0,1,2,3,256,257,258,259)):
         text=a.command(fd,f'fdt print /cpus/cpu@{i:04d} reg').replace('\r','')
         need(re.findall(r'(?m)^reg = <0x00000000 0x([0-9a-fA-F]{8})>\s*$',text)==[f'{v:08x}'],'PSCI map')
     a.verify_header(a.command(fd,'fdt header'))
+    if pair is not None:
+        a.note('ITMON_PEER_CRC_AND_FDT_PASS '+pair)
+        return 'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'
     if itmon:
         a.note('ITMON_RAM_CRC_AND_FDT_PASS')
         return f'booti 0x80000000 0x8c300000:{files[2][2]:#x} 0x8c000000'

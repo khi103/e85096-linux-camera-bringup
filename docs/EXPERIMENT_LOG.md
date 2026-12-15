@@ -4130,3 +4130,8 @@ done
 
 - fa389ac [실측 코드와 노드 대응](archive/20261215-camera-access_KO.md) SHA256 54cc49ab21382a74435cc638706ab3c130323f0c36a226abf134315c0b540753. WSL → Windows SSH 일반 사용자 → Linux. 두 번 모두 rc 0 stderr 0. R97 첫 조사에서 등록 오프셋 누락으로 11개 ABSENT. 실제 번호로 수정 후 102·110–112·130–132·160·170–172 및 기존 확인 214 모두 0660 R/W, video 보조 그룹, GUI 실행 폴더 접근 가능. 장치 자체는 열지 않았다. 카메라 기능 미판정.
 - 부팅 폴더의 20개 파일 모드 0644, 디렉터리 포함 일반 계정에 보이는 확장 속성 보유 항목 0, Image-r3 SHA256 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1 일치. 관리 권한에서의 확장 속성과 실제 교환 전 상태는 다시 확인해야 한다. 기존 i2c_loaded는 과거 입력 전용이고 현재 부팅 DTB CRC와 다르므로 재사용 시 구별해야 한다.
+
+## 2026-12-15 22:46 KST — ITMON 원본·후보의 별도 부팅 경로 검증
+
+- a145cc5 [입력과 검증 코드](archive/20261215-itmon-recovery_KO.md) SHA256 4727fed5566adb7da60750cc395030c0ce348b429f50452e90b138dd7c6c3b6f. e850-ov-functional-trial.py 116162 B 88a2942d6b4d75e54b1651a761ad7c09dfd4b749509d7cfb12a23dade00f2c63. 기존 i2c_loaded가 사용하는 수정 전 DTB와 현재 DTB, 일반 크기 후보를 분리했다.
+- R98. 내장 모듈 inspect.getsource에서 OSError, 첫 재생에서 임시 변수명 토큰 불일치, 다음 모의 객체에 read_env_value 누락. 실제 도우미를 바인딩한 뒤 WSL 관리 환경에서 실제 로그 ac69f646… 52개 명령 재생, 두 후보 역할의 응답 모의와 불일치 19건 확인. PAIR_HOST_PASS. 구체적으로 원본·후보 혼합 2, 역할별 크기·범위·CPU·헤더 오류 각 8, 모드 충돌 1. 실제 복구 작업·교환·기본 부팅 변경 없음.
