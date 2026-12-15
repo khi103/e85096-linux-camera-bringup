@@ -4,6 +4,8 @@
 
 ## 현재 재사용할 증거
 
+2026-12-15 22:48 KST b298a76. 비공개 e850-ov-idle-c_022kdy/devfreq.json은 카메라를 시작하기 전의 드라이버 보고값이다. 통합 검증 때 같은 항목에 시나리오·QoS·프레임 시간을 추가한다. [실측과 후보](archive/20261215-ov-dvfs-table_KO.md).
+
 - 2026-12-15 21:46:30 KST, 7c5c952. Windows 전용 폴더 e850-remote-input-20261215-214630.png 800×600 SHA256 5d00d05e0a1deb1d93483b6bed99b0e632a879165d84efbc4c9611c2c64e1654. [정상 재부팅](archive/20261215-wlan-live_KO.md) 후 유선 PC에서 전용 바로가기를 열고 시험 창에 클릭해 보드 응답과 녹색 전환을 확인했다. 21:40:41의 e850-disconnect-20261215-214041.png는 구 실행기의 10054 진단용이다. 최종 통합 시 독립 POWER와 자연 단절 후 복귀를 별도 확인한다.
 
 - 2026-12-15 21:31:54 KST. Windows 전용 폴더 e850-remote-input-20261215-213154.png 800×600, SHA256 de052b67f37971c5751bce638b06a9ff9f01775d89cdbd4ef76b4ade730b0a11. [728e32c 뷰어와 c9c1e6a 시험 복귀](archive/20261215-itmon-return_KO.md) 이후 유선 PC 입력과 후속 색 변화, SSH 클릭 수신. 터널은 VPN 중계 경유. 자동 복귀 및 USB 없는 독립 POWER의 증거로 사용하지 않는다.

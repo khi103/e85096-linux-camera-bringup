@@ -4135,3 +4135,8 @@ done
 
 - a145cc5 [입력과 검증 코드](archive/20261215-itmon-recovery_KO.md) SHA256 4727fed5566adb7da60750cc395030c0ce348b429f50452e90b138dd7c6c3b6f. e850-ov-functional-trial.py 116162 B 88a2942d6b4d75e54b1651a761ad7c09dfd4b749509d7cfb12a23dade00f2c63. 기존 i2c_loaded가 사용하는 수정 전 DTB와 현재 DTB, 일반 크기 후보를 분리했다.
 - R98. 내장 모듈 inspect.getsource에서 OSError, 첫 재생에서 임시 변수명 토큰 불일치, 다음 모의 객체에 read_env_value 누락. 실제 도우미를 바인딩한 뒤 WSL 관리 환경에서 실제 로그 ac69f646… 52개 명령 재생, 두 후보 역할의 응답 모의와 불일치 19건 확인. PAIR_HOST_PASS. 구체적으로 원본·후보 혼합 2, 역할별 크기·범위·CPU·헤더 오류 각 8, 모드 충돌 1. 실제 복구 작업·교환·기본 부팅 변경 없음.
+
+## 2026-12-15 22:50 KST — 보드의 DVFS 표 누락과 독립 후보
+
+- 기준 b298a76. [실행·해석](archive/20261215-ov-dvfs-table_KO.md) 문서 SHA256 22fd4e4c8241920762b703f6385686b32e8adc05951aeb465b9b2b4839619d2b. SSH 두 명령 rc 0 stderr 0. 실제 TABLE=ABSENT, front_sensor_id 219, scenario 0, fimc_is 존재. e850-ov-idle-c_022kdy/devfreq.json 848 B f52a34029e0eaa5e24fe33f279df0dda807ac0354298d3c0a8a6970c0d134b08. 200 ms 간격 6회 CAM 650000, INT 100000, MIF 1539000에서 676000까지 변화. 실제 촬영 중의 DVFS 실측은 아니다.
+- 첫 결과 디렉터리 생성이 샌드박스 읽기 전용으로 실패, WSL 비공개 경로 e850-ov-dvfs-0cjrhva4에서 성공. camera-dvfs.dtso 8584 B 8e5f3df5e4603e932e113c40a698adb4565a0f22c6ec793d98e687615b5315c8, camera-dvfs.dtbo 9073 B 1b95c0c9c31222c974bb967ccbd1242c1165e97d492e2a839a55c2f8f5696c14, ov5647-dvfs.dtb 170323 B 0106f1599dd2eae4cc2fb1bc7563bf8431eeff1792b8e1e4f3c75cab9ead9a22 CRC c3e49a9d. ONLY_TABLE 1035 1037 NEGATIVE_PASS 4. 기존 포트·ITMON·예약 메모리 보존. 같은 표 중복, 미지원 CAM·INT·MIF 거부. 현재 부팅에 전송·적용하지 않았다. Library 저장 미확인.

@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+보드 Linux 셸에서 `ls -ld /proc/device-tree/exynos_is@14440000/is_dvfs/table0`으로 실제 적용된 표를 점검한다. 경로가 없으면 모듈 적재만으로 표 선택을 입증할 수 없다. 주소가 다른 보드는 실제 노드 이름을 먼저 확인한다. [실측과 후보](archive/20261215-ov-dvfs-table_KO.md).
+
 [공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. 두 파일의 버전 필드와 기준 카메라 소스를 확인했다. OV5647용 튜닝 입력과 실제 하드웨어 영상은 미검증이다. 기존 Android 10 파일과 혼용하지 않는다.
 
 부팅 파일을 준비하기 전에 U-Boot Minicom에서 `printenv e850_dtb e850_initrd`로 현재 보드가 읽을 경로와 크기 검사를 확인한다. 해당 변수가 없거나 예상한 프로필과 다르면 기존 보드의 값을 복사하지 말고 그 보드의 부팅 명령부터 확인한다. [ITMON 시험 파일의 예](archive/20261215-itmon-fit_KO.md)처럼 크기 차이만으로도 부팅 명령이 실패할 수 있다.
