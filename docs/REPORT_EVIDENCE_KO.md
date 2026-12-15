@@ -4,6 +4,9 @@
 
 ## 현재 재사용할 증거
 
+- 2026-12-15 21:31:54 KST. Windows 전용 폴더 e850-remote-input-20261215-213154.png 800×600, SHA256 de052b67f37971c5751bce638b06a9ff9f01775d89cdbd4ef76b4ade730b0a11. [728e32c 뷰어와 c9c1e6a 시험 복귀](archive/20261215-itmon-return_KO.md) 이후 유선 PC 입력과 후속 색 변화, SSH 클릭 수신. 터널은 VPN 중계 경유. 자동 복귀 및 USB 없는 독립 POWER의 증거로 사용하지 않는다.
+- 같은 실험의 WSL 비공개 e850-itmon-boot-26b625d472/itmon.txt 및 e850-itmon-return-f08c318fd6/itmon.txt와 각 restored-service.zip을 ITMON 드라이버 결합과 기존 부팅 복귀 비교에 사용한다. 실제 버스 오류는 주입하지 않았다.
+
 - 0936ac9, 20:30:06 KST. Windows 전용 폴더 e850-remote-input-20261215-203006.png, SHA-256 8932ba765dd4bef0fbd1d8c719602984940ac8581b3866e184379a4cea76068a. WSL e850-platform-boot-37abc00e55와 e850-tmu-status-4a182ac29e5d.json. [실행 이력](archive/20261215-platform-install_KO.md). 일반 부팅에서 새 DT와 두 진단 장치 결합, 자동 인증·주소 할당, 유선 PC에서 뷰어를 다시 연 뒤 800×600 보드 창의 실제 입력과 색 변화를 증명한다. 독립 전원·자동 재접속·실시간 카메라·물리 화면은 이 이미지로 판정하지 않는다.
 
 - 58b998d, 20:07:34 KST. `e850-remote-input-20261215-200734.png`와 WSL e850-i2c-boot-6fd9bb172a, e850-tmu-status-e8445c073111.json, e850-tmu-readiness-4eb9eb4f6536.json은 RAM에서 DT를 변경한 뒤 Linux 장치 경로, 부팅 로그, 늦은 Wi-Fi 자동 인증과 유선 PC 제어가 함께 성립한 증거다. 원격 클릭 후 화면 변화와 보드 측 수신을 대조했다. 직전 6bb98d의 e850-kinfo-307c3f7004/session.log는 공급자와 소비자 동시 결합 증거다. 서로 다른 부팅의 결과다.

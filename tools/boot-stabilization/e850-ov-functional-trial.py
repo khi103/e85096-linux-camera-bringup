@@ -1201,7 +1201,7 @@ def itmon_prepare(f,src,manifest,env,folder):
     need(ns['trial_boot'].__globals__['reboot_code'] is f.reboot_code,'reboot binding')
     return src,blob,tmp,ns['trial_boot']
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False):
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False):
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1271,6 +1271,19 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
              status['status']=='WLAN_DHCP_OBSERVED' and {'FILE=161412:'+ITMON_DTB[1],'COUNT=77','BOUND=Y',
              'PRESENT=0','ACTIVE=0','GUIAPP=0','EXT4=0'}<=set(obs['details']) and {'HDHASH='+hdsha,'FAILED=0',
              'LOGHASH='+prefix[1],'LOGSIZE=146653','LAST=1827','NEW=yes','ORIGIN=no'}<=set(status['details']),'current platform evidence')
+    if wlan:
+        need(settled and not any((hdmi,i2c,persist,itmon,return_only)),'saved WLAN boot only')
+        prev=private/'e850-itmon-boot-26b625d472/e850-itmon-return-f08c318fd6'
+        boot=json.loads(checked(prev/'restored-boot.json','3485c123e4173e74db9ce7ec4f33f8d88b2d60e8560bbea862e3d034a3d5ba5c',484))['boot']
+        status=json.loads(checked(private/'e850-tmu-status-8849f628ce84.json','aa3787bfea758bb407097fd2555c23281be0145321d3275f121fda59de38b381',16384))
+        update=json.loads(checked(private/'e850-wlan-worker-f471352925d2.json','729f0ed1907d72f97eaf9ac0836076343acb4f25bd0e01b9f139b2dbbaf96d75',8192))
+        prefix=[146653,'57c9db2ad9aab12524e0bb2d89c5ecd060393251fd3c4a6515f76f15425c7377']
+        last=1827
+        hdsha='e6f8d1a1998bdded43bb710c24890d716e8c1b091d8b8be7d7dd389fd0120aa8'
+        need(status['boot_sha256']==sha(boot.encode()) and status['status']=='CURRENT_WLAN_DHCP_OBSERVED' and
+             {'LIVE=77:77','FAILED=0','DIRECT=1','EXT4=0','NEW=yes','HDHASH='+hdsha,'LOGHASH='+prefix[1],
+              'LOGSIZE=146653','LAST=1827'}<=set(status['details']) and update['steps']==[[i,0] for i in range(20)]
+             and update['repair'][-1]=='WLAN_REPAIR=UPDATED' and update['restart']=='NOT_RUN','WLAN update evidence')
     f,ctx=context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -1285,11 +1298,16 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
     _,_,combined=csi_files(f,plan,manifest)
     combined['/usr/local/libexec/e850-wlan-boot.py']=f.ident(tmu_worker())
     # Check HDMI before reboot. Postboot observation also checks HDMI.
-    if i2c or persist or itmon:
+    if i2c or persist or itmon or wlan:
         combined['/opt/e850-hdmi-init/startup.py']=[26185,hdsha]
         combined['/etc/systemd/system/e850-hdmi-init.service']=[666,'eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760']
-        combined[I2C_DTB]=ITMON_DTB if itmon else I2C_BASE
-    if itmon:
+        combined[I2C_DTB]=ITMON_DTB if itmon or wlan else I2C_BASE
+    if wlan:
+        path='/usr/local/libexec/e850-wlan-boot.py'
+        need(combined[path][1]==update['before'] and update['candidate']=='374038a9966d5b42fe1f5d97d1258d058c829a622e11785509c63901eb385e14','WLAN identity')
+        combined[path+'.before-progress-f471352925d2']=combined[path]
+        combined[path]=[14252,update['candidate']]
+    if itmon or wlan:
         combined[I2C_DTB.replace('.dtb','.before-i2c.dtb')]=I2C_BASE
         combined['/usr/local/libexec/e850-debug-kinfo.py']=[5206,'7717b8a93a16684f2c37273c4ec662bca5a509f236cffe074bb55de6e00720d8']
         combined['/etc/systemd/system/e850-debug-kinfo.service']=[567,'5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61']
@@ -1307,6 +1325,10 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     src=f.once(src,'state();mon=Monitor()\n',check+'state();mon=Monitor()\n')
     if hdmi:src=hdmi_recovery(f,private,src,combined,hdsha)
     if persist:src=platform_install(f,private,src,combined,env,new,boot)
+    if wlan:
+        src=f.once(src,'state();mon=Monitor()\n',ITMON_HEALTH+'state();mon=Monitor()\n')
+        end="    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)"
+        src=f.once(src,end,"    idle_for_reboot()\n    need(max(temps().values())<=44000,'WLAN boot temperature')\n"+end)
     if itmon:
         src,blob,tmp,trial=itmon_prepare(f,src,combined,env,Path('/tmp/e850-itmon-6QTi1MnY'))
         compile(ITMON_HEALTH+ITMON_POST,'itmon post','exec')
@@ -1325,7 +1347,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         note('TMU_BOOT_REVIEW_PASS '+sha(src)+' '+str(len(src)))
         return
-    result=private/(('e850-itmon-boot-' if itmon else 'e850-platform-boot-' if persist else 'e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
+    result=private/(('e850-itmon-boot-' if itmon else 'e850-platform-boot-' if persist or wlan else 'e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
     note('PRIVATE '+result.name)
     console=sys.stdout
     with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
@@ -1344,7 +1366,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
              re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out)==[('131072',sha(env))],'backup')
         # Read-back identity is bound to the existing private 128 KiB recovery
         # copy. No change to either slot and no upload to the public folder.
-        need(checked(prev/('after-boot1-env.bin' if itmon else 'before-boot1-env.bin'),sha(env),131072)==env and
+        need(checked(prev/('after-boot1-env.bin' if itmon or wlan else 'before-boot1-env.bin'),sha(env),131072)==env and
              promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         ctl.uart_guard(a,as_root=True)
         print('SAVED_PROFILE_VERIFIED',file=console,flush=True)
@@ -1609,6 +1631,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-wlan-boot'],['--approved-wlan-boot']):
+        tmu_boot(args==['--review-wlan-boot'],settled=True,wlan=True)
+        return 0
     if args in (['--review-itmon-return'],['--approved-itmon-return']):
         tmu_boot(args==['--review-itmon-return'],settled=True,itmon=True,return_only=True)
         return 0
