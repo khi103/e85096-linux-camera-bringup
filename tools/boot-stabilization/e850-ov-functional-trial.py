@@ -96,7 +96,7 @@ def saved_preboot(f,ctx,result):
     raw=promote.read_file(e,q,s+'/boot1-env.bin',result/'before-boot1-env.bin',131072,sha(env));need(raw==env and promote.env_check(raw,saved,new)==[(0,5),(65536,4)],'Saved slots differ')
     note('OV_ACTUAL_PREBOOT_AND_RECOVERY_GUARD_PASS')
 
-def passive_restore(a,code,cold,expected,fd):
+def passive_restore(a,code,cold,expected,fd,*,shutdown=False):
     # Same Windows invocation/parallel receive contract as actual wait_reboot;
     # unlike trial boot, no UART input or autoboot interruption at any time.
     ps=Path('/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe');need(ps.is_file(),'PowerShell missing')
@@ -108,8 +108,14 @@ def passive_restore(a,code,cold,expected,fd):
         while time.monotonic()<end:
             buf+=a.read_uart(fd,.25);need(len(buf)<2_000_000,'UART output bound')
             if p.poll() not in (None,0):break
-            if cold.boot_evidence(buf,expected):ready=True;break
-        raw,_=p.communicate(timeout=8);out=raw.decode(errors='replace');a.note(out+'\nRC='+str(p.returncode));need(p.returncode==0 and 'ORDERLY_REBOOT_REQUEST_SENT' in out,'Orderly restore request not confirmed')
+            if (cold.shutdown_evidence(buf) if shutdown else cold.boot_evidence(buf,expected)):ready=True;break
+        raw,_=p.communicate(timeout=8);out=raw.decode(errors='replace');a.note(out+'\nRC='+str(p.returncode))
+        marker='ORDERLY_POWEROFF_REQUEST_SENT' if shutdown else 'ORDERLY_REBOOT_REQUEST_SENT'
+        need(p.returncode==0 and marker in out,'Orderly request not confirmed')
+        if shutdown:
+            need(ready and cold.shutdown_evidence(buf),'Missing clean poweroff evidence; do not disconnect')
+            a.note('ORDERLY_POWEROFF_OBSERVED')
+            return
         need(ready,'Saved autoboot not confirmed; no reset/retry')
         buf+=a.read_uart(fd,10);need(cold.boot_evidence(buf,expected),'Saved autoboot handover failed')
         a.note('SAVED_AUTOMATIC_BOOT_UART_PASS; passive receive only')
@@ -1442,7 +1448,7 @@ def pair_check(mon):
     print('PAIR_TRIAL_INPUTS_VERIFIED',flush=True)
 """
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False):
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False):
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1535,6 +1541,17 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         need(status['boot_sha256']==sha(boot.encode()) and
              {'LIVE=77:77','FAILED=0','EXT4=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
               'LOGSIZE=146692','LAST=1827'}<=set(status['details']),'pair evidence')
+    if shutdown:
+        need(pair_trial and not pair_resume and not pair_install,'poweroff mode')
+        live=private/'e850-itmon-boot-b4f5248025'
+        boot=json.loads(checked(live/'restored-boot.json','64e80b7a3b7e25845248e664f1ebe676d853ca22c38395a6e76983943c429ec1',484))['boot']
+        checked(live/'itmon.txt','472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48',23)
+        status=json.loads(checked(private/'e850-tmu-status-47e479bfcf5d.json','b8ee7667b06a6ca7c5e73667653018b74f357bd1048bf89e63dc5bc4f534019b',16384))
+        prefix=[150803,'8772c6d7be0404e70ca5884809489982ae59cd6997881c7e51f572ea4393fdaa']
+        last=1865
+        need(status['boot_sha256']==sha(boot.encode()) and status['status']=='CURRENT_WLAN_DHCP_OBSERVED' and
+             {'LIVE=77:77','FAILED=0','EXT4=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
+              'LOGSIZE=150803','LAST=1865','HDMIPASS=1','BOOTRO=1','NDEFER=0','BOUND=ITMON@0','IERR=0','GUI=loaded:active:running'}<=set(status['details']),'default evidence')
     if pair_install:
         need(pair_trial and not pair_resume,'pair activation mode')
         live=private/'e850-itmon-boot-1be8c2af6c'
@@ -1550,7 +1567,7 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     root=private/'e850-tmu-cuE5LLae'
-    if pair_install:
+    if pair_install or shutdown:
         need(checked(live/'after-boot1-env.bin',sha(env),131072)==env and
              promote.env_check(env,saved,new)==[(0,5),(65536,4)],'live saved slots')
     sums=checked(root/'SHA256SUMS','5c585d5ed6665fe94d8fdad7e299a818b2282f6186e2b120ba1f6c6f3311bef5',2048)
@@ -1579,6 +1596,11 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         need(checked(prev/('after-boot1-env.complete.bin' if pair_stage or pair_trial else 'after-boot1-env.bin'),sha(env),131072)==env,'recovery env')
         need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and 'zcheck' not in new,'profile')
     r.AUTH=CSI_DIR+'/authorized'
+    if shutdown:
+        active=Path(I2C_DTB).parent
+        for folder,role in ((active,'candidate'),(Path(PAIR_DIR),'current')):
+            local=Path('/tmp/e850-itmon-pair-7bnqyoow')/role
+            for n,h in itmon_pair_files(local,role).items():combined[str(folder/n)]=[(local/n).stat().st_size,h]
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
     src=csi_guard(f,ctx,boot,combined,prefix=prefix,last=last)
     check=f"""need(ident('/opt/e850-hdmi-init/startup.py')[1]=='{hdsha}','HDMI startup changed')
@@ -1614,6 +1636,12 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if pair_install:
             body=PAIR_STAGE.split('def pair_write(mon):')[0]+'TRIAL=True\n'+ITMON_POST.removeprefix(THERMAL_WAIT)
             body+="need(opt and bound and lines==[1,1],'live ITMON binding')\n"+PAIR_ACTIVATE
+        if shutdown:
+            vals.update(ORIG=dest,DEST=orig)
+            body=PAIR_STAGE.split('def pair_write(mon):')[0]+'TRIAL=True\n'+ITMON_POST.removeprefix(THERMAL_WAIT)
+            body+="need(opt and bound and lines==[1,1],'live ITMON binding')\n"+f.once(PAIR_CHECK,
+                "need(not (P('/proc/device-tree/ITMON@0')/'samsung,exynos3830-static-itmon').exists(),'pair already selected')",
+                "need(opt and bound and lines==[1,1],'current binding')")
         src=f.once(src,'state();mon=Monitor()\n',''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+body+'state();mon=Monitor()\n')
     if pair_trial:
         operation='    pair_activate(mon)\n' if pair_install else '    pair_check(mon)\n'
@@ -1622,6 +1650,9 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(new['e850_dtb']=='ext4load mmc 0:18 8c000000 '+I2C_DTB+' && test "${filesize}" = 27684' and
              new['e850_initrd']=='ext4load mmc 0:18 8c300000 /boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz && test "${filesize}" = 2a2f38','default profile changed')
         compile(ITMON_HEALTH+ITMON_POST,'ITMON observation','exec')
+        if shutdown:
+            need(sha(boot.encode())==status['boot_sha256'] and checked(live/'after-boot1-env.bin',sha(env),131072)==env,'poweroff checkpoint')
+            return pair_poweroff(review,f,ctx,private,boot,src)
         combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
         combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
         if pair_install:
@@ -1735,6 +1766,34 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         return
     note('PLATFORM_BOOT_AND_ENV_PASS' if persist or wlan else 'I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
 
+
+def pair_poweroff(review,f,ctx,private,boot,src):
+    z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    cold=z[2]
+    compile(src,'current guarded poweroff','exec')
+    need(not any(k in src for k in ('renameat2','pair_write','saveenv','poweroff','systemctl reboot','insmod ')),'preflight only')
+    ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
+    ps=f.once(ps,'sync && systemctl reboot`r','sync && systemctl poweroff`r')
+    ps=f.once(ps,'ORDERLY_REBOOT_REQUEST_SENT','ORDERLY_POWEROFF_REQUEST_SENT')
+    need(ps.count('systemctl poweroff`r')==1 and 'systemctl reboot' not in ps and
+         len(base64.b64encode(ps.encode('utf-16-le')))<24000,'poweroff transport')
+    if review:
+        note('POWEROFF_REVIEW '+sha(src.encode())+' '+str(len(src.encode())))
+        return
+    result=private/('e850-default-poweroff-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+        need(f.native(m,a,d,expected)==boot,'boot changed')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        out=ins.run_code(e,lambda c,t=45:m.query(a,c,t),z[5],'/run/'+result.name,src.encode(),timeout=180)
+        ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+        need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','PAIR_TRIAL_INPUTS_VERIFIED',
+             'OV_SAVED_PREBOOT_GUARD_PASS','ENV_BACKUP 131072 '+sha(env))),'poweroff readiness')
+        ctl.uart_guard(a,as_root=True)
+        with f.serial(a) as fd:passive_restore(a,ps,cold,expected,fd,shutdown=True)
+    note('ORDERLY_POWEROFF_OBSERVED')
 
 def itmon_result(trial,restored):
     # Evaluate the feature after the guarded return, so missing IRQs cannot
@@ -1986,6 +2045,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-default-poweroff'],['--operator-present-poweroff']):
+        tmu_boot(args==['--review-default-poweroff'],settled=True,wlan=True,pair_trial=True,shutdown=True)
+        return 0
     if args in (['--review-pair-activation'],['--approved-pair-activation']):
         tmu_boot(args==['--review-pair-activation'],settled=True,wlan=True,pair_trial=True,pair_install=True)
         return 0

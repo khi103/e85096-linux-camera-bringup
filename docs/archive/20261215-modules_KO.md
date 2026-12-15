@@ -4,6 +4,8 @@
 
 ## 기능별 판정
 
+23:47 일반 부팅 기준 [ITMON 적용 완료](20261215-itmon-activation_KO.md). ITMON@0 결합, DATA·PERI IRQ 등록, 77/77 Live, 지연 장치와 실패 서비스 0건이다. 이 시점의 서비스와 PC 복구는 [일반 부팅 관찰](20261215-default-remote_KO.md)을 참조한다. 아래 시각별 기록은 적용 전 이력이다.
+
 21:47 기준 [일반 재부팅](20261215-wlan-live_KO.md) 뒤 77/77 Live, 지연 장치 및 실패 서비스 0. ITMON은 일반 구성에서 여전히 미결합이다. WLAN 자동 인증·DHCP와 바로가기 실행 후 원격 입력까지 확인했다. 아래 과거 상태와 구분한다.
 
 21:35 기준 [ITMON 실기기 결합](20261215-itmon-live_KO.md)과 [저장 프로필 복귀](20261215-itmon-return_KO.md) 확인. 시험 구성의 IRQ 2개 등록과 현재 일반 부팅의 ITMON 미결합을 구분한다. 복귀 후 Wi-Fi·DNS·SSH 성공, 실패 unit 0개다.

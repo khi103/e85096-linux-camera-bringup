@@ -1,6 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 23:47 KST)
+## 현재 재개 지점 (2026-12-15 23:54 KST)
+
+- f929e06 Windows 80e5db0a… 적용. 23:52:21 전용 바로가기 연결 후 원격 클릭과 화면 변화 확인. 연결 기록은 로컬 E850Remote 폴더의 connection-*.log에 보존한다. 자연 단절 후 자동 복귀는 미검증이다.
+- **다음 물리 단계**. 보드는 켜져 있고 종료 명령은 보내지 않았다. 운영자가 POWER 조작 가능하다고 확인한 뒤에만 [현재 부팅 전용 정상 종료 경로](archive/20261215-default-remote_KO.md)를 사용한다. COM12와 FTDI를 유지한다. ORDERLY_POWEROFF_OBSERVED 및 종료 증거 4종이 모두 확인된 뒤에만 분리 안내한다. 불일치·상태 불명 시 강제 분리 금지. 독립 DC, POWER 1회, USB·UART·HDMI 없이 자동 인증·GUI·실제 원격 조작을 확인한다. 이때 촬영할 구도는 [증거 목록](REPORT_EVIDENCE_KO.md)을 참조한다.
 
 - 942b73b [ITMON 일반 부팅 적용 완료](archive/20261215-itmon-activation_KO.md). e850-itmon-boot-b4f5248025. ITMON_DEFAULT_BOOT_AND_ENV_PASS, 활성 2dec5959…와 ffdfc0a2…, .next-itmon에 원본 6c888940…와 43f55b3e… 보존. UART 수신만으로 정상 부팅, IRQ 2개와 131072 B 환경 일치. 재교환 및 이전 부팅·복구 인자 실행 금지. Windows 149dbea8… 자동 복귀 실패, VPN·SSH·데스크톱 서비스 정상. 자동 복귀 수정과 카메라 시험을 이어간다.
 - 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.
@@ -12,7 +15,7 @@
 
 - **ISP 원본**. [공식 Linaro Android 13 두 라이브러리](archive/20261215-isp-source_KO.md) b15a82a9… 형식 대조, 5.10 카메라 원본 트리 일치. 기존 백업은 Android 10이다. 실기기 미적재. OV5647 ISP 튜닝 파일 미확보. 실제 학생 수정본의 경로와 메모리 초기화를 점검한다. 상태 보고 뒤에도 독립적인 구현을 이어간다.
 
-- **이력**. [첫 일회 시험](archive/20261215-itmon-live_KO.md), [복귀](archive/20261215-itmon-return_KO.md), [Wi-Fi 복구](archive/20261215-wlan-live_KO.md). 이후 942b73b에서 일반 부팅으로 바뀌었다. [Windows 복구 시험](archive/20261215-default-remote_KO.md)에서 실제 알림창과 시험 세션에 대해 255 모의 분기 통과. 실행기 80e5db0a… 배포 전.
+- **이력**. [첫 일회 시험](archive/20261215-itmon-live_KO.md), [복귀](archive/20261215-itmon-return_KO.md), [Wi-Fi 복구](archive/20261215-wlan-live_KO.md). 이후 942b73b에서 일반 부팅으로 바뀌었다. [Windows 복구 시험](archive/20261215-default-remote_KO.md)에서 255 모의 분기 통과, 실제 단절 시 원인 기록 추가.
 - **카메라**. [ISP 입력·페이지 검사](archive/20261215-isp-bounds_KO.md) /tmp/e850-ispbound-WUZKSOfA는 /tmp/e850-dvguard-MtyOCdu8의 DVFS 보정을 포함한다. 두 구성 빌드·ABI 및 모의 26건 통과. 실기기 미적용. 메모리 할당은 모듈 결합 때도 사용하므로 검증된 복구 경로를 보존한다. 미사용 포트와 MIF 변경은 별도 후보다.
 
 - **GUI 상태**. 같은 부팅의 전용 SSH로 Xtigervnc·Openbox·xterm 각 1개 확인. 현재 E850 $ 터미널만 자동 실행된다. [실기기 APT 모의 계산](EXPERIMENT_LOG.md)에서 Openbox를 유지하고 xfdesktop4·xfce4-panel·thunar 추가 시 50개, 약 90 MiB, 제거·업그레이드 0개다. 설치하지 않았다. 이후 전용 세션의 D-Bus·파일 권한과 기존 원격 복구 경로를 유지하고 실제 바탕화면·앱 실행·재접속으로 판정한다.

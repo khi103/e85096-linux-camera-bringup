@@ -350,3 +350,208 @@ Start-Sleep 10
 "Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
+
+## 현재 구성의 원격 입력과 다음 독립 전원 시험 준비
+
+아래 재생은 이전 성공 로그와 실제 제어기 경로를 사용한 오프라인 시험이다. 검토용 인자는 --review-default-poweroff이다. 다음 명령은 해당 보드의 운영자가 실제로 POWER 버튼을 누를 준비가 된 경우에만 사용한다. 진행 상태는 실험 기록에서 확인한다.
+
+### 현재 Windows 실행기 확인
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$me=[Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash "$d\Open-E850.ps1").Hash -ne "80e5db0a228ac8d05caa812505e7ba611901be9c2dbbbc2ca2d0169bd78abdee"){ throw "launcher"}
+
+$w=@(Get-Process vncviewer -ErrorAction SilentlyContinue| Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+"Count="+$w.Count
+if($w.Count -eq 1){
+"AppTitleMatch="+[bool]($w[0].MainWindowTitle -match ".+ - TigerVNC$")+" Blank="+[string]::IsNullOrWhiteSpace($w[0].MainWindowTitle)+" Popup="+[bool]($w[0].MainWindowTitle -eq 'TigerVNC')
+"Frame="+[bool]($w[0].MainWindowHandle -ne 0)+" Responsive="+$w[0].Responding
+}
+Get-NetTCPConnection -LocalPort 15990 -ErrorAction SilentlyContinue |ForEach-Object {"Tunnel="+$_.State+" Loopback="+[bool]($_.LocalAddress -eq "127.0.0.1")}
+Get-NetTCPConnection -RemotePort 15990 -ErrorAction SilentlyContinue |ForEach-Object {"Viewer="+$_.State+" Loopback="+[bool]($_.RemoteAddress -eq "127.0.0.1")+" Owner="+[bool]($_.OwningProcess -in $w.Id)}
+"Supervisor="+@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'"|Where-Object {$_.CommandLine -match ' -File .*Open-E850.ps1"?$'}).Count
+$s=[IO.File]::ReadAllText("$d\Open-E850.ps1")
+$start=$s.IndexOf("function Test-E850ViewerFrame")
+$end=$s.IndexOf("function Invoke-E850View")
+. ([scriptblock]::Create($s.Substring($start,$end-$start)))
+if($w.Count -ne 1){throw "viewer count"}
+"Unique="+(Test-E850ViewerFrame $w[0].Id)+" Desktop="+(Test-E850Desktop $w[0])
+$last=Get-ChildItem -Path $d -Filter "connection-*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1
+if(!$last -or ($last.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "missing state log"}
+$last.Name
+Get-Content -LiteralPath $last.FullName|Where-Object {$_ -match "^[0-9T:.Z-]+ (start|session=\d+ desktop=(True|False)|desktop=ready|dialog=\w+|sshExit=\d+ desktop=(True|False)|stopLine=\d+)$"}|Select-Object -Last 6
+```
+
+### WSL Ubuntu 실제 입력과 시험 화면
+
+```python
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[1]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+tk="""import tkinter as t
+w=t.Tk()
+w.overrideredirect(True)
+w.geometry('320x100+240+250')
+w.attributes('-topmost',True)
+def yes(e):
+ b.config(bg='#157d55',text='E850-96   /   Remote input OK')
+ w.update()
+ print('E850_CLICK_OK',flush=True)
+ w.after(11000,w.destroy)
+b=t.Label(w,text='E850-96   /   Input check',fg='white',bg='#164b88',font=('DejaVu Sans',14))
+b.pack(fill='both',expand=True)
+b.bind('<Button-1>',yes)
+w.after(34000,w.destroy)
+w.after(600,lambda:print('E850_MAPPED',flush=True))
+w.mainloop()
+"""
+compile(tk,'click','exec')
+cmd='cd /run/e850-desktop-$(id -un) && DISPLAY=:90 XAUTHORITY=$PWD/Xauthority HOME=$PWD timeout 40 python3 -I -c \x27import base64;exec(base64.b64decode("'+base64.b64encode(tk.encode()).decode()+'"))\x27'
+ps=r"""
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$v=@(Get-Process vncviewer|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if($v.Count -ne 1){throw "unique viewer required"}
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class E850Window {
+ public delegate bool EnumWin(IntPtr h,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(EnumWin cb, IntPtr l);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out System.Drawing.Rectangle r);
+ public static IntPtr Find(uint p) {
+ IntPtr found=IntPtr.Zero; int count=0;
+ EnumWindows(delegate(IntPtr h,IntPtr l){
+ uint id; GetWindowThreadProcessId(h,out id);
+ if(id==p && IsWindowVisible(h)) {
+ System.Drawing.Rectangle r; GetClientRect(h,out r);
+ Console.WriteLine("{0}x{1} minimized={2}",r.Width,r.Height,IsIconic(h));
+ if(r.Width==800 && r.Height==600 && !IsIconic(h)){found=h;count++;}
+ }
+ return true;},IntPtr.Zero);
+ if(count!=1) return IntPtr.Zero;return found;
+ }
+}
+"@ -ReferencedAssemblies System.Drawing
+$h=[E850Window]::Find($v[0].Id)
+if(!$h.ToInt64()){throw "No unique visible E850 view"}
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class E850Test {
+[DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd,out System.Drawing.Rectangle r);
+[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd,IntPtr dc,int opt);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,int msg, int keys,int pos);
+}
+"@ -ReferencedAssemblies System.Drawing
+$size=New-Object System.Drawing.Rectangle
+if(![E850Test]::GetClientRect($h,[ref]$size) -or $size.Width -ne 800 -or $size.Height -ne 600){throw "client area"}
+function Read-E850Image {
+ $b=New-Object System.Drawing.Bitmap(800,600)
+ $g=[System.Drawing.Graphics]::FromImage($b); $dc=$g.GetHdc()
+ try{$ok=[E850Test]::PrintWindow($h,$dc,3)}finally{$g.ReleaseHdc($dc);$g.Dispose()}
+ if(!$ok){throw "capture"}; return $b
+}
+function Test-E850Pattern($r,$green,$blue) {
+ for($i=0;$i -lt 50;$i++){
+  $b=Read-E850Image
+  $ok=$true
+  foreach($x in 266,534){foreach($y in 267,333){
+   $p=$b.GetPixel($x,$y)
+   if([math]::Abs($p.R-$r)+[math]::Abs($p.G-$green)+[math]::Abs($p.B-$blue) -gt 25){$ok=$false}
+  }}
+  if($ok){"frame="+$i|Write-Host;return $b}
+  if($i -in 0,12,23){Write-Host "sample=$i" $p.R $p.G $p.B}
+  $b.Dispose()
+  Start-Sleep -Milliseconds 175
+ }
+ throw "test pattern absent"
+}
+$b=Test-E850Pattern 22 75 136
+$b.Dispose()
+if([E850Window]::Find($v[0].Id) -ne $h){throw "viewer changed"}
+$pos=300*65536+400
+$null=[E850Test]::PostMessage($h,512,0,$pos)
+Start-Sleep -Milliseconds 100
+$null=[E850Test]::PostMessage($h,513,1,$pos)
+Start-Sleep -Milliseconds 120
+$null=[E850Test]::PostMessage($h,514,0,$pos)
+Start-Sleep -Milliseconds 750
+$b=Test-E850Pattern 21 125 85
+if($b.GetPixel(266,267).G -gt 100){
+ $name="e850-remote-input-"+(Get-Date -Format "yyyyMMdd-HHmmss")+".png"
+ $b.Save("$d\$name",[System.Drawing.Imaging.ImageFormat]::Png)
+ $name
+ (Get-FileHash "$d\$name").Hash
+}else{"NO_COLOR_CHANGE"}
+$b.Dispose()
+"""
+if sys.argv[1]=='dry':
+ subprocess.run(['bash','-n','-c',cmd],check=True)
+ print('dry',len(cmd),len(ps));sys.exit()
+p=subprocess.Popen(['ssh.exe','-T','-F',cfg,'e850',cmd],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+first=p.stdout.readline().strip()
+if first==b'E850_MAPPED':
+ r=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=30)
+ print('PS',r.returncode,r.stdout.decode('ascii',errors='ignore').strip(),b'test pattern absent' in r.stderr, b'client area' in r.stderr)
+out,err=p.communicate(timeout=44)
+print('ssh',p.returncode,'mapped',first==b'E850_MAPPED','click',b'E850_CLICK_OK' in out,'display_error',b'display' in err,'stderr',len(err))
+```
+
+### WSL Ubuntu 기존 종료 증거 재생
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'PY'
+from pathlib import Path
+import sys,runpy,hashlib,zipfile,types,subprocess,io
+from unittest.mock import patch
+m=runpy.run_path(sys.argv[1])
+sha=m['sha']
+p=Path('/mnt/c/Users/Public/e850-wifi-cold-power-off-20261215-135007-d96483627ed0.zip')
+assert sha(p.read_bytes())=='7b6b8eed6d054e0aeba35dcdc172890c6f4d095027389ea07408f28314231ecb'
+with zipfile.ZipFile(p) as z:
+ assert z.testzip() is None
+ b=z.read('uart.log')
+assert sha(b)=='1bc52d1b41a01468e094a93fe01eb0bef9248aa40ef0bd572800f0042d08cc0d'
+s=b.decode('ascii','replace').replace('\r','').replace('\0','')
+f,ctx=m['context']()
+cold=ctx[0][2]
+evidence=cold.shutdown_evidence
+for token in ("Remounting '/' read-only",'All filesystems unmounted.','systemd-shutdown[1]: Powering off.','reboot: Power down'):
+ assert not evidence(s.replace(token,''))
+assert evidence(s)
+fn=m['tmu_boot']
+fn.__globals__['context']=lambda:(f,ctx)
+sys.argv=['guard','--review-default-poweroff']
+assert m['main']()==0
+print('REVIEW_AND_PRIOR_UART_PASS')
+class Proc:
+ returncode=0
+ def poll(self):return self.returncode
+ def communicate(self,timeout):return output,None
+for flag,output,ok in [(1,b'ORDERLY_POWEROFF_REQUEST_SENT',1),(1,b'ORDERLY_REBOOT_REQUEST_SENT',0),(0,b'ORDERLY_REBOOT_REQUEST_SENT',1),(0,b'',0)]:
+ a=types.SimpleNamespace(read_uart=lambda fd,timeout:s,note=lambda msg:None)
+ test=types.SimpleNamespace(shutdown_evidence=evidence,boot_evidence=lambda text,expected: not flag)
+ with patch.object(subprocess,'Popen',return_value=Proc()):
+  try:m['passive_restore'](a,'mock',test,'test',0,shutdown=flag)
+  except RuntimeError:assert not ok
+  else:assert ok
+print('REQUEST_MARKERS_PASS 4; MISSING_UART_LINES_PASS 4')
+PY
+```
+
+### WSL Ubuntu 운영자 현장 확인 후 정상 종료 전용
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --operator-present-poweroff
+```
