@@ -1,0 +1,26 @@
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -913,2 +913,15 @@
+ 						module->setfile_name, &device->pdev->dev);
++	if (ret) {
++		merr("setfile request failed (%d)", device, ret);
++		goto out;
++	}
++
++	if (!bin.data || !bin.size) {
++		ret = -EINVAL;
++		goto release;
++	}
++	if (bin.size > SETFILE_SIZE) {
++		ret = -EFBIG;
++		goto release;
++	}
+ 
+@@ -919,2 +932,3 @@
+ 
++release:
+ 	release_binary(&bin);
+@@ -1241,2 +1255,3 @@
+ 		merr("setfile address is NULL", device);
++		ret = -EINVAL;
+ 		goto p_err;

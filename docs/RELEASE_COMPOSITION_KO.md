@@ -16,6 +16,8 @@
 
 ## 1. 기준 및 별도 빌드 소비자
 
+2026-12-15 [ISP 로더 수정 후보](archive/20261215-isp-setfile_KO.md)는 OV5647·DVS 모듈의 호스트 빌드와 ABI 비교를 통과했다. [실험 로그](EXPERIMENT_LOG.md)에 원본·수정본 해시와 검증 결과를 보존했다. 기존 백업과 현재 DDK·RTA 버전 정보 위치가 달라 적재를 보류했다. 활성 설치본은 변경하지 않았다.
+
 2026-12-15 14:46:37 설치 확인. 학생 작성 `/usr/local/bin/e850-desktop.py` SHA-256 `c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f`, `/etc/systemd/system/e850-desktop@.service` `05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509` 두 파일 모두 root:root 0644. 일반 사용자별 인스턴스가 multi-user.target.wants에 등록됐다. Wi-Fi와 독립적으로 실행한다. /usr/local/libexec는 기존 root 전용이어서 GUI 설치 위치에서 제외했다. 로컬 가상 화면과 유선 PC의 원격 클릭을 확인했다. 재부팅 후 자동 실행은 미검증이다.
 
 원격 데스크톱의 학생 작성 후보는 [tools/desktop](../tools/desktop)이다. systemd → 비루트 Python 세션 → Xauthority 및 일회성 VNC 파일 → Xtigervnc :90(800×600, 24비트, 루프백 15990) → Openbox·xterm → systemd READY 순서다. 개인별 /run 디렉터리의 파일은 비밀로 관리하며 서비스가 끝나면 폐기한다. SSH 터널을 통한 접속과 자동 부팅은 별도 합격 조건이다. 실험에만 쓰는 설치 도구와 Tk 검사는 부팅 의존성에서 제외한다.

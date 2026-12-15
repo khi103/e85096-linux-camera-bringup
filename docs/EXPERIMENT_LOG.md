@@ -3720,3 +3720,20 @@ WSL Ubuntu의 `~/soc-project/linux510-out-base/r3-wlbt-firmware-3zdk8gm5/vendor.
 기존 17:53 kernel.kmsg에서 seq2479와 2593에 같은 dvfs table is NOT selected가 있다. 앞선 유한 촬영은 성공했고 다음 시도에서는 seq2607 stream on 출력 후 620 µs 뒤 seq2611 Lost start interrupt, seq2612 LOST_FS_VC, seq2614 F1 VC0 오류, seq2624 DTP가 이어졌다. 이 시간차는 로그 출력 간격이다. 수정 후보의 9개 start/end overlapped는 is-device-csi_v4.c의 is_isr_csi에서 두 상태를 함께 받아 순서대로 처리하는 분기다. 시작을 기다리던 중 종료만 받은 분기와 구분한다. 현 증거로 DVFS를 단일 원인으로 확정할 수 없다. 두 현상 모두 남겨 둔다.
 
 하드웨어 ISP는 필수다. CPU 색 변환으로 대체 합격하지 않는다. 수정 후보 CONFIG_CAMERA_VENDER_DEFAULT=y, CONFIG_PABLO_V8_20_0=y. vendor/default/is-vender.c → is-device-ischain.c의 is_itf_setfile → is_ischain_loadsetf → is-binary.c의 request_binary → 성공 시 is-interface-wrap.c의 is_hardware_load_setfile 경로 확인. 후보 fimc-is.full.ko의 AArch64 역어셈블 결과 request_binary(0x6e1dc) 직후 반환값 분기 없이 memcpy(0x6e1f4)를 호출한다. 실패 시 bin.size 초기값은 0이며 실제 장애의 원인으로 확정하지 않는다. 적재 실패·빈 입력·예약 크기 초과를 복사 전 처리하고 NULL setfile 주소 시 오류를 반환하도록 보완 검토. 적법한 호환 파일, ISP 처리 경로 및 출력 프레임, 카메라 DVFS와 열 상태, 원격 연속 영상 실측이 필요하다.
+
+### 2026-12-15 15:36 KST — ISP 세트파일 처리 수정, 두 카메라 구성 HOST BUILD/ABI PASS
+
+기준 `487a847`. [학생 패치](../tools/boot-stabilization/isp-setfile-load-guard.patch) SHA-256 `2223be405547e4b7c2a9e026dd6dab95c450aa4395fbdef1f40770b2c87765a0`. is-device-ischain.c 원본 `e0d3e90b5943e3fe6937818d76e379e2832566c00db2e1db5e73438a18274871` → `6603a39183ad26d4ed4dcea4109ac413f29d5f3aebffffe977d071ef54e861e7`. 두 입력에 git apply --check --whitespace=error 및 수정본 역적용 검사 통과. 중복 적용 거부. r3 기존 커널 빌드·Config·Module.symvers·release 유지. Android clang r450784e 14.0.7, M=카메라 디렉터리, 각 구성 309개 import CRC·52개 export CRC·모듈 메타데이터 일치. 경고는 이전과 각각 동일한 미사용 함수 8건과 선언 위치 1건. OV 대상 역어셈블에서 request_binary 직후 반환값 조건 분기 확인.
+
+[빌드 및 호스트 시험 원문](archive/20261215-isp-setfile_KO.md) SHA-256 `de4e349e28d5442ed9c7558a26cdebd93182599c01aa11b392077ed55fbbfe50`. 코드 블록 끝 개행 제외 Bash 2583 B `abcddb38438a46fb3daf2ddaa97c036857c1c90d6eb085d14ed2f6ebbfb137b3`, Python 2816 B `10078f7a7795acc39549e58a5d9138c4d79011194f553a41ae5292d12e31da3d`. Bash -n 통과. 실제 수정 함수의 외부 호출을 대체한 호스트 시험은 주소 0·ENOENT·EIO·빈 데이터·NULL 포인터·상한 초과·정상 크기·상한 일치 8/8 통과. 복사·해제·잠금·후속 적용 호출 횟수 확인. 보드에서 실행하지 않았다.
+
+원본 빌드 후보와 구분해 WSL `~/.local/share/e850-evidence/isp-setfile-chIVUmry/` 아래 보존, 모듈 복사 후 원본 비교 통과. Library 연결 없음. 파일별 SHA-256은 다음과 같다.
+
+| 프로필 | 파일 | 바이트 | SHA-256 |
+|---|---|---:|---|
+| ov5647-xchoe938 | fimc-is.full.ko | 57144632 | `b9a4d53b1df4520fa95a75d6699a4d920689cbe8ddc290ef7e1f9e27f120adc6` |
+| ov5647-xchoe938 | fimc-is.ko | 7644448 | `760a60c44d634edb42a7a3f5993b0d5a1518789818c5c09ccc0791f2167710b7` |
+| dvs-e3ow9qpc | fimc-is.full.ko | 57145144 | `93eafe2a62e93d6bc82b6cc7fb014499524c3c9877099eeb435ed21055a4148c` |
+| dvs-e3ow9qpc | fimc-is.ko | 7648128 | `f9237c13ac9fab150befaa11bc806fc7f0251461f6f4f09555f2ff6f4adcc92e` |
+
+기존 vendor.img 해시 재확인 후 debugfs로 파일 말미의 버전 위치만 대조했다. 이번 OV ELF의 bin_ver_info는 572바이트 전부터 44바이트를 읽도록 구성됐다. 기존 DDK·RTA는 44바이트 전부터 2021-07-26 버전 필드가 보이고 572바이트 위치에는 같은 형식이 없다. 일치하는 공급처와 형식 확인 전 적재하지 않는다. OV5647 튜닝 확보·하드웨어 ISP 처리·CSI·DVFS 실기기 검증은 별도로 남는다. 패치는 CSI의 첫 프레임 실패를 해결했다는 근거가 아니다.
