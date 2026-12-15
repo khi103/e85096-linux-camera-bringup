@@ -2,7 +2,7 @@
 
 ## 현재 재개 지점 (2026-12-15 23:37 KST)
 
-- 52e1bb2 [ITMON 재포장본 실측](archive/20261215-itmon-pair-live_KO.md) e850-itmon-boot-1be8c2af6c. 동일 부팅 인계 및 환경 131072 B 일치. e850-tmu-status-05277113cb7b.json에서 DHCP 35.937초, 77/77 Live, 실패·deferred·ext4 오류 0. Windows 149dbea8… 적용 및 GUI 입력 통과. [일반 부팅 적용](archive/20261215-itmon-activation_KO.md)은 검토 완료, 아직 실행 전. 기존 두 폴더의 검증된 조합만 교환하고 U-Boot 환경과 이전 원본 유지. 불일치 시 재실행 금지.
+- 1069938 [일반 부팅 전환](archive/20261215-itmon-activation_KO.md). e850-itmon-boot-9c377bb9f3 교환 전 pending jobs로 중단. 두 DTB 원위치, 이후 작업·억제 3회 0건. R103 유휴 검사 보완 후 같은 부팅에서 적용한다. 이전 일회 부팅 e850-itmon-boot-1be8c2af6c 인계 및 환경 일치, e850-tmu-status-05277113cb7b.json DHCP 35.937초, 77/77 Live, 실패·deferred·ext4 오류 0. Windows 149dbea8… 실제 입력 확인.
 - 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.
 
 - [비활성 배치](archive/20261215-pair-stage_KO.md) 7bff23e 보드 SSH RAM 전송·재판독 통과. 저장 경로 배치 검토 30489 B. /boot/e850-r3-tmu-trial.next-itmon 및 /opt/e850-ov-dvfs-test가 목적지다. 기존 부팅 구성과 별개다.

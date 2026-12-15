@@ -4186,3 +4186,9 @@ done
 - 52e1bb2 e850-itmon-boot-1be8c2af6c/handoff-shared.log 247419 B 92d3c794f2b4d1747cd820401af30de4f80f59fcaedc746989039828b94ae73e. 온도 39/43/40°C, ITMON_OBSERVED 1 1 1 1, DEFAULT_GUARD_PASS, after-boot1-env.bin 131072 B 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e, 두 슬롯 일치, ITMON_PAIR_RUNNING_VOLATILE. 재부팅 추가 없음.
 - e850-tmu-status-05277113cb7b.json 803cbe7d22e4f2941aefb4eedce7ac3f0e580dbc0f64a3744727dfb13238a6d4. 23개 모두 rc=0. EAP 34.753345초, DHCP 35.937079초, 7개 서비스 active:success, GUI active:running, HDMI 초기화 123/123, 77/77 Live, deferred·실패·ext4·IERR 0, 39/39/38°C enabled. 초기 MMC 지연 1건, cpuidle.off=1 유지, TAINT=12288. 기능적 영향과 별개로 이력을 남긴다.
 - [일반 부팅 준비](archive/20261215-itmon-activation_KO.md). e850-ov-functional-trial.py 537ad4b7f60d12b8413a825713d93d169b7e9913fef30c4a1ebf555dec751007. 임시 디렉터리 정·역교환 및 오염·사용 중·경로 반례 8건 통과. WSL 실제 입력 검토 30563 B b20796478b4baa6600aca22d8687c68c386f34280dccaa8e4751e9e0376e89a4. 검증한 일반 파일만 대상으로 기존 원본과 저장 환경을 보존한다. 교환이 확인되면 이전 시험용 실행 인자를 반복하지 않는다.
+
+## 2026-12-15 23:41 KST — 교환 전 중단 원인 및 카메라 DT 결합
+
+- 1069938 e850-itmon-boot-9c377bb9f3/session.log 31769 B 8073663c40ddfb35393a90b72892bc3f5a1764dcb254027484d2d0e06c0e47da. 159행 pending jobs. 당시 작업명 미기록. 교환·재부팅 없음. 같은 부팅에서 원본 6c888940…, 후보 2dec5959…, systemd running, 대기·억제 각 0건 3회 확인.
+- [R103](archive/20261215-itmon-activation_KO.md). e850-ov-functional-trial.py ed7a9a2183938b10b39f6b4f03976430ef5f7f7b57ad9116759d2cebd9d6c997. 모의 4건 및 WSL 실제 사전검토 30776 B 1c7cbd5e1720d17989303365908a3e362d2b801efc776b9a60083e029998ce0c. 사용 중인 앱과 작업·억제 최종 검사를 유지한다.
+- ITMON 유지용 /tmp/e850-camera-itmon-fynf0s6b/ov5647-itmon-dvfs.dtb 169975 B 0c0a7933052cd9a9c9c08c77a504653c95294a6bd5134665568f9fff7ba3ec8a CRC32 259981cf. 1035→1037 노드, 메모리 예약과 기존 속성 유지, 이전 두 단독판과 절단본 3건 거부. 호스트만 통과. 일반 부팅용 161412 B 제한을 초과하며 직접 덮어쓰지 않는다.

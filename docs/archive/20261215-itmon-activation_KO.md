@@ -108,3 +108,101 @@ while($watch.Elapsed.TotalSeconds -lt 335){
 [IO.Path]::GetFileName($f)
 (Get-FileHash $f).Hash
 ```
+
+## 일시적인 systemd 대기와 부팅 파일 위치 확인
+
+### WSL Ubuntu에서 등록된 보드 SSH 조회
+
+```bash
+python3 -I - live <<'PY'
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[1]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+cmd="""set -eu
+test "$(id -u)" -ge 1000
+test "$(tr -d '\\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -c1-16)" = fc730fb81dabb626
+cd /boot
+sha256sum e850-r3-tmu-trial{,.next-itmon}/ov5647.dtb
+systemctl is-system-running
+for i in 1 2 3; do
+systemctl list-jobs --no-legend --no-pager|awk '{print "JOB=" $3,$4; if($2~/^(apt-|man-db|logrotate|systemd-|e850-|dpkg-)/)print $2}'
+echo PENDING=$(systemctl list-jobs --no-legend --no-pager|wc -l) INHIBIT=$(systemd-inhibit --list --no-legend --no-pager|wc -l)
+sleep 1
+done
+systemctl list-units --all --no-pager --no-legend --type=service --state=activating|wc -l
+"""
+subprocess.run(['bash','-n','-c',cmd],check=True)
+r=subprocess.run(['ssh.exe','-T','-o','BatchMode=yes','-o','ConnectTimeout=7','-F',cfg,'e850',cmd],capture_output=True,timeout=22)
+print('SSH',r.returncode,len(r.stderr),r.stdout.decode()[:510])
+if r.returncode:sys.exit(1)
+PY
+```
+
+### WSL Ubuntu 대기 회귀 시험
+
+```python
+import runpy,time,subprocess
+from unittest.mock import patch
+m=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+need=m['need']
+exec(m['JOB_CHECK'])
+busy=b'212 test.service start running\n'
+for samples,expected in [([b''],1),([busy,busy,b''],1),([busy]*32,0),([subprocess.CalledProcessError(1,'jobs')],0)]:
+ now=[0]
+ def advance(t):now[0]+=t
+ with patch.object(time,'sleep',advance),patch.object(time,'monotonic',lambda:now[0]),patch.object(subprocess,'check_output',side_effect=samples):
+  try:wait_jobs()
+  except (RuntimeError,subprocess.CalledProcessError):assert not expected
+  else:assert expected
+assert "['systemctl','list-jobs'],['systemd-inhibit','--list']" in m['ITMON_HEALTH']
+assert m['PAIR_ACTIVATE'].count('idle_for_reboot()')==2
+print('JOBS_PASS 4')
+```
+
+### WSL Ubuntu ITMON을 유지하는 카메라 표 결합
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path
+import runpy,os,subprocess,zlib,tempfile,hashlib,struct
+os.umask(0o077)
+m=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')
+parse=m['parse_fdt']
+sha=m['sha']
+base=Path('/tmp/e850-itmon-pair-7bnqyoow/candidate/ov5647.dtb')
+root=Path.home()/'.local/share/e850-evidence/e850-ov-dvfs-0cjrhva4'
+dto=root/'camera-dvfs.dtbo'
+def checked(p,h):
+ assert p.resolve(strict=True)==p
+ b=p.read_bytes()
+ assert sha(b)==h
+ return b
+b=checked(base,'2dec595916388d5bb35f50b2722032801d1e0eefeafcb58130e4126405222d64')
+checked(dto,'1b95c0c9c31222c974bb967ccbd1242c1165e97d492e2a839a55c2f8f5696c14')
+old=checked(root/'ov5647-dvfs.dtb','0106f1599dd2eae4cc2fb1bc7563bf8431eeff1792b8e1e4f3c75cab9ead9a22')
+_,mem,n,_=parse(b)
+oldn=parse(old)[2]
+node='/exynos_is@14440000/is_dvfs'
+tab=node+'/table0'
+marker='samsung,exynos3830-static-itmon'
+assert marker in n['/ITMON@0'] and marker not in oldn['/ITMON@0']
+assert node not in n and len(oldn[tab])==237
+expected=dict(n)
+expected.update({k:oldn[k] for k in (node,tab)})
+def validate(b):
+ assert struct.unpack_from('>I',b,4)[0]==len(b) and 161412<len(b)<0x300000
+ assert parse(b)[1:3]==(mem,expected)
+dst=Path(tempfile.mkdtemp(prefix='e850-camera-itmon-',dir='/tmp'))
+result=dst/'ov5647-itmon-dvfs.dtb'
+subprocess.run(['fdtoverlay','-i',base,'-o',result,dto],check=True)
+data=result.read_bytes()
+validate(data)
+for wrong in (old,b,data[:-1]):
+ try:validate(wrong)
+ except AssertionError:continue
+ raise AssertionError('wrong combination accepted')
+print(result,len(data),sha(data),'%08x'%zlib.crc32(data),len(n),len(expected),'NEGATIVE_PASS 3')
+PY
+```

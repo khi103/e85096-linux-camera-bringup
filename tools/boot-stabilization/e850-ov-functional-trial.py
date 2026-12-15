@@ -1189,8 +1189,23 @@ ITMON_FILES={
     'itmon-only.dtb':(161455,'d61885fb3639e96bd609e9a96c2a840a1f357c7d4a2fe623287d42b3a02531bf','7e3f0c77'),
     'itmon-trial.cpio.gz':(2767055,'9d1224736d1db9653a41aa57cffa088246ccfcf0b856811bed686d8d7ca212d3','beb317d2')}
 ITMON_DTB=[161412,'6c88894030561c85d9e414daba4aab4d248ff3b022fe34f679fc4729251392d1']
-ITMON_HEALTH=r"""
+JOB_CHECK=r"""
+def wait_jobs():
+    import time
+    end=time.monotonic()+15
+    previous=None
+    while True:
+        rows=subprocess.check_output(['systemctl','list-jobs','--no-legend','--no-pager'],timeout=6).splitlines()
+        if not rows:return
+        if previous!=rows:
+            print('PENDING_JOBS',len(rows),[r[:128] for r in rows[:8]],flush=True)
+            previous=rows
+        need(time.monotonic()<end,'pending jobs')
+        time.sleep(.5)
+"""
+ITMON_HEALTH=JOB_CHECK+r"""
 def idle_for_reboot():
+    wait_jobs()
     need(not subprocess.check_output(['who'],text=True,timeout=4).strip() or
          all(len(row.split())>1 and row.split()[1].startswith(('ttyGS','ttyACM')) for row in subprocess.check_output(['who'],text=True,timeout=4).splitlines()),'interactive user')
     busy=set(subprocess.check_output(['ps','-eo','comm='],text=True,timeout=5).split())
@@ -1569,6 +1584,11 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
     check=f"""need(ident('/opt/e850-hdmi-init/startup.py')[1]=='{hdsha}','HDMI startup changed')
 need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','Storage errors')
 need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=6).strip()=='running','system state')
+"""
+    # WLAN and pair paths use idle_for_reboot, including the bounded wait,
+    # a fresh zero-jobs check and the original inhibitor check.
+    if not wlan:
+        check+="""
 need(not subprocess.check_output(['systemctl','list-jobs','--no-legend','--no-pager'],timeout=6).strip(),'pending jobs')
 need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no-pager'],timeout=6).strip(),'check inhibitors')
 """
