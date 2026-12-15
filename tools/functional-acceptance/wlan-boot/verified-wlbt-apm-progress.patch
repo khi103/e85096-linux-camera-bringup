@@ -1,0 +1,57 @@
+--- a/e850-wlan-boot.py
++++ b/e850-wlan-boot.py
+@@ -28,6 +28,13 @@
+                    rb'WARNING: CPU:|soft lockup|hard lockup|RCU.*stall|acpm_tmu.*IPC error|Unhandled fault|'
+                    rb'CFI failure|System MMU fault|E850_CORE STOP|EXT4-fs error|Buffer I/O error|'
+                    rb'Unexpected interrupt latency|CSIS_ERR_LOST_FS_VC|DTP detected|firmware panic', re.I)
++# The pinned firmware emits these exact APM progress records at KERN_EMERG.
++# Host-side replay covers both successful prior startups and the stopped boot.
++WLBT_APM_PROGRESS = re.compile(
++    rb'wlbt: [0-9A-F]{8} (?:\*{13}DONE apm_ipc_protocol_setup\(void\) \\x0a|'
++    rb'\*{13}\\x0a|BUCK10_LDOS Command sequence completed|APM IPC apm_proto_check_valid_ack\(\)|'
++    rb'APM IPC -- CMD (?:[89]|1[0-9]|20|2[2-9]|3[0-4]) VALID !)'
++)
+ ZONES = {'LITTLE0', 'LITTLE1', 'G3D'}
+ 
+ 
+@@ -76,6 +83,8 @@
+     def __init__(self):
+         self.fd = os.open('/dev/kmsg', os.O_RDONLY | os.O_NONBLOCK)
+         self.last = -1
++        self.wlbt_starting = False
++        self.wlbt_progress = 0
+         try:
+             os.lseek(self.fd, 0, os.SEEK_SET)
+         except BaseException:
+@@ -93,7 +102,13 @@
+             m = re.match(rb'^([0-9]+),([0-9]+),[0-9]+,[^;\n]+;', data)
+             require(m and int(m[2]) == self.last + 1, 'kernel log sequence gap')
+             self.last = int(m[2])
+-            require(int(m[1]) % 8 > 2 and not FAULT.search(data[m.end():]), f'kernel fault at seq {self.last}')
++            level = int(m[1])
++            body = data[m.end():]
++            apm_progress = (self.wlbt_starting and level == 0 and
++                            WLBT_APM_PROGRESS.fullmatch(body.removesuffix(b'\n')) is not None)
++            require(not FAULT.search(body) and (level % 8 > 2 or apm_progress), f'kernel fault at seq {self.last}')
++            if apm_progress:
++                self.wlbt_progress += 1
+         raise RuntimeError('kernel log drain timeout')
+ 
+     def close(self):
+@@ -171,6 +186,7 @@
+     iface = Path('/sys/class/net/wlan0')
+     require(iface.is_dir() and read('/sys/module/scsc_mx/parameters/disable_recovery_handling') == '1',
+             'WLAN interface or recovery mode differs')
++    monitor.wlbt_starting = True
+     command(['/usr/sbin/ip', 'link', 'set', 'dev', 'wlan0', 'up'], monitor, 25)
+     controls = list(Path('/proc/driver').glob('mxman_ctrl*/mx_panic'))
+     require(len(controls) == 1 and file_mode(controls[0], 0o600), 'firmware panic control mode differs')
+@@ -185,6 +201,8 @@
+             'Saved profile frequency unavailable')
+     temperature()
+     monitor.drain()
++    monitor.wlbt_starting = False
++    print(f'WLAN_APM_PROGRESS_RECORDS {monitor.wlbt_progress}')
+     print('WLAN_DRIVER_READY channel=1')
+ 
+ 

@@ -3470,3 +3470,17 @@ WSL에서 `python3 -I tools/functional-acceptance/e850-wifi-boot-apply-resume.py
 실제 `e850-wifi-cold-power-off-20261215-135007-d96483627ed0.zip` 1794 B SHA-256 `7b6b8eed6d054e0aeba35dcdc172890c6f4d095027389ea07408f28314231ecb`, CRC PASS. UART 4813 B SHA-256 `1bc52d1b41a01468e094a93fe01eb0bef9248aa40ef0bd572800f0042d08cc0d`. `Remounting '/' read-only`, `All filesystems unmounted.`, `systemd-shutdown[1]: Powering off.`, `reboot: Power down` 네 줄 재확인. 원본은 Windows Public에 보존한다. 개인 Library 별도 저장·readback은 미확인이다.
 
 운영자 OFF 관찰 뒤 독립 DC와 센서만 유지하여 POWER 한 번, ACM 등 외부 연결 없이 약 60초 관측, 이후 결과 조회용 ACM만 재연결한다. 사진이 가능하면 POWER 전 보드·센서·DC 연결 및 비어 있는 통신·영상 단자가 한 화면에 들어오게 촬영한다. 이 시점까지 실제 POWER와 무선 자동 연결은 `NOT_RUN`.
+
+### 운영자 POWER 입력 및 현재 상태 재확인 (2026-12-15 KST)
+
+운영자 보고에 따르면 화면 또는 시작 상태를 확인하기 어려워 DC를 분리했다가 다시 연결했으며 관찰한 전원 표시등은 꺼지지 않았다. ACM과 UART를 잠시 분리했다가 즉시 재연결한 뒤 POWER를 눌렀다. 표시등만으로 보드 SoC 상태나 전원 완전 분리를 판정할 수 없다. 이번 조건은 ACM·UART가 연결된 기동이다. 전원이나 케이블을 다시 조작하지 않고, 마지막 정상 종료 ZIP과 기존 COM12 read-only 관측기로 현재 boot 및 저장 Wi-Fi의 자동 인증·DHCP를 확인한다. 무연결 POWER 수락은 별도 통합 검증에 남긴다.
+
+실제 `e850-wifi-cold-observe-20261215-135556-da849f9fa24d.zip` 433 B SHA-256 `a9de42c3abd0a7dd415e76b7153bc607552fe72a8ea5f9a5adc821911a1c30ba`, CRC PASS. COM12, PowerShell RC0, 새 Debian boot·CPU8·기존 부팅 인자와 p24 root 확인. `WLAN_NOT_READY`, core active/exited, networkd active/running, `e850-wifi.service` failed 및 `WLAN_BOOT_STOP kernel fault at seq 2000`, 인터페이스 supplicant inactive, 조회 RC2, 인증·DHCP 이벤트 없음. 커널 seq2000 원문과 로드 진행 지점을 확인하기 전 서비스 시작·모듈 적재·재부팅을 보류한다.
+
+읽기 전용 `e850-wifi-boot-fault.py` 6052 B SHA-256 `69dfa6a42b9a56ca91678bdb999a788ba0dbd4c7518a07e05888ffd92008d495`. 위 실제 STOP ZIP과 같은 boot·failed 상태를 확인하고, 이전 실제 ACM 세션에서 사용한 PowerShell helper로 커널 seq 1996–2004와 WLAN 모듈 활성 여부만 수집한다. 표준출력에 커널 원문을 표시하지 않는다. 실제 STOP 재생, 전체 wire 367/694 B, Bash 구문, 정상·누락·중복·전송 STOP parser 검증 PASS. 새 레코드 필터의 실제 전송은 이번 실보드 읽기에서 확인한다.
+
+### 실제 seq2000 원인 식별 및 검사기 수정 (2026-12-15 13:58:15 KST)
+
+실제 `e850-wifi-boot-fault-20261215-135815-f4609d0f5f7c.zip` 870 B SHA-256 `36aa85d35002e1efff2f234a5bb8a520ee2a575596c98e5e0982ed721b0e4627`, CRC PASS. PowerShell 및 대상 2/2 RC0. WLAN 모듈 6개 모두 Live. seq2000은 priority 0의 펌웨어 진행 로그 `DONE apm_ipc_protocol_setup(void)`. 직전에는 MXLOGGER 초기화, 이후에는 링 활성화, APM IPC 초기화 완료 및 WLBT 칩 버전 로그가 이어진다. 벤더 `drivers/misc/samsung/scsc/mxlog.c`의 `mxlog_header_parser`가 펌웨어 레벨 0을 커널 KERN_EMERG로 옮긴다. 설치된 사용자 공간 검사기는 priority 0을 일괄 fault로 보고 링크 상승 과정에서 중지했다. 계정 인증 단계에는 도달하지 않았다.
+
+기존 실제 성공 `e850-wlan-firmware-resume-20261214-152148-a85a15.zip`과 `e850-platform-runtime-resume-20261214-233042-99f5be.zip`의 각각 75개 priority 0 레코드에서 같은 정상 APM 진행 메시지 집합과 횟수를 확인했다. 학생 측 [보정 패치](../tools/functional-acceptance/wlan-boot/verified-wlbt-apm-progress.patch) 2754 B SHA-256 `b823445bbdae1433b38817fdad099d68482b2322e8d59a2a1d8266b741b070cb`, 적용 소스 9635 B SHA-256 `fa0fc3ddba57e085132049e7b4dc33d0b76c5e40240d529ca825179728f23d34`. `wlan0` 링크 상승과 펌웨어 준비 검사 구간에서만 priority 0·WLBT 펌웨어 형식·입증된 메시지 본문 전체를 대조해 진행 로그로 판정한다. 실제 fault 패턴과 다른 높은 우선순위 레코드, 로그 연속성 검사는 유지한다. 두 과거 실제 archive에서 구형 STOP 및 수정 75/75 PASS, 현재 실제 seq2000 재생, 구간 밖 중지, 펌웨어 panic·미확인 명령·priority 2·ext4 오류·IRQ 지연·seq gap 여섯 가지 STOP. `patch --fuzz=0`으로 결과 바이트 일치. 이 수정의 실보드 적용과 WLAN 재개는 `NOT_RUN`. 현재 Live인 모듈은 다시 로드하지 않는다.
