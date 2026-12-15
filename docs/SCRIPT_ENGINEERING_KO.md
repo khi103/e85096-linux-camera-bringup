@@ -316,3 +316,7 @@ Actual boot stopped at seq2000 with all six WLAN modules already Live. The vendo
 ### R74 — CIS 단독 빌드의 상위 Makefile 경로 상속
 
 M=을 CIS 하위 디렉터리로 지정하면 상위 카메라 Makefile의 subdir-ccflags-y를 잃을 수 있다. 실제 OV5647 단독 빌드가 is-hw-dvfs.h 누락으로 실패했다. 이전 성공 .cmd의 경로 순서와 현재 Config·SoC·벤더 선택을 대조하고 provider Module.symvers를 KBUILD_EXTRA_SYMBOLS로 연결한다. 과거 컴파일러의 미사용 검색 디렉터리까지 모두 존재하도록 요구하지 않는다. 원본 인자 13개 대조, 실제 컴파일·MODPOST·링크, import CRC 및 메타데이터 일치를 검사한다. [12월 15일 실행 기록](archive/20261215-ov-csi_KO.md)에 실패와 복구를 남겼다.
+
+### R75 — 이미 보존한 부팅 구간 내의 EPIPE와 신규 기록 손실 구분
+
+기존 부팅의 관측 기록을 재구성할 때만 동일 boot ID와 SHA-256이 고정된 원본의 0번부터 끝까지 순번과 오류를 검토한다. EPIPE 직전과 직후 레코드를 모두 원본과 바이트 대조하고 두 경계 사이 전체가 원본에 있을 때만 원본에서 보충한다. 구간 번호를 명시해 남긴다. 첫 경계 없음, 내용 차이, 원본 끝 미도달, 원본 밖의 누락, 신규 오류는 중단한다. 촬영 중 실시간 감시에는 이 규칙을 적용하지 않는다. 증거가 없으면 정상으로 추정하지 않는다.

@@ -234,8 +234,155 @@ def gpu_main():
         for p in sorted(result.iterdir()):z.write(p,p.name)
     print((result/'session.log').read_text(),end='');note('UPLOAD ONLY '+str(out));return rc
 
+# An isolated replacement pair for the approved CSI timing trial. Keep the
+# previously installed trial, normal platform, DT and saved environment intact.
+CSI_DIR='/opt/e850-ov-csi-test'
+CSI_START=[146661,'3485b2173292deece9469b32075d81236c5d1f36404ce76e6fa6c2b2b3abdae8']
+CSI_LAST=1826
+CSI_FILES={'fimc-is.ko':(7644760,'b63d116493dd4478601115b9a8577a73d97b0b0d3eca6bf58c73a4d290e1eb8d'),
+           'is-cis-ov5647.ko':(32144,'886aada9a43954bac16da17ee0a3ce4f60901f6f9f620cae692b67f5ca7a1340')}
+
+def csi_files(f,plan,manifest):
+    import runpy
+    root=Path.home()/'.local/share/e850-evidence/ov-csi-chIVUmry'
+    stage=Path(__file__).resolve().with_name('e850-stage-ov-trial.py')
+    need(sha(stage.read_bytes())=='06bd064f2fbbefc20507695006813fb61b677bf68fe7cc7c06ba63bf128f6266','Changed staging helper')
+    s=runpy.run_path(str(stage))
+    old,_=s['profile'](*[checked(P/s[n],s[n+'_SHA'],128*1024*1024) for n in ('TAR','RELEASE')])
+    need(json.loads(old['startup-plan.json'])==plan,'Prior startup plan differs')
+    files={key:old[key] for key in ('startup.py','snapshot.ko')}
+    for n,(size,h) in CSI_FILES.items():
+        b=checked(root/n,h,size);need(len(b)==size,'Candidate length differs')
+        files[n]=b
+    updated=json.loads(old['startup-plan.json'])
+    for name,path in [('fimc_is','fimc-is.ko'),('is_cis_ov5647','is-cis-ov5647.ko')]:
+        v,=[item for item in updated['modules'] if item['name']==name]
+        need(v['sha256']==('1ef7971466b603c41341541fedde9fe42ef45aac33dc4157138e95a9d2311403' if name=='fimc_is' else '19f28b780ebbdb91d8aa64bc82716ab2a1ae3068fc9f8ce1aed2c5ce47238072'),'Previous module differs')
+        v.update(path=path,local=True,bytes=CSI_FILES[path][0],sha256=CSI_FILES[path][1])
+    files['startup-plan.json']=(json.dumps(updated,sort_keys=True,indent=2)+'\n').encode()
+    added={CSI_DIR+'/'+n:f.ident(v) for n,v in files.items()}
+    need(len(manifest)==19 and len(added)==5 and not set(added)&set(manifest),'Manifest collision')
+    return files,updated,{**manifest,**added}
+
+# Only a gap strictly inside the verified boot prefix can be
+# reconstructed. All live bytes on both sides must equal that archive.
+CSI_GAP="""            except BrokenPipeError:
+                need(self.last is not None and self.last<LAST and not self.seen,'Uncovered log overrun')
+                b=os.read(self.fd,65536)
+                right=int(b.split(b',',2)[1])
+                need(self.last+1<right<=LAST and b==self.old[right][1],'Missing right archive boundary')
+                print('KMSG_ARCHIVE_BRIDGE',self.last+1,right-1,flush=True)
+                self.last=right-1
+"""
+CSI_SCAN="""        for _,record in self.old:
+            msg=record.split(b';',1)[1].split(b'\\n',1)[0].decode(errors='replace')
+            need(not(re.search(FAULT,msg,re.I) and not re.search(BENIGN,msg)),'Archived kernel fault '+msg)
+"""
+
+def csi_guard(f,ctx,boot,manifest):
+    z,promote,ins,x,mf,new,env=ctx
+    t,r,cold,prep,integration,r15,prof,plan,initial,packet,k=z
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    s=f.saved_guard(promote,base,expected,mf,required,manifest,prof,k,boot).decode()
+    s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(CSI_LAST)+'\n')
+    s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(CSI_START[1]))
+    s=f.once(s,'PREFIX_ID='+repr(f.ident(k)),'PREFIX_ID='+repr(CSI_START))
+    s=f.once(s,'    def drain(self):',CSI_SCAN+'    def drain(self):')
+    a1='            except BlockingIOError:break\n'
+    s=f.once(s,a1,a1+CSI_GAP)
+    s=f.once(s,"for p in ('/opt/e850-residual-trial/ov5647/authorized',","for p in ("+repr(CSI_DIR+'/authorized')+",'/opt/e850-residual-trial/ov5647/authorized',")
+    compile(s,'saved-csi','exec')
+    return s
+
+CSI_STAGE=r"""
+import stat
+d=P(DEST)
+need(not os.path.lexists(d) and d.parent==P('/opt') and d.parent.resolve(strict=True)==d.parent,'Existing trial path')
+need(d.parent.stat().st_uid==0 and not d.parent.stat().st_mode&0o022,'Unsafe /opt')
+need(shutil.disk_usage(d.parent).free>128*1024*1024,'Insufficient free space')
+tmp=P(TMP)
+need(tmp.parent==P('/dev/shm') and tmp.resolve(strict=True)==tmp and stat.S_ISREG(tmp.stat().st_mode),'Unexpected transfer path')
+need(any(x[1:3]==['/dev/shm','tmpfs'] for x in map(str.split,open('/proc/mounts'))),'Missing tmpfs')
+need(tmp.stat().st_size==BLOB_ID[0] and tmp.stat().st_uid>=1000 and not tmp.stat().st_mode&0o077,'Unsafe incoming file')
+with os.fdopen(os.open(tmp,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as incoming:
+    need(stat.S_ISREG(os.fstat(incoming.fileno()).st_mode),'Not a regular file')
+    blob=incoming.read(BLOB_ID[0]+1)
+need([len(blob),hashlib.sha256(blob).hexdigest()]==BLOB_ID,'Wrong transfer bytes')
+offset=0
+parts={}
+for n,(size,h) in ITEMS.items():
+    need(n in ('startup.py','startup-plan.json','snapshot.ko','fimc-is.ko','is-cis-ov5647.ko'),'Unexpected file')
+    b=blob[offset:offset+size]
+    need(len(b)==size and hashlib.sha256(b).hexdigest()==h,'Wrong file '+n)
+    parts[n]=b;offset+=size
+need(offset==len(blob) and len(parts)==5,'Wrong inventory')
+d.mkdir(mode=0o700)
+for n,b in parts.items():
+    with os.fdopen(os.open(d/n,os.O_CREAT|os.O_WRONLY|os.O_EXCL|os.O_NOFOLLOW,0o600),'wb') as out:
+        out.write(b);out.flush();os.fsync(out.fileno())
+    need(ident(d/n)==ITEMS[n],'Staged file changed '+n)
+fd=os.open(d,os.O_DIRECTORY|os.O_RDONLY)
+try:os.fsync(fd)
+finally:os.close(fd)
+need(set(x.name for x in d.iterdir())==set(parts),'Unexpected extra files')
+print('CSI_STAGE_READBACK_PASS',flush=True)
+"""
+
+def csi_transfer(blob,tmp):
+    import runpy
+    helper=Path(__file__).resolve().parents[1]/'desktop/install-remote.py'
+    need(sha(helper.read_bytes())=='6c7008f494f3454222cb06a0c2108c5154d8ff0c4994b9c093b79ce447c8374d','Remote helper changed')
+    remote=runpy.run_path(str(helper))
+    cfg=remote['windows'](type('Win',(),{'POWERSHELL':'powershell.exe'}),r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+    cmd='test "$(id -u)" -ge 1000 && test "$(findmnt -n -o FSTYPE /dev/shm)" = tmpfs && umask 077 && set -C && cat > '+tmp+' && sha256sum '+tmp
+    r=subprocess.run(['ssh.exe','-T','-F',cfg,'-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','e850',cmd],input=blob,capture_output=True,timeout=150)
+    need(r.returncode==0 and r.stdout.split()==[sha(blob).encode(),tmp.encode()],'Private tmpfs transfer failed')
+    return cfg
+
+def csi_stage(f,ctx,result,files,boot):
+    z,promote,ins,x,mf,new,env=ctx
+    t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    blob=b''.join(files.values());tmp='/dev/shm/'+result.name
+    vals=dict(TMP=tmp,DEST=CSI_DIR,BLOB_ID=f.ident(blob),ITEMS={n:f.ident(v) for n,v in files.items()})
+    src=csi_guard(f,ctx,boot,manifest)+''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+CSI_STAGE
+    compile(src,'stage-csi','exec')
+    cfg=csi_transfer(blob,tmp)
+    q=lambda c,t=45:m.query(a,c,t)
+    out=ins.run_code(e,q,r15,'/run/'+result.name+'-stage',src.encode(),timeout=180)
+    ins.assert_rc(out,'CSI_STAGE_READBACK_PASS')
+    need(out.splitlines().count('CSI_STAGE_READBACK_PASS')==1 and out.splitlines().count('OV_SAVED_PREBOOT_GUARD_PASS')==1,'Missing stage markers')
+    subprocess.run(['ssh.exe','-T','-F',cfg,'-o','BatchMode=yes','e850','test "$(sha256sum '+tmp+' | cut -d" " -f1)" = '+sha(blob)+' && unlink '+tmp],check=True,timeout=20)
+    note('CSI_PAIR_STAGED_INACTIVE_READBACK_PASS')
+
+def csi_boot_digest():
+    raw=checked(P/'e850-wifi-cold-observe-20261215-142130-77f63c3cb86f.zip','a517f57fdff9ef8bc82aa5669e61ed446bfbfc0ab820f5174ff223c00a76a8ca',1024*1024)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        need(z.testzip() is None,'Cold evidence CRC')
+        return json.loads(z.read('summary.json'))['boot_sha256']
+
+def csi_stage_main():
+    f,ctx=context();z,promote,ins,x,mf,new,env=ctx
+    t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    files,updated,combined=csi_files(f,plan,manifest)
+    result=Path.home()/'.local/share/e850-evidence'/(PREFIX+time.strftime('%Y%m%d-%H%M%S')+'-'+os.urandom(3).hex())
+    result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    with (result/'stage.log').open('xb') as log, (result/'steps.log').open('x') as steps, contextlib.redirect_stdout(steps):
+        a.LOG=log
+        boot=f.native(m,a,d,expected)
+        need(sha(boot.encode())==csi_boot_digest(),'Changed active boot')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        csi_stage(f,ctx,result,files,boot)
+    note('CSI_STAGE_CONFIRMED; no activation or reboot')
+
 def main():
     args=sys.argv[1:]
+    if args==['--stage-approved-csi-pair']:
+        need(os.geteuid()!=0,'Stage from ordinary WSL user')
+        csi_stage_main()
+        return 0
     if args==['--gpu-package']:return gpu_main()
     if len(args) in (3,4) and args[0]=='--uart':worker(Path(args[2]),args[1],args[3] if len(args)==4 else None);return 0
     need(os.geteuid()!=0 and args==['--run'],'Ordinary WSL user --run only when independent recovery is available')

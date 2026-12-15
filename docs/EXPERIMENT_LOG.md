@@ -3752,3 +3752,11 @@ WSL 호스트에서 모드 확인 7건, 노출 설정 9건, 레지스터 출력�
 | is-cis-ov5647.ko | 32144 | `886aada9a43954bac16da17ee0a3ce4f60901f6f9f620cae692b67f5ca7a1340` |
 
 기존 21개 모듈 계획은 구형 fimc_is만 local이며 CIS는 기존 /lib/modules 파일을 참조한다. 기존 부팅 진입점을 그대로 실행하지 않는다. 다음은 같은 부팅에서 대상 경로, unit, 여유 공간, 온도 및 복구 상태를 읽기 전용으로 대조한다. ACM 명령 두 개 Bash -n 682/684 B 통과. 시험 프로필은 e850-platform을 마스크하므로 원격 접속이 일시 끊긴다.
+
+### 2026-12-15 15:54 KST — 새 OV 시험 구성 및 복구 사전 확인
+
+기준 `2fe0784`. 사용자에게 별도 /opt/e850-ov-csi-test 추가와 임시 부팅·제한 촬영·정상 조건에서 복귀, 냉각과 복구 조건을 설명하고 진행 승인을 받았다. 기존 경로·저장 환경 유지. COM12 같은 boot의 e850-platform active, 기존 trial unit과 승인 파일 없음, 새 디렉터리 없음, eMMC 여유 506621952 B, 온도 43/42/41°C, 기존 두 드라이버 Live. Windows COM9 및 COM12 OK. usbipd의 공유된 FTDI 0403:6001을 WSL에 attach, R68에 따라 동일 Ubuntu-24.04 관리 실행으로 fuser·실제 독점 열기·WSL Interop 확인, 송신 없음. 부팅 인자와 메모리 맵, boot ID, boot1 읽기전용 및 저장 환경 해시 일치. 이전 부팅 파일 및 복구 입력 검증 통과.
+
+ACM 사전 관측에서 EPIPE가 발생했다. 관측 명령의 실패를 구분하기 위해 기존 boot-readiness 판독 코드와 errno로 대조했고 커널 printk.c에서 읽기 순번 차이를 -EPIPE로 알린다. 실제 779 → 1115 사이의 335개 레코드가 live ring에 없었다. 2731까지 관측, 최근 600건의 주요 반복은 WLBT 진단이며 1.6초 새 기록 0건. 원래 시작 로그 146661 B, SHA-256 `3485b2173292deece9469b32075d81236c5d1f36404ce76e6fa6c2b2b3abdae8`, 끝 1826. 기존 시험 컨트롤러의 현재 부팅용 사전 확인에 한해 R75 방식으로 원본을 대조한다.
+
+[기존 컨트롤러](../tools/boot-stabilization/e850-ov-functional-trial.py) SHA-256 `8e513b72605f4a38b4e58f2fa260028509bd17c6ca8408ab06f33c9682785064`. 기존 WSL 컨텍스트·19개 manifest·21개 모듈과 새 5개 파일 결합. 새 전송 7734746 B SHA-256 `7b53e857e6aca53516dacab0669f7676d3817268d573c0a2060f2c66711e43a1`. 12월 14일 실제 kmsg에 기록 누락·불일치 등을 모의한 양성 2·음성 6, 임시 폴더 정상·손상·기존 경로 3건 통과. 모의 코드의 문자열 반환과 폴더 변수 충돌을 바로잡은 뒤 확인했다. 실제 전송·적재 미실행. 다음 WSL Ubuntu 실행은 `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --stage-approved-csi-pair`로 승인된 새 경로에만 비활성 보관한다.
