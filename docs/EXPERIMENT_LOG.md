@@ -44,6 +44,13 @@ Unverified points:
 Next safe action:
 ```
 
+## 2026-12-15 21:05 KST — ITMON 승인 경계 및 카메라 DVFS 인덱스 보호
+
+- 기준 b0a1a31. [명령과 판정](archive/20261215-dvfs-index_KO.md). COM12 읽기 전용 4/4 최대 902 B. e850-tmu-readiness-a3f104f8a032.json fa5ea50158f3aabdb886e29250acca74d928113d4c4da8eff4e2281dd832bb07. 같은 부팅, 온도 41/40/39°C enabled, 77개, debug-kinfo 결합, ext4 0, running, pending 0, earliest 554, 기존 부팅 3파일 일치, 별도 경로 없음. Windows COM12와 실제 WSL /dev/ttyUSB0 등록 확인. 비공개 증거는 WSL 보존, Library 미확인.
+- e850-ov-functional-trial.py 106462 B 0f87a1433cf7de7a97e5825df89da0eceeadb27d237e61aaf6dd58e2df59fb42. R91의 실환경 조회 중 동적 함수 원문 조회 OSError, 코드 상수·실제 부팅 설정 및 헤더 한계 별도 확인. 수정 후 WSL --review-itmon-boot는 자동 승인 검토에서 전송·부팅 가능 경로 및 개별 승인 부재로 차단했다. 제어기 전체 미실행. 호스트 분리 모의시험에서 2928510 B 2종, stage/post 구문, 0x2a38cf 및 적재·CRC 변형 6건 거부 확인. 실제 시험과 복귀 미검증. 보드 파일 전송·쓰기·재부팅 없음.
+- camera-dvfs-index.patch 2086 B d12b95392f9c0532925b198f91f93d4a454b6c3ee9b78ed0ed1f659fee3c968a. is-dvfs.c에서 선택 실패 시 유효 ID와 인덱스 -1이 함께 돌아올 수 있었다. 이름 접근 5곳과 QoS ID 범위를 수정했다. 이전 촬영 중 실제로 범위를 벗어났다는 증거는 없다.
+- /tmp/e850-dvguard-MtyOCdu8. R90 최초 OV5647 링크 후 경고 일괄 판정으로 중단. 두 구성 모두 기존 LME·YPP 미사용 선언 5개와 일치, 변형 각 4개 거부. OV 재빌드 없이 후속 ABI 검증 진행. 두 구성 모두 309개 import와 52개 export, 모듈 메타데이터 및 커널 설정 일치. OV5647 build.log 55b09c3932819a4c458729c1a2986a9fcaf3fb3a17cc282a37340bef022c2428, fimc-is.ko c4449d686cf57d1b5c40207150205869027d0c09de3bbd505a5764801dff054b. DVS build.log a2a82740f06dc6bb45a5c77c14faeb5e65d3b0344328c6aa8140ac5a820d1ffa, fimc-is.ko 276cce8fd43f5e2651f637602061fcd0f7eba14ecad33887f83bc65591393d35. 샌드박스 ptrace에서 LeakSanitizer 종료 실패 후 장치 접근 없는 동일 C 시험을 승인 환경에서 실행했다. ASan·UBSan 모의 경계 각 14/14 통과. 실기기 ISP·DVFS·프레임 시험은 미실시.
+
 ## 2026-12-15 20:54 KST — ITMON·DVFS 원인 분리 및 WSL 후보
 
 - 6965493, 7f5543f 포함. [출처·코드·조건](archive/20261215-itmon-dvfs_KO.md). 저장된 restored-service.zip 38739 B SHA256 66ac6f1f915f7d2a0cc7a3a1e20955da7c8a38cfb18bebcc7b1d7ee63150d5ad, 1828개 kmsg. ITMON keepdata 오류와 probe -12는 413–414. thermal -22는 925–971의 6건으로 TMU 완료 1255 이전이다. is_resource_open -11은 CORE_READY 1728 이전 23건, SENSOR_READY 1766 이전 5건이다. is-resourcemgr.c의 -EAGAIN 조건과 일치한다. 센서 0·2의 id 부재 -22는 1740·1778의 별도 실패다. 로그 억제 없음.

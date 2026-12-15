@@ -174,12 +174,14 @@ def collect_restored(f,ctx,result,boot,retained=None):
     # The old guard's AFTER branch reads fresh startup records and environment.
     # Additionally confirm every separately staged file and authorization absence.
     s=promote.guard_source(base,expected,mf,required,restored,True).decode()
-    if result.name.startswith(('e850-i2c-boot-','e850-platform-boot-')):
+    if result.name.startswith(('e850-i2c-boot-','e850-platform-boot-','e850-itmon-')):
         need(b'modalias failure on /acpm_mfd_bus@11A50000/but_zones' not in startup,'I2C error persists')
         post=I2C_POST
-        if result.name.startswith('e850-platform-boot-'):
+        if result.name.startswith(('e850-platform-boot-','e850-itmon-')):
             post=f.once(post,"need(not P('/sys/module/debug_snapshot_debug_kinfo').exists(),'unexpected provider reload')",
                         "need(P('/etc/systemd/system/multi-user.target.wants/e850-debug-kinfo.service').resolve(strict=True)==P('/etc/systemd/system/e850-debug-kinfo.service'),'provider enable link')")
+        if result.name.startswith('e850-itmon-'):
+            post+='TRIAL='+repr(result.name.startswith('e850-itmon-boot-'))+'\n'+ITMON_HEALTH+ITMON_POST
         s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",post+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
     if r.AUTH==CSI_DIR+'/authorized':
         s=csi_monitor(f,s)
@@ -192,6 +194,10 @@ def collect_restored(f,ctx,result,boot,retained=None):
     vals={'STAGED':manifest,'ABSENT':(r.AUTH,'/opt/e850-residual-trial/ov5647/authorized','/opt/e850-residual-trial/dvs/authorized','/etc/systemd/system/e850-residual-trial.service','/etc/systemd/system/multi-user.target.wants/e850-residual-trial.service')}
     s=''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+s;compile(s,'restored final guard','exec')
     st='/run/'+result.name+'-restored-guard';out=ins.run_code(e,q,r15,st,s.encode(),timeout=120);ins.assert_rc(out,'DEFAULT_GUARD_PASS');rows=re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out);need(rows==[('131072',sha(env))],'Restored saved env marker differs')
+    if result.name.startswith('e850-itmon-'):
+        row,=re.findall(r'(?m)^ITMON_OBSERVED [01] [01] [0-9]+ [0-9]+\s*$',out)
+        note(row.strip())
+        (result/'itmon.txt').write_text(row.strip()+'\n')
     raw=promote.read_file(e,q,st+'/boot1-env.bin',result/'after-boot1-env.bin',131072,sha(env));need(raw==env and promote.env_check(raw,saved,new)==[(0,5),(65536,4)],'Saved environment changed')
     note('OV_TRIAL_SAVED_PROFILE_RESTORE_PASS; no persistent promotion')
 
@@ -886,23 +892,30 @@ def i2c_edit(send,marker):
     ok('test "${zcheck}" = "${bootargs}"')
     ok('setenv zcheck')
 
-def i2c_loaded(a,fd,resume,prof,plan,saved):
+def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False):
     need(saved['e850_fdt']==resume.FDT_ENV and saved['bootargs']==resume.ARGS and
          saved['fdt_high']==saved['initrd_high']=='0x90000000','FDT environment')
     files=((0x80000000,'Image-r3',46926148,'7ab0f2cf'),(0x8c000000,'ov5647.dtb',161412,'65522f5b'),
            (0x8c300000,'trial-initramfs.cpio.gz',2764600,'1eb20199'))
     need(resume.BOOT_FILES==files and 'zcheck' not in saved,'boot inputs')
+    if itmon:
+        files=files[:1]+tuple((addr,n,size,crc) for addr,(n,(size,_,crc)) in
+                              zip((0x8c000000,0x8c300000),ITMON_FILES.items()))
     for addr,name,n,crc in files:
         path='/boot/'+name if name=='Image-r3' else '/boot/e850-r3-tmu-trial/'+name
+        if itmon and name!='Image-r3':path=ITMON_DIR+'/'+name
         text=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
         need(re.search(r'\b'+str(n)+r' bytes read\b',text),'load size '+name)
         a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
     prof.configure_extended_args(a,fd,resume,saved['bootargs'])
-    i2c_edit(lambda line:a.command(fd,line),resume.exact_marker)
+    if not itmon:i2c_edit(lambda line:a.command(fd,line),resume.exact_marker)
     for i,v in enumerate((0,1,2,3,256,257,258,259)):
         text=a.command(fd,f'fdt print /cpus/cpu@{i:04d} reg').replace('\r','')
         need(re.findall(r'(?m)^reg = <0x00000000 0x([0-9a-fA-F]{8})>\s*$',text)==[f'{v:08x}'],'PSCI map')
     a.verify_header(a.command(fd,'fdt header'))
+    if itmon:
+        a.note('ITMON_RAM_CRC_AND_FDT_PASS')
+        return f'booti 0x80000000 0x8c300000:{files[2][2]:#x} 0x8c000000'
     a.note('I2C_RAM_FDT_READBACK_PASS')
     return 'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'
 
@@ -1074,7 +1087,81 @@ exec(compile(updated,__file__,'exec'),{'__file__':__file__,'__name__':'__main__'
 """
 
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False):
+ITMON_DIR='/boot/e850-itmon-test'
+ITMON_FILES={
+    'itmon-only.dtb':(161455,'d61885fb3639e96bd609e9a96c2a840a1f357c7d4a2fe623287d42b3a02531bf','7e3f0c77'),
+    'itmon-trial.cpio.gz':(2767055,'9d1224736d1db9653a41aa57cffa088246ccfcf0b856811bed686d8d7ca212d3','beb317d2')}
+ITMON_DTB=[161412,'6c88894030561c85d9e414daba4aab4d248ff3b022fe34f679fc4729251392d1']
+ITMON_HEALTH=r"""
+def idle_for_reboot():
+    need(not subprocess.check_output(['who'],text=True,timeout=4).strip() or
+         all(len(row.split())>1 and row.split()[1].startswith(('ttyGS','ttyACM')) for row in subprocess.check_output(['who'],text=True,timeout=4).splitlines()),'interactive user')
+    busy=set(subprocess.check_output(['ps','-eo','comm='],text=True,timeout=5).split())
+    need(not busy.intersection('mousepad nano vi vim emacs gedit code firefox chromium libreoffice make apt dpkg rsync scp sftp-server'.split()),'active application')
+    need(not read('/sys/kernel/debug/devices_deferred') and len(read('/proc/modules').splitlines())==77,'module state')
+    need(P('/sys/bus/platform/devices/debug-kinfo/driver').is_symlink(),'kinfo')
+    need(P('/etc/systemd/system/multi-user.target.wants/e850-debug-kinfo.service').resolve(strict=True)==P('/etc/systemd/system/e850-debug-kinfo.service'),'kinfo unit')
+    need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','ext4')
+    need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=6).strip()=='running','system state')
+    for cmd in (['systemctl','list-jobs'],['systemd-inhibit','--list']):
+        need(not subprocess.check_output(cmd+['--no-legend','--no-pager'],timeout=6).strip(),'pending jobs or inhibitors')
+idle_for_reboot()
+"""
+ITMON_POST=r"""
+node=P('/proc/device-tree/ITMON@0')
+opt=(node/'samsung,exynos3830-static-itmon').exists()
+dev,=[p for p in P('/sys/bus/platform/devices').iterdir()
+       if (p/'of_node').is_symlink() and (p/'of_node').resolve()==node.resolve(strict=True)]
+bound=(dev/'driver').is_symlink() and (dev/'driver').resolve(strict=True).name=='exynos-itmon'
+irq=read('/proc/interrupts').splitlines()
+lines=[sum(bool(re.search(r'\b'+num+r'\s+Level\s+'+name+r'\s*$',s)) for s in irq)
+       for num,name in [('494','DATA'),('493','PERI')]]
+need(opt==TRIAL,'trial selection')
+print('ITMON_OBSERVED',int(opt),int(bound),*lines,flush=True)
+if not opt:need(not os.path.lexists(dev/'driver') and lines==[0,0],'original driver state')
+need(max(temps().values())<=44000,'temperature before handoff')
+"""
+
+def itmon_prepare(f,src,manifest,env,folder):
+    import ast,gzip,zlib
+    blobs={}
+    for name,(size,h,crc) in ITMON_FILES.items():
+        data=checked(folder/name,h,size)
+        need(len(data)==size and f'{zlib.crc32(data):08x}'==crc,'ITMON file identity')
+        blobs[name]=data
+    blob=b''.join(blobs.values())
+    items={n:f.ident(b) for n,b in blobs.items()}
+    tmp='/dev/shm/e850-itmon-'+sha(blob)[:20]
+    vals=dict(TMP=tmp,DEST=ITMON_DIR,BLOB_ID=f.ident(blob),ITEMS=items,ENV_ID=f.ident(env))
+    stage=CSI_STAGE.replace('/opt','/boot')
+    stage=f.once(stage,"('startup.py','startup-plan.json','snapshot.ko','fimc-is.ko','is-cis-ov5647.ko')",repr(tuple(items)))
+    stage=f.once(stage,'len(parts)==5','len(parts)==2')
+    stage=f.once(stage,'CSI_STAGE_READBACK_PASS','ITMON_STAGE_READBACK_PASS')
+    gate=PLATFORM_UPDATE[PLATFORM_UPDATE.index('    def gate():'):PLATFORM_UPDATE.index('    for p,b,v in [(back,')]
+    stage=f.once(stage,'d.mkdir(mode=0o700)',"need(d.parent.stat().st_dev==P('/').stat().st_dev,'boot partition')\n"+"d.mkdir(mode=0o700)")
+    stage=f.once(stage,'for n,b in parts.items():','for n,b in parts.items():\n    gate()')
+    end="    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)"
+    src=f.once(src,'state();mon=Monitor()\n',ITMON_HEALTH+''.join(k+'='+repr(v)+'\n' for k,v in vals.items())+'state();mon=Monitor()\n')
+    body=gate+''.join('    '+line+'\n' for line in stage.splitlines() if line)+"""    fd=os.open(d.parent,os.O_DIRECTORY|os.O_RDONLY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+    idle_for_reboot()
+    gate()
+"""
+    src=f.once(src,end,body+end)
+    need(src.index('    backup()')<src.index('    d.mkdir(') and len(gzip.compress(src.encode()))<65536,'ITMON stage order/size')
+    manifest.update({ITMON_DIR+'/'+n:v for n,v in items.items()})
+    # The pinned preflight checks the exact booti string. Keep that check
+    # independent of the UART callback, changing only the initrd byte count.
+    raw=checked(P/'e850-functional-preflight.py',PREFLIGHT_SHA,65536).decode()
+    node,=[v for v in ast.parse(raw).body if isinstance(v,ast.FunctionDef) and v.name=='trial_boot']
+    trial=f.once(ast.get_source_segment(raw,node),'0x2a2f38','0x2a38cf')
+    ns=vars(f).copy()
+    exec(compile(trial,'itmon trial_boot','exec'),ns)
+    need(ns['trial_boot'].__globals__['reboot_code'] is f.reboot_code,'reboot binding')
+    return src,blob,tmp,ns['trial_boot']
+
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False):
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1131,6 +1218,19 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False):
         need(status['boot_sha256']==obs['boot_sha256']==sha(boot.encode()) and obs['status']=='COLLECTED' and
              {'FILE=161412:'+I2C_BASE[1],'COUNT=76','DEFER=debug-kinfo','ACTIVE=0','GUIAPP=0','EXT4=0'}<=set(obs['details'])
              and {'HDHASH='+hdsha,'FAILED=0','LOGHASH='+prefix[1],'HDMIPASS=1','NEW=yes','ORIGIN=no'}<=set(status['details']),'platform evidence')
+    if itmon:
+        need(settled and not (persist or i2c or hdmi),'exclusive ITMON trial')
+        prev=private/'e850-platform-boot-37abc00e55'
+        boot=json.loads(checked(prev/'restored-boot.json','5dae3d7090982e910b0d9e0d59a3c83c6bbcc916db849566b5cc5772f02fc17b',484))['boot']
+        status=json.loads(checked(private/'e850-tmu-status-4a182ac29e5d.json','cc09b39cff376333ea0f8bc6728114d52a9bacd25b184a6201223b311a46c976',8192))
+        obs=json.loads(checked(private/'e850-tmu-readiness-a3f104f8a032.json','fa5ea50158f3aabdb886e29250acca74d928113d4c4da8eff4e2281dd832bb07',4096))
+        prefix=[146653,'2f6afc7562eccfcaf2c5bc5a8833cf13ce8b477c6eca4c6f8f4812b952e788ce']
+        last=1827
+        hdsha='e6f8d1a1998bdded43bb710c24890d716e8c1b091d8b8be7d7dd389fd0120aa8'
+        need(status['boot_sha256']==obs['boot_sha256']==sha(boot.encode()) and obs['status']=='COLLECTED' and
+             status['status']=='WLAN_DHCP_OBSERVED' and {'FILE=161412:'+ITMON_DTB[1],'COUNT=77','BOUND=Y',
+             'PRESENT=0','ACTIVE=0','GUIAPP=0','EXT4=0'}<=set(obs['details']) and {'HDHASH='+hdsha,'FAILED=0',
+             'LOGHASH='+prefix[1],'LOGSIZE=146653','LAST=1827','NEW=yes','ORIGIN=no'}<=set(status['details']),'current platform evidence')
     f,ctx=context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -1145,10 +1245,16 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False):
     _,_,combined=csi_files(f,plan,manifest)
     combined['/usr/local/libexec/e850-wlan-boot.py']=f.ident(tmu_worker())
     # Check HDMI before reboot. Postboot observation also checks HDMI.
-    if i2c or persist:
+    if i2c or persist or itmon:
         combined['/opt/e850-hdmi-init/startup.py']=[26185,hdsha]
         combined['/etc/systemd/system/e850-hdmi-init.service']=[666,'eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760']
-        combined[I2C_DTB]=I2C_BASE
+        combined[I2C_DTB]=ITMON_DTB if itmon else I2C_BASE
+    if itmon:
+        combined[I2C_DTB.replace('.dtb','.before-i2c.dtb')]=I2C_BASE
+        combined['/usr/local/libexec/e850-debug-kinfo.py']=[5206,'7717b8a93a16684f2c37273c4ec662bca5a509f236cffe074bb55de6e00720d8']
+        combined['/etc/systemd/system/e850-debug-kinfo.service']=[567,'5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61']
+        need(checked(prev/'after-boot1-env.bin',sha(env),131072)==env,'recovery env')
+        need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and 'zcheck' not in new,'profile')
     r.AUTH=CSI_DIR+'/authorized'
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
     src=csi_guard(f,ctx,boot,combined,prefix=prefix,last=last)
@@ -1161,6 +1267,9 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     src=f.once(src,'state();mon=Monitor()\n',check+'state();mon=Monitor()\n')
     if hdmi:src=hdmi_recovery(f,private,src,combined,hdsha)
     if persist:src=platform_install(f,private,src,combined,env,new,boot)
+    if itmon:
+        src,blob,tmp,trial=itmon_prepare(f,src,combined,env,Path('/tmp/e850-itmon-6QTi1MnY'))
+        compile(ITMON_HEALTH+ITMON_POST,'itmon post','exec')
     src=src.encode();compile(src,'saved preboot','exec')
     ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
     need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')
@@ -1173,7 +1282,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         note('TMU_BOOT_REVIEW_PASS '+sha(src)+' '+str(len(src)))
         return
-    result=private/(('e850-platform-boot-' if persist else 'e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
+    result=private/(('e850-itmon-boot-' if itmon else 'e850-platform-boot-' if persist else 'e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
     note('PRIVATE '+result.name)
     console=sys.stdout
     with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
@@ -1181,21 +1290,26 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(f.native(m,a,d,expected)==boot,'boot changed')
         ctl.samples(m,a,d);ctl.faults(m,a,d)
         q=lambda c,t=45:m.query(a,c,t)
+        if itmon:csi_transfer(blob,tmp)
         stage='/run/'+result.name+'-preboot'
         out=ins.run_code(e,q,r15,stage,src,timeout=150)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+        if itmon:need(out.splitlines().count('ITMON_STAGE_READBACK_PASS')==1,'ITMON readback')
         if hdmi:need(out.splitlines().count('HDMI_FILES_UPDATED')==1,'HDMI update readback')
         if persist:need(out.splitlines().count('PLATFORM_FILES_UPDATED')==1,'platform readback')
         need(out.splitlines().count('OV_SAVED_PREBOOT_GUARD_PASS')==1 and
              re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out)==[('131072',sha(env))],'backup')
         # Read-back identity is bound to the existing private 128 KiB recovery
         # copy. No change to either slot and no upload to the public folder.
-        need(checked(prev/'before-boot1-env.bin',sha(env),131072)==env and
+        need(checked(prev/('after-boot1-env.bin' if itmon else 'before-boot1-env.bin'),sha(env),131072)==env and
              promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         ctl.uart_guard(a,as_root=True)
         print('SAVED_PROFILE_VERIFIED',file=console,flush=True)
         with f.serial(a) as fd:
-            if i2c:
+            if itmon:
+                adapter=types.SimpleNamespace(configure_loaded=lambda *args:i2c_loaded(*args,itmon=True))
+                trial(m,a,b,ctl,d,default,saved,new,resume,adapter,integration,plan,expected,boot,fd)
+            elif i2c:
                 adapter=types.SimpleNamespace(configure_loaded=i2c_loaded)
                 f.trial_boot(m,a,b,ctl,d,default,saved,new,resume,adapter,integration,plan,expected,boot,fd)
             else:passive_restore(a,ps,cold,expected,fd)
@@ -1204,6 +1318,20 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         print('SAVED_BOOT_NEW_KERNEL',file=console,flush=True)
         e.CHUNK=4096
         collect_restored(f,ctx,result,boot)
+        if itmon:
+            restored=result/('e850-itmon-return-'+os.urandom(5).hex())
+            restored.mkdir(mode=0o700)
+            ctl.uart_guard(a,as_root=True)
+            need(f.native(m,a,d,expected)==fresh,'trial identity')
+            with f.serial(a) as fd:
+                passive_restore(a,f.reboot_code(ctl,m,a,default,saved,expected,fresh),cold,expected,fd)
+            current=f.native(m,a,d,expected,fresh)
+            need(current!=boot,'old boot identity')
+            f.jwrite(restored/'restored-boot.json',{'boot':current,'args':expected})
+            collect_restored(f,ctx,restored,fresh)
+    if itmon:
+        note((result/'itmon.txt').read_text().strip()+' SAVED_BOOT_RESTORED')
+        return
     note('PLATFORM_BOOT_AND_ENV_PASS' if persist else 'I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
 
 
@@ -1406,6 +1534,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-itmon-boot'],['--approved-itmon-boot']):
+        tmu_boot(args==['--review-itmon-boot'],settled=True,itmon=True)
+        return 0
     if args in (['--review-platform-install'],['--approved-platform-install']):
         tmu_boot(args==['--review-platform-install'],settled=True,persist=True)
         return 0

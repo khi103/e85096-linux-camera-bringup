@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+[카메라 DVFS 시험 변경](archive/20261215-dvfs-index_KO.md)의 `fallback`은 일치하는 시나리오가 없어 기본값을 선택했다는 뜻이다. 보드 Linux 셸에서 `journalctl -b -k --no-pager | grep -Ei 'dvfs|scenario|QoS'`로 선택 단계와 요청·반납을 함께 확인한다. 커널 메시지와 실측 영상은 모두 보존한다. 현재 검토 중인 DTB는 설치 대상에서 제외한다.
+
 일반 부팅에서 보드 Linux 셸의 `cat /sys/class/devfreq/*.devfreq_mif/available_frequencies`로 주파수 목록을 확인한다. 학생 보드의 최고값은 1539000 kHz였다. `ls -l /sys/bus/platform/devices/*ITMON*/driver`에서 결합 여부를 확인한다. 모듈 목록에 있어도 링크가 없으면 부팅 로그에서 keepdata와 probe 결과를 확인한다. [ITMON과 DVFS 후보](archive/20261215-itmon-dvfs_KO.md)는 실험 단계로 기본 설치에서 제외한다.
 
 ### 일반 부팅의 I²C와 진단 서비스 확인

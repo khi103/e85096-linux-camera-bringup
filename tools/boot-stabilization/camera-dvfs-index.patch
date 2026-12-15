@@ -1,0 +1,59 @@
+--- /dev/null
++++ b/drivers/media/platform/exynos/camera/is-dvfs-name.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef E850_IS_DVFS_NAME_H
++#define E850_IS_DVFS_NAME_H
++
++#include "is-dvfs.h"
++
++/* DEFAULT and MAX can be valid decisions without a matching array entry. */
++static inline const char *e850_dvfs_name(const struct is_dvfs_scenario_ctrl *ctrl)
++{
++	int idx;
++
++	if (!ctrl || !ctrl->scenarios)
++		return "no scenario list";
++	idx = READ_ONCE(ctrl->cur_scenario_idx);
++	if (idx == -1)
++		return "fallback";
++	if (idx < 0 || idx >= ctrl->scenario_cnt)
++		return "invalid scenario index";
++	return ctrl->scenarios[idx].scenario_nm ?: "unnamed scenario";
++}
++
++#endif
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -60,0 +61 @@
++#include "is-dvfs-name.h"
+@@ -1372 +1373 @@
+-				static_ctrl->scenarios[static_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(static_ctrl));
+--- a/drivers/media/platform/exynos/camera/is-groupmgr.c
++++ b/drivers/media/platform/exynos/camera/is-groupmgr.c
+@@ -41,0 +42 @@
++#include "is-dvfs-name.h"
+@@ -3275 +3276 @@
+-				dynamic_ctrl->scenarios[dynamic_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(dynamic_ctrl));
+@@ -3284 +3285 @@
+-				static_ctrl->scenarios[static_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(static_ctrl));
+--- a/drivers/media/platform/exynos/camera/is-dvfs.c
++++ b/drivers/media/platform/exynos/camera/is-dvfs.c
+@@ -20,0 +21 @@
++#include "is-dvfs-name.h"
+@@ -542 +543 @@
+-	if (type >= IS_DVFS_END) {
++	if (type >= IS_DVFS_END || scenario_id >= IS_SN_END) {
+@@ -897 +898 @@
+-				static_ctrl->scenarios[static_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(static_ctrl));
+--- a/drivers/media/platform/exynos/camera/is-device-sensor_v2.c
++++ b/drivers/media/platform/exynos/camera/is-device-sensor_v2.c
+@@ -48,0 +49 @@
++#include "is-dvfs-name.h"
+@@ -4057 +4058 @@
+-				external_ctrl->scenarios[external_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(external_ctrl));

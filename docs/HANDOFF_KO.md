@@ -1,9 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 20:54 KST)
+## 현재 재개 지점 (2026-12-15 21:05 KST)
 
-- **우선순위**. [ITMON·카메라 후보와 입력](archive/20261215-itmon-dvfs_KO.md). 기준 6965493, WSL /tmp/e850-itmon-6QTi1MnY. ITMON은 ARM64 심벌 69개 일치, DT와 CPIO 분리, 실기기 미적용. 46개 주소와 등록 자원 17개 겹침 0. 시험 파일 전송·정상 재부팅·UART 1회 시험·기존 부팅 복귀는 별도 승인 및 제어기 검증 전 실행 금지. 현재 일반 부팅 유지.
-- **카메라**. 준비 전 -11 28건, 준비 후 0건. 미사용 0·2 포트의 -22는 별도다. MIF 비지원 46개를 제한한 DT 후보만 생성했다. 다음은 센서와 DMA의 shot mismatch 원인 대조 및 ISP 입력 확보다. DVFS 표 적용·ISP 실행·촬영 미실시.
+- **우선순위**. [ITMON 입력과 카메라 표](archive/20261215-itmon-dvfs_KO.md), [DVFS 수정과 시험 코드](archive/20261215-dvfs-index_KO.md). 기준 b0a1a31. COM12 확인 결과 부팅 파일 3개 일치, 77개 모듈, 41/40/39°C, ext4 0. WSL /tmp/e850-itmon-6QTi1MnY. ITMON은 ARM64 심벌 69개 일치, DT와 CPIO 분리, 미적용. 시험 디렉터리 없음. 저장 부팅 그대로다.
+- **승인 대기**. 자동 승인 검토에서 WSL 실환경 제어기 검토를 차단했다. 오프라인 파일 길이·CRC 음성 6개만 확인했다. ITMON 감시·IRQ 활성화 시 부팅 정지 및 S2D 위험이 있다. 별도 파일 전송, 정상 재부팅, UART 1회 시험, 정상 재부팅 복귀에 대한 사용자 승인과 독립 복구 여건 확인 후 WSL 관리 환경에서 먼저 `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --review-itmon-boot`를 검증한다. 실제 연결 경로, 가드 및 로그 수집까지 검토 전 승인 실행 금지. 시험은 결합과 IRQ 두 개, 일반 부팅 복귀, 온도·저장소·원격 접속으로 판정한다.
+- **카메라**. /tmp/e850-dvguard-MtyOCdu8. DVFS 시나리오 인덱스 -1 접근 수정 후 OV5647·DVS ABI와 모의시험 통과. 실제 DVFS 적용 및 ISP 영상 미검증. 미사용 0·2 포트와 MIF 46개 항목 수정은 별도 후보이며 시험에 섞지 않는다.
 
 - **GUI 상태**. 같은 부팅의 전용 SSH로 Xtigervnc·Openbox·xterm 각 1개 확인. 현재 E850 $ 터미널만 자동 실행된다. [실기기 APT 모의 계산](EXPERIMENT_LOG.md)에서 Openbox를 유지하고 xfdesktop4·xfce4-panel·thunar 추가 시 50개, 약 90 MiB, 제거·업그레이드 0개다. 설치하지 않았다. 이후 전용 세션의 D-Bus·파일 권한과 기존 원격 복구 경로를 유지하고 실제 바탕화면·앱 실행·재접속으로 판정한다.
 
