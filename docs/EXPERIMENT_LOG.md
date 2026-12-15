@@ -4236,3 +4236,8 @@ done
 
 - cc9a8cc WSL --install-xfce e850-xfce-853d59e47f. XFCE_PACKAGES_VERIFIED 361103360. 오프라인 APT 종료 0, 49개 패키지 버전·dpkg 감사, 동일 부팅 확인. [실제 SSH 조회](archive/20261216-xfce_KO.md) 패널 4.18.2-1, xfdesktop4 4.18.1-1, Thunar 4.18.4-1, dbus-x11 1.14.10-1~deb12u1 설치. 기존 원격 세션 active, 39/38/37°C. 화면 실행 전.
 - tools/desktop/e850-xfce.py 3000561dd8d3bb061e040d27c6bfac69ba264b3d3fe38c99470fa8d0a819cad9, e850-xfce@.service 19569ed34e59f06da47e605c792ad43da649a0d595e3978c4eef4ab3bdfe854c. 실제 Debian 기본 XML과 재사용 모의 통과. WSL에는 e850-platform.service가 없어 유닛 단독 구문 검사만 통과. 42초 SSH 표시 명령 715 B와 기존 전용 입력 모의 818 B 구문 통과. 원본 스크린샷 비공개.
+
+## 2026-12-16 00:21 KST — 실제 Xfce 표시와 PC 클릭
+
+- 80bbda0 [실측 화면 두 장](REPORT_EVIDENCE_KO.md), PS 0, SSH 0, mapped True, click True. timeout 42초 종료 124, panel·xfdesktop·Thunar·xfconfd 잔류 0, 원본 서비스와 해시 불변. e850-xfce-gof8nnk_.log a312baca214b83b3797791224b0f0cb247e15feb86b41545c83f92c1dac43328. AT-SPI 버스, SESSION_MANAGER, 썸네일 공급자는 최소 구성에 없고 실제 화면·클릭 정상. Thunar 버스 이름 획득 실패는 파일 관리자 표시로 추가 판정한다. 원본은 로컬 비공개 보존. Library 별도 확인 불가.
+- [서비스 연동](archive/20261216-xfce_KO.md) e850-ov-functional-trial.py fdd67463468cb69aec98b43d71caa00dc37ff1ad0cf10b669ea79f302992edc1, WSL --review-panel 41887 B 8687c5988f03193f3d8daf68d8127ce70fa119dc52a0af08bec2108a6dac7204. 모의 기본 해시 변경·경로 거부, 실기기 LoadState not-found와 원본 enabled 확인.

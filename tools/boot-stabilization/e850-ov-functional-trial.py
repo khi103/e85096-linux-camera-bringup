@@ -1465,7 +1465,7 @@ def installed_profile(prof,manifest):
     return dict(prof,boot_files=files)
 
 def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False):
-    need(sum((shutdown,measure,desktop))<=1,'distinct transactions')
+    need(sum((shutdown,measure,bool(desktop)))<=1,'distinct transactions')
     current=shutdown or measure or desktop
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
@@ -1671,7 +1671,8 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         compile(ITMON_HEALTH+ITMON_POST,'ITMON observation','exec')
         if current:
             need(sha(boot.encode())==status['boot_sha256'] and checked(live/'after-boot1-env.bin',sha(env),131072)==env,'current checkpoint')
-            if desktop:return current_job(review,f,ctx,private,boot,src,'xfce',xfce_install(f),'install_xfce')
+            if desktop=='panel':return current_job(review,f,ctx,private,boot,src,'panel',panel_service(),'start_panel')
+            if desktop is True:return current_job(review,f,ctx,private,boot,src,'xfce',xfce_install(f),'install_xfce')
             if measure:return cpu_rail(review,f,ctx,private,boot,src)
             return pair_poweroff(review,f,ctx,private,boot,src)
         combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
@@ -1840,6 +1841,68 @@ def observe_cpu(mon):
     print('CPU_REPORT',len(data),hashlib.sha256(data).hexdigest(),flush=True)
 """
 
+XFCE_SERVICE=r"""
+def start_panel(mon):
+    import pwd
+    def check(*args):
+        return subprocess.check_output(['systemctl',*args],text=True,timeout=15).strip()
+    def inspect_uid(name):
+        need(check('is-active',name)=='active','desktop inactive')
+        pid=int(check('show','--value','-p','MainPID',name))
+        need(pid>1 and P('/proc',str(pid)).stat().st_uid==user.pw_uid,'nonroot session')
+        return pid
+    user,=[u for u in pwd.getpwall() if 1000<=u.pw_uid<60000]
+    need(user.pw_gid>0 and re.fullmatch('[a-z_][a-z0-9_-]{0,31}',user.pw_name),'user')
+    old='e850-desktop@'+user.pw_name+'.service'
+    name='e850-xfce@'+user.pw_name+'.service'
+    script=P('/usr/local/bin/e850-xfce.py')
+    unit=P('/etc/systemd/system/e850-xfce@.service')
+    link=unit.parent/'multi-user.target.wants'/name
+    original=inspect_uid(old)
+    need(check('is-enabled',old)=='enabled' and ident(script.with_name('e850-desktop.py'))[1]==OLD_APP and
+         ident(unit.with_name('e850-desktop@.service'))[1]==OLD_UNIT,'base identity')
+    for path in (script,unit,link):
+        s=path.parent.stat()
+        need(path.parent.resolve(strict=True)==path.parent and s.st_uid==0 and not s.st_mode&0o022 and not os.path.lexists(path),'existing or unsafe destination')
+    need(not subprocess.check_output(['dpkg','--audit'],stderr=subprocess.STDOUT,timeout=15).strip(),'dpkg audit')
+    def components():
+        procs=subprocess.check_output(['ps','-u',user.pw_name,'-o','comm='],text=True,timeout=4).split()
+        return [procs.count(exe) for exe in ('xfdesktop','xfce4-panel')]
+    need(components()==[0,0] and check('show','--value','-p','LoadState',name)=='not-found','existing panel')
+    pair_guard(mon)
+    for p,b in ((script,APP),(unit,UNIT)):
+        with p.open('xb') as f:
+            f.write(b);os.fchmod(f.fileno(),0o644);f.flush();os.fsync(f.fileno())
+        need(p.read_bytes()==b,'readback')
+    check('daemon-reload')
+    need(check('show','--value','-p','FragmentPath',name)==str(unit) and not check('show','--value','-p','DropInPaths',name),'unit source')
+    pair_guard(mon)
+    check('start',name)
+    for i in range(10):
+        time.sleep(1);state();mon.drain()
+        need(inspect_uid(old)==original and inspect_uid(name)>1,'session changed')
+    need(components()==[1,1],'panel components')
+    pair_guard(mon)
+    check('enable',name)
+    need(link.is_symlink() and link.resolve(strict=True)==unit and check('is-enabled',name)=='enabled' and
+         inspect_uid(old)==original and inspect_uid(name)>1 and components()==[1,1],'enable readback')
+    for d in (unit.parent,script.parent,link.parent):
+        fd=os.open(d,os.O_RDONLY|os.O_DIRECTORY)
+        try:os.fsync(fd)
+        finally:os.close(fd)
+    pair_guard(mon)
+    print('PANEL_ACTIVE_ENABLED',flush=True)
+"""
+
+def panel_service():
+    d=Path(__file__).resolve().parents[1]/'desktop'
+    spec=dict(APP=checked(d/'e850-xfce.py','3000561dd8d3bb061e040d27c6bfac69ba264b3d3fe38c99470fa8d0a819cad9',3610),
+              UNIT=checked(d/'e850-xfce@.service','19569ed34e59f06da47e605c792ad43da649a0d595e3978c4eef4ab3bdfe854c',602),
+              OLD_APP='c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f',
+              OLD_UNIT='05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509')
+    compile(spec['APP'],'xfce','exec')
+    return ''.join(k+'='+repr(v)+'\n' for k,v in spec.items())+XFCE_SERVICE
+
 XFCE_INPUT=r"""
 def guard(mon):
     state();mon.drain()
@@ -1926,6 +1989,10 @@ def current_job(review,f,ctx,private,boot,src,job,body,entry):
         out=ins.run_code(e,q,z[5],stage,src.encode(),timeout=480 if job=='xfce' else 180)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
         need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','PAIR_TRIAL_INPUTS_VERIFIED','ENV_BACKUP 131072 '+sha(env))),'identity evidence')
+        if job=='panel':
+            need(out.splitlines().count('PANEL_ACTIVE_ENABLED')==1 and f.native(m,a,d,expected)==boot,'panel state')
+            print('PANEL_ACTIVE_ENABLED',file=sys.__stdout__,flush=True)
+            return
         if job=='xfce':
             free,=re.findall(r'(?m)^XFCE_PACKAGES_VERIFIED (\d+)\s*$',out)
             need(out.splitlines().count('SUPPLEMENT_APT_RC=0')==1 and f.native(m,a,d,expected)==boot,'installation state')
@@ -2215,6 +2282,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-panel'],['--enable-panel']):
+        tmu_boot(args==['--review-panel'],settled=True,wlan=True,pair_trial=True,desktop='panel')
+        return 0
     if args in (['--review-xfce'],['--install-xfce']):
         tmu_boot(args==['--review-xfce'],settled=True,wlan=True,pair_trial=True,desktop=True)
         return 0

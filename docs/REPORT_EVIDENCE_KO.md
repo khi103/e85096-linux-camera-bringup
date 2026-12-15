@@ -82,3 +82,7 @@
 
 - f929e06. Windows E850Remote의 e850-remote-input-20261215-235221.png 2c4ff598637c46bfc2c67d442114311ba114a4cc2502c2c625d32402caca291b. ITMON 기본 부팅, 자동 Wi-Fi, 유선 PC의 전용 바로가기로 접속한 실제 800×600 GUI 원격 입력과 화면 응답. 최초 연결 자동 복귀와 구분한다. 보드 부팅 로그와 화면 원본은 비공개 로컬 보관.
 - **독립 전원 실습 촬영 예정**. 정상 종료가 확인된 뒤 조작 안내에 따라 DC와 센서만 연결한 보드, USB·UART·HDMI 단자가 비어 있는 모습, POWER 누르는 손과 유선 PC 화면을 한 구도에 둔다. POWER 누르기 직전부터 연결 복귀 및 원격 클릭까지 연속 촬영한다. 네트워크 이름, 계정, 주소, 보드 식별자는 노출하지 않는다. 권장 파일명 e850-dc-power-remote.mp4. 실제 촬영 전이며 당시 시각·해시·실행기 버전과 결과는 추후 대조한다.
+
+## 2026-12-16 00:19 KST — Xfce 실제 표시 및 PC 입력
+
+80bbda0, 기존 암호화 경로, 800×600, HDMI 미러링과 구별한다. 비공개 WSL e850-xfce-g47pm2bi.png 19267 B 48c15a0a4ff12877321f669f5312f3cc894303fe71cecf4cfcdfc27bb4cc4abc. Applications, 패널, Home, File System, 기존 터미널 표시 확인. 같은 42초 구간 Windows E850Remote/e850-remote-input-20261216-001909.png 34212e430b74ff3904eac85530f34bdebc95d4d1159825a5d29a8664fac3c8bd. 전용 뷰어에서 제어 색상과 Tk 수신 동시 확인. GUI 구현과 실제 제어 증거이며 자동 재접속·카메라 수용 증거로 사용하지 않는다.
