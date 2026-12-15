@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 02:19 KST)
+## 현재 재개 지점 (2026-12-16 02:29 KST)
 
-- 39a83af 일반 부팅 26개 확인 완료. [정책 초기화 수정본](archive/20261216-dm-ready_KO.md)의 --review-dm 검토 통과. --trial-dm 1회만 진행한다. /boot/e850-dm-test 존재 시 재실행하지 않는다. 회복 후 동일 Windows 실행기는 이미 세 번째 세션이므로 종료 상태 확인 후 필요할 때만 기동한다.
+- befa0c0 [DM 시험](archive/20261216-dm-ready_KO.md) DM_MEASURED_DEFAULT_RESTORED 완료. e850-itmon-boot-54a9b733af/e850-itmon-boot-0327557fce 복귀. 콜백 참조 실패 1→0은 시험본 결과다. 도메인 조회 2회와 미사용 센서 2개를 수정한 후보는 호스트에만 있다. 다음은 복귀 상태, Windows stopLine=108 원인 확인 후 통합 시험이다. --trial-dm 재실행 금지.
 
 - c92b93b [검증본 일반 부팅 적용](archive/20261216-opp-live_KO.md). e850-itmon-boot-77cf874798. 활성 /boot/e850-r3-tmu-trial DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. **/boot/e850-opp-test가 직전 ITMON** 2dec5959…, .next-itmon은 최초 6c888940…. 기존 교환·설치·복구 명령 재실행 금지.
 - be46db7 일회 시험 완료. CPU4 전환 168, CPU0 354, 표 밖 0, TMU 최고 42/41/38°C. ITMON 결합과 IRQ, 카메라 표 237개 확인. 부하 시험 반복 금지. 일반 부팅 1087–1089의 초기 정책 참조 오류 원인 추적 중.

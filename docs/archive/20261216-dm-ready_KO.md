@@ -356,3 +356,261 @@ PY
 ```bash
 wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --trial-dm
 ```
+
+## 실제 부팅 시험과 후속 변경
+
+befa0c0의 실행 결과다. e850-itmon-boot-54a9b733af에서 UART의 ITMON_PEER_CRC_AND_FDT_PASS dm 확인. 기동 로그 seq1077에서 policy0, 1087에서 domain0의 부팅 요청, 1088에서 policy4를 초기화했다. 직전 세 부팅의 dm_scaler 정책 참조 실패 1회가 0회로 바뀌었다. cpu.json 13666 B 3f25a61cf49e54eff4f66c3abcd41284bee1c334c4202b376db3669ff2a5b362. 157개 표본. CPU0 1449→1805, CPU4 157→310, 정책별 12개 동작점 체류 증가, 각 부하에서 표 밖 관측 0개. 전압 선택값 범위 637500–1125000 µV, 최고 43/42/39°C, 냉각 상태 0. 인위적인 과열 시험은 하지 않았다. restored-service.zip 41391 B 0a002ee45b1ad663d36e9a282898058406882e190aca71f64a2fd3369952cb37. 시작 kmsg 161295 B 68ab1adb89f4c0da998876a7388ad003c53094a8482bf98f8920225dc3ca8c72.
+
+### 잔여 원인
+
+- seq1038·1058의 cannot find cpufreq domain by cpu는 별개다. init_domain → init_dm → exynos_cpufreq_get → find_domain 순서에서 아직 list_add_tail이 실행되지 않았다. 이때 0을 DM 초기 governor_freq와 cur_freq에 전달할 수 있다. [학생 수정](../../tools/boot-stabilization/exynos-acme-domain-init.patch)은 온라인 CPU에서 이미 전달된 domain으로 같은 get_freq를 직접 호출한다. 오프라인 초기값과 전압·주파수 제한은 유지한다.
+- seq1078·1091의 전력 계수 조회 실패는 남는다. cpu_cooling.c는 DTM_PWR_Coeff 조회 실패 시 각 CPU 노드의 dynamic-power-coefficient를 사용한다. 이 보드에서는 해당 속성이 /power-data/cpu 아래에만 있고 CPU 노드에는 없다. 따라서 전력 모델 없는 cpufreq_cooling_ops와 주파수 상한 QoS 경로다. exynos_tmu_v2.c의 exynos_build_static_power_table은 LITTLE0·LITTLE1이라는 이름을 지원하지 않아 125를 복사하면 냉각 장치 등록도 실패할 수 있다. 계수 임의 지정이나 오류 출력 제거는 하지 않는다. 실제 온도·주파수 제한 기능과 전력 모델 지원을 구분한다.
+- 기동 로그에서 14400000과 14420000의 is_sensor_parse_dt가 id가 없어 -22를 반환했다. OV 전용 프로필에서 기존 disable_ports의 센서1·phandle·CPU 맵 검사 후 포트 0·2에만 disabled를 추가한다. DT 끝의 0 패딩 48 B를 사용한다. 기존 상태에서 실제로 사용 중인 포트나 다른 프로필에 일괄 적용하지 않는다.
+- 표에 없는 I²C 77개와 INT·CAM·MIF 각 18개, ois_sensor_index는 원본과 기능 경로를 구분한다. is-dvfs.c의 I²C 값은 is_itf_i2c_lock을 호출할 조건이다. 임의 값으로 채우지 않는다. /is_sensor_ov5647@36/setfile_name은 setfile_ov5647.bin이다. [WinLink 보드 사양](https://www.96boards.org/product/e850-96b/)은 Bayer 입력 지원을 명시한다. [공식 지원 경로](https://www.96boards.org/documentation/consumer/e850-96b/support/)와 BSP 공급처에 확인할 대상은 Exynos 850 PABLO v8.20.0용 OV5647 모드별 튜닝 파일, DDK·RTA 버전 조합, 이용 조건이다. 공개 공급 여부가 확인되지 않았다. 외부 문의는 발송하지 않았다.
+- WSL 첫 빌드는 modules.order 시계 경고가 발생했다. 분리된 경로의 두 번째 빌드는 경고가 없었다. 서로 다른 두 모듈을 ELF로 분석해 .note.gnu.build-id의 20 B 외에 모든 바이트가 같음을 확인했다. 두 번째 파일만 사용한다. 이력의 cmp는 두 전체 파일이 달라 실패했으며 아래 조립 단계에서 차이를 확인한다.
+
+### 복귀 증거
+
+DM_MEASURED_DEFAULT_RESTORED. e850-itmon-boot-0327557fce 복귀, restored-service.zip 41364 B 9e4f7095664c6e59e335e2a7905338bb533874ededfb3d285e22dfbdb0f254f6. 전체 세션 dff0052c8187a35b000e084d493e9a728d26bf9389a0db614cd248c9467e1ab5. 두 환경 원본과 ITMON 일치. 전용 뷰어 3회 제한 후 Windows에 남은 6시간 이상 된 프로젝트 조회용 자식 1개를 확인했다. 아래에서 사용한 일시적인 PID를 재사용하지 않는다.
+
+### WSL Ubuntu 별도 경로 두 번째 빌드 및 첫 파일과 비교
+
+```bash
+set -euo pipefail
+root=$PWD
+base=$HOME/soc-project/linux510-out-base/r3-regdb-6eyv3jp4
+src=$base/vendor-src
+o=$base/build
+p=$root/tools/boot-stabilization/exynos-acme-resolve.patch
+p2=$root/tools/boot-stabilization/exynos-acme-policy-ready.patch
+echo "9af87c47f1c2e0f0db560d649cb561e6be60a2110d30c61d42ba3268eac002b3  $p2
+2b151aa2998ee874ddf3871c017e632d0f48c91c47c4b214290559da4f7b2ae9  $src/drivers/cpufreq/exynos-acme.h
+9114b594ce9ae29de66cf27d8f2c87f9c07e728ed08083f6dc20c08f184636dd  $src/drivers/cpufreq/cpufreq.c
+243a5898cb998b2dce8c35a15cfb31afade27330943dc75bfc2f34d2e28ae3cd  $src/drivers/soc/samsung/dm/exynos-dm.c" | sha256sum -c -
+export PATH="$HOME/soc-project/toolchains/clang-r450784e/bin:$PATH"
+umask 077
+work=$(mktemp -d /tmp/e850-dm-ports-XXXXXXXX)
+echo "$work"
+test "$(git -C "$src" rev-parse HEAD)" = 3b6b9ca5103485746684be1921bc01c0c04c8420
+echo "7273ba4436de8c5da8176253f0e2fb55c1eb3c7cfb1b9c4f3879dca0fa4d0abc  $src/drivers/cpufreq/exynos-acme.c
+ce14f5e364b6dfc5f4800ed1f29428fb3d725ac1fcef48c8fcfd759153147777  $o/.config
+cc7dac67bef9edc0346dbafb8f5d5deb1f7290001849174e50dcca4180edc9e6  $o/Module.symvers" | sha256sum -c -
+old=/tmp/e850-itmon-pair-7bnqyoow/candidate/core/exynos_acme.ko
+llvm-strip --strip-debug -o - "$o/drivers/cpufreq/exynos-acme.ko" |cmp - "$old"
+new=$work/drivers/cpufreq
+out=$work/build
+mkdir -p "$new" "$out/arch/arm64"
+cp -a "$o"/{.config,Module.symvers,include,scripts,Makefile} "$out/"
+cp -a "$o/arch/arm64/include" "$out/arch/arm64/"
+cp "$src"/drivers/cpufreq/exynos-acme.{c,h} "$new/"
+printf '%s\n' 'obj-m += exynos-acme.o' >"$new/Makefile"
+(cd "$work";git apply --unidiff-zero --check "$p";git apply --unidiff-zero "$p";test "$(grep -c 'static unsigned int exynos_cpufreq_resolve_freq(' "$new/exynos-acme.c")" = 1)
+cmp "$new/exynos-acme.c" /tmp/e850-acme-cyAiBUTv/drivers/cpufreq/exynos-acme.c
+(cd "$work";git apply --unidiff-zero --check "$p2";git apply --unidiff-zero "$p2")
+p3=$root/tools/boot-stabilization/exynos-acme-domain-init.patch
+echo "3dc75f26366c49795cb2288aab86b1c7676def77b049f53a90ff77c9fe77c223  $p3" | sha256sum -c -
+cmp "$new/exynos-acme.c" /tmp/e850-dm-ready-gC1lnxOa/drivers/cpufreq/exynos-acme.c
+(cd "$work";git apply --unidiff-zero --check "$p3";git apply --unidiff-zero "$p3")
+make -C "$src" O="$out" ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CROSS_COMPILE_ARM32=arm-linux-gnueabi- TARGET_SOC=s5e3830 KCFLAGS=-D__ANDROID_COMMON_KERNEL__ M="$new" -j2 modules > "$work/build.log" 2>&1 || { tail -15 "$work/build.log"|cut -c1-190;exit 1; }
+grep -Ei 'WARN|error' "$work/build.log" || true
+ko=$work/exynos_acme.ko
+llvm-strip --strip-debug -o "$ko" "$new/exynos-acme.ko"
+for path in "$old" "$ko";do modinfo -F depends "$path"|tr ',' '\n' |sort > "$work/$(sha256sum "$path"|cut -c1-16).deps";done
+cmp "$work/$(sha256sum "$old"|cut -c1-16).deps" "$work/$(sha256sum "$ko"|cut -c1-16).deps"
+for name in vermagic name;do test "$(modinfo -F "$name" "$ko")" = "$(modinfo -F "$name" "$old")";done
+modprobe --dump-modversions "$old"|sort > "$work/old.abi"
+modprobe --dump-modversions "$ko"|sort > "$work/new.abi"
+diff -u "$work/old.abi" "$work/new.abi"|head -20
+wc -l "$work/new.abi"
+sha256sum "$p" "$ko" "$new/exynos-acme.c"
+llvm-nm "$ko" |grep exynos_cpufreq_resolve_freq
+stat -c '%s' "$ko"
+cmp "$ko" /tmp/e850-dm-ports-unQQyrYd/exynos_acme.ko
+! grep -Ei 'warning:|error:' "$work/build.log"
+```
+
+### OV 포트와 도메인 변경 조립
+
+```python
+from pathlib import Path as P
+import hashlib,runpy,subprocess,struct,tempfile,zlib,gzip,json,os,shutil
+os.umask(0o077)
+c=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+parse=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')['parse_fdt']
+cpio=runpy.run_path('tools/boot-stabilization/e850-preserve-boot-core.py')['cpio_entries']
+def sha(b):return hashlib.sha256(b).hexdigest()
+def crc(b):return '%08x'%zlib.crc32(b)
+def require(v):
+ if not v:raise ValueError('layout')
+base=P('/tmp/e850-opp-dvfs-gfz3teqo/candidate')
+before=c['itmon_pair_files'](base,'opp')
+work=P('/tmp/e850-dm-ports-IL0qxi05')
+from elftools.elf.elffile import ELFFile
+import io
+other=P('/tmp/e850-dm-ports-unQQyrYd/exynos_acme.ko').read_bytes()
+real=(work/'exynos_acme.ko').read_bytes()
+assert 'warning:' not in (work/'build.log').read_text().lower()
+note=ELFFile(io.BytesIO(real)).get_section_by_name('.note.gnu.build-id')
+offset=note['sh_offset']+note['sh_size']-20
+assert other[:offset]==real[:offset] and other[offset+20:]==real[offset+20:]
+print("build-id only",offset)
+r=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')
+active=(base/'ov5647.dtb').read_bytes()
+staged=r['disable_ports'](active,219)
+assert len(staged)==len(active)+48 and staged[-48:]==bytes(48)
+dt=staged[:4]+struct.pack('>I',len(active))+staged[8:-48]
+h,res,nodes,_=parse(dt)
+assert parse(staged)[1:3]==(res,nodes) and h[3]+h[8]<=len(dt)==161412
+assert len(nodes['/exynos_is@14440000/is_dvfs/table0'])==237
+print('dt',len(dt),crc(dt),sha(dt))
+doc=P('docs/archive/20261215-itmon-fit_KO.md').read_text()
+exec(doc[doc.index('def packdt('):doc.index("dt=get('itmon-only.dtb')")].replace("size<total","size>0"))
+old=(base/'trial-initramfs.cpio.gz').read_bytes()
+rows,files=cpio(old)
+raw=gzip.decompress(old)
+assert sha(raw)=='39afb7c6500db0ca3a6c08034b0ede6269fd6b7c8cab22724039a9cbaf58ea40'
+prefix='e850-r3-core/modules/'
+name=prefix+'exynos_acme.ko';sums=prefix+'sha256.txt'
+original=files[name]
+new=c['checked'](work/'exynos_acme.ko','b4e6430ca4f21d8c44f2d966e20eb3b80e5bb4405d5cc4a5283d2cbc99a25f44',67696)
+def info(f,k):
+ return subprocess.check_output(['modinfo','-F',k,str(f)],text=True).strip()
+def deps(f):
+ return sorted(n.replace('-','_') for n in info(f,'depends').split(','))
+ko=work/'exynos_acme.ko'; prior=base/'core/exynos_acme.ko'
+assert all(info(ko,k)==info(prior,k) for k in ['name','vermagic'])
+assert deps(ko)==deps(prior)
+def abi(f):
+ return sorted(subprocess.check_output(['modprobe','--dump-modversions',str(f)]).splitlines())
+assert abi(ko)==abi(prior) and len(abi(ko))==110
+dep=files[prefix+'deps.txt'].decode().splitlines()
+line,=[l for l in dep if l.startswith('exynos_acme ')]
+assert sorted(line.split()[1:])==deps(ko)
+print('deps',deps(ko),len(abi(ko)))
+hashes=files[sums].replace(sha(original).encode(),sha(new).encode())
+assert files[sums]==(base/'core/sha256.txt').read_bytes() and hashes!=files[sums]
+assert raw.count(original)==raw.count(files[sums])==1
+p=raw.index(original); header=raw.rindex(b'070701',0,p)
+assert int(raw[header+54:header+62],16)==len(original) and raw[header+110:].startswith(name.encode()+b'\0')
+assert len(original)%4==len(new)%4==0
+r=raw[:header+54]+('%08X'%len(new)).encode()+raw[header+62:p]+new+raw[p+len(original):]
+r=r.replace(files[sums],hashes)
+r=r.ljust((len(r)+511)&~511,b'\0')
+for level,mem in [(9,7),(9,8),(9,9),(9,6),(9,5)]:
+ z=zlib.compressobj(level,zlib.DEFLATED,31,mem)
+ data=z.compress(r)+z.flush()
+ print('gzip',level,mem,len(data))
+ if len(data)<=len(old):break
+init=data.ljust(len(old),b'\0')
+print('pad',verifygz(init,r,len(old)))
+after,contents=cpio(init)
+assert contents==dict(files,**{name:new,sums:hashes})
+for row in rows:
+ if row['path'] in (name,sums):
+  b=contents[row['path']];row.update(bytes=len(b),sha256=sha(b))
+assert rows==after
+print('init',len(after),len(init),crc(init),sha(init))
+changed={'ov5647.dtb':dt,'trial-initramfs.cpio.gz':init,'core/sha256.txt':hashes,'core/exynos_acme.ko':new}
+for file in ('boot-identity.json','trial-boot-plan.json'):
+ b=(base/file).read_bytes()
+ for k in ('ov5647.dtb','trial-initramfs.cpio.gz'):
+  x=(base/k).read_bytes()
+  for frm,to in ((sha(x),sha(changed[k])),(crc(x),crc(changed[k]))):
+   assert b.count(frm.encode())==1
+   b=b.replace(frm.encode(),to.encode())
+ json.loads(b)
+ changed[file]=b
+dst=work/'candidate'
+shutil.copytree(base,dst)
+for n,b in changed.items():(dst/n).write_bytes(b)
+table={k:sha((dst/k).read_bytes()) for k in before}
+assert {k for k in table if table[k]!=before[k]}==set(changed)
+digest=sha(''.join(table[k]+'  ./'+k+'\n' for k in sorted(table)).encode())
+for path in ('acme_trial','old_trial'):
+ c['PAIR_HASH'][path]=digest
+ c['PAIR_CRC'][path]=(crc(dt),crc(init)) if path=='acme_trial' else c['PAIR_CRC']['candidate']
+assert c['itmon_pair_files'](dst,'acme_trial')==table
+for d,role in [(dst,'old_trial'),(base,'acme_trial')]:
+ try:c['itmon_pair_files'](d,role)
+ except RuntimeError:continue
+ raise AssertionError
+print('pair',digest,len(table),'changed',sorted(changed))
+
+blob=b''.join(changed[k] for k in sorted(changed))
+print('blob',len(blob),sha(blob))
+```
+
+### Windows PowerShell 전용 실행기 잔여 자식 식별
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$me=[Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash "$d\Open-E850.ps1").Hash -ne "28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89"){ throw "launcher"}
+
+$path="$d\Open-E850.ps1"
+$lnk=Join-Path ([Environment]::GetFolderPath("Desktop")) "E850 Linux.lnk"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'"|Where-Object {$_.ProcessId -ne $PID -and $_.CommandLine -match ' -File .*Open-E850.ps1"?$'}|ForEach-Object{
+$pp=$_.ProcessId
+Get-CimInstance Win32_Process -Filter "ParentProcessId=$pp"|ForEach-Object{
+$p=Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+if($_.Name -eq "ssh.exe"){
+"ownConfig="+$_.CommandLine.Contains("$d\ssh_config")+" alias="+[bool]($_.CommandLine -match '\be850\b')+" password-fetch="+$_.CommandLine.Contains("vncpasswd")+" terminal="+$_.CommandLine.Contains("startx")+" noTty="+$_.CommandLine.Contains("-T")+" executable="+($_.ExecutablePath -eq "$env:WINDIR\System32\OpenSSH\ssh.exe")+" charCount="+$_.CommandLine.Length
+Get-NetTCPConnection -OwningProcess $_.ProcessId -ErrorAction SilentlyContinue|ForEach-Object{"SSHState="+$_.State}
+}
+"Child="+$_.Name+" age="+[int]((Get-Date)-$_.CreationDate).TotalSeconds+" sameViewer="+($_.ExecutablePath -eq "$d\vncviewer.exe")+" ssh="+$_.CommandLine.Contains("127.0.0.1:15990")+" established="+@(Get-NetTCPConnection -OwningProcess $_.ProcessId -State Established -ErrorAction SilentlyContinue).Count+" frame="+[bool]$p.MainWindowHandle+" responding="+$p.Responding
+}
+"Matched ID="+$_.ProcessId+" exactArgs="+$_.CommandLine.EndsWith($s.Arguments)+" path="+$_.CommandLine.Contains($path)+" age="+[int]((Get-Date)-$_.CreationDate).TotalSeconds+" length="+$_.CommandLine.Length+" child="+@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($_.ProcessId)").Count
+}
+"Viewer="+@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"Listener="+[bool](Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue)
+Get-ChildItem -LiteralPath $d -Filter "connection-*.log" |Sort-Object LastWriteTime -Descending|Select-Object -First 3|ForEach-Object{
+"Log="+$_.Name.SubString(0,16)+" State="+[bool]((Get-Content -LiteralPath $_.FullName|Select-Object -Last 1) -match "stopLine=|viewer=closed")
+}
+```
+
+### 확인한 Windows 전용 자식만 정리한 이력
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$me=[Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash "$d\Open-E850.ps1").Hash -ne "28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89"){ throw "launcher"}
+
+$cli="ssh.exe"
+$r=& $cli -T -o ConnectTimeout=7 -o BatchMode=yes -F "$d\ssh_config" e850  "test `$(id -u) -ge 1000 && test `$(tr -d '\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -d' ' -f1) = d526d317dfdb2f1fe93b1a365a777a77dfebd26552426ee245108fe82c7eda70 && systemctl is-active --quiet e850-desktop@`$(id -un).service && test -r /run/e850-desktop-`$(id -un)/vncpasswd && echo E850_SSH_DESKTOP" 2>&1
+"SSH_RC="+$LASTEXITCODE
+"SSH_DESKTOP="+($r -contains "E850_SSH_DESKTOP")
+if($LASTEXITCODE -ne 0 -or !($r -contains "E850_SSH_DESKTOP")){exit 3}
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$path="$d\Open-E850.ps1"
+if((Get-FileHash $path).Hash -ne "28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89"){throw "launcher"}
+$lnk=Join-Path ([Environment]::GetFolderPath("Desktop")) "E850 Linux.lnk"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if($s.TargetPath -ne "$PSHOME\powershell.exe" -or $s.Arguments -ne ("-NoProfile -NonInteractive -WindowStyle Hidden -File "+[char]34+$path+[char]34)){throw "shortcut"}
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){"ExistingListener";exit 0}
+if(@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count){"ExistingViewer";exit 0}
+$parent=Get-CimInstance Win32_Process -Filter "ProcessId=28156"
+if($parent -and $parent.Name -eq "powershell.exe" -and $parent.CommandLine.EndsWith($s.Arguments) -and ((Get-Date)-$parent.CreationDate).TotalHours -gt 5){
+ $orphans=@(Get-CimInstance Win32_Process -Filter "ParentProcessId=28156" |Where-Object {$_.Name -eq "ssh.exe" -and $_.ExecutablePath -eq "$env:WINDIR\System32\OpenSSH\ssh.exe" -and $_.CommandLine.Contains("$d\ssh_config") -and $_.CommandLine.Contains("-T") -and $_.CommandLine.Contains(" e850 ") -and $_.CommandLine.Contains("base64 -w0 /run/e850-desktop-") -and $_.CommandLine.Contains("/vncpasswd") -and $_.CommandLine.Length -eq 152 -and ((Get-Date)-$_.CreationDate).TotalHours -gt 5})
+ if($orphans.Count -ne 1){throw "unmatched child"}
+ $child=Get-Process -Id $orphans[0].ProcessId
+ $parentProc=Get-Process -Id $parent.ProcessId
+ $states=@(Get-NetTCPConnection -OwningProcess $child.Id)
+ if($states.Count -ne 1 -or $states[0].State -ne "Bound" -or $child.HasExited -or $parentProc.HasExited -or [math]::Abs(($child.StartTime-$orphans[0].CreationDate).TotalSeconds) -gt 1){throw "socket or identity"}
+ $child.Kill()
+ if(!$child.WaitForExit(4000) -or !$parentProc.WaitForExit(14000)){throw "old viewer helper pending"}
+ "BOUND_HELPER_GONE"
+}
+if(@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'"|Where-Object {$_.ProcessId -ne $PID -and $_.CommandLine -match ' -File .*Open-E850.ps1"?$'}).Count){throw "existing supervisor"}
+Start-Process -FilePath $lnk
+Start-Sleep 10
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+```

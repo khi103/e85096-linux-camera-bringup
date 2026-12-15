@@ -1,0 +1,6 @@
+--- a/drivers/cpufreq/exynos-acme.c
++++ b/drivers/cpufreq/exynos-acme.c
+@@ -897 +897,2 @@
+-		cur_freq = exynos_cpufreq_get(cpumask_any(&domain->cpus));
++		/* init_domain() has not linked this domain into domains yet. */
++		cur_freq = get_freq(domain);
