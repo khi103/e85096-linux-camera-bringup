@@ -8,6 +8,8 @@
 
 [CPU 초기화와 OV 포트 수정](archive/20261216-dm-ready_KO.md) 후 보드 Linux 셸에서 `journalctl -b -k --no-pager | grep -E 'Initialize cpufreq|cannot find cpufreq domain|dm_scaler: failed|is_sensor_probe|OV5647 bound'`를 실행한다. 현재 구성에서 policy0·4 초기화와 센서 1의 is_sensor_probe(0), OV5647 결합이 보이고 도메인 조회 실패와 dm_scaler 실패가 없어야 한다. 다른 센서 배선과 DVS 프로필에는 이 포트 번호를 강제하지 않는다. 실패하면 부팅 파일 쌍과 실제 DT의 사용 포트를 먼저 대조한다. 보드별 출력은 [배포 구성](RELEASE_COMPOSITION_KO.md)의 기준 장비와 구분한다.
 
+1296×972 모드의 기존 46 fps 표기를 실제 처리량으로 인용할 수 없다. [센서 타이밍 대조](archive/20261216-ov5647-mode1_KO.md)에서 수정한 명목 30 fps도 실측 전이다. 센서 설정과 DT의 해당 모드를 대조하고 최종 통합 시험에서 실제 프레임 번호·시간·누락 및 ISP 출력을 함께 확인한다.
+
 보드 Linux 셸에서 `cat /sys/class/thermal/thermal_zone*/{type,mode,temp,policy}`는 Bash에서 실행한다. 센서별 이름과 enabled, 실제 온도(밀리섭씨), step_wise를 대조한다. 전력 모델이 없더라도 냉각 장치가 각 영역의 trip에 연결돼 있는지 확인한다. 장치가 없거나 온도가 비정상이면 부하를 주지 않는다. 시험용으로 온도를 조작하지 않는다.
 
 [공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. OV5647과 실제 렌즈·모드용 setfile_ov5647.bin, 두 라이브러리와 PABLO v8.20.0의 호환 근거, 사용 조건을 공급처에서 확보해야 한다. [튜닝 표 조건](archive/20261216-isp-layout_KO.md)을 먼저 확인한다. 다른 센서 파일로 대체하거나 준비가 안 된 ISP를 열지 않는다.

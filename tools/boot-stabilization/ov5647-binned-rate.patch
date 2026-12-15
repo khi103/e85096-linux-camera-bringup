@@ -1,0 +1,18 @@
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+@@ -39 +39 @@
+-	{ 1296,  972, 81666700, 1896, 0x59b, 46 },
++	{ 1296,  972, 81666700, 1896, 0x59b, 30 },
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647-setA.h
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647-setA.h
+@@ -117 +117 @@
+-/* 1296x972: 2x2 binned full FOV, RAW10, ~46 fps (90 registers) */
++/* 1296x972: 2x2 binned full FOV, RAW10, ~30 fps (90 registers) */
+--- a/arch/arm64/boot/dts/exynos/board/erd/camera/module_ov5647.dtsi
++++ b/arch/arm64/boot/dts/exynos/board/erd/camera/module_ov5647.dtsi
+@@ -8 +8 @@
+- *   mode1 1296x972    46 fps   (2x2 binned, full FOV)
++ *   mode1 1296x972    30 fps   (2x2 binned, full FOV)
+@@ -61 +61 @@
+-						common = <1296 972 46 0 1 CSI_DATA_LANES_2 408 CSI_MODE_VC_ONLY LRTE_DISABLE PD_NONE EX_NONE>;
++						common = <1296 972 30 0 1 CSI_DATA_LANES_2 408 CSI_MODE_VC_ONLY LRTE_DISABLE PD_NONE EX_NONE>;

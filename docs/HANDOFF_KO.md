@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 03:14 KST)
+## 현재 재개 지점 (2026-12-16 03:21 KST)
 
-- 8458f9a [일반 부팅 적용 완료](archive/20261216-dm-ready_KO.md). e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. 26/26, 77/77 Live, 42/40/39°C, DHCP 36.874초. 활성 DTB ca0efc62…, initramfs f58a2acd…, ACME b4e6430c…. **교환·설치·부하 재실행 금지**. /boot/e850-ports-test는 직전 OPP, e850-opp-test는 기존 ITMON, .next-itmon은 최초 구성. DM 6개는 부팅 불가. [보존본](RELEASE_COMPOSITION_KO.md)은 개인 WSL e850-verified-profiles-p3eagea8 및 e850-retired-dm-lrzaup_n.
-- [ISP 표 경로](archive/20261216-isp-layout_KO.md) /tmp/e850-isplayout-hex3GETR 호스트 ABI 및 모의 통과. 실기기 미적용. 03:12:37 SSH 255 이후 352초까지 큐 71개 시간 초과 0, EAP 1회. [Windows 원격 로그](REPORT_EVIDENCE_KO.md)와 SSH·VPN 시각 대조 중. [이전 송신 정체](archive/20261216-wlan-watchdog_KO.md)와 구분.
+- 8458f9a [일반 부팅 적용 완료](archive/20261216-dm-ready_KO.md), 22500b0에 결과 보존. e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. 26/26, 77/77 Live, 42/40/39°C, DHCP 36.874초. 활성 DTB ca0efc62…, initramfs f58a2acd…, ACME b4e6430c…. **교환·설치·부하 재실행 금지**. /boot/e850-ports-test는 직전 OPP, e850-opp-test는 기존 ITMON, .next-itmon은 최초 구성. DM 6개는 부팅 불가. [보존본](RELEASE_COMPOSITION_KO.md)은 개인 WSL e850-verified-profiles-p3eagea8 및 e850-retired-dm-lrzaup_n.
+- f2d6d67 이후 [원격 단절 대조](archive/20261216-wlan-watchdog_KO.md). 03:12:37 SSH 255, 화면 자동 복귀. 큐 71개 시간 초과 0, EAP 1회. 원인 미확정. [ISP 표 경로](archive/20261216-isp-layout_KO.md)와 [1296×972 모드 30 fps 수정](archive/20261216-ov5647-mode1_KO.md)은 호스트 시험만 통과했다. 현재 부팅에는 기존 46 fps 표기가 남는다. 비활성 WSL e850-inactive-mode1-seu8hbg6. 다음 입력은 동일 OV5647·렌즈용 setfile_ov5647.bin 또는 허용된 생성 규격 및 호환 DDK·RTA 근거다. 받은 뒤 WSL에서 sha256sum과 버전·모드·표 대조를 먼저 하고, 현재 구성과 일치하는 통합 후보로 실제 ISP 입력·출력, 프레임 번호와 전후 QoS를 확인한다. 타 센서 대체·무리한 장치 열기·단독 DT 교환 금지.
 - cbce4f5 일회 시험과 복귀, 8458f9a 기본 부팅에서 CPU 초기 오류 3건과 포트 -22 두 건 해소 확인. CPU0·4 349·166회, 정책별 12/12, 표 밖 0. 전력 계수 모델 미제공, 초기 장치 준비 전 메시지 및 seq1248 dwmmc 지연 이력 유지.
 - bd1271f Windows 뷰어와 [Xfce](archive/20261216-xfce_KO.md) 실기기 적용 완료. [입력 증거](REPORT_EVIDENCE_KO.md) 보존. 동일 실행기에서 두 차례 정상 재부팅 후 자동 재접속 70.736초와 70.813초.
 - **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구, 열 보호, 원본을 유지한다. 미해결 항목은 카메라 동적 QoS, 하드웨어 ISP와 실시간 컬러, 촬영 중 프레임 번호 차이 등이다.
@@ -14,7 +14,7 @@
 - **ISP 원본**. [공식 Linaro Android 13 두 라이브러리](archive/20261215-isp-source_KO.md) b15a82a9… 형식 대조, 5.10 카메라 원본 트리 일치. 기존 백업은 Android 10이다. 실기기 미적재. OV5647 ISP 튜닝 파일 미확보. 실제 학생 수정본의 경로와 메모리 초기화를 점검한다. 상태 보고 뒤에도 독립적인 구현을 이어간다.
 
 - **이력**. [첫 일회 시험](archive/20261215-itmon-live_KO.md), [복귀](archive/20261215-itmon-return_KO.md), [Wi-Fi 복구](archive/20261215-wlan-live_KO.md). 이후 942b73b에서 일반 부팅으로 바뀌었다. [Windows 복구 시험](archive/20261215-default-remote_KO.md)에서 255 모의 분기 통과, 실제 단절 시 원인 기록 추가.
-- **카메라**. [ISP 입력·페이지 검사](archive/20261215-isp-bounds_KO.md) /tmp/e850-ispbound-WUZKSOfA는 /tmp/e850-dvguard-MtyOCdu8의 DVFS 보정을 포함한다. 두 구성 빌드·ABI 및 모의 26건 통과. 실기기 미적용. 메모리 할당은 모듈 결합 때도 사용하므로 검증된 복구 경로를 보존한다. 미사용 포트와 MIF 변경은 별도 후보다.
+- **카메라**. [ISP 입력·페이지 검사](archive/20261215-isp-bounds_KO.md)에 이어 /tmp/e850-isplayout-hex3GETR 두 프로필 빌드·ABI 및 슬롯 대역 64건 확인. 전체 기동·실제 촬영 검증 전이다. 미사용 포트 비활성화와 보드별 MIF 상한을 반영한 237개 속성은 기본 부팅에서 확인했다.
 
 - **GUI 현재 구성**. Xtigervnc·Openbox·Xfce 패널·xfdesktop·Thunar. 터미널 단독은 과거 단계다. 이전 설치·입력 실험을 반복하지 않는다.
 

@@ -497,3 +497,7 @@ print(rc,res['steps'],*res['details'],sep='\n')
 if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
 PY
 ```
+
+### 03:12:37 단절 후 대조 결과
+
+WSL Ubuntu e850-platform-obs-9f87e80a67c2.json은 무선 연결·EAP 성공이 각 1회, 기록된 재인증과 서비스 재시작 0회, 큐 71개 누적 시간 초과 0을 나타낸다. e850-platform-obs-f1ea7cbde387.json에서는 부팅 45–265초 중 지정한 패턴으로 SSH 197초 Connection closed 1회만 확인했다. 연결의 주체나 종료 원인을 단정할 수 없다. 03:17 Windows에서 뷰어 1개와 터널 소유, 창 응답 및 동일 세션 유지를 확인했다. 이 구간에 종전 txq 8 장애가 재발했다는 증거는 없다. 장시간·대용량 조건의 근본 원인은 별도로 남긴다.
