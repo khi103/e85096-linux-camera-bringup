@@ -3368,3 +3368,13 @@ Windows Public에서 실제 `e850-wifi-profile-save-20261215-113404-e452b2708a49
 `e850-wifi-profile-save-resume.py` 4551 B SHA-256 `be1c58a356ff56f5a02579fa153cfcebefeb12c9377688350d7514a39182b618`. 원본 저장 코드 및 실제 preflight·재조회 ZIP을 SHA 검증한 후 현재 대상과 payload를 다시 검증한다. 확인된 저장 자식 subshell에만 `umask 022`를 적용하여 모듈·DHCP 파일 0644와 비공개 프로필 0600을 유지한다. 파일의 기존 여부 검사 및 O_EXCL, readback, rollback, 사용자 승인, 숨김 입력, 서비스/인덱스 미활성화 조건을 유지한다. 886 B 전체 명령 `bash -n`, 타 boot 중지, 기존 0077 실패 재현과 수정 모드 3개 및 no-overwrite PASS. 모드 테스트의 로컬 root 소유권만 모의했고 실제 파일 권한과 바이트를 검사했다. PowerShell `TARGET_RC`와 미리 정한 실패 분류를 요약하며 계정 원본과 프로필 해시는 기록하지 않는다. 운영자 WSL에서 `python3 -I tools/functional-acceptance/e850-wifi-profile-save-resume.py --run`으로 본인 승인·숨김 입력이 필요한 실제 저장 재개는 `NOT_RUN`이다.
 
 실제 Windows PowerShell 가상 포트에서 정상 저장, 준비 marker 없음, 권한 결과 불일치, 모듈 readback STOP 4건 PASS. 마지막 경우 Target RC1과 `FILE_READBACK` 분류를 실제 PowerShell 경로에서 확인했다. 새 계정 입력 또는 영구 저장은 이 검증 중 미실행이다.
+
+### 실제 표준 WLAN 프로필과 교체 모듈 영구 저장 PASS (2026-12-15 11:42:16 KST)
+
+사용자 콘솔에서 `PROFILE_AND_MODULES_SAVED`, PowerShell 및 target RC0, `private_ready=true`, `boot_activation=NOT_RUN`, `module_index=UNCHANGED`. Windows Public의 `e850-wifi-profile-save-resume-20261215-114216-915ad9a2cf43.zip` 261 B SHA-256 `81f2250406314bb82aa58b4deda62428febfd4385ac18bb45d819bf8facd2b5e`와 `summary.json` CRC/스키마를 확인했다. 실제 `e850-wifi-profile-save-resume.py`와 검증한 staged payload의 결과는 두 `.ko`와 IPv4 DHCP 설정의 0644 readback, root 전용 계정 프로필 0600, 기존 서비스 비활성 유지 및 파일 동기화가 완료돼야 통과한다. R66 실제 저장 PASS. 이번 단계에서 WLAN 인증, 서비스 활성화, 모듈 인덱스 갱신, 재부팅은 미실행이다. 재입력·재저장 불필요. 원본 ZIP은 제한된 Windows Public 경로에 보존했으며 이 세션에는 개인 Library 저장 도구가 없다.
+
+### WLAN 자동 부팅 적용 전 실제 입력으로 호스트 인덱스 선택 확인 (2026-12-15 KST)
+
+WSL 보존 원본 모듈 트리의 `modules.dep` 144개와 원본/교체 두 모듈의 SHA-256을 확인했다. `modules.order` 142개 외에 `extra/e850-cpuhp.ko`, `extra/e850-vbus.ko`가 필요함을 확인하여 두 파일을 포함했다. 임시 WSL 트리에서 `depmod -n -b <temp> 5.10.157-debian-r3-g3b6b9ca51034-dirty` 실행. 호스트 kmod 31, RC0, stderr 없음, 인덱스 생성·변경 없음. 출력에서 `scsc_mx.ko`와 `scsc_wlan.ko`를 각각 `updates/e850-wifi/`에서 유일하게 선택했다. `scsc_wlan`은 `scsc_wifilogger` 및 교체 `scsc_mx`에 의존하며, 전이 의존성에는 검증된 core 모듈과 ABOX 관련 의존 모듈이 포함된다. 호스트 검증이라 실제 대상 index 및 부팅 module load까지 확정하지 않는다.
+
+기존 시작 스크립트와 `mxman.c` 및 12월 14일 23:30 실제 성공 시의 kmsg seq2045를 대조했다. 검증된 WLAN 초기화는 `Auto-recovery: off`였고 기존 `e850-wifi.sh up`은 `modprobe scsc_mx disable_recovery_handling=0`으로 펌웨어 자동 복구를 켜며 `systemd-networkd`·인터페이스 supplicant를 재시작한다. 기존 unit을 그대로 활성화하면 이전 검증과 다른 모듈 옵션 및 서비스 전환 경로를 사용한다. 실제 대상 모듈 선택과 부팅 의존성을 확인하고 안전한 초기화/복구 방안을 검토한 뒤 모듈 인덱스 변경, 시작 서비스 활성화, 실제 재부팅의 별도 승인 경계를 적용한다. 보존된 kernel endpoint의 부족은 기존 HOLD 유지. [Debian kmod의 depmod 문서](https://manpages.debian.org/bookworm/kmod/depmod.8.en.html)
