@@ -4192,3 +4192,14 @@ done
 - 1069938 e850-itmon-boot-9c377bb9f3/session.log 31769 B 8073663c40ddfb35393a90b72892bc3f5a1764dcb254027484d2d0e06c0e47da. 159행 pending jobs. 당시 작업명 미기록. 교환·재부팅 없음. 같은 부팅에서 원본 6c888940…, 후보 2dec5959…, systemd running, 대기·억제 각 0건 3회 확인.
 - [R103](archive/20261215-itmon-activation_KO.md). e850-ov-functional-trial.py ed7a9a2183938b10b39f6b4f03976430ef5f7f7b57ad9116759d2cebd9d6c997. 모의 4건 및 WSL 실제 사전검토 30776 B 1c7cbd5e1720d17989303365908a3e362d2b801efc776b9a60083e029998ce0c. 사용 중인 앱과 작업·억제 최종 검사를 유지한다.
 - ITMON 유지용 /tmp/e850-camera-itmon-fynf0s6b/ov5647-itmon-dvfs.dtb 169975 B 0c0a7933052cd9a9c9c08c77a504653c95294a6bd5134665568f9fff7ba3ec8a CRC32 259981cf. 1035→1037 노드, 메모리 예약과 기존 속성 유지, 이전 두 단독판과 절단본 3건 거부. 호스트만 통과. 일반 부팅용 161412 B 제한을 초과하며 직접 덮어쓰지 않는다.
+
+## 2026-12-15 23:47 KST — ITMON 일반 부팅 실측 PASS
+
+- 942b73b --approved-pair-activation. e850-itmon-boot-b4f5248025/session.log 498881 B 4a32f9cdb9cf37edb33bc655cc5bc700dbef155a8e3728e3207ba3d8f3835b2d, restored-boot.json 484 B 64e80b7a3b7e25845248e664f1ebe676d853ca22c38395a6e76983943c429ec1, restored-service.zip 39439 B 51b327a0d358eacdccfda382f14afad3f3c723a7b9740ba2a24cf1575fc252d2. 단일 교환과 양방향 재판독, 정상 재부팅, SAVED_AUTOMATIC_BOOT_UART_PASS. 2.944973/2.953987초 DATA/PERI 등록 및 2.969765초 probe. ITMON_OBSERVED 1 1 1 1. 인계 39/43/41°C. after-boot1-env.bin 131072 B 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e. ITMON_DEFAULT_BOOT_AND_ENV_PASS. 고장 주입·독립 DC 전원 시험은 하지 않았다.
+- Windows VPN, SSH, GUI 서비스 자동 복귀. 전용 뷰어에 알림창 잔존, 부모 실행기 0, 연결 0. 255 종료 모의 프로세스는 핸들 보유와 무관하게 255 반환. 종료 원인 미확정. 후속 동일 부팅 관찰 23건 최대 836 B 문법 통과.
+
+## 2026-12-15 23:50 KST — 일반 부팅 서비스 및 PC 연결 분기 확인
+
+- [실행 기록](archive/20261215-default-remote_KO.md). 942b73b e850-tmu-status-47e479bfcf5d.json b8ee7667b06a6ca7c5e73667653018b74f357bd1048bf89e63dc5bc4f534019b. COM12 23/23, EAP 34.527434 및 132.512763초, DHCP 34.764342 및 132.700666초. 추가 연결 원인 미확정. 77/77 Live, ITMON 결합, 지연 장치·실패 서비스·ext4 오류 0, HDMI 초기화 123/123, 39/39/38°C enabled. MMC 초기 지연 1건, CPUIdle 비활성, TAINT 12288 유지.
+- Windows e850-session-20261215-234307.txt 8317e356637fa727f2caf6607cf82ab197efed62a1d8e2dfbc7f21b0b0bed52f. 3초 연결, 48초 단절, 복귀 실패. 311초에 이전 알림창 종료 시험. 149dbea8…의 실제 고립 알림창과 별도 세션 모두 255 가정 시 종료 분기 True. 자연 단절 때의 종료 코드 미기록. R104 새 Open-E850.ps1 80e5db0a228ac8d05caa812505e7ba611901be9c2dbbbc2ca2d0169bd78abdee. 창 제목이 늦게 바뀌는 경우 최대 4초 관찰, 소켓이 남으면 계속 중단한다. 모의 소켓이 창 제목과 함께 남던 테스트 입력을 분리했다. PowerShell 21건 및 ACL 통과.
+- 카메라 작업 폴더의 디버그 심벌 포함 57156632 B 대신 배포용 7648168 B 7086b4b6…로 해시 대조. v8.20.0의 77개 중 59개 행에 4개 항목이 있고 I²C는 전부 미제공. 기본 전면 미리보기 CAM/INT/MIF 670000/534000/676000 kHz, 동영상 MIF 1014000. 예상 요청값이다. is-device-ischain.c 3077행 setfile 성공이 3403행 표 선택에 선행한다. is-device-sensor_v2.c 2729행 NORMAL에서는 STAND_ALONE을 지우므로 4037행 외부 경로를 가정하면 안 된다.

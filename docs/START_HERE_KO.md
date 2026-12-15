@@ -6,7 +6,7 @@
 
 [공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. 두 파일의 버전 필드와 기준 카메라 소스를 확인했다. OV5647용 튜닝 입력과 실제 하드웨어 영상은 미검증이다. 기존 Android 10 파일과 혼용하지 않는다.
 
-부팅 파일을 준비하기 전에 U-Boot Minicom에서 `printenv e850_dtb e850_initrd`로 현재 보드가 읽을 경로와 크기 검사를 확인한다. 해당 변수가 없거나 예상한 프로필과 다르면 기존 보드의 값을 복사하지 말고 그 보드의 부팅 명령부터 확인한다. [ITMON 시험 파일의 예](archive/20261215-itmon-fit_KO.md)처럼 크기 차이만으로도 부팅 명령이 실패할 수 있다.
+U-Boot Minicom에서 `printenv e850_dtb e850_initrd`로 실제 부팅 경로와 크기 검사를 먼저 확인한다. 실습 보드에 해당 변수가 없거나 다르면 그 보드의 명령을 기준으로 다시 계산한다. [검증한 ITMON 구성](archive/20261215-itmon-activation_KO.md)은 [크기 조정](archive/20261215-itmon-fit_KO.md)을 거쳐 일반 부팅에서 확인했다. Linux 셸에서 `readlink -f /sys/bus/platform/devices/ITMON@0/driver`의 마지막 요소가 exynos-itmon인지 보고 `grep -E 'Level +(DATA|PERI) *$' /proc/interrupts`에서 각 1행을 확인한다. 실제 장치 이름은 Device Tree와 대조한다. IRQ 번호를 고정하지 않는다. 드라이버 결합은 실제 버스 고장 검출 시험과 구분한다.
 
 [무선 서비스 설정](archive/20261215-itmon-return_KO.md) 후 보드 Linux 셸에서 `systemctl is-active e850-wifi.service`와 `ip -4 -brief addr`로 서비스와 할당 주소를 확인한다. [일반 재부팅 실측](archive/20261215-wlan-live_KO.md)에서 약 36초에 주소를 받았다. 이 시간은 고정 제한이 아니다. 개별 등록한 Windows PC에서 `E850 Linux` 바로가기로 연결하고 원격 터미널에서 `uname -s`의 출력이 `Linux`인지 확인한다. SSH가 되는데 TigerVNC에 10054가 남으면 끊긴 전용 창만 닫고 다시 연다. 보드 재설치나 전원 차단은 필요 없다. 다른 PC의 SSH 키·주소를 복제하지 않는다.
 

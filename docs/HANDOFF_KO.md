@@ -1,25 +1,18 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 23:37 KST)
+## 현재 재개 지점 (2026-12-15 23:47 KST)
 
-- 1069938 [일반 부팅 전환](archive/20261215-itmon-activation_KO.md). e850-itmon-boot-9c377bb9f3 교환 전 pending jobs로 중단. 두 DTB 원위치, 이후 작업·억제 3회 0건. R103 유휴 검사 보완 후 같은 부팅에서 적용한다. 이전 일회 부팅 e850-itmon-boot-1be8c2af6c 인계 및 환경 일치, e850-tmu-status-05277113cb7b.json DHCP 35.937초, 77/77 Live, 실패·deferred·ext4 오류 0. Windows 149dbea8… 실제 입력 확인.
+- 942b73b [ITMON 일반 부팅 적용 완료](archive/20261215-itmon-activation_KO.md). e850-itmon-boot-b4f5248025. ITMON_DEFAULT_BOOT_AND_ENV_PASS, 활성 2dec5959…와 ffdfc0a2…, .next-itmon에 원본 6c888940…와 43f55b3e… 보존. UART 수신만으로 정상 부팅, IRQ 2개와 131072 B 환경 일치. 재교환 및 이전 부팅·복구 인자 실행 금지. Windows 149dbea8… 자동 복귀 실패, VPN·SSH·데스크톱 서비스 정상. 자동 복귀 수정과 카메라 시험을 이어간다.
 - 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.
 
-- [비활성 배치](archive/20261215-pair-stage_KO.md) 7bff23e 보드 SSH RAM 전송·재판독 통과. 저장 경로 배치 검토 30489 B. /boot/e850-r3-tmu-trial.next-itmon 및 /opt/e850-ov-dvfs-test가 목적지다. 기존 부팅 구성과 별개다.
-
-- [통합 후보 준비](archive/20261215-integration_KO.md). 689ae83 이후 동일 부팅, systemd running, 기본 DTB 6c888940…, ITMON·카메라 DVFS 미적용 확인. 두 후보는 각각 분리하며 현재 묶음은 비활성 전송용이다.
-
-- [실시간 DT와 DVFS 단독 후보](archive/20261215-ov-dvfs-table_KO.md). 실제 is_dvfs 없음, 센서 219. 유휴 주파수 자료 e850-ov-idle-c_022kdy. WSL e850-ov-dvfs-0cjrhva4에 노드 2개만 추가한 170323 B 후보, 기본 크기 161412 B 초과. 기본 파일 교체 금지. 실제 촬영 중 표 선택·QoS 수명·ISP 영상은 미통과.
-
-- [ITMON 원본·후보 UART 경로](archive/20261215-itmon-recovery_KO.md) 52개 명령 및 두 조합, 반례 19건 호스트 확인. .next-itmon은 현재 후보이며 원본 부팅 경로는 유지 중이다.
+- [원본·후보 UART 복구 경로](archive/20261215-itmon-recovery_KO.md) 52개 명령과 두 조합 및 반례 19건은 모의 검증이다. 일반 부팅 적용 이후 .next-itmon은 원본이다. [배치 이력](archive/20261215-pair-stage_KO.md)과 [통합 후보](archive/20261215-integration_KO.md)는 이전 상태다.
+- [카메라 DVFS](archive/20261215-ov-dvfs-table_KO.md). 기존 170323 B 단독 후보에는 ITMON이 없다. /tmp/e850-camera-itmon-fynf0s6b/ov5647-itmon-dvfs.dtb 169975 B에 ITMON과 카메라 표를 함께 보존. 일반 부팅 제한 161412 B 초과. 호스트 검증만 완료. 기본 DTB 덮어쓰기 금지.
 
 - [SSH 일반 계정과 장치 12개](archive/20261215-camera-access_KO.md) 권한 확인. ISP 실행 전. 실제 부팅 폴더와 Image-r3 해시 확인. ITMON 후보와 현재 원본은 기존 I²C 수정 전의 CRC와 구별해야 한다.
 
 - **ISP 원본**. [공식 Linaro Android 13 두 라이브러리](archive/20261215-isp-source_KO.md) b15a82a9… 형식 대조, 5.10 카메라 원본 트리 일치. 기존 백업은 Android 10이다. 실기기 미적재. OV5647 ISP 튜닝 파일 미확보. 실제 학생 수정본의 경로와 메모리 초기화를 점검한다. 상태 보고 뒤에도 독립적인 구현을 이어간다.
 
-- **복귀 완료**. c9c1e6a [ITMON 일회 시험](archive/20261215-itmon-live_KO.md) 및 [기존 부팅 복귀](archive/20261215-itmon-return_KO.md). WSL e850-itmon-boot-26b625d472/e850-itmon-return-f08c318fd6. 실제 ITMON 결합 및 두 IRQ 등록 확인 후 정상 재부팅으로 원복했다. 두 단계 모두 저장 환경 일치. 현재 ITMON은 원래의 미결합 상태다. 기존 --approved-itmon-boot 및 --approved-itmon-return 재실행 금지.
-- **일반 재부팅 후 자동 접속 확인**. ccd6fa2 [실측·복구](archive/20261215-wlan-live_KO.md). e850-platform-boot-4c1dbfce19 및 e850-tmu-status-acea5d10c6c1.json. worker 374038a9…, DHCP 36.076초, DNS·VPN·SSH·GUI 서비스 정상. 수집 도중 종료 143, 같은 부팅에서 누락분만 읽어 환경 전체 일치 확인. 재부팅 반복 금지.
-- **PC 복구 완료**. 7c5c952에서 Windows Open-E850.ps1 b8fa35f7… 적용, 원본 .before-df8fc173. 전용 바로가기로 다시 열어 실제 800×600 원격 입력·화면 변화 확인. e850-remote-input-20261215-214630.png. 자연 단절 후 자동 복귀 및 USB/UART 없는 DC POWER는 별도 검증 대상.
+- **이력**. [첫 일회 시험](archive/20261215-itmon-live_KO.md), [복귀](archive/20261215-itmon-return_KO.md), [Wi-Fi 복구](archive/20261215-wlan-live_KO.md). 이후 942b73b에서 일반 부팅으로 바뀌었다. [Windows 복구 시험](archive/20261215-default-remote_KO.md)에서 실제 알림창과 시험 세션에 대해 255 모의 분기 통과. 실행기 80e5db0a… 배포 전.
 - **카메라**. [ISP 입력·페이지 검사](archive/20261215-isp-bounds_KO.md) /tmp/e850-ispbound-WUZKSOfA는 /tmp/e850-dvguard-MtyOCdu8의 DVFS 보정을 포함한다. 두 구성 빌드·ABI 및 모의 26건 통과. 실기기 미적용. 메모리 할당은 모듈 결합 때도 사용하므로 검증된 복구 경로를 보존한다. 미사용 포트와 MIF 변경은 별도 후보다.
 
 - **GUI 상태**. 같은 부팅의 전용 SSH로 Xtigervnc·Openbox·xterm 각 1개 확인. 현재 E850 $ 터미널만 자동 실행된다. [실기기 APT 모의 계산](EXPERIMENT_LOG.md)에서 Openbox를 유지하고 xfdesktop4·xfce4-panel·thunar 추가 시 50개, 약 90 MiB, 제거·업그레이드 0개다. 설치하지 않았다. 이후 전용 세션의 D-Bus·파일 권한과 기존 원격 복구 경로를 유지하고 실제 바탕화면·앱 실행·재접속으로 판정한다.
@@ -27,7 +20,7 @@
 - **0936ac9 일반 부팅 적용 완료**. [실행 코드·구성·복구 경로](archive/20261215-platform-install_KO.md), [실험 기록](EXPERIMENT_LOG.md). WSL 비공개 e850-platform-boot-37abc00e55, e850-tmu-status-4a182ac29e5d.json. 첫 쓰기 전 중단 후 R87 적용, 파일 교환과 정상 재부팅 각 1회. 이전 제어기 및 0936ac9 설치 재실행 금지. 원본 /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 유지, 새 ov5647.dtb 161412 B 6c888940…92d1. boot1 앞 128 KiB 동일.
 - **실측**. I²C8 자식 7개, 메타데이터 경로·심벌·참조 정상, modalias 오류 0. OV5647 결합. e850-debug-kinfo.service enabled, 요청 1회, 두 장치 결합, 지연 0. 77/77 Live, systemd 실패 0, 온도 41/41/40°C enabled, ext4 오류 0. HDMI 123/123, 쓰기 115, HPD false. 물리 출력은 이번에 관측하지 않았다.
 - **이전 일반 부팅의 원격 기록**. 20:30:06 수동 복구 실측은 [증거 목록](REPORT_EVIDENCE_KO.md)에 보존했다.
-- **ITMON 일반 부팅 후보**. [재포장](archive/20261215-itmon-fit_KO.md), [20개 파일 대조와 교환·복구](archive/20261215-itmon-pair_KO.md). WSL /tmp/e850-itmon-pair-7bnqyoow/current 및 candidate. 40351bd5… → 1e33d233… → 40351bd5… WSL만 통과. 기존 두 JSON은 I²C 이전 DTB를 가리킨다. 후보에서 수정. 실제 일반 부팅 ITMON 미결합. 다음은 파일·메타데이터·백업 양쪽 검증과 UART 원본 부팅 복구 경로를 기존 제어기에 반영하고 실보드에서 새 조합을 검증하는 것이다. 이전 I²C 전용 --approved-platform-install 재사용 금지. CPUIdle은 cpuidle.off=1 유지.
+- **ITMON 복구 사본**. [재포장](archive/20261215-itmon-fit_KO.md), [20개 파일 대조](archive/20261215-itmon-pair_KO.md). WSL /tmp/e850-itmon-pair-7bnqyoow/current 및 candidate 보존. CPUIdle은 cpuidle.off=1 유지.
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU 제외. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
 - **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.

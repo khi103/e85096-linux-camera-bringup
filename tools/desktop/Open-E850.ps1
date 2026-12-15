@@ -8,6 +8,12 @@ $pwdFile = Join-Path $d ("session-" + [guid]::NewGuid().ToString("N") + ".vnc")
 function Get-E850Listener {
     Get-NetTCPConnection -State Listen -LocalPort 15990 -ErrorAction SilentlyContinue
 }
+function Write-E850State([string]$event) {
+    if ($script:stateLog) {
+        try { $script:stateLog.WriteLine(([datetime]::UtcNow.ToString("o")+" "+$event)) }
+        catch { Write-Warning "E850 connection log unavailable" }
+    }
+}
 function Wait-E850Peer {
     # Only the previously enrolled board. Never retry failed authentication.
     $peer = @(Get-Content -LiteralPath $cfg | ForEach-Object {
@@ -88,6 +94,14 @@ function Invoke-E850View {
         if ((Get-FileHash $viewer).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9") {
             throw "Unexpected VNC viewer"
         }
+        if (!$script:stateLog) {
+            try {
+                $path = Join-Path $d ("connection-"+[guid]::NewGuid().ToString("N")+".log")
+                $script:stateLog = [IO.StreamWriter]::new([IO.File]::Open($path,"CreateNew","Write","Read"))
+                $script:stateLog.AutoFlush = $true
+                Write-E850State "start"
+            } catch { Write-Warning "E850 connection log unavailable" }
+        }
         if (Get-E850Listener) { throw "Port 15990 is already in use. Check the existing viewer." }
         $encoded = & $ssh -T -F $cfg e850 'base64 -w0 /run/e850-desktop-$(id -un)/vncpasswd'
         if ($LASTEXITCODE -ne 0 -or $encoded -cnotmatch "^[A-Za-z0-9+/]{11}=$") {
@@ -115,22 +129,37 @@ function Invoke-E850View {
         if ($window.WaitForExit(5000)) { throw "Viewer exited before session startup" }
         [IO.File]::Delete($pwdFile)
         $established = Test-E850Desktop $window
+        Write-E850State "session=$session desktop=$established"
         while (!$window.WaitForExit(1000)) {
             # On a relayed link the desktop can appear after the initial check.
-            if (!$established) { $established = Test-E850Desktop $window }
+            if (!$established) {
+                $established = Test-E850Desktop $window
+                if ($established) { Write-E850State "desktop=ready" }
+            }
             if (!$tunnel.HasExited) { continue }
+            Write-E850State "sshExit=$($tunnel.ExitCode) desktop=$established"
             # A disconnected dialog can survive the transport. Only close our own
             # window after checking the process, listener and socket state.
             if ($window.WaitForExit(1500)) {
                 return (Test-E850TransportLoss $window $tunnel $established)
             }
-            $window.Refresh()
-            if (!$established -or $tunnel.ExitCode -notin 0,255 -or
-                $window.MainWindowTitle -ne "TigerVNC" -or $window.Path -ne $viewer -or
-                (Get-E850Listener) -or
-                (Get-NetTCPConnection -OwningProcess $window.Id -State Established -ErrorAction SilentlyContinue)) {
-                throw "Check disconnected viewer"
+            if (!$established -or $tunnel.ExitCode -notin 0,255) { throw "Check disconnected viewer" }
+            # Wait only for this viewer to change from its frame to the error dialog.
+            # A new listener, a foreign path or a live socket is never safe to close.
+            for ($poll=0; $poll -lt 8; $poll++) {
+                $window.Refresh()
+                if ($window.Path -ne $viewer -or (Get-E850Listener) -or
+                    (Get-NetTCPConnection -OwningProcess $window.Id -State Established -ErrorAction SilentlyContinue)) {
+                    Write-E850State "dialog=ownership-or-socket"
+                    throw "Check disconnected viewer"
+                }
+                if ($window.MainWindowTitle -eq "TigerVNC") { break }
+                if ($window.WaitForExit(500)) {
+                    return (Test-E850TransportLoss $window $tunnel $established)
+                }
             }
+            if ($poll -eq 8) { Write-E850State "dialog=timeout"; throw "Check disconnected viewer" }
+            Write-E850State "dialog=confirmed poll=$poll"
             if (!$window.CloseMainWindow() -or !$window.WaitForExit(4000)) {
                 throw "Disconnected viewer still open"
             }
@@ -143,13 +172,18 @@ function Invoke-E850View {
     }
 }
 try {
+    $script:stateLog = $null
     for ($session=0; $session -lt 3; $session++) {
         if ($session -gt 0) { Wait-E850Peer }
-        if (!(Invoke-E850View)) { exit 0 }
+        if (!(Invoke-E850View)) { Write-E850State "viewer=closed"; exit 0 }
+        Write-E850State "viewer=disconnected"
     }
     throw "Repeated connection loss"
 } catch {
+    Write-E850State "stopLine=$($_.InvocationInfo.ScriptLineNumber)"
     Write-Host ("E850 connection: " + $_.Exception.Message)
     Start-Sleep -Seconds 8
     exit 1
+} finally {
+    if ($script:stateLog) { $script:stateLog.Dispose() }
 }

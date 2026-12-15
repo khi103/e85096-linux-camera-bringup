@@ -2,7 +2,7 @@
 
 2026-12-15 갱신. 기존 성공 산출물을 보존한다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
 
-현재 부팅 DT에는 카메라 DVFS 표가 없다. 170323 B 후보를 기본 부팅에 설치하지 않았다. [실측과 후보](archive/20261215-ov-dvfs-table_KO.md).
+[ITMON 일반 부팅](archive/20261215-itmon-activation_KO.md)은 942b73b 제어기로 적용했다. 활성 ov5647.dtb 161412 B 2dec595916388d5bb35f50b2722032801d1e0eefeafcb58130e4126405222d64와 trial-initramfs.cpio.gz 2764600 B ffdfc0a2ec272877f6b208c1ea1d08765da8d53d8cf1588928e46d0938ce1088을 한 조합으로 유지한다. 원본은 .next-itmon에 있다. [카메라 DVFS 단독본](archive/20261215-ov-dvfs-table_KO.md) 170323 B 및 ITMON 포함 169975 B 시험본은 모두 비활성이다.
 
 [ISP 입력과 메모리 목록 검사](archive/20261215-isp-bounds_KO.md)는 DVFS 인덱스 수정 다음에 적용한 호스트 후보이다. 두 구성의 기동과 실제 촬영 검증 전이다.
 
