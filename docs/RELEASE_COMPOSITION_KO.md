@@ -4,6 +4,8 @@
 
 ## U-Boot 설치 후 단일 파일로 설치하는 목표
 
+16:36 후속 촬영에서 복귀한 기본 부팅이 LITTLE1 상태 확인에 실패했다. 온도 확인 [호스트 수정본](../tools/platform/e850_tmu_init_read.c)과 서비스 파일 2개는 함께 검증해야 하며 단일 설치 후보에 아직 채택하지 않는다. [ITMON·debug-kinfo 수정](../tools/boot-stabilization/exynos-debug-probe-errors.patch)은 호스트 빌드 단계다. ITMON 표의 적법한 공급과 부팅 중 전달, debug-kinfo 예약 메모리 사용 및 실제 장치 바인딩은 미검증이다.
+
 ISP용 입력은 [96Boards Android-Q 빌드 문서](https://production.96boards.org/documentation/consumer/e850-96b/build/)의 기존 보드 소스와 구분한다. Linux r3의 PABLO 구성과 맞는 DDK·RTA 버전, OV5647용 `setfile_ov5647.bin` 및 배포 권한을 확인해야 한다. 검증된 취득 경로는 아직 없다. 새 촬영 코드의 처리 시점 변경은 [실험 기록](EXPERIMENT_LOG.md)의 실측 대기 항목이며 시작 서비스나 정식 배포 입력에는 포함하지 않는다.
 
 12월 15일 정상 재부팅에서 기존 저장 프로필의 Wi-Fi 자동 연결 및 전용 원격 제어를 확인했다. 보드의 자동 기동과 Windows 사용자 실행 뷰어를 구분한다. `/opt/e850-ov-csi-test`의 두 모듈과 시험 설정은 임시 부팅에서만 평가했다. 남은 CSI 동시 수신과 프레임 번호 건너뜀, 하드웨어 ISP 및 카메라 DVFS를 검증하기 전까지 기본 설치 구성에서 제외한다. [촬영 결과](REPORT_EVIDENCE_KO.md)를 참조한다.

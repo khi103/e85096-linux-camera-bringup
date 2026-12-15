@@ -1,0 +1,63 @@
+--- a/drivers/soc/samsung/debug/exynos-itmon.c
++++ b/drivers/soc/samsung/debug/exynos-itmon.c
+@@ -15,0 +16 @@
++#include <linux/mm.h>
+@@ -1716,0 +1718,2 @@
++	if (!rmem_np)
++		return dev_err_probe(dev, -ENODEV, "missing ITMON memory-region\n");
+@@ -1717,0 +1721 @@
++	of_node_put(rmem_np);
+@@ -1720 +1724 @@
+-		return -ENOMEM;
++		return -ENODEV;
+@@ -1722,0 +1727,3 @@
++	if (!PAGE_ALIGNED(rmem->base) || !PAGE_ALIGNED(rmem->size) ||
++	    rmem->size < sizeof(*kdata) || rmem->size / PAGE_SIZE > INT_MAX)
++		return dev_err_probe(dev, -EINVAL, "invalid ITMON reservation\n");
+@@ -1724 +1731,3 @@
+-	pages = kzalloc(sizeof(struct page *) * page_size, GFP_KERNEL);
++	pages = kcalloc(page_size, sizeof(*pages), GFP_KERNEL);
++	if (!pages)
++		return -ENOMEM;
+@@ -1741,0 +1751 @@
++		vunmap(vaddr);
+@@ -2115,2 +2125,3 @@
+-	if (itmon_load_keepdata(itmon) < 0)
+-		return -ENOMEM;
++	ret = itmon_load_keepdata(itmon);
++	if (ret)
++		return ret;
+--- a/drivers/soc/samsung/debug/debug-snapshot-debug-kinfo.c
++++ b/drivers/soc/samsung/debug/debug-snapshot-debug-kinfo.c
+@@ -9,0 +10 @@
++#include <linux/mm.h>
+@@ -64 +65 @@
+-		return 0;
++		return -ENODEV;
+@@ -67,0 +69 @@
++	of_node_put(mem_region);
+@@ -69,3 +71,3 @@
+-		dev_warn(&pdev->dev, "no such reserved mem of node name %s\n",
+-				&pdev->dev.of_node->name);
+-		return 0;
++		dev_warn(&pdev->dev, "no such reserved mem of node %pOF\n",
++				pdev->dev.of_node);
++		return -ENODEV;
+@@ -78 +80,4 @@
+-	if (!base || !size || (size - offset) < sizeof(struct vendor_kernel_all_info)) {
++	if (!base || !PAGE_ALIGNED(base) || !PAGE_ALIGNED(size) ||
++	    (size >> PAGE_SHIFT) > INT_MAX ||
++	    offset < sizeof(struct kernel_all_info) ||
++	    (size - offset) < sizeof(struct vendor_kernel_all_info)) {
+@@ -82 +87 @@
+-		return 0;
++		return -EINVAL;
+@@ -86,2 +90,0 @@
+-	if (size > (num_pages << PAGE_SHIFT))
+-		num_pages++;
+@@ -89,0 +93,2 @@
++	if (!pages)
++		return -ENOMEM;
+@@ -100 +105 @@
+-		return 0;
++		return -ENOMEM;

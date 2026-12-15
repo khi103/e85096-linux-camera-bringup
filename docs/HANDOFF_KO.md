@@ -1,10 +1,11 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 16:21 KST)
+## 현재 재개 지점 (2026-12-15 16:52 KST)
 
-- **R42 후속 시험 승인 대기**. `108bd8c` 실측 DMA on 간격 96–128 ms. RAW 한 쌍 제한과 인덱스별 1회 사용을 유지하고 픽셀 검사와 파일 출력을 STREAMOFF 뒤로 옮겼다. WSL 모의 12건, --review-deferred-capture로 현재 복귀 부팅의 COM12·FTDI 및 패킷 연결 확인. WSL 비공개 e850-ov-trial-20261215-162008-24768d. 새 시험의 냉각·물리 복구와 임시 부팅·제한 촬영·정상 복귀가 승인된 후에만 WSL에서 `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --approved-deferred-capture` 1회. 부팅 변경·오류 시 재시도 금지. 성공 시 저장 프로필 복귀, 원격 뷰어 확인, DMA 간격과 촬영별 경고를 대조한다.
+- **현재 저장 프로필 복귀 후 e850-platform 실패, 복구 승인 대기**. `028df33`의 --approved-deferred-capture 1회 완료. WSL e850-ov-trial-20261215-163650-b07f47. 2×4 RAW10 촬영·정리 성공. DMA 간격 32–48 ms, 겹침 0건, shot mismatch 6건. 재실행 금지. 기본 Debian 복귀 후 LITTLE1의 snapshot.ko -16으로 후속 서비스 미기동. 온도 37/36/35°C, COM12 정상, SSH·GUI 복구 필요. 기존 서비스 복구·수정본 적용·정상 재부팅에 대한 별도 승인 전에는 호스트 작업 및 읽기만 진행한다. 아래 이전 성공 기록은 현재 상태와 구분한다.
 
-- **실제 시험 및 복귀 완료**. `be6345c`의 승인된 OV 임시 부팅, 두 사이클 각 4장 촬영과 저장 프로필 복귀 완료. 마지막 COM12 부분 전송 실패는 R76으로 같은 원본만 복구했다. CSI_TRIAL_SAVED_RESTORE_PASS. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. boot1 앞 131072 B는 전후 동일. 기본 서비스 정상, 시험용 권한 없음. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
+- **복구 준비**. [온도 확인 수정과 시험](archive/20261215-tmu-debug_KO.md). WSL 비공개 ~/.local/share/e850-evidence/e850-tmu-cuE5LLae/{baseline,candidate}. 기존 6개 파일 해시 일치, 온도 후보 18개 심볼과 모의 8+6건 통과. 보드 변경 없음. e850-platform·e850-hdmi-init·e850-remote-dns 실패. 복구 승인 후 COM12에서 현재 boot·온도·taint·미적재·저장소와 /dev/kmsg 연속성을 재확인하고 기존 /run/e850-platform-startup.log 및 .kmsg를 보존해야 한다. 기존 서비스는 kmsg를 xb로 열어 원본이 있으면 시작할 수 없다. 이전 삽입의 일부 영역 로그를 재사용하지 않는다. 검증된 정상 기동 뒤 21개 초기화, Wi-Fi와 GUI, PC 접속, 저장 환경을 확인한다. 강제 조작과 자동 재시도 금지. 이더넷·DVS·NPU는 현재 실험 대상에서 보류한다.
+- **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
 - **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
 - **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.

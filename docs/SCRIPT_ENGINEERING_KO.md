@@ -328,3 +328,15 @@ COM12에서 E850_END가 수신되어도 중간 행이 유실될 수 있다. 각 
 ### R77 — Windows 전용 뷰어의 보조 창 구분
 
 연결 후 MainWindowHandle이 0×0인 보조 창을 가리켰다. 전용 실행 경로와 단일 PID를 확인하고 해당 PID에서 보이는 최소화되지 않은 창 중 기대 크기의 창이 정확히 하나일 때만 선택한다. 0×0은 제외하며 창이 모호하거나 시험 패턴이 없으면 입력 금지. 클릭 수신 표식과 바뀐 화면을 함께 검증한다. [실행 코드](archive/20261215-host-evidence_KO.md)에 정상 재부팅 사례를 보존했다.
+
+### R78 — 온도 읽기 잠금과 실제 상태 이상 분리
+
+기존 snapshot.ko가 LITTLE1에서 -16으로 중단했다. 당시 코드만으로 장치·TMU 잠금 경합과 drvdata 부재를 구별할 수 없다. [수정본](../tools/platform/e850_tmu_init_read.c)은 확인된 두 trylock 경합에만 유한 대기를 허용한다. 대기 중 잠금과 장치 참조를 보유하지 않으며 영역 검사를 다시 시작한다. 상태 불일치·데이터 부재·기한 초과 시 중단한다. 온도 한계와 core·trip 확인은 유지한다. 이전 삽입에서 일부 영역이 성공했더라도 이번 삽입 이후 세 영역과 COMPLETE를 새로 확인한다. 자동 재삽입·강제 해제 금지. [모의 8건 및 서비스 판정 6건](archive/20261215-tmu-debug_KO.md)과 실제 실패 로그를 기준으로 한다.
+
+### R79 — 관측 결과 보존과 요약 분리
+
+임의 조회에서는 preflight.parse의 steps만 사용했는데 마지막 출력이 다른 관측기의 observations를 참조했다. 저장된 JSON부터 검사하고 기본 필드만 출력한다. 이번 파일은 status·steps·details·boot_sha256을 가진다. 관측 결과를 다시 얻기 위해 실험을 반복하지 않는다. 대소문자 무시 BUG: 부분 검색은 실제 seq5의 printk: debug:에도 일치했다. 단순 집계의 해당 분기만 `(^|[[:space:]])BUG:`로 한정한다. 시작·공백 경계 양성 2건 및 실측 debug: 음성 1건을 검사했다. 벤더 [BUG]와 별도 안전 판정기는 유지한다. 셸 및 정규식의 달러 기호 다음 작은따옴표는 JavaScript 문자열 치환에서 후행 본문을 삽입할 수 있다. 치환 콜백 또는 문자열 결합 사용 후 Python 컴파일과 Bash -n을 모두 검사한다. 앞선 생성 실패는 전송 전에 검출했다.
+
+### R80 — 커널 헤더와 설치 구성의 실제 바인딩
+
+PAGE_ALIGNED는 해당 r3에서 linux/mm.h에 있다. 두 드라이버의 첫 빌드에서 암묵 선언 오류를 확인하고 직접 include한 후 다시 빌드했다. 기존 구성의 bootargs는 deployment/opt/e850-platform/startup-plan.json에서 읽고 실기기 파일 해시와 대조한다. 상위 manifest에 bootargs_trial이 있다는 가정은 KeyError를 일으켰다. 크기·해시가 변경된 snapshot.ko는 startup.py와 startup-plan.json을 함께 검토해야 한다. 확인 단계에서는 파일 교체나 모듈 삽입을 하지 않는다.
