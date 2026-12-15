@@ -3433,6 +3433,26 @@ WSL의 일반 `sudo -n`은 이후에도 암호가 필요했다. 승인된 Window
 
 ### 실제 새 부팅의 Wi-Fi 활성화 전 검증 및 적용 트랜잭션 준비 (2026-12-15 12:38:30 KST)
 
+13:19 KST 운영자의 계속 진행 지시를 앞서 설명한 백업·검증 포함 WLAN 부팅 설정 적용 범위로 적용한다. 기존 코드와 모듈 바이너리를 보존하며 인덱스와 서비스 drop-in만 검증 후 반영한다. 현재 적용에서 서비스 즉시 시작, 재부팅 또는 물리 조작은 수행하지 않는다. 실제 콜드 POWER 시험에서 필요한 물리 개입은 적용 결과를 확인한 다음 운영자에게 요청한다.
+
 - 실제 `e850-wifi-activation-review-20261215-123830-7367294f1b52.zip` 463 B SHA-256 `02cc6e6aa29af315f5249e5d4b04758e4475c728dc35824b30e3b0a549a68a29`, CRC PASS. Target 여섯 단계 RC0, PowerShell RC0, 결과 `WLAN_ACTIVATION_REVIEW_PASS`. 현재 인덱스 두 모듈 BASE, 실제 대상 dry-run 둘 다 UPDATES. `e850-wifi`, networkd, 인터페이스 supplicant inactive/disabled, WLAN device 및 mx parameter 모두 부재. core active/success, 실제 interface supplicant template의 경로/인자 일치, 충돌하는 관리자 없음, 초기 kmsg seq0–1837과 critical 0. 드라이버 초기화·Wi-Fi 연결·서비스 변경 명령은 실행하지 않았다. wrapper의 호스트 종료 코드만 1이었던 이유는 원본의 `READINESS_COLLECTED` 문자열을 그대로 비교한 것이다. 후속 코드 `e850-wifi-activation-review.py` 5530 B SHA-256 `bd9980ee1a999f3c7468bbcd76232851588878b546a611c1904d516ceb7dbde1`는 자체 PASS 상태와 종료 코드를 맞춘다. 실제 성공한 준비 검사 재실행 없음.
 - 검증된 여섯 실제 바이너리 해시와 `modinfo` 직결 의존성, 이전 성공 로드 순서 대조 PASS. `modinfo`의 하이픈을 `/proc/modules` 언더스코어 표기로 정규화한 최종 `e850-wlan-boot.py` 8710 B SHA-256 `cb142503bc665c18335f066397b3384eb43bdb9734eef52265cf745c6ae380a7`. 실제 지원할 프로필에는 `scsc_platform_mif`의 CPU/PMIC 의존성 및 `scsc_mx`의 DSS가 준비돼야 한다. 슬롯/드라이버 변경 후 미준비 의존성에서는 STOP. 검증된 firmware hash manifest, kmsg seq0 정상·gap/fault fixtures와 WSL systemd unit parser PASS. 모듈 로드 및 실제 콜드 부팅은 아직 `NOT_RUN`.
 - `e850-wifi-boot-apply.py` 6629 B SHA-256 `757e2cc9d6ba1e2b9d550202d688321cda866122113fb381d07e86b56a9b7400`, target `install-wlan-boot.py` 9700 B SHA-256 `5f8cac4b381c63a51aeedafadd5a18f4c64abe4c54f64036f757b847df95ff8d`. 실제 새 boot 및 read-only PASS ZIP을 검증한 뒤, 지정된 새 tmpfs 디렉터리에 후보 전송/검증만 수행하고 승인 여부에 따라 단일 적용 invocation을 사용한다. 적용 분기에서는 검증된 기존 Wi-Fi unit과 저장 데이터, firmware, 스토리지와 kernel guard 및 inactive 상태를 확인한다. 기존 서비스·인덱스 원본 백업, 새 실행 파일과 drop-in 추가, `depmod`와 실제 선택 및 의존성 확인, systemd verify/daemon-reload, `enable` 후 enabled/inactive 확인. 적용 시 서비스 시작·RF 호출·재부팅·부트 환경 변경 없음. 새 파일은 exclusive로 만들고 오류 시 생성한 파일 및 대상 인덱스를 복원한다. 실제 Windows 가상 COM의 정상 enabled-inactive·전송 실패·target 실패, 로컬 파일 mode/no-overwrite, 로컬 적용 성공과 enable 실패 후 인덱스/새 파일 rollback fixture PASS. 실제 적용은 명시 승인 대기 상태다.
+
+### 실제 WLAN boot 적용 시도 `competing or blocked process` STOP 및 R49 복구 (2026-12-15 13:20:46 KST)
+
+R49 재개 loader의 실제 Windows PowerShell 가상 COM에서 idle 보고가 있는 enabled/inactive 결과와 전송 STOP, target STOP 세 가지 PASS. 실제 실보드 재개는 적용 전 `NOT_RUN`.
+
+`e850-wifi-boot-apply-20261215-132046-52ddef1af3db.zip` 430 B SHA-256 `1abf0dbc9926156ceb626a18e15275528f77a7382b3289a24a60589232de8b9a`, CRC PASS. 대상 `/run/e850-wlan-boot-apply-52ddef1af3db/provision.py` SHA-256 `78c745e0429617419ea6493f7498cbdc80d82fd7e71ebfb5ec1e5475fbe938fc`, staging/check 0–16 RC0, 적용 17 RC1, `competing or blocked process`. 원본의 함수 순서상 기존 boot/저장장치/서비스·firmware·temp 확인 후, 백업 및 모든 영구 쓰기 이전 STOP. 어떤 PID였는지 이전 generic guard로는 알 수 없다. 새 스테이지/기존 payload를 그대로 보존한다.
+
+`e850-wifi-boot-apply-resume.py` 7613 B SHA-256 `65afd081073e45e95f6a77230574459312d2f2cee81ebebd5267023fc5c2f738`. 실제 R49 방식으로 아직 active인 패키지·모듈 작업은 즉시 STOP, D-state는 kmsg·온도 조건을 계속 확인하며 최대 10초 관찰하고 모두 사라진 경우에만 진행한다. PID/정형 process 이름/wchan만 보존하고 정상·일시적 D->S·지속 D·진행 중 dpkg·kmsg fault의 다섯 가지 검사 PASS. 실제 STOP ZIP과 동일 기존 payload 재구성 SHA/trigger 순서, 보존된 stage의 읽기 전용 SHA·권한 검사, 새 짧은 resume 자체만 별도 tmpfs에 전송, 실제 wire 최대 749 B 및 Bash 확인. 원래 승인 범위 내 boot 설정 설치/검증만 계속한다. restart/RF/재부팅/기존 데이터 변경 없이 기다린다.
+
+### 실제 WLAN 부팅 설정 적용 PASS (2026-12-15 13:24:25 KST)
+
+WSL에서 `python3 -I tools/functional-acceptance/e850-wifi-boot-apply-resume.py --approved-apply` 실행. 실제 `e850-wifi-boot-apply-resume-20261215-132425-3908f75552ee.zip` 412 B SHA-256 `6529a4015cab632572e4496a660c091a42d12ffb7ed4aa8ac2f375bd6a14a08e`, CRC PASS. `WLAN_BOOT_ENABLED`, PowerShell RC0, 대상 6/6 RC0, 백업 `e850-wlan-boot-apply-52ddef1af3db`, `scsc_mx`와 `scsc_wlan`의 새 인덱스 선택 확인, 기존 서비스에 drop-in 적용. `idle=[]`는 이번 검사에서 경합 작업이 발견되지 않았음을 뜻한다. 첫 STOP 당시 작업은 식별되지 않았다. 실제 적용 loader SHA-256 `24940e95b7034728942dd770d1f848563dc07a46199558f2ff9566ad1ad41604`. 서비스 `enabled-inactive`, `started=false`, `reboot=NOT_RUN`. 저장된 계정과 펌웨어 바이트는 유지했다. 새 부팅의 실제 무선 연결과 DHCP는 다음 POWER 검증에서 확인한다.
+
+### 콜드 POWER 시험용 정상 종료 준비 (2026-12-15 KST)
+
+`e850-wifi-cold-power-off.py` 5742 B SHA-256 `6254eabace918065e61edd378f5e1e9b1361226deca88bca151be35e9e79ba`. 실제 fresh boot·WLAN 설치 결과 ZIP과 이전 FTDI 복구기의 SHA를 재검증한다. 독립 FTDI 수신을 먼저 열고 COM12에서 동일 boot, CPU8·ext4·저장 환경·온도·작업 상태, kmsg seq0부터 위험 징후 검사, WLAN unit enabled/inactive 및 실제 실행 경로를 확인한다. 통과할 때만 `sync && systemctl poweroff`를 한 번 요청한다. UART에서 root 읽기 전용 전환, 파일시스템 해제, systemd 종료 및 커널 `Power down`을 수집한다.
+
+기존 실제 결과 재생, 실제 전송 줄 Bash 구문 및 최대 861 B, 원문 요청 명령 1회 확인, Windows PowerShell 가상 COM의 precheck PASS 후 종료 요청 1회 및 guard STOP 후 종료 요청 0회 검증. 현재 실제 종료와 콜드 POWER는 `NOT_RUN`. 운영자가 현장 정상 종료 및 POWER 검증을 승인하면 동일 WSL 배포판의 Windows 관리 실행으로 FTDI 권한을 확보한다. 실제 종료와 보드 OFF를 확인한 다음, 운영자가 DC·센서를 유지하고 ACM·FTDI·HDMI 및 로컬 입력을 분리한 상태에서 POWER를 한 번 누른다. 재연결은 자동 연결 관측 구간 이후에 진단이 필요할 때만 한다. 개인 원본은 Windows Public에 유지한다. 이 세션에서 별도 Library 저장·readback은 확인되지 않았다.
