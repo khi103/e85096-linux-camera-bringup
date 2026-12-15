@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 00:15 KST)
+## 현재 재개 지점 (2026-12-16 00:18 KST)
 
-- 15ee30c Xfce 전송 해시 일치. WSL --review-xfce 검증 후 --install-xfce 1회 대상. 진행 중 dpkg 종료나 재실행 금지. 결과 마커와 실제 창을 구분한다.
+- cc9a8cc e850-xfce-853d59e47f 49개 설치 완료. 남은 루트 공간 361103360 B. --install-xfce 반복 금지. [원격 창 실측](archive/20261216-xfce_KO.md)과 서비스 연동을 진행한다.
 
 - 2158826 [CPU 156개 표본](archive/20261216-cpu-rail_KO.md) e850-cpu-rail-1cd14ef7a3. R105 해결. CPU0 부하 140회 전환, CPU4 부하 정책 4 통계 미반영. 기존 부하 반복 금지. [GUI용 49개 패키지](archive/20261216-xfce_KO.md) 확정. PAM 유지, 오프라인 설치·실제 화면 미검증.
 

@@ -1,0 +1,23 @@
+[Unit]
+Description=E850 Xfce desktop and panel on the private Openbox display
+Requires=e850-desktop@%i.service
+After=e850-desktop@%i.service
+PartOf=e850-desktop@%i.service
+
+[Service]
+Type=simple
+User=%i
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+Environment=HOME=/run/e850-desktop-%i/workspace
+Environment=DISPLAY=:90
+Environment=XAUTHORITY=/run/e850-desktop-%i/Xauthority
+Environment=XDG_RUNTIME_DIR=/run/e850-desktop-%i
+ExecStart=/usr/bin/dbus-run-session -- /usr/bin/python3 -I /usr/local/bin/e850-xfce.py
+Restart=no
+TimeoutStopSec=10
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

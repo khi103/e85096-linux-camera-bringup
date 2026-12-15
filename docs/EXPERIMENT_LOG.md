@@ -4231,3 +4231,8 @@ done
 ## 2026-12-16 00:15 KST — Xfce 묶음 tmpfs 대조와 설치 전 시험
 
 - 15ee30c 실제 SSH 수신 SHA256 3fc06cf5… 일치. 기존 e850-ov-functional-trial.py c864306aeb0eb78d2360abcdb783cefebd4449f4c9c26c26ef65ba33162cd1b6. WSL --review-xfce 40769 B 63e24a59f3f79e5f2feafddd7ead166a610f1a4e3a132adcb240678b22efc70f. [49개 파일과 모의 apt](archive/20261216-xfce_KO.md) 정상·비로컬 URI·제거·손상 4건 확인. 직전 CPU와 같은 부팅·환경·열·ITMON·저장소 검사를 사용한다. GUI 자체 검증은 별도다.
+
+## 2026-12-16 00:18 KST — Xfce 49개 보드 설치 확인
+
+- cc9a8cc WSL --install-xfce e850-xfce-853d59e47f. XFCE_PACKAGES_VERIFIED 361103360. 오프라인 APT 종료 0, 49개 패키지 버전·dpkg 감사, 동일 부팅 확인. [실제 SSH 조회](archive/20261216-xfce_KO.md) 패널 4.18.2-1, xfdesktop4 4.18.1-1, Thunar 4.18.4-1, dbus-x11 1.14.10-1~deb12u1 설치. 기존 원격 세션 active, 39/38/37°C. 화면 실행 전.
+- tools/desktop/e850-xfce.py 3000561dd8d3bb061e040d27c6bfac69ba264b3d3fe38c99470fa8d0a819cad9, e850-xfce@.service 19569ed34e59f06da47e605c792ad43da649a0d595e3978c4eef4ab3bdfe854c. 실제 Debian 기본 XML과 재사용 모의 통과. WSL에는 e850-platform.service가 없어 유닛 단독 구문 검사만 통과. 42초 SSH 표시 명령 715 B와 기존 전용 입력 모의 818 B 구문 통과. 원본 스크린샷 비공개.
