@@ -1,0 +1,21 @@
+[Unit]
+Description=E850 headless Openbox desktop
+Requires=e850-platform.service
+After=e850-platform.service
+
+[Service]
+Type=notify
+User=%i
+RuntimeDirectory=e850-desktop-%i
+RuntimeDirectoryMode=0700
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/e850-desktop.py
+TimeoutStartSec=20
+TimeoutStopSec=6
+Restart=no
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

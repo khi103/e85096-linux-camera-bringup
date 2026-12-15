@@ -3530,3 +3530,17 @@ WSL에서 `python3 -I tools/functional-acceptance/e850-wifi-boot-apply-resume.py
 `8dfcaaa` 기준. Windows PowerShell `Find-NetRoute -RemoteIPAddress <board-ip>` 선택 출발지는 공인 IPv4, 대상은 14:21 DHCP 증거의 사설 IPv4, 선택 경로는 /0이다. 동일 서브넷이 아니며 이 결과만으로 VPN 필요 여부나 차단 지점을 확정하지 않는다. Windows OpenSSH 확인. Tailscale, ZeroTierOneService, WireGuardManager라는 Windows 서비스는 발견되지 않았다. 계정 등록, 방화벽 및 라우팅 변경 없음.
 
 `e850-gui-idle-resume-20261214-213829-97231e.zip` 2715 B SHA-256 `a1c934fff1f49080dad3909b765357fb19d93879a6ee6cacbfb5e85025a1cb20` CRC 및 기존 창 증거 재확인. 임시 GUI와 PC에서의 원격 조작은 별도 항목이다. GUI 재설치·임시 시험·TCP 시험 반복 없이 동일 boot 및 비루트 서비스 실행 조건을 확인한다. 원본은 Windows에 유지하고 주소·계정·비밀은 기록에서 제외했다.
+
+### 데스크톱 실행 조건 조회 준비 (2026-12-15 14:34 KST)
+
+`697d169`의 기존 `e850-wifi-cold-observe.py` → `load/commands/exchange` → 실제 preflight `QUERY`, `invoke(post=True)`, `parse` 사용. WSL에서 14:21 ZIP SHA 일치, 동일 boot·root·cmdline·CPU·커널 식별식과 기존 HEALTH, e850-platform·tmpfs 확인 후 CLI·포트·TUN·경로 수만 조회한다. Bash -n 4건, 전송 길이 699/685/739/654 B. 기존 단계별 RC·PHASE 확인을 유지한다. COM12 실제 응답 대기.
+
+### 실제 COM12 데스크톱 조건 (2026-12-15 14:34 KST)
+
+PowerShell RC0, 4/4 RC0, PHASE=COMPLETE. `preflight.parse`의 프로필 전용 status는 WIFI_PREFLIGHT_PASS가 없는 관측에서 STOP으로 남으므로 기존 관측기와 같이 단계 결과와 조회 필드로 판정했다. 프로필 검사를 다시 수행하지 않았다. systemd 252, /run tmpfs, e850-platform active, UID 1000–65533 후보 1, MemAvailable 3149544 KiB, TCP 15990 리스너 0, Xtigervnc·xauth·tigervncpasswd·vncpasswd·openbox·xterm·sshd 확인. CONFIG_TUN=y 및 /dev/net/tun 있음. IPv4 기본 경로 0, resolv.conf nameserver 행 1. DNS 동작과 외부 접속은 미확인. 하이픈을 허용하지 않은 필터에서 systemd-notify 판정은 보류하며 Python 소켓으로 직접 통지할 수 있다. 이 조회는 콘솔 요약만 있고 ZIP은 없다.
+
+### systemd 데스크톱 배치 준비 (2026-12-15 14:38 KST)
+
+학생 구현 `tools/desktop/`의 `e850-desktop.py` 3178 B SHA-256 `c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f`, `e850-desktop@.service` 417 B `68d9199cf9371eff15fc5ede42d979846bd3c3c94d460bf358ed09485cbd982d`, `install-desktop.py` 9279 B `d8f1f5de44a6051ad1fd158423da97533d16863fadbd4435f3c568c94da66295`. 영구 설치 전 WSL `python3 -I tools/desktop/install-desktop.py --runtime`으로 같은 boot에서만 실행. 기존 e850-wifi-boot-fault.context → cold.load → preflight.plan의 전송부와 invoke → PowerShell → /run 전용 설치 경로다. 과거 프로필 check와 WLAN 변경 코드를 실행하지 않는다. R49 idle, 현재 worker의 temperature·커널 연속성·R72, gui-functional의 루프백 및 RFB·Tk/EWMH 검사를 그대로 가져왔다. 실행 서비스에는 실험용 검사기를 넣지 않는다.
+
+WSL에서 실제 이전 ZIP과 코드 해시 확인, 생성 16줄 최대 727 B, Bash -n 및 임시 디렉터리 전송 복원 SHA, uid 0 거부, wildcard 거부, VncAuth 수락·None 거부, 모의 PowerShell invoke 최종 제한 45초 확인. WSL에 e850-platform이 없어 systemd-analyze verify는 의존성을 모의로 둔 검사만 PASS. 샌드박스 socketpair 제한 후 WSL 내부 소켓으로 실행. 보드 실행은 대기.

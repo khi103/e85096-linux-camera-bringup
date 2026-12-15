@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 14:32 KST)
+## 현재 재개 지점 (2026-12-15 14:38 KST)
+
+- **GUI 다음 명령 (WSL, 실행 전)** — `python3 -I tools/desktop/install-desktop.py --runtime`. 같은 boot와 기존 안전 검사 통과 시 전용 systemd 인스턴스를 /run에서만 최대 45초 실행한다. `RUNTIME_DESKTOP_PASS`는 루프백 전용 VncAuth·비루트 WM 창·정리까지다. HOLD면 현재 상태와 원인부터 확인한다. 자동 enable, 전원 조작, 원격 접속은 포함하지 않는다.
+
+- **실제 COM12 조회** — 동일 boot·열 상태·e850-platform·/run tmpfs 확인. systemd 252, Xtigervnc·Openbox·xterm·xauth·tigervncpasswd·sshd, TUN 장치와 CONFIG_TUN=y 확인. 일반 UID 후보 1명, TCP 15990 미사용, 기본 IPv4 경로 0개. 다음은 임시 패키지 시험을 반복하지 않고 비루트 systemd 세션을 /run에서 제한 시간 동안 기동하고 정상 시 영구 설정을 검토하는 단계다.
 
 - **여기서 재개** — `8dfcaaa` 이후 유선 Windows의 보드 방향 IPv4는 공인 출발지·기본 경로(/0), 보드 DHCP는 사설 주소다. 2222/TCP 시간 초과로 차단 위치는 확정할 수 없다. 승인된 경로가 확보되기 전까지 직접 접속을 재시도하거나 포트를 공개하지 않는다.
 - **데스크톱** — 12월 14일 보드의 비루트 임시 TigerVNC + Openbox + xterm + Tk 창 실측 PASS 후 정리 완료. Windows OpenSSH 있음, 서명 확인한 TigerVNC Viewer 1.16.2 준비. 다음은 기존 ACM 관측기로 서비스 실행 조건만 확인하고 보드 전용 비루트 systemd 데스크톱을 구성하는 단계다. 외부망 등록·인증 SSH/SFTP·GUI 원격 입력·OV5647 창·독립 전원 자동 재접속은 미검증이다. 아래 기록의 과거 다음 단계는 재실행하지 않는다.

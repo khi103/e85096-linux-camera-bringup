@@ -105,6 +105,8 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 
 ## 6. WLAN 및 원격 GUI 재현 상태 (2026-12-15)
 
+보드의 가상 데스크톱에는 Debian의 Xtigervnc·tigervncpasswd·xauth·Openbox·xterm이 필요하다. [서비스 정의](../tools/desktop/e850-desktop@.service)는 e850-platform 이후 일반 사용자로 [세션 프로그램](../tools/desktop/e850-desktop.py)을 시작한다. Wi-Fi가 늦어도 로컬 데스크톱을 시작할 수 있게 두 서비스를 분리했다. 현재 보드용 `install-desktop.py --runtime`은 과거 증거에 묶인 임시 배치 명령이다. 새 보드에는 적용하지 않는다.
+
 정상 종료 후 DC를 유지한 POWER 부팅에서 CPU8 Debian 및 HDMI 화면을 확인했다. DC를 완전히 분리한 뒤 다시 공급하는 조건과 수정 후 자동 Wi-Fi·원격 GUI 접속은 검증을 기다린다. 종료할 때는 Debian에서 `systemctl poweroff`로 정상 종료하고, 파일시스템 해제와 `Power down` 완료를 확인한 뒤 전원을 분리한다. 전원 표시등만으로 Linux 종료 여부를 판단하기 어렵다. 부팅 뒤에는 현재 DHCP 주소와 PC로 향하는 회신 경로를 확인한다.
 
 - 커널 원본과 WLAN 모듈 보정의 경로·해시·귀속은 [빌드 구성의 WLAN 항목](RELEASE_COMPOSITION_KO.md#6-wlan-원본수정적용-대응-2026-12-15)을 따른다. Debian 12 ARM64에서 이미 검증된 임시 802.1X TTLS/PAP 구성은 시스템 CA와 서버 도메인을 확인하고 IPv4 DHCP를 사용한다. 새 실습의 AP 및 계정은 해당 네트워크 운영자가 승인한 값을 현장에서 입력한다.
