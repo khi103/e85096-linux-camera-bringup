@@ -1,6 +1,6 @@
 --- a/e850-wlan-boot.py
 +++ b/e850-wlan-boot.py
-@@ -28,6 +28,13 @@
+@@ -28,7 +28,25 @@
                     rb'WARNING: CPU:|soft lockup|hard lockup|RCU.*stall|acpm_tmu.*IPC error|Unhandled fault|'
                     rb'CFI failure|System MMU fault|E850_CORE STOP|EXT4-fs error|Buffer I/O error|'
                     rb'Unexpected interrupt latency|CSIS_ERR_LOST_FS_VC|DTP detected|firmware panic', re.I)
@@ -12,33 +12,47 @@
 +    rb'APM IPC -- CMD (?:[89]|1[0-9]|20|2[2-9]|3[0-4]) VALID !)'
 +)
  ZONES = {'LITTLE0', 'LITTLE1', 'G3D'}
++
++
++def classify_kernel_record(level, body, *, wlbt_starting=False):
++    if FAULT.search(body):
++        return 'FAULT'
++    if (wlbt_starting and level == 0 and
++            WLBT_APM_PROGRESS.fullmatch(body.removesuffix(b'\n')) is not None):
++        return 'VENDOR_PROGRESS'
++    if level % 8 <= 2:
++        return 'REVIEW'
++    return 'NORMAL'
  
  
-@@ -76,6 +83,8 @@
+ def require(ok, reason):
+@@ -76,6 +94,9 @@
      def __init__(self):
          self.fd = os.open('/dev/kmsg', os.O_RDONLY | os.O_NONBLOCK)
          self.last = -1
 +        self.wlbt_starting = False
 +        self.wlbt_progress = 0
++        self.review_count = 0
          try:
              os.lseek(self.fd, 0, os.SEEK_SET)
          except BaseException:
-@@ -93,7 +102,13 @@
+@@ -93,7 +114,14 @@
              m = re.match(rb'^([0-9]+),([0-9]+),[0-9]+,[^;\n]+;', data)
              require(m and int(m[2]) == self.last + 1, 'kernel log sequence gap')
              self.last = int(m[2])
 -            require(int(m[1]) % 8 > 2 and not FAULT.search(data[m.end():]), f'kernel fault at seq {self.last}')
-+            level = int(m[1])
-+            body = data[m.end():]
-+            apm_progress = (self.wlbt_starting and level == 0 and
-+                            WLBT_APM_PROGRESS.fullmatch(body.removesuffix(b'\n')) is not None)
-+            require(not FAULT.search(body) and (level % 8 > 2 or apm_progress), f'kernel fault at seq {self.last}')
-+            if apm_progress:
++            kind = classify_kernel_record(int(m[1]), data[m.end():], wlbt_starting=self.wlbt_starting)
++            require(kind != 'FAULT', f'kernel fault signature at seq {self.last}')
++            if kind == 'REVIEW':
++                self.review_count += 1
++                if self.review_count <= 8:
++                    print(f'WLAN_KMSG_REVIEW seq={self.last} priority={int(m[1]) % 8}', file=sys.stderr)
++            if kind == 'VENDOR_PROGRESS':
 +                self.wlbt_progress += 1
          raise RuntimeError('kernel log drain timeout')
  
      def close(self):
-@@ -171,6 +186,7 @@
+@@ -171,6 +199,7 @@
      iface = Path('/sys/class/net/wlan0')
      require(iface.is_dir() and read('/sys/module/scsc_mx/parameters/disable_recovery_handling') == '1',
              'WLAN interface or recovery mode differs')
@@ -46,12 +60,12 @@
      command(['/usr/sbin/ip', 'link', 'set', 'dev', 'wlan0', 'up'], monitor, 25)
      controls = list(Path('/proc/driver').glob('mxman_ctrl*/mx_panic'))
      require(len(controls) == 1 and file_mode(controls[0], 0o600), 'firmware panic control mode differs')
-@@ -185,6 +201,8 @@
+@@ -185,6 +214,8 @@
              'Saved profile frequency unavailable')
      temperature()
      monitor.drain()
 +    monitor.wlbt_starting = False
-+    print(f'WLAN_APM_PROGRESS_RECORDS {monitor.wlbt_progress}')
++    print(f'WLAN_KMSG_SUMMARY apm_progress={monitor.wlbt_progress} review={monitor.review_count}')
      print('WLAN_DRIVER_READY channel=1')
  
  

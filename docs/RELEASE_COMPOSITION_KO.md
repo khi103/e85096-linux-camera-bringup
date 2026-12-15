@@ -83,6 +83,8 @@ WSL에 보존된 actual `reference.patch` 2132 B는 위 참조 blob과 일치하
 
 단계별 입력·실행·출력과 실패 근거는 [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)의 12월 12일 17:46/18:46, 12월 14일 22:25/22:40/23:30 및 12월 15일 WLAN 항목에 있다. 실제 작업 재개는 [HANDOFF_KO.md](HANDOFF_KO.md), 기능별 시각 증거와 데이터 흐름은 [REPORT_EVIDENCE_KO.md](REPORT_EVIDENCE_KO.md)를 따른다.
 
+현재 보드의 WLAN 구동 파일은 위 [부팅 구성](../tools/functional-acceptance/wlan-boot/)의 초기 버전에 [학생 보정 패치](../tools/functional-acceptance/wlan-boot/verified-wlbt-apm-progress.patch)를 적용한 것이다. 설치 파일 SHA-256은 `454de00a5ec426ca2b1627f97cc5293ca016df8df95ad0cf53f1f9f5bbbc47eb`다. 벤더 펌웨어가 높은 등급으로 기록하는 APM 진행 메시지와 실제 장애를 구분하며, 원본 커널 로그는 보존한다. 설치 서비스는 WLAN·DHCP 준비 흐름을 구동하고, [호스트 도구](../tools/functional-acceptance/e850-wifi-boot-fault.py)는 실제 실험 원문을 대조하고 교체 이력을 기록한다. 입력 ZIP과 ACM은 초기 설정·실험용이며 일상 부팅에서 요구되지 않는다.
+
 ## 7. 설치 이후 eMMC와 부팅 구성의 실제 기준선
 
 12월 7일에 보존한 primary GPT 17408 B를 기존 Windows 원본에서 읽었다. 헤더 CRC `b1fdacdd`, 24개 128 B 엔트리 배열 CRC `b76c7246`, 배열 SHA-256 `0537d791c15dd381a9deb8ebc5889bdd42ad437154283b0ca3c250d80f53cdc0`가 검증됐다. 표는 해당 보드의 512 B 논리 섹터에서 유효한 14개 엔트리 전체다. 역할의 세부 증거가 없는 Android 영역은 저장된 GPT 이름을 표기했고, 변경 범위는 승인된 Linux 설치 이력을 기준으로 했다.
