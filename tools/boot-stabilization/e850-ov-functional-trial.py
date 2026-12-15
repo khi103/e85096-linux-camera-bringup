@@ -1022,8 +1022,118 @@ def tmu_settle(review):
     note('THERMAL_READY_PLATFORM_PASS; dependent services requested')
 
 
+KINFO_TRIAL=r"""
+def kinfo_binding(module,drivers,deferred):
+    return (module=='Live' and drivers==['debug-snapshot-debug-kinfo','debug-kinfo']
+            and 'debug-kinfo' not in deferred)
+
+def kinfo_once(mon):
+    name='debug_snapshot_debug_kinfo'
+    nodes=('dss-debug-kinfo','debug-kinfo')
+    dt=P('/proc/device-tree')
+    area,=(dt/'reserved-memory').glob('debug_kinfo_reserved@*')
+    ph=area.joinpath('phandle').read_bytes()
+    need(ph==bytes.fromhex('00000026') and (area/'reg').read_bytes()==bytes.fromhex('00000000fcfff00000001000')
+         and (area/'no-map').read_bytes()==b'' and os.sysconf('SC_PAGE_SIZE')==4096,'reservation')
+    need(len(re.findall(r'(?mi)^\s*fcfff000-fcffffff : reserved\s*$',read('/proc/iomem')))==1,'iomem reservation')
+    devices=P('/sys/bus/platform/devices')
+    for n,c in zip(nodes,(b'samsung,debug-snapshot-debug-kinfo',b'google,debug-kinfo')):
+        need((dt/n/'memory-region').read_bytes()==ph and (dt/n/'compatible').read_bytes()==c+b'\0','DT consumer')
+        dev=devices/n
+        need((dev/'of_node').resolve(strict=True)==(dt/n).resolve(strict=True)
+             and not os.path.lexists(dev/'driver'),'device changed')
+    def modules():
+        return {v[0]:v[4] for v in map(str.split,read('/proc/modules').splitlines())}
+    def deferred():
+        return [l.split()[0] for l in read('/sys/kernel/debug/devices_deferred').splitlines() if l.strip()]
+    def health():
+        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and
+             read('/sys/block/mmcblk0boot1/force_ro')=='1','storage')
+        need(subprocess.check_output(['systemctl','is-system-running'],timeout=6,text=True).strip()=='running','service state')
+    path=P(subprocess.check_output(['modinfo','-n',name],timeout=5,text=True).strip())
+    expected=P('/lib/modules')/REL/'kernel/drivers/soc/samsung/debug/debug-snapshot-debug-kinfo.ko'
+    need(path.resolve(strict=True)==expected.resolve(strict=True) and ident(path)==KINFO_ID
+         and path.stat().st_uid==0 and not path.stat().st_mode&0o022,'unexpected provider')
+    need(read('/proc/sys/kernel/modules_disabled')=='0' and not (P('/sys/module')/name).exists(),'module state')
+    before=modules()
+    need(len(before)==76 and set(before.values())=={'Live'} and name not in before and deferred()==['debug-kinfo'],'baseline')
+    need(int(re.search(r'(?m)^MemAvailable:\s+(\d+) kB$',read('/proc/meminfo'))[1])>65536,'low free memory')
+    health();state();mon.drain()
+    print('KINFO_BEFORE',len(before),mon.last,temps(),flush=True)
+    need(ident(path)==KINFO_ID,'provider changed')
+    P('/run/e850-kinfo-attempted').mkdir(mode=0o700)
+    print('KINFO_REQUEST_ONCE',flush=True)
+    result=subprocess.run(['insmod',str(path)],timeout=10)
+    print('KINFO_LOAD_RC',result.returncode,flush=True)
+    mon.drain();temps()
+    need(result.returncode==0,'load failed; do not repeat')
+    end=time.monotonic()+8
+    while True:
+        mon.drain();temps()
+        after=modules()
+        drivers=[(devices/n/'driver').resolve(strict=True).name if (devices/n/'driver').is_symlink() else '-' for n in nodes]
+        waiting=deferred()
+        if kinfo_binding(after.get(name),drivers,waiting) or time.monotonic()>=end:break
+        time.sleep(.25)
+    print('KINFO_AFTER',len(after),drivers,waiting,mon.last,temps(),flush=True)
+    need(after==dict(before,**{name:'Live'}) and kinfo_binding(after.get(name),drivers,waiting)
+         and not waiting and (devices/nodes[0]/'driver/module').resolve(strict=True)==P('/sys/module')/name,'binding incomplete')
+    health();state();mon.drain()
+    print('KINFO_BOUND_PASS',flush=True)
+"""
+
+def kinfo_trial(review):
+    """One approved RAM-only provider load on the identified boot. No retry."""
+    os.umask(0o077)
+    private=Path.home()/'.local/share/e850-evidence'
+    boot=json.loads(checked(private/'e850-tmu-boot-14584e0733/restored-boot.json','9f93811859a53ae29a542e5e35260c5483570b6ef7490d920cceb286609db434',484))['boot']
+    obs=json.loads(checked(private/'e850-tmu-readiness-f7a39e82d90a.json','21525f0d6377141e120ac6633e095f99ba7dd11eb15ddb09beed9e749770eee8',4096))
+    status=json.loads(checked(private/'e850-tmu-status-1a0822033f29.json','8509b4552ab6812cc22fb2a19b195a9d8d6cc5f533cf5bac5a393c588bf78302',8192))
+    kid=[265152,'fab917c3a6e9e29d9721b006ecf5f774cdb87c4bb1283c6a594eeeaa1ac7e81a']
+    prefix=[146666,'9d3e387e210cd069e3eb6d05b6574678c172a8656eb370199ad2129b761ad78b']
+    need(obs['boot_sha256']==status['boot_sha256']==sha(boot.encode()) and obs['status']=='COLLECTED' and
+         {'BIND=dss-debug-kinfo:N','BIND=debug-kinfo:N','MODULE=265152:'+kid[1],'MEM=1','THERM=0','EXT4=0'}<=set(obs['details'])
+         and {'FAILED=0','LIVE=76:76','DEFER=debug-kinfo','KINFO_MODULE=N','LOGHASH='+prefix[1],'LAST=1827'}<=set(status['details']),'kinfo evidence')
+    f,ctx=context();z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    root=private/'e850-tmu-cuE5LLae'
+    sums=checked(root/'SHA256SUMS','5c585d5ed6665fe94d8fdad7e299a818b2282f6186e2b120ba1f6c6f3311bef5',2048)
+    mf=mf.copy()
+    for h,n in (line.split() for line in sums.decode().splitlines()):
+        if n.startswith('candidate/'):mf[Path(n).name]=f.ident(checked(root/n,h,32768))
+    mf['startup.py']=f.ident(stable_startup((root/'candidate/startup.py').read_bytes()))
+    need('START='+mf['startup.py'][1] in status['details'],'platform changed')
+    src=csi_guard(f,(z,promote,ins,x,mf,new,env),boot,{},prefix=prefix,last=1827)
+    src=f.once(src,'state();mon=Monitor()\n','KINFO_ID='+repr(kid)+'\n'+KINFO_TRIAL+'\nstate();mon=Monitor()\n')
+    src=f.once(src,"print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)","kinfo_once(mon)").encode()
+    compile(src,'kinfo transfer','exec')
+    if review:
+        ns={};exec(KINFO_TRIAL,ns)
+        bound=ns['kinfo_binding'];ok=['debug-snapshot-debug-kinfo','debug-kinfo']
+        need(bound('Live',ok,[]) and not any(bound(*v) for v in
+             [(None,ok,[]),('Live',ok,['debug-kinfo']),('Live',['-',ok[1]],[]),('Live',[ok[0],'-'],[])]),'binding fixtures')
+        need(src.count(b"['insmod',str(path)]")==1 and b'kinfo_once(mon)\nfinally:mon.close()' in src,'call path')
+        note('KINFO_REVIEW_PASS '+sha(src)+' '+str(len(src)))
+        return
+    need(os.geteuid()==0,'FTDI access')
+    result=private/('e850-kinfo-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+        need(f.native(m,a,d,expected)==boot,'boot changed')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        q=lambda c,t=45:m.query(a,c,t)
+        out=ins.run_code(e,q,z[5],'/run/'+result.name,src,timeout=90)
+        ins.assert_rc(out,'KINFO_BOUND_PASS')
+        need(all(out.splitlines().count(s)==1 for s in ('KINFO_REQUEST_ONCE','KINFO_LOAD_RC 0','KINFO_BOUND_PASS')),'markers')
+    for line in out.splitlines():
+        if line.startswith('KINFO_'):note(line)
+
 def main():
     args=sys.argv[1:]
+    if args in (['--review-kinfo'],['--approved-kinfo']):
+        kinfo_trial(args==['--review-kinfo'])
+        return 0
     if args in (['--review-hdmi-recovery'],['--approved-hdmi-recovery']):
         tmu_boot(args==['--review-hdmi-recovery'],settled=True,hdmi=True)
         return 0
