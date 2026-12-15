@@ -4311,3 +4311,8 @@ done
 ## 2026-12-16 02:42 KST — 캐시 정리 확인
 
 4adef03 [보드 명령](archive/20261216-space_KO.md). e850-platform-obs-b104ed4415e3.json e66675976326fcacb1590e3a9d6d7ca2aafd4f2add7e641f235d52a5f0c869fb. 2/2 성공, dpkg 상태 불변, EXT4 오류 0, 여유 299712512 B. 2995762 B 새 입력과 파일시스템 메타데이터를 포함해 256 MiB 보호 기준 위에서 작업 가능하다. 기존 전송을 재사용한다.
+
+## 2026-12-16 02:48 KST — 과거 무선 큐 정체 감지와 복구 경로
+
+- 8539e50 [분석 및 시험](archive/20261216-wlan-watchdog_KO.md). 후보 작성 전 중단, e850-itmon-boot-099e69b5ca/session.log 2cf3e65fa3972f01832fe5e58fbde9593f192311034e8eef873789784391f0b4. ACM e850-platform-obs-cb5549dbea87 31a30997…, c00edd05ab1b dc1188f2…, 1968fad3fff6 1a7585ec…. 해당 부팅의 과거 무선 송신 실패 2회. 131072 B SSH 재전송 확인. 원본 로그 보존. R112 대역 re 누락 수정 후 과거 호스트 실패, 5개 반례 및 원본 해시·중복·신규 네트워크 장애 반례 4개 확인.
+- e850-ov-functional-trial.py d07c8451debc77c2c84314c9521bcfd6208cbe62a539d4716a0244118853ef5a. --review-wlan-return 40530 B 38b62a522bb71ddaa31a58e4344224b9e1a46d678a1de07eefd9086601946865. 별도 정상 복귀가 필요한 이유는 시험 파일을 변경하기 전에 경고가 없는 새 부팅에서 기존 안전 조건을 만족해야 하기 때문이다.

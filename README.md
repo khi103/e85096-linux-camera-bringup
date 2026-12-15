@@ -11,9 +11,9 @@
 ## 현재 확인된 기능
 학생 보드에서 Debian eMMC 부팅, CPU 8개, USB ACM, HDMI 출력, GPU OpenCL, OV5647 RAW와 제한된 HDMI 소프트웨어 컬러 출력을 확인했습니다. 정상 재부팅으로 [I²C 수정과 debug-kinfo 자동 기동](docs/archive/20261215-platform-install_KO.md), Wi-Fi Enterprise 자동 인증과 DHCP, 유선 PC의 인증된 SSH 및 원격 GUI 연결도 확인했습니다.
 
-[ITMON 일반 부팅](docs/archive/20261215-itmon-activation_KO.md)에서 드라이버 결합과 DATA·PERI 인터럽트 등록을 확인했습니다. [Windows 원격 화면](docs/archive/20261215-default-remote_KO.md)에서 직접 재연결한 뒤 마우스 입력과 화면 응답을 확인했습니다.
+[ITMON 일반 부팅](docs/archive/20261215-itmon-activation_KO.md)에서 결합과 두 인터럽트 등록을 확인했습니다. [두 CPU 정책의 주파수 전환과 온도](docs/archive/20261216-opp-live_KO.md)를 실측했고, 정상 재부팅 후 [Windows 원격 화면 자동 복귀와 입력](docs/REPORT_EVIDENCE_KO.md)을 확인했습니다. Xfce 패널과 바탕화면에서 파일 관리자를 열 수 있습니다.
 
-독립 DC 전원에서 POWER 한 번으로 원격 제어까지 복귀하는 시험, Windows 뷰어 자동 복귀, 하드웨어 ISP·카메라 DVFS·OV5647 연속 컬러, DVS 이벤트 및 별도 보드의 독립 재현은 남아 있습니다. [최신 인수인계](docs/HANDOFF_KO.md)에서 진행 상황을 확인할 수 있습니다.
+[하드웨어 ISP](docs/archive/20261215-isp-source_KO.md)에 필요한 OV5647 튜닝 파일을 아직 확보하지 못했습니다. 카메라 DVFS 표는 적용했으며 촬영 중 동적 주파수 요청과 ISP 연속 컬러 출력은 미검증입니다. 독립 DC 전원에서 POWER 한 번으로 원격 제어까지 복귀하는 시험, DVS 이벤트와 별도 보드의 독립 재현도 남아 있습니다. [최신 인수인계](docs/HANDOFF_KO.md)에서 진행 상황을 확인할 수 있습니다.
 
 ## 소스와 검증 자료
 

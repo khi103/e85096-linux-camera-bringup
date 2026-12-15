@@ -2,7 +2,7 @@
 
 ## 현재 재개 지점 (2026-12-16 02:41 KST)
 
-- 4adef03 [공간 확보](archive/20261216-space_KO.md) 299712512 B, dpkg 불변, 오류 0. --trial-ports 동일 부팅 전송 재사용 경로 1회. 시험 폴더 생성 후 다시 실행 금지. /boot/e850-dm-test 재사용 후 직접 부팅 금지. WSL 원본 e850-retired-dm-lrzaup_n. Windows 50ff3c08… 실제 연결과 단절 후 자동 재연결 확인.
+- 8539e50 [무선 송신 시간 초과](archive/20261216-wlan-watchdog_KO.md). --trial-ports는 폴더 생성 전 중단했다. 보드 기본 구성 54794262… 그대로다. 새 부팅에서 정상 조건을 재확인하기 위해 기존 구성으로 --recover-wlan-default 1회. 성공 시 /dev/shm 입력 재전송 필요. WSL e850-retired-dm-lrzaup_n 보존.
 
 - c92b93b [검증본 일반 부팅 적용](archive/20261216-opp-live_KO.md). e850-itmon-boot-77cf874798. 활성 /boot/e850-r3-tmu-trial DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. **/boot/e850-opp-test가 직전 ITMON** 2dec5959…, .next-itmon은 최초 6c888940…. 기존 교환·설치·복구 명령 재실행 금지.
 - be46db7 일회 시험 완료. CPU4 전환 168, CPU0 354, 표 밖 0, TMU 최고 42/41/38°C. ITMON 결합과 IRQ, 카메라 표 237개 확인. 부하 시험 반복 금지. 일반 부팅 1087–1089의 초기 정책 참조 오류 원인 추적 중.

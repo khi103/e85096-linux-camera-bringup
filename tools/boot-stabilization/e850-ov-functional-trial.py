@@ -1617,10 +1617,62 @@ def ports_checkpoint(private):
           'OBS=acme_errors:1','OBS=table:237:97042fc6fc08eb64a732340a203f45018c3db47abd2b79843068b1cedf1ff3e8'}<=set(status['details']),'ports baseline')
     return live,boot,status,prefix,2021
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False,opp_install=False,dm=False):
-    need(not dm or opp,'DM trial requires OPP checks')
+# Recovery-only. These four records belong to one specific measured boot.
+# A future tx timeout may not print WARNING again (WARN_ONCE).
+WLAN_RECOVERY_EVENTS={
+    2516:'3476e0ad8a1724a851bc2601af32c95435d11c2be6baeda4b8f1bc3fc06bed56',
+    2517:'b107d2198f5713cbd93cb06db089760867ad42e9daa855ed8912c0120f80e5ad',
+    2563:'76a53ad96875109e76c4777244fbf1e584077e4dd1f1ebffd13699ef826f238b',
+    2600:'48d0df4652ede0264a91ea7840662a23b2492cca34c97139cc7267d27355279c',
+}
+
+WLAN_RECOVERY_CHECK=r"""
+def recovered_wifi():
+    dev=P('/sys/class/net/wlan0')
+    q={p.parent.name:int(read(p)) for p in (dev/'queues').glob('tx-*/tx_timeout')}
+    need(read(dev/'operstate')=='up' and read(dev/'carrier')=='1' and
+         (dev/'device/driver').resolve(strict=True).name=='scsc_wlbt' and
+         q.get('tx-8')==2 and sum(q.values())==2 and
+         read(dev/'statistics/tx_errors')=='0' and int(read(dev/'statistics/tx_bytes'))>33539404,
+         'wireless recovery not stable')
+    need(float(read('/proc/uptime').split()[0])>1168,'short observation')
+def check_history(n,b,msg):
+    if n in EVENTS:
+        need(n not in OBSERVED and hashlib.sha256(b).hexdigest()==EVENTS[n],'wireless record mismatch')
+        OBSERVED.add(n)
+        print('WLAN_HISTORICAL_FAULT',n,EVENTS[n],flush=True)
+    else:
+        need(not re.search(r'NETDEV WATCHDOG|slsi_net_tx_timeout',msg,re.I),'new network fault')
+    return n==2517 and n in OBSERVED
+OBSERVED=set()
+"""
+
+def recovery_preflight(f,s,boot):
+    need(sha(boot.encode())=='d526d317dfdb2f1fe93b1a365a777a77dfebd26552426ee245108fe82c7eda70','wrong recovery boot')
+    need('pair_check(mon)' in s and not any(v in s for v in ('pair_write','renameat2','insmod ','saveenv','systemctl reboot','poweroff')),'recovery only')
+    old="int(read('/proc/sys/kernel/tainted'))==12288"
+    need(s.count(old)==2,'taint gates')
+    s=s.replace(old,"int(read('/proc/sys/kernel/tainted'))==(12288 | 512)")
+    s=f.once(s,'class Monitor:',"EVENTS="+repr(WLAN_RECOVERY_EVENTS)+"\n"+WLAN_RECOVERY_CHECK+"\nclass Monitor:")
+    old="need(not(re.search(FAULT,msg,re.I) and not re.search(BENIGN,msg)),'Kernel fault seq='+str(n)+' '+msg)"
+    s=f.once(s,old,"known=check_history(n,b,msg);need(known or not(re.search(FAULT,msg,re.I) and not re.search(BENIGN,msg)),'Kernel fault seq='+str(n)+' '+msg)")
+    s=f.once(s,"    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)",
+        "    state();mon.drain();need(OBSERVED==set(EVENTS),'incomplete historical records');recovered_wifi();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)")
+    compile(s,'recovery','exec')
+    return s
+
+def recovery_faults(ctl,m,a,d):
+    out=m.query(a,ctl.FAULT,60)
+    lines=d.faults(out)
+    need(len(lines)==1 and re.fullmatch(r'\[\s*574\.170861\] WARNING: CPU: 2 PID: 0 at net/sched/sch_generic\.c:468 dev_watchdog\+0x338/0x484\s*',lines[0])
+         and not re.search(r'(?m)^\[\s*\d+\.\d+\].*E850_CORE STOP',out),'unreviewed kernel fault')
+    print('WLAN_RECOVERY_ONLY',lines[0],flush=True)
+
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False,opp_install=False,dm=False,recovery=False):
+    need(not recovery or (dm=='ports' and not opp and not pair_install and pair_trial and wlan and not any((measure,desktop,shutdown,itmon,persist,i2c,hdmi,return_only,pair_resume,pair_stage))),'recovery scope')
+    need(not dm or opp or recovery,'DM trial requires OPP checks')
     need(sum((shutdown,measure,bool(desktop),opp))<=1,'distinct transactions')
-    current=shutdown or measure or desktop or opp
+    current=shutdown or measure or desktop or opp or recovery
     need(not opp_install or (pair_install and pair_trial and not current and not pair_resume),'OPP installation path')
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
@@ -1853,7 +1905,10 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
             if desktop=='panel':return current_job(review,f,ctx,private,boot,src,'panel',panel_service(),'start_panel')
             if desktop is True:return current_job(review,f,ctx,private,boot,src,'xfce',xfce_install(f),'install_xfce')
             if measure:return cpu_rail(review,f,ctx,private,boot,src)
-            if opp:
+            if recovery:
+                src=recovery_preflight(f,src,boot)
+                combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
+            elif opp:
                 src,blob,tmp,items=opp_stage(f,src,vals['ORIG'],dm=dm)
                 expected_blob='ca19ec2506b95002e086c332ba3dd36852b170236e2fb326253c87932896af3e' if dm else 'ae702b805f647c16b3340e85511662f00734af8d5afa9419e1bbb8a0ad904c9a'
                 if dm=='ports':expected_blob='49a31891b26e5ce28db11a70b38eeb220927ab73dbfe1cbbbf94265b7f524e7a'
@@ -1943,11 +1998,13 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
         a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
         need(f.native(m,a,d,expected)==boot,'boot changed')
-        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        ctl.samples(m,a,d)
+        if recovery:recovery_faults(ctl,m,a,d)
+        else:ctl.faults(m,a,d)
         q=lambda c,t=45:m.query(a,c,t)
         # The previous guard stopped before the first write. Reuse only the
         # exact tmpfs payload verified again by pair_write on the same boot.
-        if dm=='ports':
+        if dm=='ports' and not recovery:
             need(tmp=='/dev/shm/e850-opp-49a31891b26e5ce28db1' and len(blob)==2995762,'retained transfer')
         elif itmon or opp:csi_transfer(blob,tmp)
         stage='/run/'+result.name+'-preboot'
@@ -1957,6 +2014,9 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if opp:
             need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','INACTIVE_READBACK e850-ports-test 20' if dm=='ports' else 'INACTIVE_READBACK e850-dm-test 20' if dm else 'INACTIVE_READBACK e850-opp-test 20',
                  'PAIR_INACTIVE_VERIFIED')) and f.native(m,a,d,expected)==boot,'OPP preboot readback')
+        if recovery:
+            need(re.findall(r'(?m)^WLAN_HISTORICAL_FAULT (\d+) ([a-f0-9]{64})\s*$',out)==
+                 [(str(n),h) for n,h in WLAN_RECOVERY_EVENTS.items()],'recovery fault inventory')
         if pair_install:
             need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','ITMON_EXCHANGED','ITMON_DIRECTORIES_VERIFIED')),'activation readback')
         elif pair_trial:need(out.splitlines().count('PAIR_TRIAL_INPUTS_VERIFIED')==1,'pair preboot')
@@ -1971,7 +2031,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         ctl.uart_guard(a,as_root=True)
         print('SAVED_PROFILE_VERIFIED',file=console,flush=True)
         with f.serial(a) as fd:
-            if pair_install:
+            if pair_install or recovery:
                 passive_restore(a,ps,cold,expected,fd)
             elif pair_trial:
                 adapter=types.SimpleNamespace(configure_loaded=lambda *args:i2c_loaded(*args,pair='ports' if dm=='ports' else 'dm' if dm else 'opp' if opp else 'candidate'))
@@ -1998,7 +2058,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if itmon:itmon_restore(f,ctx,result,boot,fresh)
     if pair_trial:
         need((result/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'ITMON test: check binding and IRQ')
-        note('OPP_DEFAULT_BOOT_AND_ENV_PASS' if opp_install else 'ITMON_DEFAULT_BOOT_AND_ENV_PASS' if pair_install else 'ITMON_PAIR_RUNNING_VOLATILE; saved profile unchanged')
+        note('WLAN_DEFAULT_RECOVERY_PASS' if recovery else 'OPP_DEFAULT_BOOT_AND_ENV_PASS' if opp_install else 'ITMON_DEFAULT_BOOT_AND_ENV_PASS' if pair_install else 'ITMON_PAIR_RUNNING_VOLATILE; saved profile unchanged')
         return
     if itmon:
         note((result/'itmon.txt').read_text().strip()+' SAVED_BOOT_RESTORED')
@@ -2509,6 +2569,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-wlan-return'],['--recover-wlan-default']):
+        tmu_boot(args==['--review-wlan-return'],settled=True,wlan=True,pair_trial=True,dm='ports',recovery=True)
+        return 0
     if args in (['--review-ports'],['--trial-ports']):
         tmu_boot(args==['--review-ports'],settled=True,wlan=True,pair_trial=True,opp=True,dm='ports')
         return 0
