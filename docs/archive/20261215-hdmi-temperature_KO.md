@@ -241,3 +241,53 @@ with tempfile.TemporaryDirectory() as tmp:
   r=subprocess.run(['systemd-analyze','verify','--man=no',*paths],capture_output=True,text=True)
   print('order verified',wifi,r.returncode,r.stderr[:160]);assert r.returncode==0
 ```
+
+## 승인 후 변경 전 모의 시험
+
+56cbf44 원본과 보존된 실제 실패 파일을 사용했다. [저장 프로필 부팅 도구](../../tools/boot-stabilization/e850-ov-functional-trial.py)의 `--review-hdmi-recovery`로 보드 쓰기 없이 COM12 명령을 생성한다. 전용 `--approved-hdmi-recovery` 분기는 한 부팅에만 대응하며 신규 보드 설치 절차에 포함하지 않는다. 기존 정책에 따른 복구 승인 후 사용한다. 대상의 원본 두 개는 각 교체 시 /opt/e850-hdmi-before-56cbf44/에 남긴다. 교체는 파일별로 원자적이며 둘 사이에 실패하면 재시도나 재부팅 없이 각 경로의 해시부터 확인한다. 같은 부팅에서 daemon-reload 또는 HDMI 재시작을 하지 않는다.
+
+WSL Ubuntu root 임시 디렉터리에서 원본 파일 교체와 이상 상태를 재생한 코드다. COM12와 FTDI를 열지 않는다.
+
+```python
+import runpy,tempfile,os,hashlib,subprocess,types,contextlib,io
+from pathlib import Path as P
+from unittest.mock import Mock
+t=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+hd=runpy.run_path('tools/functional-acceptance/e850-autonomous-hdmi-power.py')
+private=P.home()/'.local/share/e850-evidence'
+source=(private/'e850-hdmi-evidence-fee76ddf1b/startup.py').read_bytes()
+new=hd['with_bridge_ready'](source.decode())
+unit=hd['UNIT_TEXT']
+prior=unit.replace(b'Requires=e850-platform.service\n',b'').replace(b' e850-wifi.service\n',b'\n')
+def ident(p):
+ b=P(p).read_bytes();return [len(b),hashlib.sha256(b).hexdigest()]
+for case in ('good','hot','drift','existing','link','extra'):
+ with tempfile.TemporaryDirectory() as d:
+  root=P(d);startup=root/'startup.py';service=root/'e850-hdmi-init.service'
+  link=root/'multi-user.target.wants'/service.name;link.parent.mkdir();link.symlink_to(service)
+  backup=root/'prior'
+  (root/'authorized').write_bytes(hd['AUTH'])
+  startup.write_bytes(source);service.write_bytes(prior)
+  for p in (startup,service):p.chmod(0o644)
+  env=dict(P=P,os=os,need=t['need'],ident=ident,HD_AUTH=hd['AUTH'],HD_READY=hd['THERMAL_READY'],HD_UNIT=unit,
+           HD_BEFORE={str(p):ident(p) for p in (startup,service)},HD_AFTER={str(p):[len(b),t['sha'](b)] for p,b in ((startup,new),(service,unit))},
+           state=lambda:None,temps=lambda:dict(a=55000 if case=='hot' else 44000),failed_hdmi_only=lambda:None)
+  if case=='existing':backup.mkdir()
+  if case=='drift':service.write_bytes(prior+b' ')
+  if case=='link':link.unlink()
+  if case=='extra':
+   env['subprocess']=Mock()
+   env['subprocess'].run.return_value=types.SimpleNamespace(returncode=1,stdout='degraded')
+   env['subprocess'].check_output.return_value='e850-hdmi-init.service failed\nother.service failed'
+  try:
+   if case=='extra':exec(t['HDMI_FAILED'],env)
+   exec(t['HDMI_EXCHANGE'].replace('/opt/e850-hdmi-before-56cbf44',str(backup)),env)
+   env['hdmi_exchange'](Mock())
+  except RuntimeError as e:
+   assert case!='good' and startup.read_bytes()==source and (not backup.exists() or not list(backup.iterdir()))
+   print(case,str(e));continue
+  assert case=='good' and startup.read_bytes()==new and service.read_bytes()==unit and (backup/startup.name).read_bytes()==source and (backup/service.name).read_bytes()==prior
+  print('exchange ok')
+print('all fixtures passed')
+print([x for x in source.decode().splitlines() if 'def ident(' in x or 'def temps(' in x or 'import subprocess' in x])
+```

@@ -751,7 +751,93 @@ def tmu_repair(review):
     note('TMU_PLATFORM_PASS; dependent services requested, check actual state')
 
 
-def tmu_boot(review,*,settled=False):
+def hdmi_recovery(f,private,src,combined,hdsha):
+    """Bind one specific interrupted initialization to its saved-profile reboot."""
+    import runpy
+    gen=Path(__file__).resolve().parents[1]/'functional-acceptance/e850-autonomous-hdmi-power.py'
+    checked(gen,'6a47cd357e14f5408ef6a7d55a2bfb0b041165385b7eb783bed53254c7dbf28b',131072)
+    hd=runpy.run_path(str(gen))
+    old=private/'e850-hdmi-evidence-fee76ddf1b'
+    candidate=private/'hdmi-ready-m48ygt9f'
+    log=checked(old/'e850-hdmi-init.log','94423d0c6f525f59b1f9cd2880fc7f73bb0230e70441f54bf65ee3d126f9c1d5',1022)
+    need(log.endswith(b'STOP: Temperature safety STOP LITTLE0 55000\n'),'different HDMI stop')
+    k=checked(old/'kernel.kmsg','92a8656d29f321420e12721ad9aa55c069d8fbcdf9c883e2580e2f54a8ef11ec',151447)
+    source=checked(old/'startup.py',hdsha,25045)
+    unit=hd['UNIT_TEXT']
+    prior=unit.replace(b'Requires=e850-platform.service\n',b'').replace(b' e850-wifi.service\n',b'\n')
+    need(sha(prior)=='2cb2dc69c6527c08c1534c3a16da0adc882cc2aa14e208551b0c80f563442ca2','old unit')
+    new=hd['with_bridge_ready'](source.decode())
+    need(new==checked(candidate/'startup.py','d632dbfdefb3097cf8c595bfbf3f785fb276eb41281678281f11edce604150f7',25846)
+         and unit==checked(candidate/'e850-hdmi-init.service','eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760',666),'candidate')
+    paths=['/opt/e850-hdmi-init/startup.py','/etc/systemd/system/e850-hdmi-init.service']
+    before=dict(zip(paths,map(f.ident,(source,prior))))
+    after=dict(zip(paths,map(f.ident,(new,unit))))
+    combined.update(after)
+    data=dict(HD_BEFORE=before,HD_AFTER=after,HD_UNIT=unit,HD_READY=hd['THERMAL_READY'],
+              HD_AUTH=hd['AUTH'],HD_LOG=f.ident(log),HD_K=f.ident(k))
+    src=f.once(src,"need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=6).strip()=='running','system state')",HDMI_FAILED)
+    end="    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)"
+    src=f.once(src,end,"    state();mon.drain()\n    hdmi_exchange(mon)\n"+end)
+    return ''.join(n+'='+repr(v)+'\n' for n,v in data.items())+HDMI_EXCHANGE+src
+
+HDMI_FAILED=r"""
+def failed_hdmi_only():
+    def ctl(*args):
+        return subprocess.check_output(['systemctl',*args],timeout=6,text=True).strip()
+    system=subprocess.run(['systemctl','is-system-running'],timeout=6,capture_output=True,text=True)
+    need(system.returncode==1 and system.stdout.strip()=='degraded','system state')
+    name='e850-hdmi-init.service'
+    failed=ctl('list-units','--failed','--no-legend','--plain','--no-pager')
+    need([s.split()[0] for s in failed.splitlines() if s.strip()]==[name],'unexpected failures')
+    need(ctl('show','--value','-p','DropInPaths',name)=='' and
+         ctl('show','--value','-p','FragmentPath',name)=='/etc/systemd/system/'+name,'HDMI unit overrides')
+    need(ident('/run/e850-hdmi-init.log')==HD_LOG and ident('/run/e850-hdmi-init/kernel.kmsg')==HD_K and
+         not os.path.lexists('/run/e850-hdmi-init/result.json'),'HDMI failure changed')
+failed_hdmi_only()
+"""
+
+HDMI_EXCHANGE=r"""
+def hdmi_exchange(mon):
+    import ctypes
+    startup,unit=map(P,HD_BEFORE)
+    auth=startup.parent/'authorized'
+    link=unit.parent/'multi-user.target.wants'/unit.name
+    saved=P('/opt/e850-hdmi-before-56cbf44')
+    need(auth.resolve(strict=True)==auth and auth.read_bytes()==HD_AUTH and
+         link.is_symlink() and link.resolve(strict=True)==unit,'HDMI activation')
+    need(not os.path.lexists(saved) and saved.parent.resolve(strict=True)==saved.parent and
+         saved.parent.stat().st_uid==0 and not saved.parent.stat().st_mode&0o022,'backup path')
+    def verify(p,v):
+        st=p.lstat()
+        need(p.resolve(strict=True)==p and p.is_file() and st.st_dev==saved.parent.stat().st_dev and
+             (st.st_uid,st.st_gid,st.st_nlink,st.st_mode&0o7777)==(0,0,1,0o644) and ident(p)==v,'HDMI file '+p.name)
+    for p in (startup,unit):verify(p,HD_BEFORE[str(p)])
+    text=startup.read_text()
+    text=text.replace('\nrc=1;mon=None\n',HD_READY+'\nrc=1;mon=None\n')
+    text=text.replace('    inv=inventory();r=program_bridge(mon);','    inv=inventory();bridge_ready(mon);r=program_bridge(mon);')
+    compile(text,'HDMI candidate','exec')
+    exchange=ctypes.CDLL(None,use_errno=True).renameat2
+    failed_hdmi_only();mon.drain();need(max(temps().values())<=44000,'HDMI recovery temperature')
+    saved.mkdir(mode=0o700)
+    for p,b in ((startup,text.encode()),(unit,HD_UNIT)):
+        dest=saved/p.name
+        with dest.open('xb') as handle:
+            handle.write(b);handle.flush();os.fchmod(handle.fileno(),0o644);os.fsync(handle.fileno())
+        verify(dest,HD_AFTER[str(p)])
+    os.sync()
+    failed_hdmi_only();state();mon.drain();need(max(temps().values())<=44000,'HDMI exchange temperature')
+    for p in (startup,unit):
+        dest=saved/p.name
+        verify(p,HD_BEFORE[str(p)]);verify(dest,HD_AFTER[str(p)])
+        need(exchange(-100,os.fsencode(p),-100,os.fsencode(dest),2)==0,'HDMI exchange '+p.name)
+        verify(p,HD_AFTER[str(p)]);verify(dest,HD_BEFORE[str(p)])
+    os.sync()
+    for p in (startup,unit):
+        verify(p,HD_AFTER[str(p)]);verify(saved/p.name,HD_BEFORE[str(p)])
+    print('HDMI_FILES_UPDATED',flush=True)
+"""
+
+def tmu_boot(review,*,settled=False,hdmi=False):
     """One orderly saved-profile boot. Never enter U-Boot or enable a trial."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -776,6 +862,15 @@ def tmu_boot(review,*,settled=False):
         hdsha='11bdf77b4342f9d8c0902d09c2235f0ddb60029a067a73d6b1c20dfefb9c1d37'
         need({'SAMPLES=3','MODULES=22','FAILED=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
               'LOGSIZE='+str(prefix[0]),'LAST='+str(last)}<=set(status['details']),'Settled service evidence')
+    if hdmi:
+        need(settled,'settled service required')
+        boot=json.loads(checked(private/'e850-tmu-boot-498c58648c/restored-boot.json','7ff4eeff39fe40f01d2ee3646a617ca7bd12b85a286c06874fe3e257a3ecfd09',484))['boot']
+        status=json.loads(checked(private/'e850-tmu-status-1e3996fc120b.json','9f980c003bcf983ee86b6f2aebab9fbd6816cda6d71deb7ab95feee085cd48a0',8192))
+        prefix=[146941,'206df600aa481bff866993ad0124d4104e063befcaccffaaf5b8a5faa5868d51']
+        last=1829
+        need(status['boot_sha256']==sha(boot.encode()) and status['status']=='WLAN_DHCP_OBSERVED' and
+             {'SAMPLES=3','MODULES=22','FAILED=1','SERVICE=e850-hdmi-init:failed:exit-code','HDMIPASS=0',
+              'HDHASH='+hdsha,'LOGHASH='+prefix[1],'LOGSIZE='+str(prefix[0]),'LAST='+str(last)}<=set(status['details']),'HDMI boot evidence')
     f,ctx=context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -800,6 +895,7 @@ need(not subprocess.check_output(['systemctl','list-jobs','--no-legend','--no-pa
 need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no-pager'],timeout=6).strip(),'check inhibitors')
 """
     src=f.once(src,'state();mon=Monitor()\n',check+'state();mon=Monitor()\n')
+    if hdmi:src=hdmi_recovery(f,private,src,combined,hdsha)
     src=src.encode();compile(src,'saved preboot','exec')
     ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
     need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')
@@ -819,6 +915,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         stage='/run/'+result.name+'-preboot'
         out=ins.run_code(e,q,r15,stage,src,timeout=150)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+        if hdmi:need(out.splitlines().count('HDMI_FILES_UPDATED')==1,'HDMI update readback')
         need(out.splitlines().count('OV_SAVED_PREBOOT_GUARD_PASS')==1 and
              re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out)==[('131072',sha(env))],'backup')
         # Read-back identity is bound to the existing private 128 KiB recovery
@@ -928,6 +1025,9 @@ def tmu_settle(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-hdmi-recovery'],['--approved-hdmi-recovery']):
+        tmu_boot(args==['--review-hdmi-recovery'],settled=True,hdmi=True)
+        return 0
     if args in (['--review-settled-boot'],['--approved-settled-boot']):
         tmu_boot(args==['--review-settled-boot'],settled=True)
         return 0

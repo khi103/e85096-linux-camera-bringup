@@ -1,10 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 18:32 KST)
+## 현재 재개 지점 (2026-12-15 19:31 KST)
 
 - **저장 프로필 정상 재부팅 1회에서 자동 기동 확인**. 4fd490b에서 --approved-settled-boot 완료. 재실행 금지. [실측](EXPERIMENT_LOG.md) WSL 비공개 e850-tmu-boot-498c58648c. 3개 온도 영역 정상 3회, TMU 포함 22개 자동 초기화, 76/76 Live, boot1 앞 128 KiB 동일. 34.56초 Wi-Fi 인증, 35.77초 DHCP, 전용 SSH와 GUI 서비스 자동 기동. Windows 바로가기로 연결 후 원격 클릭 및 색 변화 실측. 독립 DC 부팅과 PC 뷰어 무인 복귀는 미확인.
 - **실패 서비스 1개**. HDMI 초기화 시 LITTLE0 55°C 보호 중단. 22/115회 쓰기까지 부분 설정. 같은 부팅에서 재실행·추가 쓰기 금지. 현재 온도 39/39/38°C enabled 및 ext4 오류 0. [원인 및 후보 검증](archive/20261215-hdmi-temperature_KO.md). WSL e850-hdmi-evidence-fee76ddf1b 원본, hdmi-ready-m48ygt9f 후보 미설치.
-- **다음 단계**. 물리 조작 없는 HDMI 부분 설정 복구에 대한 명시적 승인이 필요하다. 통상적인 정상 재부팅마다 재승인을 요구하지 않는다. 승인 후 이전 HDMI 자동 설치 명령을 재사용하지 말고 현재 상태, 냉각과 복구 수단, 실제 설치 및 원본 보존·교체 경로를 확인한다. 호스트 후보의 기동 순서와 쓰기 전 준비 검사를 적용하고 새 부팅에서 HDMI 전송 123회·쓰기 115회·모드 판독 및 무선과 GUI 유지 확인. 현재 보드에서는 `systemctl --failed --no-pager`와 `tail -n 4 /run/e850-hdmi-init.log`로 중단 원인을 읽을 수 있다.
+- **HDMI 부분 설정 복구 승인 확인**. WSL root에서 `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --approved-hdmi-recovery` 1회 예정. [모의 6건과 보존 위치](archive/20261215-hdmi-temperature_KO.md). 새 부팅의 HDMI 전송 123회·쓰기 115회·모드 판독 및 무선과 GUI 유지 확인. 실행 중 중단되면 파일 및 부팅 상태를 먼저 확인하고 자동 반복하지 않는다. 통상적인 정상 재부팅마다 재승인을 요구하지 않는다.
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영, 온도 복구 및 60초 절전 비교 재실행 금지. ITMON 표·debug-kinfo 공급자·I²C DT·ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU는 이번 시험에서 제외했다.
 - **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
 - **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.
