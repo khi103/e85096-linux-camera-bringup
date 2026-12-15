@@ -4227,3 +4227,7 @@ done
 
 - 2158826 WSL --measure-cpu-rail 성공. e850-cpu-rail-1cd14ef7a3/cpu.json 13452 B dcb78cf6d4d52aa9a2522b81b01c6dd675ab5aa13be18694f82887ea13172329. [156개 표본 분석](archive/20261216-cpu-rail_KO.md). CPU0 부하 중 정책 0 전환 140회, 2002 MHz 381 tick, CPU4 부하 중 정책 4 전환 0회와 546 MHz 823 tick. 최대 온도 LITTLE0/1/G3D 43/41/39°C, 냉각 상태 0. 센서·연결과 주파수·설정 전압 변화를 확인했다. 정책 4 통계와 실제 동작점 대응 및 열 제한 작동은 미확정이다.
 - [GUI 설치 입력](archive/20261216-xfce_KO.md). dbus-x11로 libpam-systemd와 dbus-user-session 변경 제외. 두 번째 실제 모의 설치 49개, 추가 91895 KiB, 18155348 B. tools/desktop/xfce-packages.json 10808 B b72e46559f6baebc7518b9c38db50a8e2ca75321e490a3c8d8816faf1c5a24d1. 48개 재사용, dbus-x11 추가 확보. 전송 묶음 18166156 B 3fc06cf5ebe403d26a1c730091d6c766408d3c1e996ddd07663bf8d78c864f98. csi_transfer의 전용 키·tmpfs·덮어쓰기 금지·해시 검증 재사용. 보드 설치 전.
+
+## 2026-12-16 00:15 KST — Xfce 묶음 tmpfs 대조와 설치 전 시험
+
+- 15ee30c 실제 SSH 수신 SHA256 3fc06cf5… 일치. 기존 e850-ov-functional-trial.py c864306aeb0eb78d2360abcdb783cefebd4449f4c9c26c26ef65ba33162cd1b6. WSL --review-xfce 40769 B 63e24a59f3f79e5f2feafddd7ead166a610f1a4e3a132adcb240678b22efc70f. [49개 파일과 모의 apt](archive/20261216-xfce_KO.md) 정상·비로컬 URI·제거·손상 4건 확인. 직전 CPU와 같은 부팅·환경·열·ITMON·저장소 검사를 사용한다. GUI 자체 검증은 별도다.

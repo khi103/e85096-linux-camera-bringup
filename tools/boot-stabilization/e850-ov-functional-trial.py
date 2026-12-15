@@ -1464,9 +1464,9 @@ def installed_profile(prof,manifest):
              for r in files),'conflicting boot identities')
     return dict(prof,boot_files=files)
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False):
-    need(not (shutdown and measure),'distinct transactions')
-    current=shutdown or measure
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False):
+    need(sum((shutdown,measure,desktop))<=1,'distinct transactions')
+    current=shutdown or measure or desktop
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1671,6 +1671,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         compile(ITMON_HEALTH+ITMON_POST,'ITMON observation','exec')
         if current:
             need(sha(boot.encode())==status['boot_sha256'] and checked(live/'after-boot1-env.bin',sha(env),131072)==env,'current checkpoint')
+            if desktop:return current_job(review,f,ctx,private,boot,src,'xfce',xfce_install(f),'install_xfce')
             if measure:return cpu_rail(review,f,ctx,private,boot,src)
             return pair_poweroff(review,f,ctx,private,boot,src)
         combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
@@ -1839,19 +1840,82 @@ def observe_cpu(mon):
     print('CPU_REPORT',len(data),hashlib.sha256(data).hexdigest(),flush=True)
 """
 
+XFCE_INPUT=r"""
+def guard(mon):
+    state();mon.drain()
+    need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage')
+    need(max(temps().values())<55000,'thermal')
+    need(shutil.disk_usage('/').free>256*1024*1024,'reserve')
+    need(read('/sys/block/mmcblk0boot1/force_ro')=='1','boot1 protection')
+
+def install_xfce(mon):
+    import stat
+    from urllib.parse import unquote
+    guard(mon);no_package_tasks(mon)
+    STATUS=ident('/var/lib/dpkg/status')[1]
+    need(not subprocess.check_output(['dpkg','--audit'],stderr=subprocess.STDOUT,timeout=20).strip(),'dpkg audit')
+    need(shutil.disk_usage('/').free>(256+110)*1024*1024 and shutil.disk_usage('/run').free>96*1024*1024,'space')
+    path=P('/dev/shm/e850-desktop-'+BUNDLE[1][:20])
+    need(path.resolve(strict=True)==path and subprocess.check_output(['findmnt','-no','FSTYPE','/dev/shm'],text=True,timeout=5).strip()=='tmpfs','incoming mount')
+    with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as f:
+        s=os.fstat(f.fileno())
+        need(stat.S_ISREG(s.st_mode) and s.st_nlink==1 and 1000<=s.st_uid<60000 and not s.st_mode&0o077 and s.st_size==BUNDLE[0],'incoming metadata')
+        raw=f.read(BUNDLE[0]+1)
+    need([len(raw),hashlib.sha256(raw).hexdigest()]==BUNDLE,'incoming bytes')
+    offset=10808
+    need(hashlib.sha256(raw[:offset]).hexdigest()==INDEX,'package index')
+    folder=STAGE/'debs';folder.mkdir(mode=0o700)
+    ADD={};NAMES={};paths=[]
+    for n,v,a,src,h,size,k in json.loads(raw[:offset]):
+        need(a in ('arm64','all') and re.fullmatch('[a-z0-9+.-]+',n) and n not in NAMES,'package')
+        name=n+'.deb';NAMES[n]=v;ADD[name]=[int(size),h]
+        data=raw[offset:offset+int(size)];offset+=int(size)
+        p=folder/name
+        with p.open('xb') as f:f.write(data)
+        need(ident(p)==ADD[name],'package content')
+        paths.append(str(p))
+    need(offset==len(raw) and len(NAMES)==49 and not {'libpam-systemd','dbus-user-session'}&set(NAMES),'package selection')
+    del raw,data
+"""
+
+def xfce_install(f):
+    import ast
+    def fragment(script,h,name):
+        path=Path(__file__).resolve().parents[1]/'functional-acceptance'/('e850-gui-'+script+'.py')
+        tree=ast.parse(checked(path,h,250000))
+        node,=[n for n in tree.body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')==name]
+        return ast.literal_eval(node.value)
+    idle=fragment('idle-resume','6b21da29fced1672c9c293a08890ba2ee56653e2ca2b53310fc4118100291523','IDLE')
+    old=fragment('dependency-fix','46e58c601b6ead20a07dc289547d4bf14689f9ccabaca379e47e74da13c96bb6','INSTALL')
+    apt=old[old.index("    for n in ('sources.d'"):old.index('    tools={')]
+    apt=f.once(apt,'len(got)==2','len(got)==len(NAMES)==49')
+    apt=f.once(apt,'exact two','exact 49')
+    apt=f.once(apt,'wait_arm(mon)','pair_guard(mon)')
+    apt=f.once(apt,'no_package_tasks()','no_package_tasks(mon)')
+    index='b72e46559f6baebc7518b9c38db50a8e2ca75321e490a3c8d8816faf1c5a24d1'
+    checked(Path(__file__).resolve().parents[1]/'desktop/xfce-packages.json',index,10808)
+    bundle=[18166156,'3fc06cf5ebe403d26a1c730091d6c766408d3c1e996ddd07663bf8d78c864f98']
+    return ('INDEX='+repr(index)+'\nBUNDLE='+repr(bundle)+'\n'+idle+XFCE_INPUT+apt+
+            "    pair_guard(mon);print('XFCE_PACKAGES_VERIFIED',shutil.disk_usage('/').free,flush=True)\n")
+
 def cpu_rail(review,f,ctx,private,boot,src):
     z,promote,ins,x,mf,new,env=ctx
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     worker=base.TARGET.split('WORKER="""')[1].split('"""')[0]
     need('sched_setaffinity' in worker and 'monotonic()+8' in worker and 'time.sleep(.065)' in worker,'verified duty cycle')
     compile(worker,'bounded load','exec')
-    src=f.once(src,'state();mon=Monitor()\n','WORKER='+repr(worker)+'\n'+CPU_RAIL+'state();mon=Monitor()\n')
-    src=f.once(src,'    pair_check(mon)\n','    pair_check(mon)\n    observe_cpu(mon)\n')
+    return current_job(review,f,ctx,private,boot,src,'cpu-rail','WORKER='+repr(worker)+'\n'+CPU_RAIL,'observe_cpu')
+
+def current_job(review,f,ctx,private,boot,src,job,body,entry):
+    z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    src=f.once(src,'state();mon=Monitor()\n',body+'state();mon=Monitor()\n')
+    src=f.once(src,'    pair_check(mon)\n','    pair_check(mon)\n    '+entry+'(mon)\n')
     need(not any(k in src for k in ('poweroff','reboot`r','saveenv','renameat2','insmod ','pair_write')),'observation only')
-    compile(src,'CPU rail','exec')
-    note('CPU_PROGRAM '+sha(src.encode())+' '+str(len(src.encode())))
+    compile(src,job,'exec')
+    note(job+' PROGRAM '+sha(src.encode())+' '+str(len(src.encode())))
     if review:return
-    result=private/('e850-cpu-rail-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    result=private/('e850-'+job+'-'+os.urandom(5).hex());result.mkdir(mode=0o700)
     note('PRIVATE '+result.name)
     with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
         a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
@@ -1859,9 +1923,14 @@ def cpu_rail(review,f,ctx,private,boot,src):
         ctl.samples(m,a,d);ctl.faults(m,a,d)
         stage='/run/'+result.name
         q=lambda c,t=45:m.query(a,c,t)
-        out=ins.run_code(e,q,z[5],stage,src.encode(),timeout=180)
+        out=ins.run_code(e,q,z[5],stage,src.encode(),timeout=480 if job=='xfce' else 180)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
         need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','PAIR_TRIAL_INPUTS_VERIFIED','ENV_BACKUP 131072 '+sha(env))),'identity evidence')
+        if job=='xfce':
+            free,=re.findall(r'(?m)^XFCE_PACKAGES_VERIFIED (\d+)\s*$',out)
+            need(out.splitlines().count('SUPPLEMENT_APT_RC=0')==1 and f.native(m,a,d,expected)==boot,'installation state')
+            print('XFCE_PACKAGES_VERIFIED '+free,file=sys.__stdout__,flush=True)
+            return
         (size,h),=re.findall(r'(?m)^CPU_REPORT (\d+) ([a-f0-9]{64})\s*$',out)
         e.CHUNK=4096
         raw=promote.read_file(e,q,stage+'/cpu.json',result/'cpu.json',int(size),h)
@@ -2146,6 +2215,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-xfce'],['--install-xfce']):
+        tmu_boot(args==['--review-xfce'],settled=True,wlan=True,pair_trial=True,desktop=True)
+        return 0
     if args in (['--review-cpu-rail'],['--measure-cpu-rail']):
         tmu_boot(args==['--review-cpu-rail'],settled=True,wlan=True,pair_trial=True,measure=True)
         return 0
