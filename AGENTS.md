@@ -1,5 +1,7 @@
 # Repository collaboration and session continuity
 
+2026-12-15 사용자 추가 지시. 사용자가 이미 승인한 범위에서는 POWER 버튼을 누를 필요가 없는 소프트웨어 작업과 정상 전환을 매번 되묻지 않는다. 이번 ITMON 별도 파일 2개 전송, 정상 재부팅, UART 1회 시험, 정상 재부팅으로 기존 구성 복귀까지 명시 승인했다. 실제 조작이나 복구가 필요하면 상태와 필요한 행동을 함께 알린다. 이 승인은 강제 복구나 임의의 저장 환경 변경을 포함하지 않는다.
+
 This repository records student E850-96 Linux, OV5647 and DVS bring-up. It is not a complete upstream kernel or bootloader tree.
 
 ## Mandatory script engineering gate (2026-12-10 KST)

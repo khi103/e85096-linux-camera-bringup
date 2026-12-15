@@ -17,12 +17,22 @@ function Wait-E850Peer {
         throw "Check the enrolled peer"
     }
     $client = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
-    for ($attempt=0; $attempt -lt 6; $attempt++) {
+    # A previously measured cold association took 117 s. Bound the wait
+    # separately from the number of authenticated sessions.
+    $wait = [Diagnostics.Stopwatch]::StartNew()
+    while ($wait.Elapsed.TotalSeconds -lt 150) {
         $answer = & $client ping --timeout=4s --c=1 --until-direct=false $peer[0]
         if ($LASTEXITCODE -eq 0 -and $answer -match "^pong from ") { return }
         Start-Sleep -Seconds 3
     }
     throw "Board VPN unavailable"
+}
+function Test-E850TransportLoss($window, $tunnel, $established) {
+    # A user closing a healthy viewer must never reopen it. An ambiguous
+    # order (including equal timestamps) is also a normal exit.
+    if (!$established -or !$tunnel.HasExited -or $tunnel.ExitCode -ne 255) { return $false }
+    if ($tunnel.ExitTime.ToUniversalTime() -ge $window.ExitTime.ToUniversalTime()) { return $false }
+    return !(Get-E850Listener)
 }
 function Invoke-E850View {
     $tunnel = $null
@@ -62,13 +72,20 @@ function Invoke-E850View {
             "-AcceptClipboard=0","-SendClipboard=0","127.0.0.1::15990")
         if ($window.WaitForExit(5000)) { throw "Viewer exited before session startup" }
         [IO.File]::Delete($pwdFile)
+        $window.Refresh()
+        $established = $window.MainWindowTitle -match ".+ - TigerVNC$" -and
+            @(Get-NetTCPConnection -OwningProcess $window.Id -State Established `
+            -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count -eq 1
         while (!$window.WaitForExit(1000)) {
             if (!$tunnel.HasExited) { continue }
             # A disconnected dialog can survive the transport. Only close our own
             # window after checking the process, listener and socket state.
-            if ($window.WaitForExit(1500)) { return $false }
+            if ($window.WaitForExit(1500)) {
+                return (Test-E850TransportLoss $window $tunnel $established)
+            }
             $window.Refresh()
-            if ($window.MainWindowTitle -ne "TigerVNC" -or $window.Path -ne $viewer -or
+            if (!$established -or $tunnel.ExitCode -ne 255 -or
+                $window.MainWindowTitle -ne "TigerVNC" -or $window.Path -ne $viewer -or
                 (Get-E850Listener) -or
                 (Get-NetTCPConnection -OwningProcess $window.Id -State Established -ErrorAction SilentlyContinue)) {
                 throw "Check disconnected viewer"
@@ -78,7 +95,7 @@ function Invoke-E850View {
             }
             return $true
         }
-        return $false
+        return (Test-E850TransportLoss $window $tunnel $established)
     } finally {
         if (Test-Path -LiteralPath $pwdFile) { [IO.File]::Delete($pwdFile) }
         if ($tunnel -and !$tunnel.HasExited) { $tunnel.Kill() }
