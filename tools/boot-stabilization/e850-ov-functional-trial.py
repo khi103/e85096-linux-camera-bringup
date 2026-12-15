@@ -1387,7 +1387,14 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     if itmon:
         note((result/'itmon.txt').read_text().strip()+' SAVED_BOOT_RESTORED')
         return
-    note('PLATFORM_BOOT_AND_ENV_PASS' if persist else 'I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
+    note('PLATFORM_BOOT_AND_ENV_PASS' if persist or wlan else 'I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
+
+
+def itmon_result(trial,restored):
+    # Evaluate the feature after the guarded return, so missing IRQs cannot
+    # strand a healthy board on the temporary profile.
+    need(restored.splitlines()==['ITMON_OBSERVED 0 0 0 0'],'ITMON saved profile mismatch')
+    need(trial.splitlines()==['ITMON_OBSERVED 1 1 1 1'],'saved profile restored but ITMON trial binding or IRQ count failed')
 
 
 def itmon_restore(f,ctx,result,boot,fresh):
@@ -1403,6 +1410,8 @@ def itmon_restore(f,ctx,result,boot,fresh):
     need(current!=boot,'old boot identity')
     f.jwrite(restored/'restored-boot.json',{'boot':current,'args':expected})
     collect_restored(f,ctx,restored,fresh)
+    itmon_result((result/'itmon.txt').read_text(),(restored/'itmon.txt').read_text())
+    note('ITMON_BINDING_AND_IRQ_REGISTRATION_PASS')
 
 def itmon_resume(review,f,ctx,private,boot):
     z,promote,ins,x,mf,new,env=ctx
