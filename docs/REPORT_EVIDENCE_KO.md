@@ -4,6 +4,8 @@
 
 ## 현재 재사용할 증거
 
+- 9887937, 19:43:29 KST Windows 전용 폴더 `e850-remote-input-20261215-194329.png` 및 WSL e850-tmu-boot-14584e0733, e850-tmu-status-1a0822033f29.json. 800×600에서 원격 클릭 후 녹색 표시와 보드 수신 표식을 대조했다. HDMI 브리지 전송·모드 판독은 같은 부팅의 별도 로그로 확인한다. HPD false였다. 다음 승인된 실물 통합 시 보드·HDMI 연결과 모니터 전체 화면이 한 프레임에 들어오게 촬영한다. 개인정보가 보이는 PC 창은 제외한다.
+
 - 804915f, 19:34:54 KST Windows 전용 폴더 `e850-remote-input-20261215-193454.png`, WSL e850-tmu-boot-f636860534 및 e850-tmu-status-7232237a0c4b.json. 무선 자동 인증 후 유선 PC에서 바로가기를 열고 클릭한 결과다. 가상 화면과 HDMI 초기화는 독립적으로 판정한다.
 
 - 4fd490b, 18:25:30 KST, Windows 전용 폴더 `e850-remote-input-20261215-182530.png`와 WSL `e850-tmu-boot-498c58648c/restored-service.zip`, `e850-tmu-status-1e3996fc120b.json`. 정상 재부팅 후 보드의 자동 초기화·Wi-Fi·전용 SSH와 일반 사용자 GUI, 유선 PC에서 다시 연 뷰어의 실제 입력 및 화면 변화에 대응한다. [HDMI 부분 설정 중단](archive/20261215-hdmi-temperature_KO.md)은 별도 실패다. 이 자료로 물리 HDMI나 독립 DC 부팅을 입증하지 않는다.

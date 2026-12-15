@@ -1,10 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 19:39 KST)
+## 현재 재개 지점 (2026-12-15 19:47 KST)
 
-- **804915f 적용 후 정상 재부팅**. WSL e850-tmu-boot-f636860534, e850-tmu-status-7232237a0c4b.json. 22개 자동 기동, 76/76 Live, boot1 앞 128 KiB 유지. Wi-Fi 인증 50.08초, DHCP 51.29초. 유선 PC에서 전용 SSH 및 E850 Linux 재접속, 원격 입력과 화면 변화 실측. 독립 DC와 PC 뷰어 자동 복귀 미확인.
-- **HDMI 실패 1개**. 55°C 중단을 겪은 이전 부팅에서 추가 쓰기 없이 원본을 보존했다. 새 부팅은 무선 드라이버 이후에 시작, 5회 준비 후 최종 여유 부족으로 전송·쓰기 0회. [증거와 수정](archive/20261215-hdmi-temperature_KO.md). WSL e850-hdmi-evidence-df3c000319 원본. 저장장치 지연 1건, ext4 오류 0. I²C 수정과 기존 부팅 설정을 통합한 후보는 호스트에서만 검증했다.
-- **다음**. 기존 승인 범위의 첫 접근 전 대기 수정. WSL Ubuntu root `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --approved-hdmi-recovery` 새 버전으로 시작 파일만 보존·교체 후 저장 프로필로 정상 재부팅 예정. 804915f의 이전 명령 재실행 금지. 부팅·백업 불일치나 실제 오류 시 재시도 금지. HDMI 전송 123회, 쓰기 115회, 모드 및 원격 연결을 확인한다.
+- **9887937 적용 후 저장 프로필 정상 재부팅 완료**. `--approved-hdmi-recovery` 두 버전 모두 재실행 금지. [실험 로그](EXPERIMENT_LOG.md), [온도·기동 순서 및 재현 근거](archive/20261215-hdmi-temperature_KO.md). WSL 비공개 e850-tmu-boot-14584e0733, e850-tmu-status-1a0822033f29.json. 22개 자동 적재, 76/76 Live, 실패 unit 0개, boot1 앞 128 KiB 보존. 3개 온도 정상, emul_call=0, ext4 오류 0.
+- **HDMI 자동 초기화 통과**. Wi-Fi 드라이버 이후 기동, 42.233초 최종 40/44/42°C, 43.807초 완료. 123/123 RC0, 쓰기 115회, 동기 3·모드 1. HPD false로 이번 실물 화면 미확인. 다음 통합 시 물리 화면과 사진 확보. Wi-Fi 인증 34.46초, DHCP 35.69초. 유선 PC의 SSH와 800×600 원격 GUI 클릭·색 변화 확인. PC에서 기존 바로가기를 다시 열었다. 뷰어 무인 복귀와 독립 DC POWER 미확인.
+- **다음**. debug-kinfo 두 드라이버가 같은 4 KiB no-map 예약 영역을 참조한다. 공급자 파일의 보드·WSL 해시 동일, 둘 다 미결합. [분석](archive/20261215-hdmi-temperature_KO.md). 진단 RAM 기록을 수반하는 새 모듈 적재는 별도 승인 확인 후 1회만 한다. ITMON keepdata 미확보. I²C DT 병합은 호스트에서만 확인. cpuidle 비활성 경로 및 간헐적 MMC 지연은 별도 추적한다.
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영, 온도 복구 및 60초 절전 비교 재실행 금지. ITMON 표·debug-kinfo 공급자·I²C DT·ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU는 이번 시험에서 제외했다.
 - **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
 - **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.

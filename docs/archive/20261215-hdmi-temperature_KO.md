@@ -570,3 +570,7 @@ with dest.open('xb') as f:f.write(data)
 assert dest.read_bytes()==data
 print(dest.name,len(data),hashlib.sha256(data).hexdigest(),len(n),data==candidate.read_bytes())
 ```
+
+## 9887937 보드 적용 결과
+
+[새 부팅의 실제 온도·HDMI·원격 GUI 및 다음 진단](20261215-hdmi-runtime_KO.md). 2026-12-15 19:45 KST 저장 프로필에서 전송 123/123, 쓰기 115, 모드 판독 및 완료 표식 확인. 기존 실패의 재실행은 필요하지 않다.
