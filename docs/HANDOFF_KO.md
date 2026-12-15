@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 21:18 KST)
+## 현재 재개 지점 (2026-12-15 21:25 KST)
 
-- **우선순위**. [ITMON 입력과 카메라 표](archive/20261215-itmon-dvfs_KO.md), [DVFS 수정과 시험 코드](archive/20261215-dvfs-index_KO.md). 기준 b0a1a31. COM12 확인 결과 부팅 파일 3개 일치, 77개 모듈, 41/40/39°C, ext4 0. WSL /tmp/e850-itmon-6QTi1MnY. ITMON은 ARM64 심벌 69개 일치, DT와 CPIO 분리, 미적용. 시험 디렉터리 없음. 저장 부팅 그대로다.
-- **21:18 진행**. 사용자가 ITMON 별도 파일 전송·정상 재부팅·UART 일회 시험·정상 재부팅 복귀를 승인했다. b848da1 WSL 관리 실행 `--review-itmon-boot` 통과, 제어기 해시 0f87a143…fb42. 다음은 같은 제어기 `--approved-itmon-boot` 한 번이다. 시험 파일과 기존 파일을 구분하고 저장 환경 유지. 전송 시작 후 재실행 금지. 실제 결함·복구 필요 시 중단하며 강제 전원 조작 금지. [Windows 자동 복귀 보완](archive/20261215-viewer-reconnect_KO.md)은 현재 활성 세션 종료 후 적용한다.
+- **ITMON 실기기 결합 성공**. [실험](archive/20261215-itmon-live_KO.md). 728e32c에서 별도 DT/CPIO로 1회 시험. WSL 비공개 e850-itmon-boot-26b625d472. 44개 노드, probe 1회, DATA/PERI 두 IRQ 등록, 실제 오류 주입 없음. 시험 부팅 재실행 금지. 저장 부팅 파일 4개 일치, ext4 0.
+- **복귀**. UART 분할 오탐 R93 수정. 실측 seq1942에서 MMC 지연으로 Wi-Fi 시작 중단, DHCP 미취득으로 DNS 실패. 사용자 승인 범위에서 WSL 관리 환경의 기존 제어기 `--review-itmon-return` 통과, 다음은 `--approved-itmon-return` 1회로 기록 수집과 정상 재부팅 복귀만 진행한다. 전송·시험 부팅 재시도 금지. 실패 시 실제 단계와 현재 부팅을 확인한다. [Windows 뷰어](archive/20261215-viewer-reconnect_KO.md) 수정은 기존 세션 종료 후 적용한다.
 - **카메라**. /tmp/e850-dvguard-MtyOCdu8. DVFS 시나리오 인덱스 -1 접근 수정 후 OV5647·DVS ABI와 모의시험 통과. 실제 DVFS 적용 및 ISP 영상 미검증. 미사용 0·2 포트와 MIF 46개 항목 수정은 별도 후보이며 시험에 섞지 않는다.
 
 - **GUI 상태**. 같은 부팅의 전용 SSH로 Xtigervnc·Openbox·xterm 각 1개 확인. 현재 E850 $ 터미널만 자동 실행된다. [실기기 APT 모의 계산](EXPERIMENT_LOG.md)에서 Openbox를 유지하고 xfdesktop4·xfce4-panel·thunar 추가 시 50개, 약 90 MiB, 제거·업그레이드 0개다. 설치하지 않았다. 이후 전용 세션의 D-Bus·파일 권한과 기존 원격 복구 경로를 유지하고 실제 바탕화면·앱 실행·재접속으로 판정한다.

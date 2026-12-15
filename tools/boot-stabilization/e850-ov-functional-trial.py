@@ -53,12 +53,23 @@ def verify_inventory(old,new):
             need(v[f]==w[f],'Effective helper '+f+' differs '+k)
         need(normalize_dis(v['bytecode_disassembly'])==normalize_dis(w['bytecode_disassembly']),'Effective helper bytecode differs '+k)
 
+def uart_record_boundary(end):
+    # R02: a UART read may stop immediately before the closing bracket.
+    # Only defer this incomplete record. Final kernel_ok sees the full text.
+    def complete(text,mode):
+        tail=text.rsplit('\n',1)[-1]
+        if re.fullmatch(r'\s*\[\s*\d+\.\d+\]\s*(?:\[[^]\r\n]*\]\s*)?dpm: run \[default\] at \[el1_serror',tail):
+            return end(text[:-len(tail)],mode)
+        return end(text,mode)
+    return complete
+
 def context():
     f=load();record,inv=reviewed(checked(P/EVIDENCE,EVIDENCE_SHA,1024*1024));ctx=f.context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     need(record['packet']==f.ident(packet) and record['expected_args']==prof['linux_args'] and len(manifest)==record['manifest_entries'] and record['saved_env_sha256']==sha(env),'Actual WSL profile changed')
     verify_inventory(inv,f.source_inventory(x))
+    m.kernel_end=uart_record_boundary(m.kernel_end)
     need(b.wait_reboot.__globals__ is b.__dict__ and a.command.__globals__ is a.__dict__ and a.command.__globals__['read_uart'] is a.read_uart and m.query.__globals__ is m.__dict__,'Effective function globals differ')
     need(rr.__file__==r15.__file__ and sha(Path(rr.__file__).read_bytes())==t.R15_SHA,'Actual R15 transfer binding differs')
     return f,ctx
@@ -159,7 +170,7 @@ def restored_records(raw,restored,rc):
             raise RuntimeError('Service failed before kernel archive; inspect private startup log')
         return meta,zz.read('e850-platform-startup.kmsg')
 
-def collect_restored(f,ctx,result,boot,retained=None):
+def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False):
     z,promote,ins,x,mf,new,env=ctx;t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     restored=f.native(m,a,d,expected,boot);need(restored!=cold.BOOT and json.loads((result/'restored-boot.json').read_text())=={'boot':restored,'args':expected},'Restore native identity differs')
@@ -181,7 +192,7 @@ def collect_restored(f,ctx,result,boot,retained=None):
             post=f.once(post,"need(not P('/sys/module/debug_snapshot_debug_kinfo').exists(),'unexpected provider reload')",
                         "need(P('/etc/systemd/system/multi-user.target.wants/e850-debug-kinfo.service').resolve(strict=True)==P('/etc/systemd/system/e850-debug-kinfo.service'),'provider enable link')")
         if result.name.startswith('e850-itmon-'):
-            post+='TRIAL='+repr(result.name.startswith('e850-itmon-boot-'))+'\n'+ITMON_HEALTH+ITMON_POST
+            post+='TRIAL='+repr(result.name.startswith('e850-itmon-boot-'))+'\n'+itmon_health(f,itmon_return)+ITMON_POST
         s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",post+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
     if r.AUTH==CSI_DIR+'/authorized':
         s=csi_monitor(f,s)
@@ -193,6 +204,10 @@ def collect_restored(f,ctx,result,boot,retained=None):
     s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(records[-1][0])+'\n');s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(sha(startup)))
     vals={'STAGED':manifest,'ABSENT':(r.AUTH,'/opt/e850-residual-trial/ov5647/authorized','/opt/e850-residual-trial/dvs/authorized','/etc/systemd/system/e850-residual-trial.service','/etc/systemd/system/multi-user.target.wants/e850-residual-trial.service')}
     s=''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+s;compile(s,'restored final guard','exec')
+    if itmon_return:
+        need(result.name.startswith('e850-itmon-boot-') and sha(startup)=='d88bdc514c223618635aaa2849153a4fa833ddf1f057444a5877baf8ec752ff2','trial startup')
+        s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",ITMON_DISK+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
+        compile(s,'trial return guard','exec')
     st='/run/'+result.name+'-restored-guard';out=ins.run_code(e,q,r15,st,s.encode(),timeout=120);ins.assert_rc(out,'DEFAULT_GUARD_PASS');rows=re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out);need(rows==[('131072',sha(env))],'Restored saved env marker differs')
     if result.name.startswith('e850-itmon-'):
         row,=re.findall(r'(?m)^ITMON_OBSERVED [01] [01] [0-9]+ [0-9]+\s*$',out)
@@ -1122,6 +1137,31 @@ if not opt:need(not os.path.lexists(dev/'driver') and lines==[0,0],'original dri
 need(max(temps().values())<=44000,'temperature before handoff')
 """
 
+ITMON_DISK=r"""
+records=split(log.read_bytes())
+latency=b'dwmmc_exynos 12100000.dwmmc0: Unexpected interrupt latency'
+seen=[]
+for seq,raw in records:
+    msg=raw.partition(b';')[2].split(b'\n',1)[0]
+    if msg==latency:seen.append(seq)
+    need(not re.search(rb'I/O error|EXT4-fs (?:error|warning)|JBD2:.*(?:error|abort)|(?:mmc0:|mmcblk0:|12100000\.dwmmc0:).*(?:timeout|timed out|crc error|error -\d+)|Before ITMON',msg,re.I),'storage or bus fault '+str(seq))
+need(len(seen)==2 and seen[0]<1865 and seen[1]==1942,'latency history changed')
+need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and read('/sys/block/mmcblk0boot1/force_ro')=='1','storage state')
+need(opt and bound and lines==[1,1],'trial binding')
+idle_for_reboot()
+"""
+
+def itmon_health(f,return_only):
+    if not return_only:return ITMON_HEALTH
+    # Only the recorded network failure may coexist with orderly return.
+    return f.once(ITMON_HEALTH,"    need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=6).strip()=='running','system state')",
+        """    running=subprocess.run(['systemctl','is-system-running'],capture_output=True,text=True,timeout=6)
+    failed=subprocess.check_output(['systemctl','list-units','--failed','--plain','--no-pager','--no-legend'],text=True,timeout=6)
+    need(running.returncode==1 and running.stdout.strip()=='degraded' and sorted(x.split()[0] for x in failed.splitlines() if x.strip())==['e850-remote-dns.service','e850-wifi.service'],'unexpected failed unit')
+    for unit,reason in [('e850-wifi','WLAN_BOOT_STOP kernel fault signature at seq 1942'),('e850-remote-dns','RuntimeError: authenticated DHCP unavailable')]:
+        logs=subprocess.check_output(['journalctl','-b','-u',unit,'-o','cat','--no-pager'],text=True,timeout=6)
+        need(reason in logs.splitlines(),'network failure changed')""")
+
 def itmon_prepare(f,src,manifest,env,folder):
     import ast,gzip,zlib
     blobs={}
@@ -1161,7 +1201,7 @@ def itmon_prepare(f,src,manifest,env,folder):
     need(ns['trial_boot'].__globals__['reboot_code'] is f.reboot_code,'reboot binding')
     return src,blob,tmp,ns['trial_boot']
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False):
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False):
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1273,6 +1313,9 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     src=src.encode();compile(src,'saved preboot','exec')
     ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
     need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')
+    if return_only:
+        need(itmon,'return mode requires ITMON')
+        return itmon_resume(review,f,ctx,private,boot)
     if review:
         need(not any(x in ps for x in ['saveenv','poweroff','--force']),'unsafe command')
         if i2c:
@@ -1318,22 +1361,54 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         print('SAVED_BOOT_NEW_KERNEL',file=console,flush=True)
         e.CHUNK=4096
         collect_restored(f,ctx,result,boot)
-        if itmon:
-            restored=result/('e850-itmon-return-'+os.urandom(5).hex())
-            restored.mkdir(mode=0o700)
-            ctl.uart_guard(a,as_root=True)
-            need(f.native(m,a,d,expected)==fresh,'trial identity')
-            with f.serial(a) as fd:
-                passive_restore(a,f.reboot_code(ctl,m,a,default,saved,expected,fresh),cold,expected,fd)
-            current=f.native(m,a,d,expected,fresh)
-            need(current!=boot,'old boot identity')
-            f.jwrite(restored/'restored-boot.json',{'boot':current,'args':expected})
-            collect_restored(f,ctx,restored,fresh)
+        if itmon:itmon_restore(f,ctx,result,boot,fresh)
     if itmon:
         note((result/'itmon.txt').read_text().strip()+' SAVED_BOOT_RESTORED')
         return
     note('PLATFORM_BOOT_AND_ENV_PASS' if persist else 'I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
 
+
+def itmon_restore(f,ctx,result,boot,fresh):
+    z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    restored=result/('e850-itmon-return-'+os.urandom(5).hex())
+    restored.mkdir(mode=0o700)
+    ctl.uart_guard(a,as_root=True)
+    need(f.native(m,a,d,expected)==fresh,'trial identity')
+    with f.serial(a) as fd:
+        passive_restore(a,f.reboot_code(ctl,m,a,default,saved,expected,fresh),z[2],expected,fd)
+    current=f.native(m,a,d,expected,fresh)
+    need(current!=boot,'old boot identity')
+    f.jwrite(restored/'restored-boot.json',{'boot':current,'args':expected})
+    collect_restored(f,ctx,restored,fresh)
+
+def itmon_resume(review,f,ctx,private,boot):
+    z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    result=private/'e850-itmon-boot-26b625d472'
+    raw=checked(result/'session.log','ac69f646847a424914c99af006d9b72b96c1a90a49d30e2105f0e2a51a63ed63',97216)
+    need(raw.count(b'ORDERLY_REBOOT_REQUEST_SENT')==raw.count(b'ITMON_RAM_CRC_AND_FDT_PASS')==1,'trial count')
+    row=raw.decode(errors='replace').splitlines()[-1]
+    need(row.endswith('[el1_serror') and not m.kernel_end(row,'boot') and not m.kernel_end(row+']\n','boot'),'DPM split regression')
+    for fault in ('Kernel panic','SError','BUG: unable to handle','Internal error: Oops'):
+        need(m.kernel_end('[    2.200000] '+fault+'\n'+row,'boot'),'UART fault detection '+fault)
+    status=json.loads(checked(private/'e850-tmu-status-faa7d752f97d.json','285f6c58976e261d88f1ef562a3f19b28c4d3469926e600bfb6fc5c7e8ae40ef',16384))
+    need({'TRIAL=yes','ITDRV=exynos-itmon','PROBE=1','IRQ=DATA:0','IRQ=PERI:0','EXT4=0','LIVE=77:77'}<=set(status['details']),'trial evidence')
+    need(not any(result.glob('e850-itmon-return-*')) and not (result/'restored-boot.json').exists(),'return already begun')
+    compile(itmon_health(f,True)+ITMON_POST+ITMON_DISK,'return checks','exec')
+    need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved env')
+    if review:
+        note('ITMON_RETURN_REVIEW_OK')
+        return
+    with (result/'resume.log').open('xb') as log,(result/'resume-progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+        fresh=f.native(m,a,d,expected,boot)
+        need(sha(fresh.encode())==status['boot_sha256'],'trial boot changed')
+        f.jwrite(result/'restored-boot.json',{'boot':fresh,'args':expected})
+        e.CHUNK=4096
+        collect_restored(f,ctx,result,boot,itmon_return=True)
+        itmon_restore(f,ctx,result,boot,fresh)
+    note('ITMON_TRIAL_COLLECTED_SAVED_BOOT_RESTORED')
 
 def stable_startup(source):
     """Wait for the initial measurement window without accepting any failed read."""
@@ -1534,6 +1609,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-itmon-return'],['--approved-itmon-return']):
+        tmu_boot(args==['--review-itmon-return'],settled=True,itmon=True,return_only=True)
+        return 0
     if args in (['--review-itmon-boot'],['--approved-itmon-boot']):
         tmu_boot(args==['--review-itmon-boot'],settled=True,itmon=True)
         return 0
