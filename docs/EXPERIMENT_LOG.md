@@ -3390,3 +3390,13 @@ WSL 보존 원본 모듈 트리의 `modules.dep` 144개와 원본/교체 두 모
 같은 boot에서 `/dev/kmsg` retained 순번 22006–23265, 연속, priority 0–2 0건. 승인된 과거 endpoint 2423이 없으므로 R10/R61의 전체 연속성 HOLD를 유지한다. 확인 가능한 12월 15일 당시 Windows Public의 Enterprise/저장 결과 ZIP들은 raw kmsg를 포함하지 않는다. 현재 부팅을 유지한 채 검증을 완료한 것으로 판정할 수 없다. 기존 부팅 설정과 저장 파일을 유지하는 정상 재부팅 1회 및 부팅 실패 시 현장 복구 가능 여부를 운영자에게 요청했다. 현재까지 재부팅, 실제 인덱스 쓰기, unit 변경·활성화 또는 연결은 미실행이다. 새 부팅에서도 동일 저장·기기 상태 및 초기 커널 기록 확인 후 별도 승인된 WLAN 적용으로 진행한다.
 
 복구 경로의 호스트 장치 확인에서 실제 `/dev/ttyUSB0`은 FTDI `0403:6001`, `ftdi_sio`, `0660 dialout` 문자 장치다. `fuser`에서 보고한 점유자와 실행 중인 Minicom은 없었다. 이 결과는 호스트 측 접근 준비이며 현장 복구 가능 여부와 부팅 후 UART/ACM 복구는 별도 확인한다.
+
+### 현 부팅 설정을 유지한 복구 재부팅 준비 (2026-12-15 12:08 KST)
+
+운영자의 진행 지시를 앞서 명시한 정상 재부팅 1회 범위로 해석했다. 수동 POWER, RESET, 케이블 변경 및 Wi-Fi 활성화의 승인으로 확대하지 않는다. `e850-wifi-recovery-reboot.py` 12529 B SHA-256 `738951a10697eb64c35201b14240136dd9f9918117aa5927dc24af33f6ac3940`. 이전 실제 저장 및 준비 ZIP과 COM12 프롬프트 경로를 검증하고, 실제 FTDI 0403:6001/ftdi_sio 식별·무점유 후 WSL 수신 전용 fd를 확보한다. 같은 boot의 CPU8, 커널/bootargs 해시, ext4·rw, taint, UDC, boot1 force_ro·128 KiB 저장 환경 SHA, 기존 Wi-Fi service/supplicant disabled/inactive, 3개 온도 센서, D-state/패키지 작업/카메라 FD, 현재 retained 로그의 순번·fault를 모두 통과한 경우에만 `sync && systemctl reboot` 1회. 기존 endpoint2423의 유실을 회복하거나 활성화 합격으로 간주하지 않는다. 새 boot는 FTDI에서 실제 U-Boot 및 저장 bootargs를 확인하고 ACM 재열거 후 새 boot identity, 같은 환경·루트·온도·idle 및 seq0부터 초기 커널 상태를 확인한다. STOP 시 자동 재시도 없음.
+
+12월 14일 U-Boot/POWER 실제 archive와 12월 15일 ACM 세션의 bootargs 417 B SHA-256 `724f90d5a214cbcf6fcaacfe9ce3ec8d200f7805db3c8d9f659a20e3a2438eb6` 일치. 실제 saved env 131072 B SHA-256 `01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e`. 새 명령 최대 861 B, target Bash 구문·wrong boot/환경 실패의 종료, 정상·새 fault·seq gap·유실·빈 kmsg Python fixture 검증. 조합 조건의 잘못된 `not` 결합을 fixture로 발견해 괄호로 고쳤다. 실제 Windows PowerShell 가상 COM에서 선행 조건 통과 요청 정확히 1회, guard STOP 시 0회, 재부팅 후 검사에 요청 0회 PASS. 실보드 재부팅은 첫 실행 전 `NOT_RUN`이다.
+
+### 실제 재부팅 시도는 호스트 FTDI 권한에서 STOP (2026-12-15 12:09:15 KST)
+
+실제 `e850-wifi-recovery-reboot-20261215-120915-640acc39c4a1.zip` 271 B SHA-256 `60e986f40be2d9ec63efa0fd205ed2034c696566a08610b026eb82aca23ea0c9`, ZIP CRC PASS. 호스트 `PermissionError`, UART 0 B, `preboot` 결과 없음. 소스 호출 순서상 `uart()` 열기 이전/중 실패로 COM12 대상 검증이나 `systemctl reboot` 요청에 도달하지 못했다. 승인된 샌드박스 외부 WSL 검사에서 현재 로그인 그룹에 `dialout`이 없고 `/dev/ttyUSB0`는 0660 `dialout`, `sudo -n /usr/bin/test -r /dev/ttyUSB0`는 `a password is required`. 사용자 로컬 WSL에서 1회 sudo 인증을 요구한다. 동일 SHA의 스크립트를 `sudo --preserve-env=WSL_INTEROP /usr/bin/python3 -I ~/soc-project/e85096-linux-camera-bringup/tools/functional-acceptance/e850-wifi-recovery-reboot.py --approved-reboot`로 실행한다. 호스트 ACL/그룹 변경, 복구 guard 우회, 강제 RESET/POWER를 수행하지 않는다. 보드 계정 또는 Wi-Fi 비밀번호는 다시 필요하지 않다. Wi-Fi 파일 저장 PASS 유지, 부팅 활성화 `NOT_RUN`.
