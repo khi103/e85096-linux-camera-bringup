@@ -2,7 +2,7 @@
 
 ## 현재 재개 지점 (2026-12-15 20:19 KST)
 
-- **상시 적용 준비**. f543e59의 RAM 시험 후 사용자 승인. [설치 제어기](../tools/boot-stabilization/e850-ov-functional-trial.py)의 --review-platform-install 통과. WSL Ubuntu root --approved-platform-install 1회만 진행한다. /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 원본 보존, 고정 크기 DTB 및 독립된 e850-debug-kinfo.service 설치 후 정상 재부팅. 단계가 불명확하거나 중단되면 재실행하지 말고 PRIVATE의 session.log와 보드 파일·부팅 식별자부터 대조한다. 현재 설치 및 기능 검증 전.
+- **3af2358 설치 전 중단**. e850-platform-boot-10288fe435의 첫 검사에서 중단, 영구 변경과 재부팅 없음. COM12 동일 부팅과 파일 부재·ext4 정상 확인. [기존 제어기](../tools/boot-stabilization/e850-ov-functional-trial.py)의 R87 수정과 WSL --review-platform-install 통과. 승인 범위 내 --approved-platform-install은 현재 부팅에서만 재개. /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 보존 및 정상 부팅 1회 예정. 이후 상태 불명 시 다시 실행하지 않고 파일과 부팅·서비스부터 확인한다.
 
 - **현재 58b998d RAM 한정 I²C 시험 부팅**. [결과](EXPERIMENT_LOG.md) 및 [실행 코드](archive/20261215-i2c-ram_KO.md). WSL 비공개 e850-i2c-boot-6fd9bb172a, e850-tmu-status-e8445c073111.json. 기본 DTB를 RAM에서만 수정했다. U-Boot 20개 확인 성공, 새 경로·셀·phandle과 참조 4개·심벌 일치, 기존 but_zones modalias 오류 0. I²C8 자식 7개, OV5647 결합 유지. boot1 앞 128 KiB 동일. 다음 일반 부팅은 원래 DTB로 복귀한다.
 - **현재 실측**. 22개 자동 초기화, 76/76 Live, systemd 실패 0, 온도 41/40/39°C enabled, ext4 오류 0. HDMI 45°C에서 준비 횟수 초기화 후 전송 123/123, 쓰기 115, 모드 판독 성공. HPD false, 실제 화면은 이번에 관측하지 않았다.

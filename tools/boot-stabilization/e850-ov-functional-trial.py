@@ -983,8 +983,18 @@ def install_platform(mon):
     exec(compile(WORKER,str(worker),'exec'),ns)
     ns['preflight']()
     def gate():
-        state();mon.drain()
-        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and max(temps().values())<=44000,'storage/thermal')
+        import time
+        end=time.monotonic()+30
+        while True:
+            state();mon.drain()
+            errors=read('/sys/fs/ext4/mmcblk0p24/errors_count')
+            need(errors=='0','ext4 errors '+errors)
+            sample=temps()
+            print('PLATFORM_TEMPERATURE',sample,flush=True)
+            need(len(sample)==3 and all(5000<=t<55000 and t!=10000 for t in sample.values()),'thermal protection')
+            need(time.monotonic()<end,'thermal headroom timeout')
+            if max(sample.values())<=44000:break
+            time.sleep(.5)
         need(ident(STAGE/'boot1-env.bin')==ENV_ID,'environment changed')
     gate()
     for p,b,v in [(back,image,AFTER),(worker,WORKER,WID),(unit,UNIT,UID)]:
@@ -1003,7 +1013,7 @@ def install_platform(mon):
     print('PLATFORM_FILES_UPDATED',flush=True)
 """
 
-def platform_install(f,private,src,combined,env,new):
+def platform_install(f,private,src,combined,env,new,boot):
     import runpy,zlib,gzip
     need(new['e850_dtb']=='ext4load mmc 0:18 8c000000 '+I2C_DTB+' && test "${filesize}" = 27684','saved DT loader')
     root=Path(__file__).resolve().parent
@@ -1038,7 +1048,30 @@ def platform_install(f,private,src,combined,env,new):
     src=f.once(src,end,'    install_platform(mon)\n'+end)
     need(src.index('    backup()')<src.index('    install_platform(mon)'),'backup order')
     need(len(gzip.compress(src.encode()))<65536,'stage size')
-    return src
+    # Reuse the exact verified transfer from the pre-write failure in this boot.
+    earlier=checked(private/'e850-platform-boot-10288fe435/session.log',
+                    '110e0c5e15e4640ed2c306958c051d63b7d81d4bf5c4ff7a1bb132c8e17115af',52643)
+    fresh=json.loads(checked(private/'e850-tmu-readiness-166e888c4970.json',
+                     'af9f8ce7a750b3b53814fce51486d1770faf41e32f5c832d270c5c94d7292b9b',4096))
+    digest='689a1a0873cbbc6ac673aea5ceda118dd96ddba454caa9418d803210504efc95'
+    need(b'RuntimeError: storage/thermal' in earlier and b'PLATFORM_FILES_UPDATED' not in earlier and
+         fresh['boot_sha256']==sha(boot.encode()) and fresh['details'].count('PRESENT=0')==2 and
+         {'FILE='+digest,'ENTRY=22:206:207:215:219','EXT4=0','FILE=161412:'+I2C_BASE[1]}<=set(fresh['details']),'pre-write evidence')
+    old="        state();mon.drain()\n        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and max(temps().values())<=44000,'storage/thermal')"
+    change=PLATFORM_UPDATE.split('    def gate():\n',1)[1].split('\n        need(ident(STAGE/',1)[0]
+    need(sha(f.once(src,change,old).encode())==digest,'staged program differs')
+    compile(src,'full platform installer','exec')
+    header='OLD='+repr(old)+'\nCHANGE='+repr(change)+'\nEXPECTED='+repr(sha(src.encode()))+'\n'
+    return header+"""import hashlib
+from pathlib import Path
+p=Path('/run/e850-platform-boot-10288fe435-preboot/resume-run.py')
+data=p.read_bytes()
+if p.resolve(strict=True)!=p or hashlib.sha256(data).hexdigest()!='689a1a0873cbbc6ac673aea5ceda118dd96ddba454caa9418d803210504efc95':
+    raise RuntimeError('unverified previous program')
+updated=data.decode().replace(OLD,CHANGE,1).encode()
+if hashlib.sha256(updated).hexdigest()!=EXPECTED:raise RuntimeError('program delta')
+exec(compile(updated,__file__,'exec'),{'__file__':__file__,'__name__':'__main__'})
+"""
 
 
 def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False):
@@ -1127,7 +1160,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
 """
     src=f.once(src,'state();mon=Monitor()\n',check+'state();mon=Monitor()\n')
     if hdmi:src=hdmi_recovery(f,private,src,combined,hdsha)
-    if persist:src=platform_install(f,private,src,combined,env,new)
+    if persist:src=platform_install(f,private,src,combined,env,new,boot)
     src=src.encode();compile(src,'saved preboot','exec')
     ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
     need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')

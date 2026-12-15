@@ -3988,3 +3988,9 @@ HDMI 33.924–50.276초. 준비 15개, 마지막 검사 45°C 이후 41°C로 �
 - tools/boot-stabilization/e850-ov-functional-trial.py bb4c2fa3d1e6b93fe9b3823a6724234b44698e61cf72a67efa94fac82f395a73. 기존 tmu_boot → csi_guard → platform_install → stage_runner → install_platform → passive_restore → collect_restored 경로. WSL root --review-platform-install은 복구 자료 및 실제 입력·환경 두 슬롯 확인, 42448 B 대상 코드 689a1a0873cbbc6ac673aea5ceda118dd96ddba454caa9418d803210504efc95 생성. 전송용 차분은 공개하지 않고 로컬에서만 산출.
 - tools/platform/e850-debug-kinfo.py 7717b8a93a16684f2c37273c4ec662bca5a509f236cffe074bb55de6e00720d8, e850-debug-kinfo.service 5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61. 플랫폼 기동 검사와 커널 감시기를 재사용하며 1회 요청과 두 장치 결합을 구분한다. R85 온도 한계와 R86 부팅·경로 대조 적용.
 - 호스트 한정. 임시 플랫폼 unit으로 systemd-analyze verify, 모의 적재 성공 및 사전 조건·온도·저장 건강·해시·사후·적재 예외 시 재요청 없음. DT 단축·변조·재적용 거부. 임시 디렉터리에서 실제 차분 복원 및 renameat2 양쪽 일치, 원본 손상·경로 충돌·55°C·중복 거부. 소유자와 장치·커널·서비스는 모의 조건. COM12 후속 관측 22개 셸 구문 정상, 최대 836 B. 보드 적용 및 자동 결합은 아직 미검증.
+
+## 2026-12-15 20:23 KST · 3af2358 설치 전 중단과 재개 조건
+
+WSL --approved-platform-install의 e850-platform-boot-10288fe435/session.log 52643 B 110e0c5e15e4640ed2c306958c051d63b7d81d4bf5c4ff7a1bb132c8e17115af. 전송 일치, I2C_LIVE_METADATA_PASS와 ENV_BACKUP 이후 206행 첫 gate에서 storage/thermal, rc1. 파일 생성 루프는 207행. 당시 수치가 없어 원인 확정 불가. 재부팅·영구 파일 생성·적재 없음. COM12 5/5 e850-tmu-readiness-166e888c4970.json af9f8ce7a750b3b53814fce51486d1770faf41e32f5c832d270c5c94d7292b9b. 동일 부팅, 원본 파일·전송 코드 일치, 링크·백업·시도 표식 부재, ext4 오류 0, 온도 42/41/39 → 39/39/39°C enabled.
+
+R85 대기를 배포 전 검사에도 적용하고 R87로 저장소와 여유 판정을 분리했다. 기존 제어기 395c4a873c3d0f0b4ad8f021b046c87b02d78f6d681fed039a0a7e95cd070a2c. WSL --review-platform-install 성공. 원래 생성 바이트를 대조하고 보드 /run 사본과 수정 후 해시 양쪽을 확인해 새 임시 경로에서 전체 검사부터 적용하는 1346 B 전달 코드 eebc45d606655d27f18bd48ba3f4693f80f20c25431790f4725ad86e88e6bd8f. 호스트 모의 45→44 허용, 55·10°C·지속 45°C 시간 초과 및 ext4 오류 1 거부. 설치·재부팅 결과 대기.
