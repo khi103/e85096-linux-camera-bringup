@@ -90,3 +90,7 @@
 ## 2026-12-16 00:25 KST — Windows에서 보드 파일 관리자 실행
 
 3606a96. [전용 화면 기준점과 클릭](archive/20261216-xfce_KO.md). 바탕화면 e850-xfce-h_xraeov.png 3b9fb7ac98145facc19b7005aede5e982cda3da4906b87ad30b873149cca8288, Windows E850Remote/e850-files-20261216-002538.png d2b12a9628598eb871987dd2e9dc33477d323a0b76549fe1fe0d6e2b6fc0c731, WSL e850-xfce-x_80maad.png b30e2e31f863e6a20ce5ef8614f721ce8e0b083caf330ee6cfd011a49ece7862. 800×600 Thunar workspace 창 확인. 로컬 경로·계정명은 공개 전 가린다.
+
+## 2026-12-16 02:02 KST — 정상 재부팅 후 Windows 자동 복귀
+
+bd1271f [실측 구간과 코드](archive/20261216-opp-live_KO.md). Windows 유선 PC에서 끊긴 SSH와 전용 뷰어의 자동 복귀를 같은 실행기 세션에서 확인했다. WSL 비공개 e850-xfce-18mpam5u.png 19222 B e664ed85da0a472a82984e8946162e142a3017bfc285b938e13d792b410084d3. Windows E850Remote/e850-remote-input-20261216-020210.png 9e2155ee08d0949d930e0620fc80d9518beb6d8b0f28746548e36e1dfbe4f69e. 실제 800×600 창과 Tk 입력 성공, PS 0, SSH 0. 전원 버튼이나 단독 DC 시험 결과와 구분한다.

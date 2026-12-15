@@ -175,3 +175,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 ## 2026-12-16 적용 상태
 
 [Debian arm64 패키지와 표시](archive/20261216-xfce_KO.md)는 Openbox·Xtigervnc에 패널과 바탕화면을 추가했다. tools/desktop/e850-xfce.py와 e850-xfce@.service는 각각 /usr/local/bin과 /etc/systemd/system에 설치했다. dbus-run-session으로 세션 버스를 분리한다. [ACME와 카메라 표 후보](archive/20261216-opp-dvfs_KO.md)는 기존 ITMON 기본 부팅과 구분한다. 현재 부팅에서 확인한 기능과 다음 부팅에서의 자동 실행을 구별한다.
+
+## Windows 자동 복귀와 CPU 후보 기능 확인
+
+[정상 재부팅 및 처리 순서](archive/20261216-opp-live_KO.md). Windows 28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89 전용 실행기에서 이미 열린 세션의 복구를 확인했다. 최초 Windows 로그인 때 실행기를 자동 시작하는 기능이나 전원 시험 결과로 인용하지 않는다.

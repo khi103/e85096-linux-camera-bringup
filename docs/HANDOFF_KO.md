@@ -1,12 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 01:54 KST)
+## 현재 재개 지점 (2026-12-16 02:05 KST)
 
-- e86429b [통합 시험](archive/20261216-opp-dvfs_KO.md) e850-itmon-boot-305950c09b. 후보 전송 후 UART CRC·FDT 통과, 새 커널 진입. 명령 중복 실행 금지. Windows 자동 재접속 sshExit=-1 처리 R108 수정. 실측과 정상 복귀 결과 이어서 확인.
-- cc9a8cc·84c4489·3606a96 [데스크톱 실제 표시](archive/20261216-xfce_KO.md). 49개 설치 후 e850-panel-c2bcd389cf 기존 세션 보존, enabled active, PC 클릭과 Thunar 확인. 재설치 금지. 재부팅 후 자동 실행은 미검증이다. 2158826 [CPU 156개 표본](archive/20261216-cpu-rail_KO.md) CPU0 전환 140회, CPU4 부하 중 정책 4 통계 미반영. 기존 부하 반복 금지.
-
-- **POWER 최종 단계 보류**. a1cd052의 다음 물리 단계 지시는 사용자 지시로 철회했다. 현재 연결과 부팅을 유지한다. CPU 두 정책의 전환과 TMU, GUI 및 재접속, ISP·카메라 DVFS·실시간 컬러와 시험 가능한 잔여 오류를 먼저 처리한다. 기존 종료 경로 실행 금지.
-- f929e06 Windows 80e5db0a… 적용. 전용 바로가기 입력 확인, 자연 단절 후 복귀 미검증. COM12와 WSL ttyUSB0 인식 확인. 현재 부팅 SHA 접두부 a4c3627165704646.
+- e86429b [시험 부팅과 정상 복귀](archive/20261216-opp-live_KO.md) 완료. e850-itmon-boot-305950c09b/e850-itmon-boot-5e5b9b982d. 저장 환경 불변, 3abda2e0940f3d1b… 복귀. CPU4 전환 168, CPU0 354, 표 밖 0, ITMON IRQ 및 카메라 표 237개 확인. 기본 부팅은 아직 원래 ITMON. /boot/e850-opp-test 20개 전송·일회 시험 반복 금지. 다음은 검증본 일반 적용과 적용 후 확인이다.
+- bd1271f Windows 28a80162… 실제 정상 재부팅 후 무선 DHCP, 자동 데스크톱, Windows 재연결, 입력까지 통과. [화면 증거](REPORT_EVIDENCE_KO.md). 서비스 재설치 금지.
+- **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구 경로, 열 보호와 원본 .next-itmon 유지. 카메라용 동적 QoS, 하드웨어 ISP와 실시간 컬러 검증이 필요하다.
 
 - 942b73b [ITMON 일반 부팅 적용 완료](archive/20261215-itmon-activation_KO.md). e850-itmon-boot-b4f5248025. ITMON_DEFAULT_BOOT_AND_ENV_PASS, 활성 2dec5959…와 ffdfc0a2…, .next-itmon에 원본 6c888940…와 43f55b3e… 보존. UART 수신만으로 정상 부팅, IRQ 2개와 131072 B 환경 일치. 재교환 및 이전 부팅·복구 인자 실행 금지. Windows 149dbea8… 자동 복귀 실패, VPN·SSH·데스크톱 서비스 정상. 자동 복귀 수정과 카메라 시험을 이어간다.
 - 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.

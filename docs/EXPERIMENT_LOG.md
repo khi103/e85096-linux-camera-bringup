@@ -4267,3 +4267,13 @@ done
 
 - e86429b WSL --approved-opp-trial. e850-itmon-boot-305950c09b SAVED_PROFILE_VERIFIED, ITMON_PEER_CRC_AND_FDT_PASS opp, SAVED_BOOT_NEW_KERNEL. 계측과 정상 복귀 진행 중. Windows E850Remote 연결 기록 35f70761… 16:56:25 UTC sshExit=-1 desktop=True, stopLine=146. 기존 정규식은 음수 누락. 전용 팝업 1개, 기존 터널 없음. Open-E850.ps1 28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89, 구문·ACL, 모의 25건 통과. 실제 자동 재연결 확인 전.
 - 기존 Windows 실험 ZIP 132개와 내부 ZIP 27개 4357028 B 확인. 대상 파일명 0건. 샌드박스 읽기 전용 폴더 저장 오류 후 WSL 비공개 e850-camera-index-tcn5y9u1.json 9714ebc72428268e102ae5c031d1dde7c53aebe9079c506ca29ee3f48f82c5d2 보존.
+
+## 2026-12-16 02:04 KST — 시험 부팅 실측과 기본 구성 정상 복귀 완료
+
+- e86429b [실험 및 증거](archive/20261216-opp-live_KO.md). OPP_MEASURED_DEFAULT_RESTORED 종료 0. 정책 4 전환 0→168, 정책 0 140→354, 각각 모든 12개 동작점 체류 증가. 부하 중 표 밖 주파수 0건. 157표본, 637500–1125000 µV 설정, 최고 42°C. ITMON 결합·IRQ와 카메라 DVFS 표 237개 속성 실제 일치. ISP 처리와 동적 QoS 미검증.
+- 시험 cpu.json 21bca99e90432d1641227c103783318a0cd7724eea27e36e3dbf3e9e82eee228. 정상 복귀 e850-itmon-boot-305950c09b/e850-itmon-boot-5e5b9b982d, 복귀 zip 39276 B 704c32e3b74adaffa33fa927afa48a341c3983669866cb5cbc8400517ea8b58f. CRC 통과. 환경 131072 B 불변. 활성 경로는 기존 ITMON 버전이고 별도 후보는 /boot/e850-opp-test에 남아 있다.
+- bd1271f Windows 전용 스크립트 교체 및 이전 실행기 보존. 실제 정상 재부팅에서 동일 세션의 복구 70.736초. Wi-Fi, SSH, GUI 자동 연결과 PC 클릭 통과. [화면 2장](REPORT_EVIDENCE_KO.md). 독립 POWER 미실행.
+
+## 2026-12-16 02:05 KST — 복귀 상태 판독
+
+- e850-tmu-status-3e6cf9f6ab1c.json dd14fd6477d19e988d042ff29f58fa82a2effdf9403b7c9a78fdf672d1d5d0fb. 기존 ACM 확인 23/23, DHCP 35.788353초, 실패 서비스 0, 모듈 77/77, 지연 0, EXT4 0, IERR 0. 두 부팅에서 모두 seq247 cpuidle.off 정책, 1088 ACME의 초기 dm_scaler 정책 참조 실패, 1251 dwmmc 지연 1회. 시간순으로 정책 등록 직전의 참조와 이후 동작을 구별한다. WARN=1은 WLAN_KMSG_EARLY_MMC_REVIEW 카운터다. 신규 스토리지 오류가 없으며 원본을 숨기지 않는다. 세션 로그 SHA256 e37b1f9acbf5aa63e16b4a1301701eedd9c587d4c82a307c4fedfe6fc71a905f.
