@@ -1,18 +1,12 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 02:07 KST)
+## 현재 재개 지점 (2026-12-16 02:13 KST)
 
-- be46db7 검증본 일반 적용 --review-opp-default 통과. --install-opp-default 한 번만 진행하며, 재개 시 ITMON_EXCHANGED 및 양쪽 해시와 부팅 ID를 확인한다. 성공 후 /boot/e850-opp-test에 직전 ITMON이 남는다. 이전 시험 명령과 역교환 금지.
-
-- e86429b [시험 부팅과 정상 복귀](archive/20261216-opp-live_KO.md) 완료. e850-itmon-boot-305950c09b/e850-itmon-boot-5e5b9b982d. 저장 환경 불변, 3abda2e0940f3d1b… 복귀. CPU4 전환 168, CPU0 354, 표 밖 0, ITMON IRQ 및 카메라 표 237개 확인. 기본 부팅은 아직 원래 ITMON. /boot/e850-opp-test 20개 전송·일회 시험 반복 금지. 다음은 검증본 일반 적용과 적용 후 확인이다.
-- bd1271f Windows 28a80162… 실제 정상 재부팅 후 무선 DHCP, 자동 데스크톱, Windows 재연결, 입력까지 통과. [화면 증거](REPORT_EVIDENCE_KO.md). 서비스 재설치 금지.
-- **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구 경로, 열 보호와 원본 .next-itmon 유지. 카메라용 동적 QoS, 하드웨어 ISP와 실시간 컬러 검증이 필요하다.
-
-- 942b73b [ITMON 일반 부팅 적용 완료](archive/20261215-itmon-activation_KO.md). e850-itmon-boot-b4f5248025. ITMON_DEFAULT_BOOT_AND_ENV_PASS, 활성 2dec5959…와 ffdfc0a2…, .next-itmon에 원본 6c888940…와 43f55b3e… 보존. UART 수신만으로 정상 부팅, IRQ 2개와 131072 B 환경 일치. 재교환 및 이전 부팅·복구 인자 실행 금지. Windows 149dbea8… 자동 복귀 실패, VPN·SSH·데스크톱 서비스 정상. 자동 복귀 수정과 카메라 시험을 이어간다.
-- 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.
-
-- [원본·후보 UART 복구 경로](archive/20261215-itmon-recovery_KO.md) 52개 명령과 두 조합 및 반례 19건은 모의 검증이다. 일반 부팅 적용 이후 .next-itmon은 원본이다. [배치 이력](archive/20261215-pair-stage_KO.md)과 [통합 후보](archive/20261215-integration_KO.md)는 이전 상태다.
-- [카메라 DVFS](archive/20261215-ov-dvfs-table_KO.md). 기존 170323 B 단독 후보에는 ITMON이 없다. /tmp/e850-camera-itmon-fynf0s6b/ov5647-itmon-dvfs.dtb 169975 B에 ITMON과 카메라 표를 함께 보존. 일반 부팅 제한 161412 B 초과. 호스트 검증만 완료. 기본 DTB 덮어쓰기 금지.
+- c92b93b [검증본 일반 부팅 적용](archive/20261216-opp-live_KO.md). e850-itmon-boot-77cf874798. 활성 /boot/e850-r3-tmu-trial DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. **/boot/e850-opp-test가 직전 ITMON** 2dec5959…, .next-itmon은 최초 6c888940…. 기존 교환·설치·복구 명령 재실행 금지.
+- be46db7 일회 시험 완료. CPU4 전환 168, CPU0 354, 표 밖 0, TMU 최고 42/41/38°C. ITMON 결합과 IRQ, 카메라 표 237개 확인. 부하 시험 반복 금지. 일반 부팅 1087–1089의 초기 정책 참조 오류 원인 추적 중.
+- bd1271f Windows 뷰어와 [Xfce](archive/20261216-xfce_KO.md) 실기기 적용 완료. [입력 증거](REPORT_EVIDENCE_KO.md) 보존. 동일 실행기에서 두 차례 정상 재부팅 후 자동 재접속 70.736초와 70.813초.
+- **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구, 열 보호, 원본을 유지한다. 미해결 항목은 카메라 동적 QoS, 하드웨어 ISP와 실시간 컬러, 촬영 중 프레임 번호 차이 등이다.
+- 8178c81 e850-pair-stage-c53ec76c60 카메라 6개 파일은 비활성이다. [기존 카메라 표](archive/20261215-ov-dvfs-table_KO.md)의 170323 B 단독 후보에는 ITMON이 없다. 사용 금지.
 
 - [SSH 일반 계정과 장치 12개](archive/20261215-camera-access_KO.md) 권한 확인. ISP 실행 전. 실제 부팅 폴더와 Image-r3 해시 확인. ITMON 후보와 현재 원본은 기존 I²C 수정 전의 CRC와 구별해야 한다.
 
@@ -21,7 +15,7 @@
 - **이력**. [첫 일회 시험](archive/20261215-itmon-live_KO.md), [복귀](archive/20261215-itmon-return_KO.md), [Wi-Fi 복구](archive/20261215-wlan-live_KO.md). 이후 942b73b에서 일반 부팅으로 바뀌었다. [Windows 복구 시험](archive/20261215-default-remote_KO.md)에서 255 모의 분기 통과, 실제 단절 시 원인 기록 추가.
 - **카메라**. [ISP 입력·페이지 검사](archive/20261215-isp-bounds_KO.md) /tmp/e850-ispbound-WUZKSOfA는 /tmp/e850-dvguard-MtyOCdu8의 DVFS 보정을 포함한다. 두 구성 빌드·ABI 및 모의 26건 통과. 실기기 미적용. 메모리 할당은 모듈 결합 때도 사용하므로 검증된 복구 경로를 보존한다. 미사용 포트와 MIF 변경은 별도 후보다.
 
-- **GUI 상태**. 같은 부팅의 전용 SSH로 Xtigervnc·Openbox·xterm 각 1개 확인. 현재 E850 $ 터미널만 자동 실행된다. [실기기 APT 모의 계산](EXPERIMENT_LOG.md)에서 Openbox를 유지하고 xfdesktop4·xfce4-panel·thunar 추가 시 50개, 약 90 MiB, 제거·업그레이드 0개다. 설치하지 않았다. 이후 전용 세션의 D-Bus·파일 권한과 기존 원격 복구 경로를 유지하고 실제 바탕화면·앱 실행·재접속으로 판정한다.
+- **GUI 현재 구성**. Xtigervnc·Openbox·Xfce 패널·xfdesktop·Thunar. 터미널 단독은 과거 단계다. 이전 설치·입력 실험을 반복하지 않는다.
 
 - **0936ac9 일반 부팅 적용 완료**. [실행 코드·구성·복구 경로](archive/20261215-platform-install_KO.md), [실험 기록](EXPERIMENT_LOG.md). WSL 비공개 e850-platform-boot-37abc00e55, e850-tmu-status-4a182ac29e5d.json. 첫 쓰기 전 중단 후 R87 적용, 파일 교환과 정상 재부팅 각 1회. 이전 제어기 및 0936ac9 설치 재실행 금지. 원본 /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 유지, 새 ov5647.dtb 161412 B 6c888940…92d1. boot1 앞 128 KiB 동일.
 - **실측**. I²C8 자식 7개, 메타데이터 경로·심벌·참조 정상, modalias 오류 0. OV5647 결합. e850-debug-kinfo.service enabled, 요청 1회, 두 장치 결합, 지연 0. 77/77 Live, systemd 실패 0, 온도 41/41/40°C enabled, ext4 오류 0. HDMI 123/123, 쓰기 115, HPD false. 물리 출력은 이번에 관측하지 않았다.

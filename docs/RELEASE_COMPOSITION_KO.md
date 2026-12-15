@@ -1,8 +1,14 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-2026-12-15 갱신. 기존 성공 산출물을 보존한다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
+2026-12-16 갱신. [일반 부팅 적용과 복구](archive/20261216-opp-live_KO.md) 기준이다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
 
-[ITMON 일반 부팅](archive/20261215-itmon-activation_KO.md)은 942b73b 제어기로 적용했다. 활성 ov5647.dtb 161412 B 2dec595916388d5bb35f50b2722032801d1e0eefeafcb58130e4126405222d64와 trial-initramfs.cpio.gz 2764600 B ffdfc0a2ec272877f6b208c1ea1d08765da8d53d8cf1588928e46d0938ce1088을 한 조합으로 유지한다. 원본은 .next-itmon에 있다. [카메라 DVFS 단독본](archive/20261215-ov-dvfs-table_KO.md) 170323 B 및 ITMON 포함 169975 B 시험본은 모두 비활성이다.
+| 일반 부팅 파일 | 바이트 | SHA256 |
+|---|---:|---|
+| ov5647.dtb | 161412 | b436757413453bf8e76bc87f3434060c2cbb31e3a3fa5024032fa90545ac0d7d |
+| trial-initramfs.cpio.gz | 2764600 | 10367fc880f347643dc58dcec1817af975d9a92b20f7eb007c1b2ab153ad22c2 |
+| core/exynos_acme.ko 및 initramfs 내 동일 모듈 | 67832 | 547942623b520cc461c19d301f191e0a732c08348c18adc9372d8fbcddb7c8ee |
+
+[조립 방법](archive/20261216-opp-dvfs_KO.md). [직전 ITMON](archive/20261215-itmon-activation_KO.md) 2dec5959…와 ffdfc0a2…는 현재 /boot/e850-opp-test로 이동했다. 이전 원본은 .next-itmon에 보존한다. 서로 다른 버전의 DTB와 initramfs를 섞지 않는다.
 
 [ISP 입력과 메모리 목록 검사](archive/20261215-isp-bounds_KO.md)는 DVFS 인덱스 수정 다음에 적용한 호스트 후보이다. 두 구성의 기동과 실제 촬영 검증 전이다.
 

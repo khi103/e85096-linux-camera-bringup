@@ -690,3 +690,82 @@ sys.argv=['controller','--review-opp-default']
 ns['main']()
 PY
 ```
+
+## 일반 부팅으로 적용
+
+c92b93b에서 실행했다. WSL Ubuntu 관리 환경의 한 번만 사용한 이력이다. 기존 시험과 복귀 증거, 이 보드의 3개 폴더가 필요한 재개 도구다. 새 보드에 사용하는 설치 명령으로 인용하지 않는다.
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --install-opp-default
+```
+
+- e850-itmon-boot-77cf874798. ITMON_EXCHANGED와 ITMON_DIRECTORIES_VERIFIED, 이전·이후 ITMON_OBSERVED 1 1 1 1 확인. /boot/e850-r3-tmu-trial은 이제 ACME 보정과 카메라 표 및 ITMON을 포함한다. /boot/e850-opp-test에는 직전 ITMON, /boot/e850-r3-tmu-trial.next-itmon에는 ITMON 이전 원본이 있다. 각 20개 입력이다. 이름만 보고 이전 시험을 다시 시작하면 안 된다.
+- restored-boot.json 484 B 24880ed17f56d17e7af15bf7600e6f181561849069ed9a5b2799831435c9341c. restored-service.zip 41335 B 35d580bd9b59433ab8ac3a379e996cbd4f4941084dc2204e2cb590e96a84efd0. ZIP CRC 무결성 확인. e850-platform-startup.kmsg 161134 B c94502740913a64acde5e721701c43574ffbf927ab29ff8de44aab354ac9edfc. seq1087에서 domain0 부팅 QoS, 1088에서 dm_scaler 정책 참조 실패, 1089에서 policy4 초기화 시작. 해당 부팅 순서를 별도 조사한다.
+- Windows의 동일한 connection-3850f801… 세션에서 02:10:05.146 KST 터널 종료, 02:10:07.427 단절 창 정리, 02:11:15.959 session=2 desktop=True. 70.813초 후 전용 뷰어 1개, 창 응답과 소유권, 로컬 루프백 터널과 데스크톱 확인. 원격 입력은 직전 실측을 재사용했다. 실제 DC 단독 시동은 보류한다.
+- OPP_DEFAULT_BOOT_AND_ENV_PASS. after-boot1-env.bin 131072 B 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e. session.log 9af40dd675edda5384680ac6592b79c39199a2250c64d200dfd0ac542c9f3a90. 저장 환경의 두 슬롯 유지.
+
+### 보드 적용 후 WSL Ubuntu 읽기 전용 점검 입력
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='8be0ebf3c287e9850d0ad96d616b9c3d1fb11084256be1490ed820d68fcf6288'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=[
+"""echo FAILED=$(systemctl list-units --failed --no-legend --plain --no-pager |wc -l); for u in e850-platform e850-hdmi-init wpa_supplicant@wlan0 e850-wifi e850-remote-dns e850-tailscaled e850-access; do echo SERVICE=$u:$(systemctl show --value -p ActiveState $u.service):$(systemctl show --value -p Result $u.service); done; systemctl list-units --all 'e850-desktop@*.service' --no-legend --plain --no-pager|awk '{print "GUI="$2":"$3":"$4}'; awk '{n++;if($5!="Live") b++} END {print "LIVE="(n-b)":"n}' /proc/modules; echo TAINT=$(cat /proc/sys/kernel/tainted)""",
+"""for n in dss-debug-kinfo debug-kinfo ITMON.0 ITMON@0; do d=/sys/bus/platform/devices/$n; if test -d "$d"; then if test -L "$d/driver"; then echo BOUND=$n; else echo UNBOUND=$n; fi; fi; done; if test -r /sys/kernel/debug/devices_deferred; then awk '{print "DEFER="$1}' /sys/kernel/debug/devices_deferred; fi; find /lib/modules/$(uname -r) -name '*kinfo*.ko*' -printf 'KINFO=%f\\n'; echo KINFO_MODULE=$(test -d /sys/module/debug_snapshot_debug_kinfo && echo Y || echo N); echo ITMON_MODULE=$(test -d /sys/module/exynos_itmon && echo Y || echo N)""",
+"""journalctl -k -b -o cat --no-pager |grep -Eio 'Invalid Keep data of ITMON|modalias failure on .*/but_zones|probe of ITMON[^ ]* failed with error -[0-9]+|Unexpected interrupt latency|I/O error|EXT4-fs error|DTP detected|[[:space:]]BUG:|Oops:|kernel panic|thermal shutdown|deferred probe pending|Failed to register cpuidle|regulatory.db is malformed|firmware: failed to load [A-Za-z0-9._/-]+' |sort |uniq -c |awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}'; echo JOURNAL=$(journalctl -k -b -o cat --no-pager|wc -l)"""]
+extra.append("""echo SAMPLES=$(grep -c '^E850_THERMAL_READY_SAMPLE' /run/e850-platform-startup.log);echo HDHASH=$(sha256sum /opt/e850-hdmi-init/startup.py|cut -d" " -f1); echo START=$(sha256sum /opt/e850-platform/startup.py|cut -d" " -f1); echo LOGHASH=$(sha256sum /run/e850-platform-startup.kmsg|cut -d" " -f1);echo LOGSIZE=$(stat -c %s /run/e850-platform-startup.kmsg);echo LAST=$(grep -aE '^[0-9]+,[0-9]+,' /run/e850-platform-startup.kmsg|tail -1|cut -d, -f2)""")
+extra.append("""echo MODULES=$(grep -c '^MODULE_LOAD_PASS ' /run/e850-platform-startup.log); echo HDMIPASS=$(grep -c '^AUTONOMOUS_HDMI_INIT_PASS' /run/e850-hdmi-init.log); echo TMU=$(journalctl -b -k --no-pager -o cat|grep -c '^E850_TMU_INIT COMPLETE'); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); echo WARN=$(journalctl -b -u e850-wifi --no-pager -o cat |grep -c '^WLAN_KMSG_EARLY_MMC_REVIEW'); for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat "$z/type"):$(cat "$z/temp"):$(cat "$z/mode"); done; echo BOOTRO=$(cat /sys/block/mmcblk0boot1/force_ro)""")
+extra.append(r"""f=/run/e850-hdmi-init.log;echo READY=$(grep -c '^HDMI_TEMPERATURE ' "$f");echo GOOD=$(grep -c '^BRIDGE_IO .* RC 0' "$f");echo OPS=$(grep -c '^BRIDGE_IO ' "$f");echo WRITES=$(grep -c '^BRIDGE_IO [0-9]* write ' "$f");echo UNIT=$(sha256sum /etc/systemd/system/e850-hdmi-init.service|cut -d" " -f1);tail -n 2 "$f"|sed -E 's/[^a-zA-Z0-9.=-]/_/g;s/^/ENDLOG=/'|cut -c1-127""")
+extra.append(r"""if test -f /run/e850-hdmi-init/result.json;then python3 -I -c 'import json; d=json.load(open("/run/e850-hdmi-init/result.json"));assert d["boot"]==open("/proc/sys/kernel/random/boot_id").read().strip(); b=d["bridge"]; print("RESULT=%s:%s:%s:%s:%s:%s:%s:%s"%(b["volatile_programming"],b["writes"],b["transactions"],b["sync_bits"],b["hdmi_mode_bit"],b["hpd_after"],*b["chip_id"]))';else echo RESULT=absent;fi""")
+extra.append(r"""for u in e850-platform e850-hdmi-init e850-wifi;do echo TIME=$u:$(systemctl show --value -p ExecMainStartTimestampMonotonic $u.service):$(systemctl show --value -p ExecMainExitTimestampMonotonic $u.service);done;for f in /opt/e850-hdmi-before-804915f/*;do echo OLD=$(sha256sum "$f"|cut -d" " -f1);done; echo HASH=$(sha256sum /run/e850-hdmi-init.log|cut -d" " -f1)""")
+extra.append(r"""f=/run/e850-hdmi-init.log; grep '^HDMI_BEFORE_IO ' "$f"|sed -E 's/[^a-zA-Z0-9.=-]/_/g;s/^/CHECK=/'|cut -c1-126; for f in /run/e850-hdmi-init.log /run/e850-hdmi-init/kernel.kmsg /run/e850-hdmi-init/result.json;do if test -f "$f"; then echo EVID=$(stat -c %s "$f"):$(sha256sum "$f"|cut -d" " -f1);fi;done;echo EMUL=$(cat /sys/kernel/debug/exynos-thermal/emul_call)""")
+extra.append(r"""b=/proc/device-tree/acpm_mfd_bus@11A50000;c=$b/aud3004x@07;n=$c/but_zones;echo ORIGIN=$(test -e "$b/but_zones" && echo yes || echo no);echo NEW=$(test -d "$n" && echo yes || echo no);for x in "$n/phandle" "$n/#list-but-cells" "$c/but-zones-list";do echo DATA=$(od -An -v -tx1 "$x"|tr -d ' \n');done;echo SYMBOL=$(tr -d '\0' </proc/device-tree/__symbols__/but_zones);echo BUS=$(test -d /sys/bus/i2c/devices/i2c-8 && echo yes || echo no);echo OV=$(readlink -f /sys/bus/i2c/devices/7-0036/driver/module|xargs basename);echo LINK8=$(find /sys/bus/i2c/devices -name '8-*' |wc -l)""")
+extra.append(r"""for u in wpa_supplicant@wlan0 e850-remote-dns e850-tailscaled e850-access e850-wifi;do journalctl --no-pager -b -u "$u.service" -o cat |grep -Eio 'EAP-FAILURE|AUTH-REJECT|DISCONNECTED|SSID-TEMP-DISABLED|NETWORK-NOT-FOUND|EAP-SUCCESS|authenticated DHCP unavailable|no such host|connection refused|timed out|network is unreachable|i/o timeout|failure|WLAN_BOOT_STOP|deauth|TLS: Certificate verification failed|no route to host|cert expired'|sort|uniq -c|awk -v u="$u" '{$1=$1;gsub(/ /,"_");print "NETWORK_EVENT="u":"$0}';done; echo FAILS=$(systemctl list-units --failed --plain --no-legend |awk '{print $1}'|paste -sd: -)""")
+extra.append(r"""u=e850-debug-kinfo;for a in ActiveState SubState Result ConditionResult ExecMainStatus UnitFileState;do echo KSTATE=$a:$(systemctl show --value -p "$a" "$u.service");done;echo ONCE=$(journalctl -b -u "$u" --no-pager -o cat | grep -c '^KINFO_REQUEST_ONCE');echo KBOUND=$(journalctl -b -u "$u" --no-pager -o cat |grep -c '^KINFO_BOUND_PASS debug-snapshot-debug-kinfo debug-kinfo'); for d in dss-debug-kinfo debug-kinfo; do echo DRIVER=$d:$(readlink -e /sys/bus/platform/devices/$d/driver |xargs basename);done""")
+extra.append(r"""for f in /usr/local/libexec/e850-debug-kinfo.py /etc/systemd/system/e850-debug-kinfo.service /boot/e850-r3-tmu-trial/ov5647.dtb /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb;do echo DISK=$(basename "$f"):$(stat -c %s "$f"):$(sha256sum "$f"|cut -d" " -f1);done;echo NDEFER=$(wc -l </sys/kernel/debug/devices_deferred);echo UP=$(cut -d. -f1 /proc/uptime)""")
+extra.append(r"""for p in /usr/local/libexec/e850-wlan-boot.py /usr/local/libexec/e850-wlan-boot.py.before-progress-f471352925d2;do echo WFILE=$(stat -c %s "$p"):$(sha256sum "$p"|cut -d" " -f1);done;journalctl -b -u e850-wifi --no-pager -o cat|grep -E '^WLAN_(DRIVER_READY|KMSG_SUMMARY|MMC_|BOOT_STOP|KMSG_EARLY_MMC)'|sed -E 's/[^a-zA-Z0-9=_.:-]/_/g;s/^/WLOG=/'|cut -c1-119;echo WW=$(journalctl -b -k --no-pager -o cat|grep -c 'Unexpected interrupt latency');echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); echo IERR=$(journalctl -b -k --no-pager -o cat|grep -Eic 'I/O error|EXT4-fs (error|warning)|JBD2:.*(error|abort)')""")
+extra.extend(["set -eu; for f in /boot/e850-r3-tmu-trial/core/exynos_acme.ko /boot/e850-r3-tmu-trial/ov5647.dtb /boot/e850-opp-test/ov5647.dtb /boot/e850-r3-tmu-trial.next-itmon/ov5647.dtb /opt/e850-ov-dvfs-test/fimc-is.ko;do if test -f \"$f\";then echo OBS=$f:$(sha256sum \"$f\"|cut -d\" \" -f1);else echo OBS=absent:$f;fi;done;for q in 0 4;do p=/sys/devices/system/cpu/cpufreq/policy$q;echo OBS=policy$q:$(cat $p/scaling_driver):$(cat $p/scaling_governor):$(cat $p/stats/total_trans):$(wc -l <$p/stats/time_in_state);done","set -eu; echo OBS=module:$(modinfo -n fimc_is 2>/dev/null || echo none); for d in /lib/firmware /vendor/firmware /system/vendor/firmware /data/vendor/camera /vendor/etc/camera /system/etc/firmware /mnt/vendor/firmware;do if test -d \"$d\";then echo OBS=dir:$d;find \"$d/\" -xdev \\( -iname '*ov5647*.bin' -o -iname is_lib.bin -o -iname is_rta.bin -o -iname 'setfile*.bin' \\) -type f -exec sha256sum {} +|awk '{print \"OBS=\"$2\":\"$1}';else echo OBS=absent:$d;fi;done;if test -r /sys/module/firmware_class/parameters/path; then echo OBS=custom:$(wc -c </sys/module/firmware_class/parameters/path);fi;echo OBS=sensor:$(tr -d '\\000' </proc/device-tree/is_sensor_ov5647@36/setfile_name)","set -eu; cd /proc/device-tree/exynos_is@14440000/is_dvfs/table0; python3 -I -c 'import hashlib,pathlib;t={p.name:p.read_bytes() for p in pathlib.Path(\".\").iterdir() if p.name!=\"name\"};print(\"OBS=table\",len(t),hashlib.sha256(b\"\".join(k.encode()+bytes(1)+t[k] for k in sorted(t))).hexdigest(),sep=\":\")';echo OBS=system:$(systemctl is-system-running);for p in xfce4-panel xfdesktop Xtigervnc;do echo OBS=$p:$(pgrep -ixc \"$p\");done;echo OBS=acme_errors:$(journalctl -b -k -o cat --no-pager|grep -c 'failed get cpufreq policy')"])
+lines,marks=m['commands'](helper,port,token)
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:OBS|WFILE|WLOG|WW|IERR|DIRECT|CHECK|EVID|EMUL|NETWORK_EVENT|FAILS|KSTATE|ONCE|KBOUND|DRIVER|DISK|NDEFER|UP|ORIGIN|NEW|DATA|SYMBOL|BUS|OV|LINK8|READY|GOOD|OPS|WRITES|UNIT|ENDLOG|RESULT|TIME|OLD|HASH|SAMPLES|HDHASH|START|LOGHASH|LOGSIZE|LAST|TEMP|MODULES|HDMIPASS|TMU|EXT4|WARN|BOOTRO|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels,optional_index=3)
+res=m['parse'](preflight,rc,stdout,count)
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-status-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],[s for s in res['details'] if s.startswith(('OBS=','TIME=','FAILED=','WFILE=','WLOG=','WW=','IERR=','KSTATE=','LIVE=','TEMP=','EXT4=','SERVICE=','UNBOUND=','LAST=','LOGHASH=','TAINT=','HDMIPASS=','NEW=','ORIGIN=','WARN=','NDEFER=','EVENT=','BOUND=','LOGSIZE=','GUI=','BOOTRO=','GOOD=','OPS='))])
+PY
+```
+
+### WSL Ubuntu 표 해시 산출
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path
+import hashlib,runpy
+tree=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')['parse_fdt'](Path('/tmp/e850-opp-dvfs-gfz3teqo/candidate/ov5647.dtb').read_bytes())[2]
+t=tree['/exynos_is@14440000/is_dvfs/table0']
+print(len(t),hashlib.sha256(b''.join(k.encode()+b'\0'+t[k] for k in sorted(t))).hexdigest())
+for k,v in tree.items():
+ if 'setfile_name' in v:print(k,v['setfile_name'])
+PY
+```

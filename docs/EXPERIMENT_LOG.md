@@ -4281,3 +4281,8 @@ done
 ## 2026-12-16 02:07 KST — CPU 검증본 일반 적용 전 복구 경로 점검
 
 - be46db7 기반 e850-ov-functional-trial.py 719e6cd43f5ef642cd07ce5ad6c68927ae77f358de8e6a127f3c9c71a7bd90f2. [직전 ITMON 복구 경로](archive/20261216-opp-live_KO.md) UART 52개 재생, 11개 반례 확인. 세 폴더의 실제 60개 입력 사본, 대역 유휴·카메라·온도 조건에서 교환 후 20+20+20개 해시 검증. 작업 중 및 중복 교환 거부. WSL --review-opp-default 37936 B fed7228fe09e83cb8e951744e11517e4892bfbb2a1cfee8f26c8d335169cad2b. /boot/e850-opp-test의 기존 입력을 사용한다. 환경 및 .next-itmon은 변경하지 않는다.
+
+## 2026-12-16 02:13 KST — 일반 부팅 적용 완료
+
+- c92b93b [실행 경로와 결과](archive/20261216-opp-live_KO.md) e850-itmon-boot-77cf874798. OPP_DEFAULT_BOOT_AND_ENV_PASS. 복구 입력 2종 보존, ITMON과 환경 해시 확인. Windows 동일 실행기에서 정상 재부팅 후 70.813초에 두 번째 자동 재접속. 기록은 WSL·Windows 비공개 원본. DC 단독 POWER 미실시.
+- 1087–1089에서 첫 정책 부팅 QoS 직후 다른 정책 생성 전에 dm_scaler 실패. 등록 순서 점검. 이어지는 동일 부팅 한정 ACM 읽기 26개 bash -n, 최대 891 B, 실제 이전 조회 호출 경로 사용. 추가 항목은 부팅 파일·정책 및 카메라 입력·서비스 관찰이다. 호스트에서 읽은 237개 속성 해시 97042fc6fc08eb64a732340a203f45018c3db47abd2b79843068b1cedf1ff3e8.
