@@ -4286,3 +4286,9 @@ done
 
 - c92b93b [실행 경로와 결과](archive/20261216-opp-live_KO.md) e850-itmon-boot-77cf874798. OPP_DEFAULT_BOOT_AND_ENV_PASS. 복구 입력 2종 보존, ITMON과 환경 해시 확인. Windows 동일 실행기에서 정상 재부팅 후 70.813초에 두 번째 자동 재접속. 기록은 WSL·Windows 비공개 원본. DC 단독 POWER 미실시.
 - 1087–1089에서 첫 정책 부팅 QoS 직후 다른 정책 생성 전에 dm_scaler 실패. 등록 순서 점검. 이어지는 동일 부팅 한정 ACM 읽기 26개 bash -n, 최대 891 B, 실제 이전 조회 호출 경로 사용. 추가 항목은 부팅 파일·정책 및 카메라 입력·서비스 관찰이다. 호스트에서 읽은 237개 속성 해시 97042fc6fc08eb64a732340a203f45018c3db47abd2b79843068b1cedf1ff3e8.
+
+## 2026-12-16 02:19 KST — 일반 부팅 상태와 DM 수정본
+
+- 39a83af의 e850-tmu-status-880bc3c20e6c.json 96c9b501b09b51c15d9758939f575f1d8f59f81fcfb82a5d3df43241fb0af411. 26/26, DHCP 37.020370초, 실패 서비스 0, 77/77, 지연 0, HDMI 123/123, TMU 39·39·38°C, EXT4·IERR·WW 0, ACME 초기 실패 1회. 패널·바탕화면·Xtigervnc 각 1개. 세 DTB와 ACME 해시 일치. 카메라 표 237개 실기기 일치. /lib/firmware에서 세 입력 미발견, 다른 6개 경로 없음. /opt의 7086b4b6…는 비활성.
+- [DM 패치·근거·실행 이력](archive/20261216-dm-ready_KO.md). 패치 9af87c47f1c2e0f0db560d649cb561e6be60a2110d30c61d42ba3268eac002b3. R109 원문 순서 비교 중단 후 의존 8개·심벌 110개 검증. 모듈 67968 B 2f385908bc7b6e2cf450ba2387bb512769b62eac8446c26e21e209f31e7db6f6. initramfs 63541dd9fe3b39a23fe191c4918071a8848bdc5e2577e496057049e2d05f834f.
+- e850-ov-functional-trial.py 7e993da79e68cbacb9f265584a374cd2582f0217345309fb205c7ea10399558e. 실제 함수 모의, 파일 20개 및 반례 4건, 복귀 5건, UART 52개와 반례 11건 확인. --review-dm 전 41788 B b4a3613947ee5ee92c11c2f4471be63c32ff6eb4271586c20ae00120f7fa25c6 후 36903 B 94aa9e78d6707cbb9ea07c6a8dff1315e886246f7429810e5da8aca67488885b. 장치 시험 전이다.

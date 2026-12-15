@@ -1,0 +1,24 @@
+--- a/drivers/cpufreq/exynos-acme.c
++++ b/drivers/cpufreq/exynos-acme.c
+@@ -946 +946,3 @@
+-	return register_exynos_dm_freq_scaler(domain->dm_type, dm_scaler);
++	/* Constraints must precede boot QoS. Publish the callback per policy. */
++	domain->dm_ready = true;
++	return 0;
+@@ -1121,0 +1124,12 @@
++	/*
++	 * A sibling's boot QoS can already enter DM. Only expose this
++	 * scaler once cpufreq_online() has published our per-CPU policy.
++	 * Keep the original cooling and QoS paths even on a DM error.
++	 */
++	if (domain->dm_ready) {
++		ret = register_exynos_dm_freq_scaler(domain->dm_type, dm_scaler);
++		if (ret)
++			pr_err("domain%d: DM scaler registration failed (%d)\n",
++			       domain->id, ret);
++	}
++
+--- a/drivers/cpufreq/exynos-acme.h
++++ b/drivers/cpufreq/exynos-acme.h
+@@ -83,0 +84 @@
++	bool				dm_ready;
