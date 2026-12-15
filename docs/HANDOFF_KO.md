@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 23:14 KST)
+## 현재 재개 지점 (2026-12-15 23:15 KST)
+
+- [비활성 배치](archive/20261215-pair-stage_KO.md) 7bff23e 보드 SSH RAM 전송·재판독 통과. 저장 경로 배치 검토 30489 B. /boot/e850-r3-tmu-trial.next-itmon 및 /opt/e850-ov-dvfs-test가 목적지다. 기존 부팅 구성과 별개다.
 
 - [통합 후보 준비](archive/20261215-integration_KO.md). 689ae83 이후 동일 부팅, systemd running, 기본 DTB 6c888940…, ITMON·카메라 DVFS 미적용 확인. 두 후보는 각각 분리하며 현재 묶음은 비활성 전송용이다.
 

@@ -4146,3 +4146,8 @@ done
 - 기준 689ae83. [실행 코드](archive/20261215-integration_KO.md). GitHub HEAD 일치. Windows SSH rc 0, state running, 기본 DTB 6c888940…, 같은 부팅, ITMON 정적 속성 및 카메라 표 없음, 여유 477720576 B. 컨트롤러의 context 및 csi_files 실제 바인딩으로 보존된 두 환경 슬롯, 현재 20개 및 후보 20개, 원본 대비 변경 4개, 카메라 6개와 startup-plan의 로컬 경로 및 SHA256 확인. DDK·RTA 미포함. 10836141 B ee7679345e5df787b073897c1c7409679b069659d3ded576e582372988d0a0d9. 전송 전 상태다.
 - 6ba90b7235a238493daadf031b96443fff47c8930fbb57265fb4a72c935651c8  tools/boot-stabilization/e850-ov-functional-trial.py
 - 648bd26a9283504e7bd4f02756594452b689d5dfd587a1c35c8123e303db053d  docs/archive/20261215-integration_KO.md
+
+## 2026-12-15 23:15 KST — 보드 RAM 전송 성공 및 비활성 배치 검증
+
+- 7bff23e. 등록된 일반 계정 SSH에서 기존 boot SHA 확인, /dev/shm/e850-prepare-ee7679345e5df787b073에 10836141 B 전송. 모드 0600, 링크 수 1, tmpfs, 보드 별도 재판독 SSH_TMPFS_READBACK_PASS ee7679345e5df787b073897c1c7409679b069659d3ded576e582372988d0a0d9. 서비스와 현재 부팅은 그대로다.
+- [배치 기록](archive/20261215-pair-stage_KO.md) de968dbbb1e9987563fe5ac213a82ca24f3581792baf25c4ff95e619a8c1f2be  docs/archive/20261215-pair-stage_KO.md. e850-ov-functional-trial.py 50fe706cf657570fdf741f1c2906e7765482575127a0201e1b6beac819d736a1. WSL --review-pair-stage 실제 입력 검증 PAIR_PROGRAM 8ea44d5ba5d0ebbf8f2cfd28e3cdd9d1885e07082d77ee8302bd67f14db9ffe0 30489 B. 비관리 계정 모의시험에서 소유자만 시험 UID/GID로 대체해 정상과 내용·권한·추가 파일·링크 반례 5건 확인. 대상 코드의 root 소유 요구 유지.

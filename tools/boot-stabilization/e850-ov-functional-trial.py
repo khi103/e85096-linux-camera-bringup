@@ -1257,7 +1257,89 @@ def itmon_prepare(f,src,manifest,env,folder):
     need(ns['trial_boot'].__globals__['reboot_code'] is f.reboot_code,'reboot binding')
     return src,blob,tmp,ns['trial_boot']
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False):
+PAIR_CAM='/opt/e850-ov-dvfs-test'
+PAIR_BLOB=[10836141,'ee7679345e5df787b073897c1c7409679b069659d3ded576e582372988d0a0d9']
+PAIR_STAGE=r"""
+def pair_inventory(d,hashes,mode,dev):
+    def checkdir(p):
+        s=p.lstat()
+        need(p.resolve(strict=True)==p and p.is_dir() and s.st_dev==dev and
+             (s.st_uid,s.st_gid,s.st_mode&0o7777)==(0,0,mode) and not os.listxattr(p),'directory metadata '+p.name)
+    checkdir(d)
+    names=set(hashes)
+    sub={k.split('/')[0] for k in names if '/' in k}
+    for n in sub:checkdir(d/n)
+    need({p.relative_to(d).as_posix() for p in d.rglob('*')}==names|sub,'directory inventory '+d.name)
+    for n,h in hashes.items():
+        p=d/n
+        s=p.lstat()
+        need(p.resolve(strict=True)==p and p.is_file() and s.st_dev==dev and
+             (s.st_uid,s.st_gid,s.st_nlink,s.st_mode&0o7777)==(0,0,1,0o644) and
+             not os.listxattr(p) and hashlib.sha256(p.read_bytes()).hexdigest()==h,'peer identity '+n)
+
+def pair_guard(mon):
+    state();mon.drain()
+    need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage errors')
+    vals=temps()
+    need(len(vals)==3 and all(5000<=t<=44000 and t!=10000 for t in vals.values()),'thermal headroom '+str(vals))
+    need(ident(STAGE/'boot1-env.bin')==[131072,ENV_SHA],'environment differs')
+    need(not any(row.split()[4].startswith(('/boot/','/opt/e850-ov-dvfs-test/')) for row in read('/proc/self/mountinfo').splitlines()),'nested boot mount')
+
+def pair_write(mon):
+    import stat,shutil
+    old,d,cam=map(P,(ACTIVE,PEER,CAM))
+    dev=P('/').stat().st_dev
+    for p in (old.parent,cam.parent):
+        s=p.stat()
+        need(p.resolve(strict=True)==p and s.st_dev==dev and s.st_uid==0 and not s.st_mode&0o022,'unsafe parent')
+    need(not any(os.path.lexists(p) for p in (d,cam)),'peer exists')
+    need(shutil.disk_usage(old).free>256*1024*1024,'disk space')
+    pair_guard(mon)
+    pair_inventory(old,ORIG,0o755,dev)
+    tmp=P(TMP)
+    need(tmp.parent==P('/dev/shm') and tmp.resolve(strict=True)==tmp and
+         any(x[1:3]==['/dev/shm','tmpfs'] for x in map(str.split,open('/proc/mounts'))),'tmpfs')
+    with os.fdopen(os.open(tmp,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as f:
+        s=os.fstat(f.fileno())
+        need(stat.S_ISREG(s.st_mode) and s.st_uid>=1000 and s.st_nlink==1 and
+             s.st_mode&0o7777==0o600 and s.st_size==BLOB_ID[0],'incoming file')
+        blob=f.read(BLOB_ID[0]+1)
+    need([len(blob),hashlib.sha256(blob).hexdigest()]==BLOB_ID,'incoming checksum')
+    offset=0
+    incoming={}
+    for name,(n,h) in PARTS.items():
+        b=blob[offset:offset+n];offset+=n
+        need(len(b)==n and hashlib.sha256(b).hexdigest()==h,'incoming part '+name)
+        incoming[name]=b
+    need(offset==len(blob) and set(incoming)=={k for k in DEST if DEST[k]!=ORIG[k]}|set(CAMHASH),'unexpected changes')
+    def syncdir(p):
+        fd=os.open(p,os.O_DIRECTORY|os.O_RDONLY)
+        try:os.fsync(fd)
+        finally:os.close(fd)
+    pair_guard(mon)
+    for folder,items,mode in ((d,DEST,0o755),(cam,CAMHASH,0o700)):
+        folder.mkdir(mode=0o700)
+        dirs=sorted({k.split('/')[0] for k in items if '/' in k})
+        for k in dirs:(folder/k).mkdir(mode=0o700)
+        for k,h in items.items():
+            need(not k.startswith('/') and '..' not in k.split('/'),'unsafe path')
+            b=incoming[k] if k in incoming else (old/k).read_bytes()
+            need(hashlib.sha256(b).hexdigest()==h,'source changed '+k)
+            with (folder/k).open('xb') as fp:
+                fp.write(b);fp.flush();os.fchmod(fp.fileno(),0o644);os.fsync(fp.fileno())
+            mon.drain()
+        for k in dirs:
+            (folder/k).chmod(mode);syncdir(folder/k)
+        folder.chmod(mode);syncdir(folder);syncdir(folder.parent)
+        pair_inventory(folder,items,mode,dev)
+        pair_guard(mon)
+        print('INACTIVE_READBACK',folder.name,len(items),flush=True)
+    pair_inventory(old,ORIG,0o755,dev)
+    pair_guard(mon)
+    print('PAIR_INACTIVE_VERIFIED',flush=True)
+"""
+
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False):
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1340,6 +1422,15 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
              {'LIVE=77:77','FAILED=0','DIRECT=1','EXT4=0','NEW=yes','HDHASH='+hdsha,'LOGHASH='+prefix[1],
               'LOGSIZE=146653','LAST=1827'}<=set(status['details']) and update['steps']==[[i,0] for i in range(20)]
              and update['repair'][-1]=='WLAN_REPAIR=UPDATED' and update['restart']=='NOT_RUN','WLAN update evidence')
+    if pair_stage:
+        need(wlan,'pair needs updated WLAN')
+        prev=private/'e850-platform-boot-4c1dbfce19'
+        boot=json.loads(checked(prev/'restored-boot.json','7bac1422506d81266e3148b6c0ba75443a2d8a129f8ce0a637003b0fbe4c51ef',484))['boot']
+        status=json.loads(checked(private/'e850-tmu-status-acea5d10c6c1.json','4404fe68e1f0f7d301cfb9d5eb308303aee54c39a9e6f432039122707de06fd5',16384))
+        prefix=[146692,'479dfd3c945f29c13b1ec71b2296a151982e5a1188cec16ca1b0eaca9817fdfb']
+        need(status['boot_sha256']==sha(boot.encode()) and
+             {'LIVE=77:77','FAILED=0','EXT4=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
+              'LOGSIZE=146692','LAST=1827'}<=set(status['details']),'pair evidence')
     f,ctx=context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -1367,7 +1458,7 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         combined[I2C_DTB.replace('.dtb','.before-i2c.dtb')]=I2C_BASE
         combined['/usr/local/libexec/e850-debug-kinfo.py']=[5206,'7717b8a93a16684f2c37273c4ec662bca5a509f236cffe074bb55de6e00720d8']
         combined['/etc/systemd/system/e850-debug-kinfo.service']=[567,'5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61']
-        need(checked(prev/'after-boot1-env.bin',sha(env),131072)==env,'recovery env')
+        need(checked(prev/('after-boot1-env.complete.bin' if pair_stage else 'after-boot1-env.bin'),sha(env),131072)==env,'recovery env')
         need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and 'zcheck' not in new,'profile')
     r.AUTH=CSI_DIR+'/authorized'
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
@@ -1388,6 +1479,35 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     if itmon:
         src,blob,tmp,trial=itmon_prepare(f,src,combined,env,Path('/tmp/e850-itmon-6QTi1MnY'))
         compile(ITMON_HEALTH+ITMON_POST,'itmon post','exec')
+    if pair_stage:
+        parts,camera,orig,dest=integration_files(f,plan,manifest)
+        payload={**parts,**camera}
+        need(f.ident(b''.join(payload.values()))==PAIR_BLOB,'peer identity')
+        vals=dict(ACTIVE=str(Path(I2C_DTB).parent),PEER=PAIR_DIR,CAM=PAIR_CAM,ORIG=orig,DEST=dest,
+                  CAMHASH={k:sha(v) for k,v in camera.items()},PARTS={k:f.ident(v) for k,v in payload.items()},
+                  TMP='/dev/shm/e850-prepare-'+PAIR_BLOB[1][:20],BLOB_ID=PAIR_BLOB)
+        src=f.once(src,'state();mon=Monitor()\n',''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+PAIR_STAGE+'state();mon=Monitor()\n')
+        src=f.once(src,end,'    pair_write(mon)\n'+end)
+        need(src.index('    backup()')<src.index('    pair_write(mon)') and
+             not any(v in src for v in ('renameat2','systemctl reboot','insmod ','saveenv','poweroff')),'inactive only')
+        compile(src,'integrated staging','exec')
+        note('PAIR_PROGRAM '+sha(src.encode())+' '+str(len(src)))
+        if review:return
+        result=private/('e850-pair-stage-'+os.urandom(5).hex())
+        result.mkdir(mode=0o700)
+        note('PRIVATE '+result.name)
+        with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+            a.LOG=log;a.host_guard()
+            need(f.native(m,a,d,expected)==boot,'different boot')
+            ctl.samples(m,a,d);ctl.faults(m,a,d)
+            out=ins.run_code(e,lambda c,t=45:m.query(a,c,t),r15,'/run/'+result.name,src.encode(),timeout=240)
+            ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+            for marker in ('INACTIVE_READBACK '+Path(PAIR_DIR).name+' 20','INACTIVE_READBACK '+Path(PAIR_CAM).name+' 6',
+                           'PAIR_INACTIVE_VERIFIED','ENV_BACKUP 131072 '+sha(env)):
+                need(out.splitlines().count(marker)==1,'stage result '+marker)
+            need(f.native(m,a,d,expected)==boot,'stage boot changed')
+        note('PAIR_INACTIVE_VERIFIED 20+6')
+        return
     src=src.encode();compile(src,'saved preboot','exec')
     ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
     need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')
@@ -1696,6 +1816,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-pair-stage'],['--stage-inactive-pair']):
+        tmu_boot(args==['--review-pair-stage'],settled=True,wlan=True,pair_stage=True)
+        return 0
     if args in (['--review-wlan-boot'],['--approved-wlan-boot']):
         tmu_boot(args==['--review-wlan-boot'],settled=True,wlan=True)
         return 0
