@@ -1,22 +1,18 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-2026-12-16 갱신. [일반 부팅 적용과 복구](archive/20261216-opp-live_KO.md) 기준이다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
+2026-12-16 갱신. [일반 부팅 및 복구 기록](archive/20261216-dm-ready_KO.md) 기준이다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
 
 | 일반 부팅 파일 | 바이트 | SHA256 |
 |---|---:|---|
-| ov5647.dtb | 161412 | b436757413453bf8e76bc87f3434060c2cbb31e3a3fa5024032fa90545ac0d7d |
-| trial-initramfs.cpio.gz | 2764600 | 10367fc880f347643dc58dcec1817af975d9a92b20f7eb007c1b2ab153ad22c2 |
-| core/exynos_acme.ko 및 initramfs 내 동일 모듈 | 67832 | 547942623b520cc461c19d301f191e0a732c08348c18adc9372d8fbcddb7c8ee |
+| ov5647.dtb | 161412 | ca0efc62d1850f6a51edc82bdaa49778d5615fc28c793c778acf0fe0794d6feb |
+| trial-initramfs.cpio.gz | 2764600 | f58a2acdd16b3ae77880ceb083e8f8eba4bcdd84f11427d087ce6824bb25a855 |
+| core/exynos_acme.ko 및 initramfs 내 동일 모듈 | 67696 | b4e6430ca4f21d8c44f2d966e20eb3b80e5bb4405d5cc4a5283d2cbc99a25f44 |
 
-[조립 방법](archive/20261216-opp-dvfs_KO.md). [직전 ITMON](archive/20261215-itmon-activation_KO.md) 2dec5959…와 ffdfc0a2…는 현재 /boot/e850-opp-test로 이동했다. 이전 원본은 .next-itmon에 보존한다. 서로 다른 버전의 DTB와 initramfs를 섞지 않는다.
+[주파수 표 보정과 조립](archive/20261216-opp-dvfs_KO.md)에 [정책 생성 순서](../tools/boot-stabilization/exynos-acme-policy-ready.patch)와 [도메인 초기값](../tools/boot-stabilization/exynos-acme-domain-init.patch) 수정을 차례로 적용했다. [ITMON](archive/20261215-itmon-activation_KO.md)과 카메라 표를 유지하고 OV 전용 DT에서 연결되지 않은 센서 0·2만 비활성화했다. 파일 20개 해시 목록의 SHA256은 87b84228ebbc9577797dbd0fc6955ee438d7be608c87a5527980e156ad5fc1ce다.
 
-[ISP 입력과 메모리 목록 검사](archive/20261215-isp-bounds_KO.md)는 DVFS 인덱스 수정 다음에 적용한 호스트 후보이다. 두 구성의 기동과 실제 촬영 검증 전이다.
-
-[공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. 두 파일의 버전 필드와 기준 카메라 소스를 확인했다. OV5647용 튜닝 입력과 실제 하드웨어 영상은 미검증이다. 기존 Android 10 파일과 혼용하지 않는다.
-
-[ITMON 후보](archive/20261215-itmon-fit_KO.md)의 DTB, initramfs와 두 JSON을 포함한 [전체 구성](archive/20261215-itmon-pair_KO.md)은 WSL에서만 교환·복귀했다. 현행 배포에 포함하지 않았다. 기존 boot-identity.json과 trial-boot-plan.json은 I²C 수정 전 자료이므로 현재 적용본으로 인용하지 않는다.
-
-[ITMON 복귀와 WLAN 변경](archive/20261215-itmon-return_KO.md) 후 [정상 재부팅](archive/20261215-wlan-live_KO.md)에서 기동 프로그램 374038a9…로 자동 인증과 DHCP를 확인했다. Windows [실행기](../tools/desktop/Open-E850.ps1) b8fa35f7…의 새 세션에서 PC 입력과 보드 반응을 확인했다. 전용 터널과 개별 인증이 필요하다. 독립 전원 기동·자동 재접속은 미검증이다. 시험용 ITMON은 결합과 IRQ 등록 확인 후 기존 구성을 복원했다. 실제 오류 검출 및 일반 부팅 영구 적용은 미검증이다.
+- /boot/e850-r3-tmu-trial이 현재 구성이다. /boot/e850-ports-test는 [직전 OPP](archive/20261216-opp-live_KO.md) b4367574…·10367fc8…이다. /boot/e850-opp-test는 그 이전 ITMON 2dec5959…·ffdfc0a2…이다. 최초 구성은 .next-itmon에 유지한다. /boot/e850-dm-test에는 차이 파일 6개만 남아 부팅할 수 없다. 서로 다른 버전의 DTB와 initramfs를 조합하지 않는다.
+- [WLAN 기동 프로그램](archive/20261215-wlan-live_KO.md) 374038a9…와 [Windows 실행기](../tools/desktop/Open-E850.ps1) 0198dab5…를 사용한다. 기존 Wi-Fi 프로필과 PC별 인증이 필요하다. [무선 장애와 복귀](archive/20261216-wlan-watchdog_KO.md)를 참조한다. 독립 전원 복귀 시험은 남아 있다.
+- OV5647의 실기기 ISP 기동은 보류 상태다. [공급 원본](archive/20261215-isp-source_KO.md), [입력과 메모리 검사](archive/20261215-isp-bounds_KO.md), [처리 블록별 튜닝 표](archive/20261216-isp-layout_KO.md)를 참조한다. 마지막 두 변경은 호스트에서 검증했다. Android 10과 13 라이브러리를 혼용하지 않는다.
 
 [DVFS 공통 패치 적용 순서](archive/20261215-dvfs-index_KO.md)는 기존 ISP 로더 보호, OV5647에만 CSI 순서 수정, 공통 인덱스 보호 순서다. DVS와 OV5647의 fimc-is.ko는 각각 빌드한다. 실기기 적용 전 후보로 구분하며 ITMON 시험에 포함하지 않는다.
 

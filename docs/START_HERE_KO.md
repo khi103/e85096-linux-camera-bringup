@@ -6,7 +6,11 @@
 
 보드 Linux 셸에서 `cat /sys/devices/system/cpu/cpufreq/policy*/stats/time_in_state`로 각 정책의 동작점과 체류 시간을 본다. 이 보드에서는 두 정책에 각각 12개 동작점이 있다. [부하 중 전환과 온도 실측](archive/20261216-opp-live_KO.md)을 참고한다. 보드별 주파수 표와 냉각 조건부터 확인한다. `ls -ld /proc/device-tree/exynos_is@14440000/is_dvfs/table0`으로 부팅 때 적용한 카메라 표를 확인한다. 주소가 다른 보드는 실제 노드 이름을 먼저 확인한다. 표는 촬영 중 실제 시나리오 선택과 QoS 요청을 측정하기 위한 전제다.
 
-[공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. 두 파일의 버전 필드와 기준 카메라 소스를 확인했다. OV5647용 튜닝 입력과 실제 하드웨어 영상은 미검증이다. 기존 Android 10 파일과 혼용하지 않는다.
+[CPU 초기화와 OV 포트 수정](archive/20261216-dm-ready_KO.md) 후 보드 Linux 셸에서 `journalctl -b -k --no-pager | grep -E 'Initialize cpufreq|cannot find cpufreq domain|dm_scaler: failed|is_sensor_probe|OV5647 bound'`를 실행한다. 현재 구성에서 policy0·4 초기화와 센서 1의 is_sensor_probe(0), OV5647 결합이 보이고 도메인 조회 실패와 dm_scaler 실패가 없어야 한다. 다른 센서 배선과 DVS 프로필에는 이 포트 번호를 강제하지 않는다. 실패하면 부팅 파일 쌍과 실제 DT의 사용 포트를 먼저 대조한다. 보드별 출력은 [배포 구성](RELEASE_COMPOSITION_KO.md)의 기준 장비와 구분한다.
+
+보드 Linux 셸에서 `cat /sys/class/thermal/thermal_zone*/{type,mode,temp,policy}`는 Bash에서 실행한다. 센서별 이름과 enabled, 실제 온도(밀리섭씨), step_wise를 대조한다. 전력 모델이 없더라도 냉각 장치가 각 영역의 trip에 연결돼 있는지 확인한다. 장치가 없거나 온도가 비정상이면 부하를 주지 않는다. 시험용으로 온도를 조작하지 않는다.
+
+[공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. OV5647과 실제 렌즈·모드용 setfile_ov5647.bin, 두 라이브러리와 PABLO v8.20.0의 호환 근거, 사용 조건을 공급처에서 확보해야 한다. [튜닝 표 조건](archive/20261216-isp-layout_KO.md)을 먼저 확인한다. 다른 센서 파일로 대체하거나 준비가 안 된 ISP를 열지 않는다.
 
 U-Boot Minicom에서 `printenv e850_dtb e850_initrd`로 실제 부팅 경로와 크기 검사를 먼저 확인한다. 실습 보드에 해당 변수가 없거나 다르면 그 보드의 명령을 기준으로 다시 계산한다. [검증한 ITMON 구성](archive/20261215-itmon-activation_KO.md)은 [크기 조정](archive/20261215-itmon-fit_KO.md)을 거쳐 일반 부팅에서 확인했다. Linux 셸에서 `readlink -f /sys/bus/platform/devices/ITMON@0/driver`의 마지막 요소가 exynos-itmon인지 보고 `grep -E 'Level +(DATA|PERI) *$' /proc/interrupts`에서 각 1행을 확인한다. 실제 장치 이름은 Device Tree와 대조한다. IRQ 번호를 고정하지 않는다. 드라이버 결합은 실제 버스 고장 검출 시험과 구분한다.
 

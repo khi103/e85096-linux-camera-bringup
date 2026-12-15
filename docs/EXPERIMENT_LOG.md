@@ -4333,3 +4333,9 @@ done
 - CPU0 1384→1733, CPU4 172→338. 156개 표본에서 정책별 12개 동작점 체류 증가 및 각 부하에서 표 밖 0, PMIC 설정 637500–1125000 µV, 온도 최고 44/42/39°C. 냉각 상태 0. 실전압·온도 제한 유발 시험은 하지 않았다. 복귀 후 26/26, DHCP 37.020398초, 77/77, HDMI 123/123, 오류·지연 0, 40/40/38°C. Windows 동일 실행기 재접속 69.241초와 67.655초, 터널·뷰어 소유 및 반응 확인.
 - [실행 기록과 비교 자료](archive/20261216-dm-ready_KO.md). 원본은 WSL에 보존하며 별도 Library 복제는 미확인.
 - e850-ov-functional-trial.py 75a55caef82db520bda6b8bf9c97e40a60dacf4bc49d4796d866641c45be6921. 교환 전 기동 로그와 CPU·복귀 자료 고정, 종료 후 신규 로그 확인. 호스트 20+20+20+20+6 보존, 사용 중·반복 거부, UART 52개와 반례 11개, 이전 부팅 및 다른 ZIP 거부. --review-ports-default d32f236f63b2d073957ff9025cbd5ffac8b61f54b189fee42690ce476847e9a1 41393 B. 적용 전이다.
+
+## 2026-12-16 03:14 KST — 일반 부팅 적용과 연결 관측
+
+- 8458f9a --install-ports-default 1회, PORTS_DEFAULT_BOOT_AND_ENV_PASS. [실측·경로·해시](archive/20261216-dm-ready_KO.md), e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. boot1 읽기 131072 B 동일. 26/26, 77/77 Live, 실패 서비스 및 지연 0, ITMON 결합·IRQ 확인, EXT4 및 IERR 0, taint 12288. HDMI 초기화 123/123. 온도 42/40/39°C enabled. 초기 CPU·포트 오류 5건은 모두 사라졌다. 도메인별 전환 횟수는 SSH 788·160에서 ACM 2386·219로 증가했다. 카메라 표 237개, sensor1 OV5647 결합 확인. 실시간 ISP·촬영 QoS·컬러 미통과.
+- EAP 35.669초, DHCP 36.874초. WARN=1은 기동 중 seq1248 dwmmc0 인터럽트 지연 1회이며 실제 I/O 오류와 구별한다. [원격 상태](REPORT_EVIDENCE_KO.md) Windows 03:12:37 SSH 255, 03:12:50 복귀. 최초 SSH에서 큐 누적 0. 이후 단절 원인 대조용 기존 ACM 수집기 문법 3개 최대 829 B 확인.
+- WSL 개인 폴더 e850-verified-profiles-p3eagea8에 현재·직전·기존 ITMON·최초 구성 각 20개와 비활성 영상 모듈 두 개를 복사 후 SHA256 재검산했다. 기존 DM 사본 유지. Library는 연결되지 않았다. 별도 배포 이미지나 eMMC 전체 백업이 아니다.

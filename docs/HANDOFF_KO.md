@@ -1,10 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 03:07 KST)
+## 현재 재개 지점 (2026-12-16 03:14 KST)
 
-- cbce4f5 [CPU·포트 통합 실측](archive/20261216-dm-ready_KO.md) e850-itmon-boot-ba6f0eadda. 349·166회 전환, 체류 12/12, 표 밖 0, 44/42/39°C, CPU 초기 오류 3건과 포트 -22 두 건 해소. 부하 재실행 금지. 원래 OPP로 자동 복귀해 5건이 다시 나타났다. e850-itmon-boot-46c1f6c22b, 26/26. 다음은 --install-ports-default 한 번. 교환 여부가 불명확하면 재실행하지 않는다.
-- [ISP 표 경로](archive/20261216-isp-layout_KO.md) /tmp/e850-isplayout-hex3GETR 두 구성 호스트 ABI·모의 확인. 실기기 미적용. [무선 복귀](archive/20261216-wlan-watchdog_KO.md) 후 Windows 0198dab5… 자동 재연결 2회. 무선 대용량 송신 미확정.
-- c92b93b [기존 기본 구성](archive/20261216-opp-live_KO.md). 교환 전 활성 DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. /boot/e850-opp-test가 직전 ITMON 2dec5959…, .next-itmon은 최초 6c888940…. /boot/e850-dm-test 6개만 남는다. WSL e850-retired-dm-lrzaup_n/candidate 영구 사본 보존.
+- 8458f9a [일반 부팅 적용 완료](archive/20261216-dm-ready_KO.md). e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. 26/26, 77/77 Live, 42/40/39°C, DHCP 36.874초. 활성 DTB ca0efc62…, initramfs f58a2acd…, ACME b4e6430c…. **교환·설치·부하 재실행 금지**. /boot/e850-ports-test는 직전 OPP, e850-opp-test는 기존 ITMON, .next-itmon은 최초 구성. DM 6개는 부팅 불가. [보존본](RELEASE_COMPOSITION_KO.md)은 개인 WSL e850-verified-profiles-p3eagea8 및 e850-retired-dm-lrzaup_n.
+- [ISP 표 경로](archive/20261216-isp-layout_KO.md) /tmp/e850-isplayout-hex3GETR 호스트 ABI 및 모의 통과. 실기기 미적용. 다음은 03:12:37 SSH 255 복귀 후 기존 ACM으로 무선 장애 유무를 대조한다. [Windows 원격 로그](REPORT_EVIDENCE_KO.md)와 [이전 송신 정체](archive/20261216-wlan-watchdog_KO.md) 구분.
+- cbce4f5 일회 시험과 복귀, 8458f9a 기본 부팅에서 CPU 초기 오류 3건과 포트 -22 두 건 해소 확인. CPU0·4 349·166회, 정책별 12/12, 표 밖 0. 전력 계수 모델 미제공, 초기 장치 준비 전 메시지 및 seq1248 dwmmc 지연 이력 유지.
 - bd1271f Windows 뷰어와 [Xfce](archive/20261216-xfce_KO.md) 실기기 적용 완료. [입력 증거](REPORT_EVIDENCE_KO.md) 보존. 동일 실행기에서 두 차례 정상 재부팅 후 자동 재접속 70.736초와 70.813초.
 - **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구, 열 보호, 원본을 유지한다. 미해결 항목은 카메라 동적 QoS, 하드웨어 ISP와 실시간 컬러, 촬영 중 프레임 번호 차이 등이다.
 - 8178c81 e850-pair-stage-c53ec76c60 카메라 6개 파일은 비활성이다. [기존 카메라 표](archive/20261215-ov-dvfs-table_KO.md)의 170323 B 단독 후보에는 ITMON이 없다. 사용 금지.
@@ -40,11 +40,11 @@ NPU 활용 검토 (사용자 요청): SPR5801S1(U18)는 단순 불필요 장치�
 | 기능 | Evidence / blocker | 다음 조치 / acceptance | 상태 |
 | --- | --- | --- | --- |
 | EMS | STEP52 actual provider/tables/scheduler Y, policy_failed N, CPU8 Debian | Preserve exact candidate; sustained stability and thermal-dependent protection remain unverified | BASIC RUNTIME PASS |
-| Thermal | Actual STEP57 NUM_PROBE=3, valid raw/core/trip and plausible temperature; recovery 40/37/35 C enabled | Preserve corrected kit; calibrated protection and sustained workload not verified | MEASUREMENT RUNTIME PASS; protection pending |
-| CPUFreq/DVFS | Two schedutil policies actual; software-reported frequency changes; physical voltage/clock not verified | Verify genuine transitions and thermal constraints after temperature validity | PARTIAL RUNTIME PASS |
-| CPU8 Debian/storage | STEP52 systemd CPU0-7, eight affinity checks, p24 temporary 1 MiB R/W PASS | Preserve live trial; final independent POWER default promotion and stability not verified | TRIAL PASS |
-| USB/network | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 실측 | 독립 POWER·재연결 및 USB Host | 부분 확인 |
-| OV5647 | 수정 후보 2×4 RAW 성공, 기본 구성에서 HDMI 유한 컬러, 이후 CSI 첫 프레임 실패 | CSI 시작 타이밍·연속 수신·GUI | 연속 동작 보류 |
+| TMU | LITTLE0·1·G3D 온도, step_wise 각 8개 연결 | 전력 모델과 임계 온도 보호 동작 미실측 | 온도 실측 통과 |
+| CPUFreq/DVFS | schedutil 정책 2개·각 12개 OPP, PMIC 설정 변화 | 물리 전압은 미계측 | 제한 부하 전환 실측 통과 |
+| CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
+| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 독립 POWER, 대용량 송신 및 USB Host | 부분 확인 |
+| OV5647 | 1번 센서 결합, 기존 2×4 RAW 및 유한 소프트웨어 컬러 | shot mismatch, 연속 수신 및 GUI | 연속 동작 보류 |
 | 하드웨어 ISP | fimc_is 적재, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 처리 출력 및 카메라 DVFS 확인 | 필수 미통과 |
 | HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
