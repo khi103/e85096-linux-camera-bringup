@@ -3737,3 +3737,18 @@ WSL Ubuntu의 `~/soc-project/linux510-out-base/r3-wlbt-firmware-3zdk8gm5/vendor.
 | dvs-e3ow9qpc | fimc-is.ko | 7648128 | `f9237c13ac9fab150befaa11bc806fc7f0251461f6f4f09555f2ff6f4adcc92e` |
 
 기존 vendor.img 해시 재확인 후 debugfs로 파일 말미의 버전 위치만 대조했다. 이번 OV ELF의 bin_ver_info는 572바이트 전부터 44바이트를 읽도록 구성됐다. 기존 DDK·RTA는 44바이트 전부터 2021-07-26 버전 필드가 보이고 572바이트 위치에는 같은 형식이 없다. 일치하는 공급처와 형식 확인 전 적재하지 않는다. OV5647 튜닝 확보·하드웨어 ISP 처리·CSI·DVFS 실기기 검증은 별도로 남는다. 패치는 CSI의 첫 프레임 실패를 해결했다는 근거가 아니다.
+
+### 2026-12-15 15:45 KST — OV5647 설정과 CSI 시작 순서 수정 HOST BUILD/ABI PASS
+
+기준 `158cebe`. 기존 촬영 kernel.kmsg를 중복 시각 제외 8개 시작 구간에서 대조했다. 모드 설정 작업 완료 전 첫 DMA 이벤트 및 장시간 레지스터 출력과 겹침이 확인됐다. [수정 근거와 실행 원문](archive/20261215-ov-csi_KO.md) SHA-256 `bac6f6c2c3ae85f5ad8b3e966ad470dca6a0c587e642239c0b0bc456da04b85e`. 블록별 마지막 개행 제외 SHA-256은 순서대로 `b207de1677a540b7c807879cbab6990e2aef71e7304755f68597090f8bb1b77e`, `b3e3225cba2c2eac5917488b620e97f2982b9cd58b265580e4bf7153a328cd38`, `63e85cc0d91b7d17ff3ce1d48375019a8c6856bac51ce2b281740d4b6f5caf50`, `a96eb5c51dc489fe72476e1d9b710b2ebdef150d5e1ceb5115e3df065fdfc27b`. [패치](../tools/boot-stabilization/ov5647-csi-order.patch) SHA-256 `105801ff06a7ad87ca46a37ef1e4f348a6ad12c7f2a9144e0cce8e4cc303eeee`. 기존 r3 OV 임시 작업본에만 적용, 역적용 검사 및 중복 적용 거부. 상위 include 누락으로 첫 센서 빌드 실패 후 R74에 따라 복구했다. 기존 커널·DTB·DVS 재빌드 없음.
+
+WSL 호스트에서 모드 확인 7건, 노출 설정 9건, 레지스터 출력과 읽기 오류 13건 통과. 기존 모듈 대비 import 309/18, provider export 52개 CRC와 metadata, Config·release·Module.symvers 일치. 최종 두 빌드 로그의 경고·오류 0건. 비공개 WSL `~/.local/share/e850-evidence/ov-csi-chIVUmry/`에 복사 후 재대조했다. Library 연결 없음. 실기기 미적용.
+
+| 파일 | 바이트 | SHA-256 |
+|---|---:|---|
+| fimc-is.full.ko | 57145768 | `72a746b16f49200c967e5f9f966248dc0f25dab9f4e31617e1d2a4978904e607` |
+| fimc-is.ko | 7644760 | `b63d116493dd4478601115b9a8577a73d97b0b0d3eca6bf58c73a4d290e1eb8d` |
+| is-cis-ov5647.full.ko | 672128 | `c05c463e68c3835c65d96c3af7780a845c78338894db4f6933316005aac17e56` |
+| is-cis-ov5647.ko | 32144 | `886aada9a43954bac16da17ee0a3ce4f60901f6f9f620cae692b67f5ca7a1340` |
+
+기존 21개 모듈 계획은 구형 fimc_is만 local이며 CIS는 기존 /lib/modules 파일을 참조한다. 기존 부팅 진입점을 그대로 실행하지 않는다. 다음은 같은 부팅에서 대상 경로, unit, 여유 공간, 온도 및 복구 상태를 읽기 전용으로 대조한다. ACM 명령 두 개 Bash -n 682/684 B 통과. 시험 프로필은 e850-platform을 마스크하므로 원격 접속이 일시 끊긴다.

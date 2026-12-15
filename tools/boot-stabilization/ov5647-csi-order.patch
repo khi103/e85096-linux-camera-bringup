@@ -1,0 +1,147 @@
+--- a/drivers/media/platform/exynos/camera/is-device-sensor_v2.c
++++ b/drivers/media/platform/exynos/camera/is-device-sensor_v2.c
+@@ -3943,4 +3943,27 @@
+ }
+ 
++/* OV5647 mode tables can transiently stream before the LP-11 writes.
++ * Complete the existing mode worker before arming CSIS, not after it.
++ */
++static int e850_ov5647_wait_mode(struct is_module_enum *module)
++{
++	struct is_device_sensor_peri *peri = module->private_data;
++	struct is_cis *cis;
++
++	if (!peri || !peri->subdev_cis)
++		return -ENODEV;
++
++	cis = &peri->cis;
++	if (cis->id != SENSOR_NAME_OV5647 || cis->subdev != peri->subdev_cis ||
++	    !cis->cis_data)
++		return -ENODEV;
++
++	flush_work(&cis->mode_setting_work);
++	if (peri->mode_change_first || cis->stream_state != CIS_STREAM_SET_DONE)
++		return -EIO;
++
++	return 0;
++}
++
+ int is_sensor_front_start(struct is_device_sensor *device,
+ 	u32 instant_cnt,
+@@ -3986,4 +4009,12 @@
+ 			merr("failed to fix up CAM I/F", device);
+ 			ret = -EINVAL;
++			goto p_err;
++		}
++	}
++
++	if (module->sensor_id == SENSOR_NAME_OV5647) {
++		ret = e850_ov5647_wait_mode(module);
++		if (ret) {
++			merr("OV5647 mode not ready before CSIS (%d)", device, ret);
+ 			goto p_err;
+ 		}
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/is-device-sensor-peri.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/is-device-sensor-peri.c
+@@ -1730,4 +1730,8 @@
+ 		ret = CALL_CISOPS(cis, cis_mode_change, cis->subdev, cis->cis_data->sens_config_index_cur);
+ 		if (ret < 0) {
++			if (cis->id == SENSOR_NAME_OV5647) {
++				cis->stream_state = CIS_STREAM_SET_ERR;
++				sensor_peri->mode_change_first = true;
++			}
+ 			err("err!!! mode_setting_work ret(%d)", ret);
+ 			return;
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+@@ -112,12 +112,26 @@
+ 	struct is_cis *cis = to_cis(subdev);
+ 	int i, ret = 0;
+-	u8 val;
+-
++	u8 val[ARRAY_SIZE(regs)];
++
++	/* Keep every register and the first read error. Avoid twelve interleaved
++	 * console writes during the first frame on the slow UART console.
++	 */
+ 	for (i = 0; i < ARRAY_SIZE(regs); i++) {
+-		ret = ov5647_read(cis, regs[i], &val);
+-		if (ret)
+-			break;
+-		pr_info("[OV5647] 0x%04x = 0x%02x\n", regs[i], val);
+-	}
++		ret = ov5647_read(cis, regs[i], &val[i]);
++		if (ret) {
++			int j;
++
++			for (j = 0; j < i; j++)
++				pr_info("[OV5647] 0x%04x = 0x%02x\n", regs[j], val[j]);
++			pr_err("[OV5647] read 0x%04x failed (%d)\n", regs[i], ret);
++			return ret;
++		}
++	}
++
++	BUILD_BUG_ON(ARRAY_SIZE(regs) != 12);
++	pr_info("[OV5647] 0100=%02x 300d=%02x 4202=%02x 4800=%02x 4814=%02x "
++		"3034=%02x 3035=%02x 3036=%02x 3808=%02x 3809=%02x 380a=%02x 380b=%02x\n",
++		val[0], val[1], val[2], val[3], val[4], val[5], val[6],
++		val[7], val[8], val[9], val[10], val[11]);
+ 	return ret;
+ }
+@@ -149,5 +163,5 @@
+ 
+ /* Called right after the mode table, before the sensor is put back into stream off. */
+-static void ov5647_apply_exposure(struct is_cis *cis)
++static int ov5647_apply_exposure(struct is_cis *cis)
+ {
+ 	int ret = 0;
+@@ -155,14 +169,21 @@
+ 	if (aec) {
+ 		ret = ov5647_write(cis, 0x3500, 0x00);		/* exposure[19:16]: 1000 lines << 4 */
+-		ret |= ov5647_write(cis, 0x3501, 0x3e);
+-		ret |= ov5647_write(cis, 0x3502, 0x80);
+-		ret |= ov5647_write(cis, 0x350a, 0x00);		/* AGC gain */
+-		ret |= ov5647_write(cis, 0x350b, 0x20);
+-		ret |= ov5647_write(cis, 0x3503, 0x00);		/* AEC + AGC auto */
++		if (!ret)
++			ret = ov5647_write(cis, 0x3501, 0x3e);
++		if (!ret)
++			ret = ov5647_write(cis, 0x3502, 0x80);
++		if (!ret)
++			ret = ov5647_write(cis, 0x350a, 0x00);		/* AGC gain */
++		if (!ret)
++			ret = ov5647_write(cis, 0x350b, 0x20);
++		if (!ret)
++			ret = ov5647_write(cis, 0x3503, 0x00);		/* AEC + AGC auto */
+ 	}
+ 	/* checks the whole RAW path (CSIS, DMA, unpacking) independent of light and exposure */
+-	ret |= ov5647_write(cis, 0x503d, test_pattern ? 0x80 : 0x00);
++	if (!ret)
++		ret = ov5647_write(cis, 0x503d, test_pattern ? 0x80 : 0x00);
+ 	if (ret)
+ 		err("%s: exposure/test pattern setup failed (%d)\n", __func__, ret);
++	return ret;
+ }
+ 
+@@ -171,5 +192,5 @@
+ 	struct is_cis *cis;
+ 	u8 val;
+-	int ret;
++	int ret, exposure_ret;
+ 
+ 	FIMC_BUG(!subdev);
+@@ -206,5 +227,5 @@
+ 
+ 	ov5647_set_mode_data(cis->cis_data, mode);
+-	ov5647_apply_exposure(cis);
++	exposure_ret = ov5647_apply_exposure(cis);
+ 
+ 	/*
+@@ -220,4 +241,7 @@
+ 	if (ret < 0)
+ 		return ret;
++
++	if (exposure_ret)
++		return exposure_ret;
+ 
+ 	probe_info("%s: mode %u = %ux%u RAW10\n", __func__, mode,
