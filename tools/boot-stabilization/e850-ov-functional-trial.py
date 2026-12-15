@@ -964,6 +964,7 @@ PORT_DIR='/boot/e850-ports-test'
 PORT_ROOT=Path('/tmp/e850-dm-ports-IL0qxi05/candidate')
 PAIR_CRC['ports']=('2572fbf2','aab39030')
 PAIR_HASH['ports']='87b84228ebbc9577797dbd0fc6955ee438d7be608c87a5527980e156ad5fc1ce'
+PAIR_CRC['prior-ports']=('c4320052','14623381')
 PAIR_CRC['dm']=('c4320052','927ddc1f')
 PAIR_HASH['dm']='c16b724bf830315e940ebefb74b80261e2c3b72cd452dc0ae2a290693e920b6e'
 PAIR_CRC['opp']=('c4320052','14623381')
@@ -1029,7 +1030,7 @@ def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None):
     for addr,name,n,crc in files:
         path='/boot/'+name if name=='Image-r3' else '/boot/e850-r3-tmu-trial/'+name
         if itmon and name!='Image-r3':path=ITMON_DIR+'/'+name
-        if pair is not None and name!='Image-r3':path=(PORT_DIR if pair=='ports' else DM_DIR if pair=='dm' else OPP_DIR if pair in ('opp','prior-opp') else PAIR_DIR)+'/'+name
+        if pair is not None and name!='Image-r3':path=(PORT_DIR if pair in ('ports','prior-ports') else DM_DIR if pair=='dm' else OPP_DIR if pair in ('opp','prior-opp') else PAIR_DIR)+'/'+name
         text=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
         need(re.search(r'\b'+str(n)+r' bytes read\b',text),'load size '+name)
         a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
@@ -1693,7 +1694,48 @@ def healthy_wlan_boot(f,s):
 """
     return f.once(s,'def state():\n','def state():\n'+check)
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False,opp_install=False,dm=False,recovery=False):
+def verify_port_startup(trial,digest):
+    with zipfile.ZipFile(io.BytesIO(checked(trial/'restored-service.zip',digest,1048576))) as z:
+        need(z.testzip() is None,'trial archive CRC')
+        raw=z.read('e850-platform-startup.kmsg')
+    for marker in (b'Initialize cpufreq policy0',b'Initialize cpufreq policy4',
+                   b'E850_CAMERA_SENSOR_READY device_id=1',b'is_sensor_probe(0)',
+                   b'OV5647 bound to sensor instance 1'):
+        need(raw.count(marker)==1,'trial marker '+marker.decode())
+    for marker in (b'cannot find cpufreq domain',b'dm_scaler: failed',b'DM scaler registration failed',
+                   b'is_sensor_probe(-',b'WARNING: CPU:',b'slsi_net_tx_timeout',b'NETDEV WATCHDOG',
+                   b'Failed to scale frequency',b'EXT4-fs error',b'I/O error'):
+        need(marker not in raw,'trial event '+marker.decode())
+
+def ports_return(private):
+    live=private/'e850-itmon-boot-ba6f0eadda'/'e850-itmon-boot-46c1f6c22b'
+    trial=live.parent
+    verify_port_startup(trial,'9761240d6fdd3b0511d6264600ececf2d6cfbc790457e90a96950f4436680606')
+    data=json.loads(checked(trial/'cpu.json','55f3161b04381640600d180bead1e754e07b49008e96e96edcf58a3a8dbd30fe',13554))
+    need(len(data['rows'])==156,'trial rows')
+    for i,phase in enumerate(('cpu0','cpu4')):
+        before,after,_=data['stats'][phase]
+        ticks=lambda rec:{int(k):int(t) for k,t in (line.split() for line in rec[i]['ticks'].splitlines())}
+        first,last=ticks(before),ticks(after)
+        need(len(first)==12 and all(last[k]>first[k] for k in first) and
+             after[i]['total']>before[i]['total'] and all(r[i+2] in first and r[i+4] in first
+             for r in data['rows'] if r[0]==phase),'trial policy '+phase)
+    for folder in (trial,live):
+        checked(folder/'itmon.txt','472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48',23)
+        checked(folder/'after-boot1-env.bin','01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e',131072)
+    boot=json.loads(checked(live/'restored-boot.json','cca629a21041d277e2e4d801ad71ac2b2a4484d3e82a89f2c5f2b990438a28f6',484))['boot']
+    checked(live.parent/'session.log','d57aa27abbe0bccb8cea3d510f7ee9f885aea836ba662393e85b7b11e34e8f62',2000000)
+    status=json.loads(checked(private/'e850-tmu-status-02efa420b7a0.json','1e0daf0523568ed3f9fc017adc1ee102e1003f5b1fda3162545321e9b2ccead0',16384))
+    prefix=[161134,'db260314c788cfadc0301ab0f9c7200ab64dab09bd2007eaf30781bdcccb6d73']
+    need(status['boot_sha256']==sha(boot.encode()) and status['status']=='WLAN_DHCP_OBSERVED' and
+         status['steps']==[[i,0] for i in range(26)] and
+         {'LIVE=77:77','FAILED=0','EXT4=0','LOGHASH='+prefix[1],'LOGSIZE=161134','LAST=2020',
+          'HDMIPASS=1','BOOTRO=1','NDEFER=0','BOUND=ITMON@0','IERR=0','GUI=loaded:active:running',
+          'TAINT=12288','OBS=acme_errors:1','OBS=table:237:97042fc6fc08eb64a732340a203f45018c3db47abd2b79843068b1cedf1ff3e8'}<=set(status['details']),'ports baseline')
+    return live,boot,status,prefix,2020
+
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False,opp_install=False,dm=False,recovery=False,ports_install=False):
+    need(not ports_install or (opp_install and not dm and not recovery),'ports default path')
     need(not recovery or (dm=='ports' and not opp and not pair_install and pair_trial and wlan and not any((measure,desktop,shutdown,itmon,persist,i2c,hdmi,return_only,pair_resume,pair_stage))),'recovery scope')
     need(not dm or opp or recovery,'DM trial requires OPP checks')
     need(sum((shutdown,measure,bool(desktop),opp))<=1,'distinct transactions')
@@ -1802,7 +1844,10 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         need(status['boot_sha256']==sha(boot.encode()) and status['status']=='CURRENT_WLAN_DHCP_OBSERVED' and
              {'LIVE=77:77','FAILED=0','EXT4=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
               'LOGSIZE=150803','LAST=1865','HDMIPASS=1','BOOTRO=1','NDEFER=0','BOUND=ITMON@0','IERR=0','GUI=loaded:active:running'}<=set(status['details']),'default evidence')
-    if dm:
+    if ports_install:
+        live,boot,status,prefix,last=ports_return(private)
+        need('HDHASH='+hdsha in status['details'],'HDMI after ports')
+    elif dm:
         live,boot,status,prefix,last=(ports_checkpoint(private) if recovery else after_wlan_return(private)) if dm=='ports' else dm_checkpoint(private)
         need('HDHASH='+hdsha in status['details'],'HDMI after OPP')
     elif opp_install:
@@ -1858,10 +1903,12 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
             local=Path('/tmp/e850-itmon-pair-7bnqyoow')/role
             for n,h in itmon_pair_files(local,role).items():combined[str(folder/n)]=[(local/n).stat().st_size,h]
         prof=installed_profile(prof,combined)
-        if dm:
-            if dm=='ports':
+        if dm or ports_install:
+            if dm=='ports' or ports_install:
+                if ports_install:itmon_pair_files_for_install=itmon_pair_files(PORT_ROOT,'ports')
                 for n,h in itmon_pair_files(DM_ROOT,'dm').items():
-                    combined[DM_DIR+'/'+n]=[(DM_ROOT/n).stat().st_size,h]
+                    if not ports_install or h!=itmon_pair_files_for_install[n]:
+                        combined[DM_DIR+'/'+n]=[(DM_ROOT/n).stat().st_size,h]
             init=str(active/'trial-initramfs.cpio.gz')
             for n,h in itmon_pair_files(OPP_ROOT,'opp').items():
                 combined[OPP_DIR+'/'+n]=combined[str(active/n)]
@@ -1871,7 +1918,11 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
             row['bytes'],row['sha256']=combined[init]
             need(all(combined.get(r['target_path'],[r['bytes'],r['sha256']])==[r['bytes'],r['sha256']]
                      for r in prof['boot_files']),'OPP boot profile')
-        if opp_install:
+        if ports_install:
+            need(checked(live/'after-boot1-env.bin',sha(env),131072)==env,'ports return environment')
+            port_items=itmon_pair_files(PORT_ROOT,'ports')
+            for n,h in port_items.items():combined[PORT_DIR+'/'+n]=[(PORT_ROOT/n).stat().st_size,h]
+        elif opp_install:
             opp_items=itmon_pair_files(OPP_ROOT,'opp')
             for n,h in opp_items.items():combined[OPP_DIR+'/'+n]=[(OPP_ROOT/n).stat().st_size,h]
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
@@ -1907,7 +1958,10 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
                   TMP='/dev/shm/e850-prepare-'+PAIR_BLOB[1][:20],BLOB_ID=PAIR_BLOB)
         body=PAIR_STAGE if pair_stage else PAIR_STAGE.split('def pair_write(mon):')[0]+PAIR_CHECK
         if pair_install:
-            if opp_install:
+            if ports_install:
+                src=healthy_wlan_boot(f,src)
+                vals.update(ORIG=itmon_pair_files(OPP_ROOT,'opp'),DEST=port_items,PEER=PORT_DIR)
+            elif opp_install:
                 vals.update(ORIG=dest,DEST=opp_items,PEER=OPP_DIR)
             body=PAIR_STAGE.split('def pair_write(mon):')[0]+'TRIAL=True\n'+ITMON_POST.removeprefix(THERMAL_WAIT)
             body+="need(opt and bound and lines==[1,1],'live ITMON binding')\n"+PAIR_ACTIVATE
@@ -1959,11 +2013,20 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if pair_install:
             # The preboot guard above still contains the original manifest.
             # Postboot readback must instead bind both exchanged directories.
-            roles=('opp','candidate') if opp_install else ('candidate','current')
+            roles=('ports','opp') if ports_install else ('opp','candidate') if opp_install else ('candidate','current')
             for folder,role,items in ((vals['ACTIVE'],roles[0],vals['DEST']),(vals['PEER'],roles[1],vals['ORIG'])):
-                root=OPP_ROOT if role=='opp' else Path('/tmp/e850-itmon-pair-7bnqyoow')/role
+                root=PORT_ROOT if role=='ports' else OPP_ROOT if role=='opp' else Path('/tmp/e850-itmon-pair-7bnqyoow')/role
                 for n,h in items.items():combined[folder+'/'+n]=[(root/n).stat().st_size,h]
-            if opp_install:
+            if ports_install:
+                for folder,role,local in ((Path(I2C_DTB).parent,'ports',PORT_ROOT),(Path(PORT_DIR),'opp',OPP_ROOT),
+                                          (Path(DM_DIR),'dm',DM_ROOT),(Path(OPP_DIR),'candidate',Path('/tmp/e850-itmon-pair-7bnqyoow/candidate')),
+                                          (Path(PAIR_DIR),'current',Path('/tmp/e850-itmon-pair-7bnqyoow/current'))):
+                    for n,h in itmon_pair_files(local,role).items():
+                        if role=='dm' and h==port_items[n]:
+                            need(str(folder/n) not in combined,'retired shared file')
+                            continue
+                        need(combined[str(folder/n)]==[(local/n).stat().st_size,h],'profile consistency: '+role)
+            elif opp_install:
                 need(combined[I2C_DTB][1]==opp_items['ov5647.dtb'] and
                      combined[OPP_DIR+'/ov5647.dtb'][1]==dest['ov5647.dtb'] and
                      combined[PAIR_DIR+'/ov5647.dtb'][1]==orig['ov5647.dtb'],'three profiles')
@@ -2070,6 +2133,8 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         print('SAVED_BOOT_NEW_KERNEL',file=console,flush=True)
         e.CHUNK=4096
         collect_restored(f,ctx,result,boot,opp=opp)
+        if ports_install:
+            verify_port_startup(result,sha((result/'restored-service.zip').read_bytes()))
         if opp:
             need((result/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'trial ITMON')
             cpu=json.loads((result/'cpu.json').read_bytes())
@@ -2080,7 +2145,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if itmon:itmon_restore(f,ctx,result,boot,fresh)
     if pair_trial:
         need((result/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'ITMON test: check binding and IRQ')
-        note('WLAN_DEFAULT_RECOVERY_PASS' if recovery else 'OPP_DEFAULT_BOOT_AND_ENV_PASS' if opp_install else 'ITMON_DEFAULT_BOOT_AND_ENV_PASS' if pair_install else 'ITMON_PAIR_RUNNING_VOLATILE; saved profile unchanged')
+        note('PORTS_DEFAULT_BOOT_AND_ENV_PASS' if ports_install else 'WLAN_DEFAULT_RECOVERY_PASS' if recovery else 'OPP_DEFAULT_BOOT_AND_ENV_PASS' if opp_install else 'ITMON_DEFAULT_BOOT_AND_ENV_PASS' if pair_install else 'ITMON_PAIR_RUNNING_VOLATILE; saved profile unchanged')
         return
     if itmon:
         note((result/'itmon.txt').read_text().strip()+' SAVED_BOOT_RESTORED')
@@ -2593,6 +2658,9 @@ def main():
     args=sys.argv[1:]
     if args in (['--review-wlan-return'],['--recover-wlan-default']):
         tmu_boot(args==['--review-wlan-return'],settled=True,wlan=True,pair_trial=True,dm='ports',recovery=True)
+        return 0
+    if args in (['--review-ports-default'],['--install-ports-default']):
+        tmu_boot(args==['--review-ports-default'],settled=True,wlan=True,pair_trial=True,pair_install=True,opp_install=True,ports_install=True)
         return 0
     if args in (['--review-ports'],['--trial-ports']):
         tmu_boot(args==['--review-ports'],settled=True,wlan=True,pair_trial=True,opp=True,dm='ports')

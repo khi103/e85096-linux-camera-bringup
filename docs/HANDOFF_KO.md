@@ -1,11 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 02:55 KST)
+## 현재 재개 지점 (2026-12-16 03:07 KST)
 
-- 6ac284d [무선 복귀](archive/20261216-wlan-watchdog_KO.md) e850-itmon-boot-dd753d6ee5. 26/26, Windows 0198dab5… 설치·연결. 큐 카운터 검증 추가 후 --review-ports 성공. 다음은 --trial-ports 1회. /boot/e850-ports-test가 생기면 재실행하지 않는다. WSL e850-retired-dm-lrzaup_n/candidate 영구 사본 보존.
-
-- c92b93b [검증본 일반 부팅 적용](archive/20261216-opp-live_KO.md). e850-itmon-boot-77cf874798. 활성 /boot/e850-r3-tmu-trial DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. **/boot/e850-opp-test가 직전 ITMON** 2dec5959…, .next-itmon은 최초 6c888940…. 기존 교환·설치·복구 명령 재실행 금지.
-- be46db7 일회 시험 완료. CPU4 전환 168, CPU0 354, 표 밖 0, TMU 최고 42/41/38°C. ITMON 결합과 IRQ, 카메라 표 237개 확인. 부하 시험 반복 금지. 일반 부팅 1087–1089의 초기 정책 참조 오류 원인 추적 중.
+- cbce4f5 [CPU·포트 통합 실측](archive/20261216-dm-ready_KO.md) e850-itmon-boot-ba6f0eadda. 349·166회 전환, 체류 12/12, 표 밖 0, 44/42/39°C, CPU 초기 오류 3건과 포트 -22 두 건 해소. 부하 재실행 금지. 원래 OPP로 자동 복귀해 5건이 다시 나타났다. e850-itmon-boot-46c1f6c22b, 26/26. 다음은 --install-ports-default 한 번. 교환 여부가 불명확하면 재실행하지 않는다.
+- [ISP 표 경로](archive/20261216-isp-layout_KO.md) /tmp/e850-isplayout-hex3GETR 두 구성 호스트 ABI·모의 확인. 실기기 미적용. [무선 복귀](archive/20261216-wlan-watchdog_KO.md) 후 Windows 0198dab5… 자동 재연결 2회. 무선 대용량 송신 미확정.
+- c92b93b [기존 기본 구성](archive/20261216-opp-live_KO.md). 교환 전 활성 DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. /boot/e850-opp-test가 직전 ITMON 2dec5959…, .next-itmon은 최초 6c888940…. /boot/e850-dm-test 6개만 남는다. WSL e850-retired-dm-lrzaup_n/candidate 영구 사본 보존.
 - bd1271f Windows 뷰어와 [Xfce](archive/20261216-xfce_KO.md) 실기기 적용 완료. [입력 증거](REPORT_EVIDENCE_KO.md) 보존. 동일 실행기에서 두 차례 정상 재부팅 후 자동 재접속 70.736초와 70.813초.
 - **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구, 열 보호, 원본을 유지한다. 미해결 항목은 카메라 동적 QoS, 하드웨어 ISP와 실시간 컬러, 촬영 중 프레임 번호 차이 등이다.
 - 8178c81 e850-pair-stage-c53ec76c60 카메라 6개 파일은 비활성이다. [기존 카메라 표](archive/20261215-ov-dvfs-table_KO.md)의 170323 B 단독 후보에는 ITMON이 없다. 사용 금지.

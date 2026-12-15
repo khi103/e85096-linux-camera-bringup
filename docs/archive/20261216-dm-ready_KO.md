@@ -939,3 +939,235 @@ Start-Sleep 10
 ```bash
 wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --trial-ports
 ```
+
+## 통합 시험과 원자적 교환 준비
+
+cbce4f5 실행. CPU 초기화 오류 3건과 비활성 포트의 -22 두 건이 시험에서 사라지고 복귀 시 재현됐다. CPU0·4의 12개 동작점 체류가 모두 증가했다. [상세 수치](../EXPERIMENT_LOG.md)를 참조한다. Windows의 동일 실행기에서 재접속 두 번을 확인했다. 아래 순서로 WSL 비공개 시험, 복귀, 부모 세션 및 ACM 상태 파일을 대조했다.
+
+```text
+e850-itmon-boot-ba6f0eadda
+after-boot1-env.bin 131072 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e
+itmon.txt 23 472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48
+restored-boot.json 484 f382f1827d6ff9a30c085a58920909d67cefa27a23f596402004d30d94876579
+restored-service.zip 40720 9761240d6fdd3b0511d6264600ececf2d6cfbc790457e90a96950f4436680606
+crc None
+e850-platform-startup.kmsg 157847 199d644a60b0f818a545a3845fcf61a5e06c2bd1613c17eb8fef7b752cf41337 b'1990'
+cpu.json 13554 55f3161b04381640600d180bead1e754e07b49008e96e96edcf58a3a8dbd30fe
+e850-itmon-boot-46c1f6c22b
+after-boot1-env.bin 131072 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e
+itmon.txt 23 472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48
+restored-boot.json 484 cca629a21041d277e2e4d801ad71ac2b2a4484d3e82a89f2c5f2b990438a28f6
+restored-service.zip 41405 7ec9b8fa1ac5ce96c30a40cb7236c5cf3a569f52bfee25c7220ab7d6ea49fa37
+crc None
+e850-platform-startup.kmsg 161134 db260314c788cfadc0301ab0f9c7200ab64dab09bd2007eaf30781bdcccb6d73 b'2020'
+session d57aa27abbe0bccb8cea3d510f7ee9f885aea836ba662393e85b7b11e34e8f62
+e850-tmu-status-02efa420b7a0.json 1e0daf0523568ed3f9fc017adc1ee102e1003f5b1fda3162545321e9b2ccead0
+```
+
+상시 승인된 일반 부팅 적용은 기존 /boot/e850-r3-tmu-trial과 /boot/e850-ports-test만 교환한다. 교환 후에는 후자가 직전 OPP의 DTB·initramfs를 보유한다. 한 번 교환한 뒤 재사용 금지. 복구 시 실제 교환 여부와 CRC c4320052·14623381, UART 수신 및 기존 Image-r3를 확인한 뒤 prior-ports 경로를 사용한다. 잘못된 부팅 또는 중단 시 자동 교환·강제 리셋 금지. e850-dm-test는 보존한 차이 파일 6개만 있어 부팅 대상에서 제외한다. 실행 예시는 기존 장비 전용이다.
+
+### WSL Ubuntu 복귀 측정
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='15c6a86f5697103f518f67b7b356f05c7fe44f8832cd2b2fa20e0f3e4484715f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=[
+"""echo FAILED=$(systemctl list-units --failed --no-legend --plain --no-pager |wc -l); for u in e850-platform e850-hdmi-init wpa_supplicant@wlan0 e850-wifi e850-remote-dns e850-tailscaled e850-access; do echo SERVICE=$u:$(systemctl show --value -p ActiveState $u.service):$(systemctl show --value -p Result $u.service); done; systemctl list-units --all 'e850-desktop@*.service' --no-legend --plain --no-pager|awk '{print "GUI="$2":"$3":"$4}'; awk '{n++;if($5!="Live") b++} END {print "LIVE="(n-b)":"n}' /proc/modules; echo TAINT=$(cat /proc/sys/kernel/tainted)""",
+"""for n in dss-debug-kinfo debug-kinfo ITMON.0 ITMON@0; do d=/sys/bus/platform/devices/$n; if test -d "$d"; then if test -L "$d/driver"; then echo BOUND=$n; else echo UNBOUND=$n; fi; fi; done; if test -r /sys/kernel/debug/devices_deferred; then awk '{print "DEFER="$1}' /sys/kernel/debug/devices_deferred; fi; find /lib/modules/$(uname -r) -name '*kinfo*.ko*' -printf 'KINFO=%f\\n'; echo KINFO_MODULE=$(test -d /sys/module/debug_snapshot_debug_kinfo && echo Y || echo N); echo ITMON_MODULE=$(test -d /sys/module/exynos_itmon && echo Y || echo N)""",
+"""journalctl -k -b -o cat --no-pager |grep -Eio 'Invalid Keep data of ITMON|modalias failure on .*/but_zones|probe of ITMON[^ ]* failed with error -[0-9]+|Unexpected interrupt latency|I/O error|EXT4-fs error|DTP detected|[[:space:]]BUG:|Oops:|kernel panic|thermal shutdown|deferred probe pending|Failed to register cpuidle|regulatory.db is malformed|firmware: failed to load [A-Za-z0-9._/-]+' |sort |uniq -c |awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}'; echo JOURNAL=$(journalctl -k -b -o cat --no-pager|wc -l)"""]
+extra.append("""echo SAMPLES=$(grep -c '^E850_THERMAL_READY_SAMPLE' /run/e850-platform-startup.log);echo HDHASH=$(sha256sum /opt/e850-hdmi-init/startup.py|cut -d" " -f1); echo START=$(sha256sum /opt/e850-platform/startup.py|cut -d" " -f1); echo LOGHASH=$(sha256sum /run/e850-platform-startup.kmsg|cut -d" " -f1);echo LOGSIZE=$(stat -c %s /run/e850-platform-startup.kmsg);echo LAST=$(grep -aE '^[0-9]+,[0-9]+,' /run/e850-platform-startup.kmsg|tail -1|cut -d, -f2)""")
+extra.append("""echo MODULES=$(grep -c '^MODULE_LOAD_PASS ' /run/e850-platform-startup.log); echo HDMIPASS=$(grep -c '^AUTONOMOUS_HDMI_INIT_PASS' /run/e850-hdmi-init.log); echo TMU=$(journalctl -b -k --no-pager -o cat|grep -c '^E850_TMU_INIT COMPLETE'); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); echo WARN=$(journalctl -b -u e850-wifi --no-pager -o cat |grep -c '^WLAN_KMSG_EARLY_MMC_REVIEW'); for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat "$z/type"):$(cat "$z/temp"):$(cat "$z/mode"); done; echo BOOTRO=$(cat /sys/block/mmcblk0boot1/force_ro)""")
+extra.append(r"""f=/run/e850-hdmi-init.log;echo READY=$(grep -c '^HDMI_TEMPERATURE ' "$f");echo GOOD=$(grep -c '^BRIDGE_IO .* RC 0' "$f");echo OPS=$(grep -c '^BRIDGE_IO ' "$f");echo WRITES=$(grep -c '^BRIDGE_IO [0-9]* write ' "$f");echo UNIT=$(sha256sum /etc/systemd/system/e850-hdmi-init.service|cut -d" " -f1);tail -n 2 "$f"|sed -E 's/[^a-zA-Z0-9.=-]/_/g;s/^/ENDLOG=/'|cut -c1-127""")
+extra.append(r"""if test -f /run/e850-hdmi-init/result.json;then python3 -I -c 'import json; d=json.load(open("/run/e850-hdmi-init/result.json"));assert d["boot"]==open("/proc/sys/kernel/random/boot_id").read().strip(); b=d["bridge"]; print("RESULT=%s:%s:%s:%s:%s:%s:%s:%s"%(b["volatile_programming"],b["writes"],b["transactions"],b["sync_bits"],b["hdmi_mode_bit"],b["hpd_after"],*b["chip_id"]))';else echo RESULT=absent;fi""")
+extra.append(r"""for u in e850-platform e850-hdmi-init e850-wifi;do echo TIME=$u:$(systemctl show --value -p ExecMainStartTimestampMonotonic $u.service):$(systemctl show --value -p ExecMainExitTimestampMonotonic $u.service);done;for f in /opt/e850-hdmi-before-804915f/*;do echo OLD=$(sha256sum "$f"|cut -d" " -f1);done; echo HASH=$(sha256sum /run/e850-hdmi-init.log|cut -d" " -f1)""")
+extra.append(r"""f=/run/e850-hdmi-init.log; grep '^HDMI_BEFORE_IO ' "$f"|sed -E 's/[^a-zA-Z0-9.=-]/_/g;s/^/CHECK=/'|cut -c1-126; for f in /run/e850-hdmi-init.log /run/e850-hdmi-init/kernel.kmsg /run/e850-hdmi-init/result.json;do if test -f "$f"; then echo EVID=$(stat -c %s "$f"):$(sha256sum "$f"|cut -d" " -f1);fi;done;echo EMUL=$(cat /sys/kernel/debug/exynos-thermal/emul_call)""")
+extra.append(r"""b=/proc/device-tree/acpm_mfd_bus@11A50000;c=$b/aud3004x@07;n=$c/but_zones;echo ORIGIN=$(test -e "$b/but_zones" && echo yes || echo no);echo NEW=$(test -d "$n" && echo yes || echo no);for x in "$n/phandle" "$n/#list-but-cells" "$c/but-zones-list";do echo DATA=$(od -An -v -tx1 "$x"|tr -d ' \n');done;echo SYMBOL=$(tr -d '\0' </proc/device-tree/__symbols__/but_zones);echo BUS=$(test -d /sys/bus/i2c/devices/i2c-8 && echo yes || echo no);echo OV=$(readlink -f /sys/bus/i2c/devices/7-0036/driver/module|xargs basename);echo LINK8=$(find /sys/bus/i2c/devices -name '8-*' |wc -l)""")
+extra.append(r"""for u in wpa_supplicant@wlan0 e850-remote-dns e850-tailscaled e850-access e850-wifi;do journalctl --no-pager -b -u "$u.service" -o cat |grep -Eio 'EAP-FAILURE|AUTH-REJECT|DISCONNECTED|SSID-TEMP-DISABLED|NETWORK-NOT-FOUND|EAP-SUCCESS|authenticated DHCP unavailable|no such host|connection refused|timed out|network is unreachable|i/o timeout|failure|WLAN_BOOT_STOP|deauth|TLS: Certificate verification failed|no route to host|cert expired'|sort|uniq -c|awk -v u="$u" '{$1=$1;gsub(/ /,"_");print "NETWORK_EVENT="u":"$0}';done; echo FAILS=$(systemctl list-units --failed --plain --no-legend |awk '{print $1}'|paste -sd: -)""")
+extra.append(r"""u=e850-debug-kinfo;for a in ActiveState SubState Result ConditionResult ExecMainStatus UnitFileState;do echo KSTATE=$a:$(systemctl show --value -p "$a" "$u.service");done;echo ONCE=$(journalctl -b -u "$u" --no-pager -o cat | grep -c '^KINFO_REQUEST_ONCE');echo KBOUND=$(journalctl -b -u "$u" --no-pager -o cat |grep -c '^KINFO_BOUND_PASS debug-snapshot-debug-kinfo debug-kinfo'); for d in dss-debug-kinfo debug-kinfo; do echo DRIVER=$d:$(readlink -e /sys/bus/platform/devices/$d/driver |xargs basename);done""")
+extra.append(r"""for f in /usr/local/libexec/e850-debug-kinfo.py /etc/systemd/system/e850-debug-kinfo.service /boot/e850-r3-tmu-trial/ov5647.dtb /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb;do echo DISK=$(basename "$f"):$(stat -c %s "$f"):$(sha256sum "$f"|cut -d" " -f1);done;echo NDEFER=$(wc -l </sys/kernel/debug/devices_deferred);echo UP=$(cut -d. -f1 /proc/uptime)""")
+extra.append(r"""for p in /usr/local/libexec/e850-wlan-boot.py /usr/local/libexec/e850-wlan-boot.py.before-progress-f471352925d2;do echo WFILE=$(stat -c %s "$p"):$(sha256sum "$p"|cut -d" " -f1);done;journalctl -b -u e850-wifi --no-pager -o cat|grep -E '^WLAN_(DRIVER_READY|KMSG_SUMMARY|MMC_|BOOT_STOP|KMSG_EARLY_MMC)'|sed -E 's/[^a-zA-Z0-9=_.:-]/_/g;s/^/WLOG=/'|cut -c1-119;echo WW=$(journalctl -b -k --no-pager -o cat|grep -c 'Unexpected interrupt latency');echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); echo IERR=$(journalctl -b -k --no-pager -o cat|grep -Eic 'I/O error|EXT4-fs (error|warning)|JBD2:.*(error|abort)')""")
+extra.extend(["set -eu; for f in /boot/e850-r3-tmu-trial/core/exynos_acme.ko /boot/e850-r3-tmu-trial/ov5647.dtb /boot/e850-opp-test/ov5647.dtb /boot/e850-r3-tmu-trial.next-itmon/ov5647.dtb /opt/e850-ov-dvfs-test/fimc-is.ko;do if test -f \"$f\";then echo OBS=$f:$(sha256sum \"$f\"|cut -d\" \" -f1);else echo OBS=absent:$f;fi;done;for q in 0 4;do p=/sys/devices/system/cpu/cpufreq/policy$q;echo OBS=policy$q:$(cat $p/scaling_driver):$(cat $p/scaling_governor):$(cat $p/stats/total_trans):$(wc -l <$p/stats/time_in_state);done","set -eu; echo OBS=module:$(modinfo -n fimc_is 2>/dev/null || echo none); for d in /lib/firmware /vendor/firmware /system/vendor/firmware /data/vendor/camera /vendor/etc/camera /system/etc/firmware /mnt/vendor/firmware;do if test -d \"$d\";then echo OBS=dir:$d;find \"$d/\" -xdev \\( -iname '*ov5647*.bin' -o -iname is_lib.bin -o -iname is_rta.bin -o -iname 'setfile*.bin' \\) -type f -exec sha256sum {} +|awk '{print \"OBS=\"$2\":\"$1}';else echo OBS=absent:$d;fi;done;if test -r /sys/module/firmware_class/parameters/path; then echo OBS=custom:$(wc -c </sys/module/firmware_class/parameters/path);fi;echo OBS=sensor:$(tr -d '\\000' </proc/device-tree/is_sensor_ov5647@36/setfile_name)","set -eu; cd /proc/device-tree/exynos_is@14440000/is_dvfs/table0; python3 -I -c 'import hashlib,pathlib;t={p.name:p.read_bytes() for p in pathlib.Path(\".\").iterdir() if p.name!=\"name\"};print(\"OBS=table\",len(t),hashlib.sha256(b\"\".join(k.encode()+bytes(1)+t[k] for k in sorted(t))).hexdigest(),sep=\":\")';echo OBS=system:$(systemctl is-system-running);for p in xfce4-panel xfdesktop Xtigervnc;do echo OBS=$p:$(pgrep -ixc \"$p\");done;echo OBS=acme_errors:$(journalctl -b -k -o cat --no-pager|grep -c 'failed get cpufreq policy')"])
+lines,marks=m['commands'](helper,port,token)
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:OBS|WFILE|WLOG|WW|IERR|DIRECT|CHECK|EVID|EMUL|NETWORK_EVENT|FAILS|KSTATE|ONCE|KBOUND|DRIVER|DISK|NDEFER|UP|ORIGIN|NEW|DATA|SYMBOL|BUS|OV|LINK8|READY|GOOD|OPS|WRITES|UNIT|ENDLOG|RESULT|TIME|OLD|HASH|SAMPLES|HDHASH|START|LOGHASH|LOGSIZE|LAST|TEMP|MODULES|HDMIPASS|TMU|EXT4|WARN|BOOTRO|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels,optional_index=3)
+res=m['parse'](preflight,rc,stdout,count)
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-status-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],[s for s in res['details'] if s.startswith(('OBS=','TIME=','FAILED=','WFILE=','WLOG=','WW=','IERR=','KSTATE=','LIVE=','TEMP=','EXT4=','SERVICE=','UNBOUND=','LAST=','LOGHASH=','TAINT=','HDMIPASS=','NEW=','ORIGIN=','WARN=','NDEFER=','EVENT=','BOUND=','LOGSIZE=','GUI=','BOOTRO=','GOOD=','OPS='))])
+PY
+```
+
+### WSL Ubuntu 교환·반복 거부와 보존 시험
+
+```python
+from pathlib import Path as P
+import tempfile,runpy,os,hashlib,shutil,contextlib
+m=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+need=m['need']
+code=m['PAIR_STAGE'].split('def pair_write(mon):')[0]+m['PAIR_ACTIVATE']
+assert code.count('exchange(fd,')==1
+# Map only ownership, device and free space in the temporary host fixture.
+code=code.replace("(0,0,mode)","(os.getuid(),os.getgid(),mode)").replace("(0,0,1,0o644)","(os.getuid(),os.getgid(),1,0o644)").replace('parent.stat().st_uid==0','parent.stat().st_uid==os.getuid()').replace("dev=P('/').stat().st_dev","dev=parent.stat().st_dev")
+exec(code)
+class Watch:
+ def drain(self):pass
+def idle_for_reboot():
+ if case=='busy':raise RuntimeError
+def state():pass
+def read(p):
+ if p.endswith('force_ro'):return '1'
+ if p.endswith('errors_count'):return '0'
+ return '0 0 0:0 / / rw'
+def temps():return dict(G3D=39000,LITTLE0=43000,LITTLE1=41000)
+def ident(p):return [131072,ENV_SHA]
+STAGE=P('/tmp')
+ENV_SHA='test'
+def make(d,count,tag,mode):
+ d.mkdir(mode=mode)
+ (d/'core').mkdir(mode=mode)
+ out={}
+ for i in range(count):
+  k=('core/' if i%2 else '')+str(i)
+  b=(tag+str(i)).encode()
+  (d/k).write_bytes(b);(d/k).chmod(0o644)
+  out[k]=hashlib.sha256(b).hexdigest()
+ return out
+with tempfile.TemporaryDirectory() as tmp:
+ root=P(tmp)
+ ACTIVE,PEER,CAM,BACK=[root/k for k in ['active','peer','cam','archive']]
+ orig=P('/tmp/e850-itmon-pair-7bnqyoow')
+ previous,trial=root/'previous',root/'trial'
+ for d,src in [(ACTIVE,m['OPP_ROOT']),(PEER,m['PORT_ROOT']),(BACK,orig/'current'),(previous,orig/'candidate'),(trial,m['DM_ROOT'])]:
+  if d==trial:
+   dm=m['itmon_pair_files'](src,'dm')
+   ports=m['itmon_pair_files'](m['PORT_ROOT'],'ports')
+   retained={k:h for k,h in dm.items() if h!=ports[k]}
+   assert len(retained)==6
+   d.mkdir()
+   for k in retained:
+    (d/k).parent.mkdir(exist_ok=True)
+    shutil.copyfile(src/k,d/k)
+  else:shutil.copytree(src,d)
+  for p in [d,*d.rglob('*')]:p.chmod(0o755 if p.is_dir() else 0o644)
+ CAMHASH=make(CAM,6,'c',0o700)
+ ORIG=m['itmon_pair_files'](ACTIVE,'opp')
+ DEST=m['itmon_pair_files'](PEER,'ports')
+ bak=m['itmon_pair_files'](BACK,'current')
+ case='busy'
+ try:pair_activate(Watch())
+ except RuntimeError:pass
+ else:raise AssertionError
+ assert m['itmon_pair_files'](ACTIVE,'opp')==ORIG
+ case='ok'
+ pair_activate(Watch())
+ try:pair_activate(Watch())
+ except RuntimeError:pass
+ else:raise AssertionError
+ assert m['itmon_pair_files'](ACTIVE,'ports')==DEST
+ assert m['itmon_pair_files'](PEER,'opp')==ORIG
+ assert m['itmon_pair_files'](BACK,'current')==bak
+ assert m['itmon_pair_files'](previous,'candidate')==m['itmon_pair_files'](orig/'candidate','candidate')
+ assert {str(p.relative_to(trial)):hashlib.sha256(p.read_bytes()).hexdigest() for p in trial.rglob('*') if p.is_file()}==retained
+ print('FIVE_PROFILE_PASS + BUSY AND REPEAT REJECTED')
+```
+
+### WSL Ubuntu 복구 경로 재생과 명세 검사
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'PY'
+from pathlib import Path
+import sys,runpy,inspect,re
+ns=runpy.run_path(sys.argv[1])
+f,ctx=ns['context']()
+z,promote,ins,x,mf,new,env=ctx
+t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+root=Path('/tmp/e850-itmon-pair-7bnqyoow')
+folders={k:ns['itmon_pair_files'](root/k,k) for k in ('candidate','current')}
+assert {k for k in folders['current'] if folders['current'][k]!=folders['candidate'][k]}=={'ov5647.dtb','trial-initramfs.cpio.gz','boot-identity.json','trial-boot-plan.json'}
+def reject(call):
+ try:call()
+ except (RuntimeError,ValueError):return
+ raise AssertionError('accepted mismatch')
+for k in folders:
+ reject(lambda:ns['itmon_pair_files'](root/k,'current' if k=='candidate' else 'candidate'))
+p=Path.home()/'.local/share/e850-evidence/e850-itmon-boot-26b625d472/session.log'
+raw=ns['checked'](p,'ac69f646847a424914c99af006d9b72b96c1a90a49d30e2105f0e2a51a63ed63',97216).decode(errors='replace').replace('\r','')
+text=raw[raw.index('[HOST] U-Boot: ext4load'):raw.index('[HOST] ITMON_RAM_CRC_AND_FDT_PASS')]
+entries=[s.split('\n',1) for s in text.split('[HOST] U-Boot: ')[1:]]
+assert len(entries)>40
+print(integration.configure_extended_args.__code__.co_names)
+class Mock:
+ read_env_value=staticmethod(a.read_env_value)
+ check_crc=staticmethod(a.check_crc)
+ verify_header=staticmethod(a.verify_header)
+ note=staticmethod(lambda *args:None)
+ def __init__(self,role,bad):
+  self.role=role;self.index=0;self.bad=bad
+ def command(self,fd,cmd,*args,**kwargs):
+  i=self.index;self.index+=1
+  old,resp=entries[i]
+  if self.role and i in (2,3,4,5):
+   j=int(i>=4)
+   addr=(0x8c000000,0x8c300000)[j]
+   n=(161412,2764600)[j]
+   if i%2:
+    assert cmd=='crc32 %x %x'%(addr,n)
+    crc={'prior-ports':('c4320052','14623381'),'candidate':('b94ad730','ca7e75b9'),'current':('2f08224f','1eb20199')}[self.role][j]
+    if i==self.bad:crc='65522f5b' if not j else '00000000'
+    return 'CRC32 for %x ... %x ==> %s\n'%(addr,addr+n-1,crc)
+   assert cmd=='ext4load mmc 0:18 %x /boot/e850-ports-test/%s'%(addr,('ov5647.dtb','trial-initramfs.cpio.gz')[j])
+   return '%d bytes read in 10 ms\n'%(n-(i==self.bad))
+  if cmd!=old:
+   m1=re.search(r'setenv (r[0-9a-f]{4})0 ',cmd) if i==6 else None
+   if m1:self.token=m1.group(1)
+   if hasattr(self,'token'):
+    old=old.replace('r08da',self.token);resp=resp.replace('r08da',self.token)
+  if cmd!=old:raise ValueError('command mismatch '+str(i)+' '+cmd[:16])
+  return resp.split('[HOST]')[0] if i!=self.bad else ''
+def run(role,bad=None):
+ obj=Mock(role,bad)
+ cmd=ns['i2c_loaded'](obj,None,resume,integration,plan,new,itmon=role is None,pair=role)
+ assert obj.index==len(entries) and cmd=='booti 0x80000000 0x8c300000:'+('0x2a2f38' if role else '0x2a38cf')+' 0x8c000000'
+
+for role in ['prior-ports']:
+ run(role)
+ for bad in (0,1,2,3,4,5,len(entries)-2,len(entries)-1):
+  reject(lambda:run(role,bad))
+reject(lambda:ns['i2c_loaded'](None,None,resume,integration,plan,new,itmon=True,pair='current'))
+print('PAIR_HOST_PASS',len(entries),'PRIOR PORTS REPLAY / 8 LOAD NEGATIVES + 3 MIXED')
+
+trial=Path.home()/'.local/share/e850-evidence/e850-itmon-boot-ba6f0eadda'
+reject(lambda:ns['verify_port_startup'](trial/'e850-itmon-boot-46c1f6c22b','7ec9b8fa1ac5ce96c30a40cb7236c5cf3a569f52bfee25c7220ab7d6ea49fa37'))
+reject(lambda:ns['verify_port_startup'](trial,'0'*64))
+sys.argv=['controller','--review-ports-default']
+ns['main']()
+PY
+```
+
+### WSL Ubuntu 검증본 기본 적용 명령
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --install-ports-default
+```

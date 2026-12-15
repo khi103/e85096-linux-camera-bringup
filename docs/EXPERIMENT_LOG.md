@@ -4321,3 +4321,15 @@ done
 
 - 6ac284d [기본 부팅 복귀](archive/20261216-wlan-watchdog_KO.md). WLAN_DEFAULT_RECOVERY_PASS, 26단계 성공, taint 12288, 39/39/38°C. Windows 기존 실행기 lookup=timeout 1회. R113 수정본 0198dab5ab1f524efda0cb994b1ced2fc4d2a644eaeb874269762595ac4426af 모의 5+4+25건과 실제 VPN·SSH 서비스, 백업과 설치, Windows 뷰어와 터널 소유권 확인.
 - e850-ov-functional-trial.py 41cf801f22ee602304e095f98eb3bbf53b59a60e9e0937e4698fea6752e1b3de. 현재 실제 부팅 1개에만 연결. 큐 없음·상태/오류 변경 거부와 정상 카운터, 기존 UART 52개 및 반례 11개 재생. --review-ports 전 46885 B 97c865909addf1360298366b15912c9dbb911e049f86635eb14fce927d1a74f2 후 37666 B 03e09253e936267ad1d9f545a0ee49df9d0f383da7adebb70300e3b269aab56c. 재부팅 뒤 tmpfs가 소실되어 검증된 2995762 B만 다시 전송한다.
+
+## 2026-12-16 03:05 KST — ISP 처리 블록의 표 이동 수정
+
+- cbce4f5 기준 [입력 경로와 실행 기록](archive/20261216-isp-layout_KO.md). isp-setfile-layout.patch 875c1569629fdd51b85c3105c5e34a15a50f565a6447e60dbc2111b55921ae7f. R114 경고 비교와 LeakSanitizer 실행 환경 교정. OV·DVS 증분 빌드와 ABI 일치, 슬롯 조합 64건 및 잘린 입력 거부 확인. 호스트 시험에 한정한다.
+- 실제 ISP에 필요한 OV5647용 입력 미확보. 공식 전면·후면 두 모델의 첫 두 영상 처리 항목 차이 26898·24099 B 확인. 장치에 타 센서 자료를 복사하지 않았다. 새 모듈 실기기 미적용.
+
+## 2026-12-16 03:06 KST — 두 도메인 초기화와 OV 전용 포트의 통합 실측
+
+- cbce4f5의 --trial-ports, PORTS_MEASURED_DEFAULT_RESTORED. WSL 비공개 e850-itmon-boot-ba6f0eadda, 하위 e850-itmon-boot-46c1f6c22b. 시험 / 복귀 순서로 도메인 조회 실패 0/2, dm_scaler 실패 0/1, is_sensor_probe(-22) 0/2, sensor1 준비·OV5647 결합 각 1/1. 전력 모델 계수 누락은 양쪽 2건. 센서 준비 전 조회와 초기 온도 조회는 별도 시점 대조. 양쪽 ITMON 결합 및 DATA·PERI IRQ 확인. boot1 앞 131072 B 동일. 전원 버튼 시험은 하지 않았다.
+- CPU0 1384→1733, CPU4 172→338. 156개 표본에서 정책별 12개 동작점 체류 증가 및 각 부하에서 표 밖 0, PMIC 설정 637500–1125000 µV, 온도 최고 44/42/39°C. 냉각 상태 0. 실전압·온도 제한 유발 시험은 하지 않았다. 복귀 후 26/26, DHCP 37.020398초, 77/77, HDMI 123/123, 오류·지연 0, 40/40/38°C. Windows 동일 실행기 재접속 69.241초와 67.655초, 터널·뷰어 소유 및 반응 확인.
+- [실행 기록과 비교 자료](archive/20261216-dm-ready_KO.md). 원본은 WSL에 보존하며 별도 Library 복제는 미확인.
+- e850-ov-functional-trial.py 75a55caef82db520bda6b8bf9c97e40a60dacf4bc49d4796d866641c45be6921. 교환 전 기동 로그와 CPU·복귀 자료 고정, 종료 후 신규 로그 확인. 호스트 20+20+20+20+6 보존, 사용 중·반복 거부, UART 52개와 반례 11개, 이전 부팅 및 다른 ZIP 거부. --review-ports-default d32f236f63b2d073957ff9025cbd5ffac8b61f54b189fee42690ce476847e9a1 41393 B. 적용 전이다.

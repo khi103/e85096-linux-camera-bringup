@@ -1,0 +1,102 @@
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -884,0 +885,57 @@
++/* Check the complete file before giving the first IP its tuning data. */
++static int e850_setfile_layout(const struct is_binary *bin)
++{
++	const union __setfile_header *h = bin->data;
++	const struct __setfile_table_entry *entry;
++	const u32 *counts;
++	u32 ips, scenarios, start, ip, i;
++	size_t pos, payload, bytes = bin->size;
++
++	if (!h || bytes < sizeof(h->magic_number))
++		return -EINVAL;
++	if (h->magic_number == SET_FILE_MAGIC_NUMBER) {
++		pos = sizeof(h->ver_3);
++		if (bytes < pos)
++			return -EINVAL;
++		ips = h->ver_3.subip_num;
++		scenarios = h->ver_3.scenario_num;
++		start = h->ver_3.setfile_offset;
++		if (ips > 32)
++			return -EINVAL;
++	} else if (h->magic_number == SET_FILE_MAGIC_NUMBER - 1) {
++		pos = sizeof(h->ver_2);
++		if (bytes < pos)
++			return -EINVAL;
++		ips = h->ver_2.subip_num;
++		scenarios = h->ver_2.scenario_num;
++		start = h->ver_2.setfile_offset;
++		if (ips < 3 || ips > 6)
++			return -EINVAL;
++	} else {
++		return -EINVAL;
++	}
++
++	if (!ips || !scenarios || scenarios > IS_MAX_SCENARIO || start > bytes)
++		return -EINVAL;
++	pos += ips * scenarios * sizeof(u32);
++	if (pos + ips * sizeof(u32) > start)
++		return -EINVAL;
++
++	counts = bin->data + pos;
++	pos += ips * sizeof(u32);
++	payload = bytes - start;
++	for (ip = 0; ip < ips; ip++) {
++		if (counts[ip] > IS_MAX_SETFILE ||
++		    counts[ip] > (start - pos) / sizeof(*entry))
++			return -EINVAL;
++		entry = bin->data + pos;
++		for (i = 0; i < counts[ip]; i++) {
++			if (entry[i].offset > payload ||
++			    entry[i].size > payload - entry[i].offset)
++				return -EINVAL;
++		}
++		pos += counts[ip] * sizeof(*entry);
++	}
++	return 0;
++}
++
+@@ -925,0 +983,6 @@
++		goto release;
++	}
++
++	ret = e850_setfile_layout(&bin);
++	if (ret) {
++		merr("invalid setfile layout (%d)", device, ret);
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-control.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-control.c
+@@ -2700 +2700 @@
+-	setfile->using_count = (u32)*(ulong *)(base + (num_ips * blk_size));
++	setfile->using_count = *(u32 *)(base + (num_ips * blk_size));
+@@ -2891 +2891 @@
+-	ulong setfile_table_idx = 0;
++	const u32 *counts;
+@@ -2893 +2892,0 @@
+-	enum exynos_sensor_position sensor_position;
+@@ -2908 +2907 @@
+-	sensor_position = hardware->sensor_position[instance];
++	counts = (const u32 *)header.num_setfile_base;
+@@ -2927,6 +2925,0 @@
+-				if (hw_slot) {
+-					unsigned long base = header.num_setfile_base;
+-					size_t blk_size = sizeof(u32);
+-
+-					setfile_table_idx = (u32)*(ulong *)(base + (ip * blk_size));
+-				}
+@@ -2947,10 +2940,4 @@
+-
+-			/* set setfile table idx for next setfile_table base */
+-			setfile_table_idx = (ulong)hw_ip->setfile[sensor_position].using_count;
+-		}
+-
+-		/* increase setfile table base even though there is no valid HW slot */
+-		if (hw_ip)
+-			setfile_table_entry += setfile_table_idx;
+-		else
+-			setfile_table_entry++;
++		}
++
++		/* A skipped IP still owns its full group of table entries. */
++		setfile_table_entry += counts[ip];
