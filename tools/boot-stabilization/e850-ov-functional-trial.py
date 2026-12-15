@@ -1448,6 +1448,22 @@ def pair_check(mon):
     print('PAIR_TRIAL_INPUTS_VERIFIED',flush=True)
 """
 
+def installed_profile(prof,manifest):
+    # The original profile is still required for pre-exchange and recovery.
+    name='trial-initramfs.cpio.gz'
+    path=str(Path(I2C_DTB).parent/name)
+    old=[2764600,'43f55b3e12f592c9528ee30ceca8588ce8d25c5fbe555999f726522475e3bbc9']
+    live=[2764600,'ffdfc0a2ec272877f6b208c1ea1d08765da8d53d8cf1588928e46d0938ce1088']
+    files=[dict(row) for row in prof['boot_files']]
+    need(len(files)==len({row['target_path'] for row in files})==3,'boot file inventory')
+    row,=[r for r in files if r['target_path']==path]
+    need([row['bytes'],row['sha256']]==old and manifest[path]==live and
+         manifest[PAIR_DIR+'/'+name]==old,'installed initramfs pair')
+    row['bytes'],row['sha256']=live
+    need(all(manifest.get(r['target_path'],[r['bytes'],r['sha256']])==[r['bytes'],r['sha256']]
+             for r in files),'conflicting boot identities')
+    return dict(prof,boot_files=files)
+
 def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False):
     need(not (shutdown and measure),'distinct transactions')
     current=shutdown or measure
@@ -1603,6 +1619,7 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         for folder,role in ((active,'candidate'),(Path(PAIR_DIR),'current')):
             local=Path('/tmp/e850-itmon-pair-7bnqyoow')/role
             for n,h in itmon_pair_files(local,role).items():combined[str(folder/n)]=[(local/n).stat().st_size,h]
+        prof=installed_profile(prof,combined)
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
     src=csi_guard(f,ctx,boot,combined,prefix=prefix,last=last)
     check=f"""need(ident('/opt/e850-hdmi-init/startup.py')[1]=='{hdsha}','HDMI startup changed')
@@ -1772,7 +1789,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
 
 CPU_RAIL=r"""
 def observe_cpu(mon):
-    import json
+    import json,time
     paths=[p for p in P('/sys/class/regulator').glob('regulator.*') if read(p/'name')=='vdd_cpu']
     need(len(paths)==1,'CPU rail identity')
     uv=paths[0]/'microvolts'

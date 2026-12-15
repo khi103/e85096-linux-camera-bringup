@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 00:01 KST)
+## 현재 재개 지점 (2026-12-16 00:10 KST)
+
+- 13f7e15의 CPU 부하 전 initramfs 이중 비교 [R105](archive/20261216-cpu-rail_KO.md) 수정. WSL --review-cpu-rail 검토 완료. 현재 부팅 --measure-cpu-rail에서 CPU_REPORT 및 전환·온도 확인. SSH GUI 패키지 50개 WSL 확보.
 
 - **POWER 최종 단계 보류**. a1cd052의 다음 물리 단계 지시는 사용자 지시로 철회했다. 현재 연결과 부팅을 유지한다. CPU 두 정책의 전환과 TMU, GUI 및 재접속, ISP·카메라 DVFS·실시간 컬러와 시험 가능한 잔여 오류를 먼저 처리한다. 기존 종료 경로 실행 금지.
 - f929e06 Windows 80e5db0a… 적용. 전용 바로가기 입력 확인, 자연 단절 후 복귀 미검증. COM12와 WSL ttyUSB0 인식 확인. 현재 부팅 SHA 접두부 a4c3627165704646.

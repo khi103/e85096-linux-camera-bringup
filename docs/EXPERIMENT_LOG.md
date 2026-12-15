@@ -4217,3 +4217,8 @@ done
 
 - a1cd052 [CPU 측정 경로](archive/20261216-cpu-rail_KO.md). e850-platform-obs-2bb59e09ce77.json fadcbb0c873046c5cd0aab55435ed6e268bc128d9897d5d077dcd8926814106b. COM12 4/4. policy0/4 546000~2002000 kHz schedutil, 전환 1587/28, 상위 체류 5875/3382, vdd_cpu 노출. 온도 39/37/37°C, 3개 enabled와 각 8개 연결. 냉각 0/11, 0/11, 0/5. 실제 과열을 유도하지 않는다. Openbox·xterm 설치, xfdesktop·패널·Thunar 없음.
 - e850-ov-functional-trial.py 5c3d7daaf18eee87c6d2817d9e9a35d47364d4bd584c42882162e23ad254d0d1. POWER 진입 차단, 이전 ZIP CRC 확인, 모의 전압·저장소 4건. 첫 모의 실행의 re 누락은 대역 환경에서 보완했다. 실제 TARGET에는 이미 import가 있다. WSL --review-cpu-rail 37333 B fbe438d15d738f481509a5a14b9b375bbed05956ed98a9c9f2606e3b8d3e85f9. 기존 35% 부하와 현재 부팅용 감시를 결합했다.
+
+## 2026-12-16 00:10 KST — R105 교환 이후 이중 비교 수정 및 GUI 의존성
+
+- 13f7e15 e850-cpu-rail-d87b3126a8/session.log 5f9eae77d1eb9b1a397a277944bf4a823cc5e108fa15a68bb55e31849a5cff94. Boot file differs, 부하 미진입. [이전 및 수정한 생성 경로](archive/20261216-cpu-rail_KO.md). e850-ov-functional-trial.py 571e94d363baeaf71cea918de3384893742f19b909eadd32409ee4e8a8504cf6. 실제 WSL 생성 37338 B 88c5832c07fc50597ca06bdf472fe4f0896aad5fbe89e77f20f9ea4eae6bf903, 20+20과 별도 3개 사양 대조, 모의 목록 5건 및 전압·저장소 4건, 종료 차단 확인.
+- 실제 SSH apt 모의 설치 50개 추가, 교체·제거 0. / 406622208 B 여유. /tmp/e850-xfce-dtk7wb82/packages.json 11059 B ade4913f86af92d545a3409a96fbef13872318926ae0b81740fa868afa4373b3. Debian 공식 deb 50개 색인 크기·SHA256·이름·버전·아키텍처 일치. 제어 정보 추출 전 ctrl 부모를 먼저 생성했다. libpam-systemd postinst가 pam-auth-update를 호출하므로 로그인 환경을 건드리지 않는 별도 설치 방식을 검토한다.

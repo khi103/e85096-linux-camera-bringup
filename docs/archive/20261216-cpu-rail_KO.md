@@ -104,3 +104,54 @@ print('RAIL_FIXTURES 4 POWER_HELD PRIOR_CRC_PASS')
 wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --review-cpu-rail
 wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --measure-cpu-rail
 ```
+
+## R105 부팅 파일 목록 충돌 재현
+
+13f7e15의 현재 부팅 경로는 STAGED에 활성본, BOOT_FILES에 교환 전 원본을 사용했다. e850-cpu-rail-d87b3126a8의 Boot file differs는 활성본 검사 이후 부하 전에 발생했다. 새 WSL 작업은 내부 목록을 조정하고 기존 부팅 제어기와 원본 파일은 보존한다.
+
+### 생성 코드 비교
+
+```python
+import runpy,sys,ast,hashlib
+from pathlib import Path as P
+m=runpy.run_path(sys.argv[1])
+orig=m["cpu_rail"]
+def examine(review,f,ctx,private,boot,src):
+ d={k:ast.literal_eval(v) for l in src.splitlines() for k,_,v in [l.partition('=')] if k in ('STAGED','BOOT_FILES','ORIG','DEST','ACTIVE','PEER')}
+ print(list(d),len(d['BOOT_FILES']))
+ for x in d['BOOT_FILES']:
+  p=x['target_path']; i=d['STAGED'].get(p)
+  print(p,x['sha256'][:8],i and i[1][:8],x['bytes'],i and i[0])
+ for n,l in enumerate(src.splitlines(),1):
+  if l.startswith('import ') or l.startswith('def freq') or l.startswith('def temps'):print(n,l[:140])
+ assert all(d['STAGED'].get(x['target_path'],[x['bytes'],x['sha256']])==[x['bytes'],x['sha256']] for x in d['BOOT_FILES'])
+ assert all(d['ORIG'][s]==d['STAGED'][d['ACTIVE']+'/'+s][1] and d['DEST'][s]==d['STAGED'][d['PEER']+'/'+s][1] for s in d['ORIG'])
+ orig(review,f,ctx,private,boot,src)
+m['main'].__globals__['cpu_rail']=examine
+sys.argv=['m','--review-cpu-rail']
+m['main']()
+```
+
+### 정상과 반례
+
+```python
+import runpy,copy,hashlib
+from pathlib import Path as P
+m=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+f=m['installed_profile']
+def get(k):
+ b=P('/tmp/e850-itmon-pair-7bnqyoow',k,'trial-initramfs.cpio.gz').read_bytes()
+ return [len(b),hashlib.sha256(b).hexdigest()]
+old,live=map(get,['current','candidate'])
+a='/boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz'
+b=m['PAIR_DIR']+'/trial-initramfs.cpio.gz'
+p={'boot_files':[dict(target_path=q,bytes=old[0],sha256=old[1]) for q in (a,'image','dtb')]}
+manifest={a:live,b:old,'dtb':old}
+prior=copy.deepcopy(p)
+assert f(p,manifest)['boot_files'][0]['sha256']==live[1] and p==prior
+for fault in ({a:old},{b:live},{'dtb':live},{a:[1,live[1]]}):
+ try:f(p,manifest|fault)
+ except RuntimeError:pass
+ else:raise AssertionError
+print("INSTALLED_PAIR 5")
+```
