@@ -168,3 +168,400 @@ assert all(type(x)==str for x in cases)
 assert replay(rows[:i])==('OK',i-1,False)
 print('REPLAY_PASS 2 positive',len(cases),'negative')
 ```
+
+## 실제 적용 및 원격 세션 확인
+
+f86f626 적용. WSL Ubuntu에서 독립 FTDI 접근을 위해 기존 WSL 루트 실행 경로로 --approved-tmu-repair를 한 번 실행했다. 다음은 Windows PowerShell 입력을 포함한 확인 코드다. 계정·주소·부팅 ID·키는 저장하지 않는다. 이전 [원격 입력 시험](20261215-host-evidence_KO.md)을 재사용했다. 이전 버전의 원격 창 연결 시도에서 수신 및 화면 변화 확인에 실패했다. 네트워크 복구 이전의 재시도에서는 SSH 자체가 연결되지 않았다.
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --approved-tmu-repair
+```
+
+### 동일 부팅의 기동 결과
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=[
+"""echo FAILED=$(systemctl list-units --failed --no-legend --plain --no-pager |wc -l); for u in e850-platform e850-hdmi-init wpa_supplicant@wlan0 e850-wifi e850-remote-dns e850-tailscaled e850-access; do echo SERVICE=$u:$(systemctl show --value -p ActiveState $u.service):$(systemctl show --value -p Result $u.service); done; systemctl list-units --all 'e850-desktop@*.service' --no-legend --plain --no-pager|awk '{print "GUI="$2":"$3":"$4}'; awk '{n++;if($5!="Live") b++} END {print "LIVE="(n-b)":"n}' /proc/modules; echo TAINT=$(cat /proc/sys/kernel/tainted)""",
+"""for n in dss-debug-kinfo debug-kinfo ITMON.0 ITMON@0; do d=/sys/bus/platform/devices/$n; if test -d "$d"; then if test -L "$d/driver"; then echo BOUND=$n; else echo UNBOUND=$n; fi; fi; done; if test -r /sys/kernel/debug/devices_deferred; then awk '{print "DEFER="$1}' /sys/kernel/debug/devices_deferred; fi; find /lib/modules/$(uname -r) -name '*kinfo*.ko*' -printf 'KINFO=%f\\n'; echo KINFO_MODULE=$(test -d /sys/module/debug_snapshot_debug_kinfo && echo Y || echo N); echo ITMON_MODULE=$(test -d /sys/module/exynos_itmon && echo Y || echo N)""",
+"""journalctl -k -b -o cat --no-pager |grep -Eio 'Invalid Keep data of ITMON|modalias failure on .*/but_zones|probe of ITMON[^ ]* failed with error -[0-9]+|Unexpected interrupt latency|I/O error|EXT4-fs error|DTP detected|[[:space:]]BUG:|Oops:|kernel panic|thermal shutdown|deferred probe pending|Failed to register cpuidle|regulatory.db is malformed|firmware: failed to load [A-Za-z0-9._/-]+' |sort |uniq -c |awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}'; echo JOURNAL=$(journalctl -k -b -o cat --no-pager|wc -l)"""]
+extra.append("""echo MODULES=$(grep -c '^MODULE_LOAD_PASS ' /run/e850-platform-startup.log); echo HDMIPASS=$(grep -c '^AUTONOMOUS_HDMI_INIT_PASS' /run/e850-hdmi-init.log); echo TMU=$(journalctl -b -k --no-pager -o cat|grep -c '^E850_TMU_INIT COMPLETE'); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); echo WARN=$(journalctl -b -u e850-wifi --no-pager -o cat |grep -c '^WLAN_KMSG_EARLY_MMC_REVIEW'); for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat "$z/type"):$(cat "$z/temp"):$(cat "$z/mode"); done; echo BOOTRO=$(cat /sys/block/mmcblk0boot1/force_ro)""")
+lines,marks=m['commands'](helper,port,token)
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:TEMP|MODULES|HDMIPASS|TMU|EXT4|WARN|BOOTRO|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels,optional_index=3)
+res=m['parse'](preflight,rc,stdout,count)
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-status-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res.get('observations'),res['details'])
+```
+
+### 전용 SSH 및 실행기 확인
+
+```powershell
+$ErrorActionPreference="Continue"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+if(!(Test-Path "$d\ssh_config")){throw "No config"}
+$cli="ssh.exe"
+$r=& $cli -T -o ConnectTimeout=7 -o BatchMode=yes -F "$d\ssh_config" e850  "test `$(id -u) -ge 1000 && systemctl is-active --quiet e850-desktop@`$(id -un).service && test -r /run/e850-desktop-`$(id -un)/vncpasswd && echo E850_SSH_DESKTOP" 2>&1
+"SSH_RC="+$LASTEXITCODE
+"SSH_DESKTOP="+($r -contains "E850_SSH_DESKTOP")
+if($LASTEXITCODE -ne 0 -or !($r -contains "E850_SSH_DESKTOP")){exit 3}
+
+"Launcher="+(Get-FileHash "$d\Open-E850.ps1").Hash
+"Listeners="+@(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue).Count
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$path="$d\Open-E850.ps1"
+if((Get-FileHash $path).Hash -ne "46d84acc4d8af8cd3cc32aa844b3397a64133962266a34562a1119a9344410c5"){throw "launcher"}
+$lnk=Join-Path ([Environment]::GetFolderPath("Desktop")) "E850 Linux.lnk"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if($s.TargetPath -ne "$PSHOME\powershell.exe" -or $s.Arguments -ne ("-NoProfile -NonInteractive -WindowStyle Hidden -File "+[char]34+$path+[char]34)){throw "shortcut"}
+$v=@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){throw "listener"}
+if($v.Count -eq 1){
+$p=$v[0]
+if($p.MainWindowTitle -ne "TigerVNC" -or $p.StartTime -gt (Get-Date).AddMinutes(-10) -or (Get-NetTCPConnection -OwningProcess $p.Id -State Established -ErrorAction SilentlyContinue) -or (Get-FileHash $p.Path).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9" -or (Get-CimInstance Win32_Process -Filter ("ProcessID="+$p.Id)).CommandLine -notmatch "127\.0\.0\.1::15990"){throw "not orphaned viewer"}
+if(!$p.CloseMainWindow() -or !$p.WaitForExit(4000)){throw "viewer still open"}
+}elseif($v.Count -gt 1){throw "viewer count"}
+Start-Process -FilePath $lnk
+Start-Sleep 10
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+```
+
+### 표시 지연 시 화면 4점과 수신을 확인하는 입력 시험
+
+```python
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[1]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+tk="""import tkinter as t
+w=t.Tk()
+w.overrideredirect(True)
+w.geometry('320x100+240+250')
+w.attributes('-topmost',True)
+def yes(e):
+ b.config(bg='#157d55',text='E850-96   /   Remote input OK')
+ w.update()
+ print('E850_CLICK_OK',flush=True)
+ w.after(2300,w.destroy)
+b=t.Label(w,text='E850-96   /   Input check',fg='white',bg='#164b88',font=('DejaVu Sans',14))
+b.pack(fill='both',expand=True)
+b.bind('<Button-1>',yes)
+w.after(23000,w.destroy)
+w.after(600,lambda:print('E850_MAPPED',flush=True))
+w.mainloop()
+"""
+compile(tk,'click','exec')
+cmd='cd /run/e850-desktop-$(id -un) && DISPLAY=:90 XAUTHORITY=$PWD/Xauthority HOME=$PWD timeout 28 python3 -I -c \x27import base64;exec(base64.b64decode("'+base64.b64encode(tk.encode()).decode()+'"))\x27'
+ps=r"""
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$v=@(Get-Process vncviewer|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if($v.Count -ne 1){throw "unique viewer required"}
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class E850Window {
+ public delegate bool EnumWin(IntPtr h,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(EnumWin cb, IntPtr l);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out System.Drawing.Rectangle r);
+ public static IntPtr Find(uint p) {
+ IntPtr found=IntPtr.Zero; int count=0;
+ EnumWindows(delegate(IntPtr h,IntPtr l){
+ uint id; GetWindowThreadProcessId(h,out id);
+ if(id==p && IsWindowVisible(h)) {
+ System.Drawing.Rectangle r; GetClientRect(h,out r);
+ Console.WriteLine("{0}x{1} minimized={2}",r.Width,r.Height,IsIconic(h));
+ if(r.Width==800 && r.Height==600 && !IsIconic(h)){found=h;count++;}
+ }
+ return true;},IntPtr.Zero);
+ if(count!=1) return IntPtr.Zero;return found;
+ }
+}
+"@ -ReferencedAssemblies System.Drawing
+$h=[E850Window]::Find($v[0].Id)
+if(!$h.ToInt64()){throw "No unique visible E850 view"}
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class E850Test {
+[DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd,out System.Drawing.Rectangle r);
+[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd,IntPtr dc,int opt);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,int msg, int keys,int pos);
+}
+"@ -ReferencedAssemblies System.Drawing
+$size=New-Object System.Drawing.Rectangle
+if(![E850Test]::GetClientRect($h,[ref]$size) -or $size.Width -ne 800 -or $size.Height -ne 600){throw "client area"}
+function Read-E850Image {
+ $b=New-Object System.Drawing.Bitmap(800,600)
+ $g=[System.Drawing.Graphics]::FromImage($b); $dc=$g.GetHdc()
+ try{$ok=[E850Test]::PrintWindow($h,$dc,3)}finally{$g.ReleaseHdc($dc);$g.Dispose()}
+ if(!$ok){throw "capture"}; return $b
+}
+function Test-E850Pattern($r,$green,$blue) {
+ for($i=0;$i -lt 24;$i++){
+  $b=Read-E850Image
+  $ok=$true
+  foreach($x in 266,534){foreach($y in 267,333){
+   $p=$b.GetPixel($x,$y)
+   if([math]::Abs($p.R-$r)+[math]::Abs($p.G-$green)+[math]::Abs($p.B-$blue) -gt 25){$ok=$false}
+  }}
+  if($ok){"frame="+$i|Write-Host;return $b}
+  if($i -in 0,12,23){Write-Host "sample=$i" $p.R $p.G $p.B}
+  $b.Dispose()
+  Start-Sleep -Milliseconds 175
+ }
+ throw "test pattern absent"
+}
+$b=Test-E850Pattern 22 75 136
+$b.Dispose()
+if([E850Window]::Find($v[0].Id) -ne $h){throw "viewer changed"}
+$pos=300*65536+400
+$null=[E850Test]::PostMessage($h,512,0,$pos)
+Start-Sleep -Milliseconds 100
+$null=[E850Test]::PostMessage($h,513,1,$pos)
+Start-Sleep -Milliseconds 120
+$null=[E850Test]::PostMessage($h,514,0,$pos)
+Start-Sleep -Milliseconds 750
+$b=Test-E850Pattern 21 125 85
+if($b.GetPixel(266,267).G -gt 100){
+ $name="e850-remote-input-"+(Get-Date -Format "yyyyMMdd-HHmmss")+".png"
+ $b.Save("$d\$name",[System.Drawing.Imaging.ImageFormat]::Png)
+ $name
+ (Get-FileHash "$d\$name").Hash
+}else{"NO_COLOR_CHANGE"}
+$b.Dispose()
+"""
+if sys.argv[1]=='dry':
+ subprocess.run(['bash','-n','-c',cmd],check=True)
+ print('dry',len(cmd),len(ps));sys.exit()
+p=subprocess.Popen(['ssh.exe','-T','-F',cfg,'e850',cmd],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+first=p.stdout.readline().strip()
+if first==b'E850_MAPPED':
+ r=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=20)
+ print('PS',r.returncode,r.stdout.decode('ascii',errors='ignore').strip(),b'test pattern absent' in r.stderr, b'client area' in r.stderr)
+out,err=p.communicate(timeout=33)
+print('ssh',p.returncode,'mapped',first==b'E850_MAPPED','click',b'E850_CLICK_OK' in out,'display_error',b'display' in err,'stderr',len(err))
+```
+
+### 네트워크 단절 시 보드 상태
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""for u in e850-wifi e850-remote-dns e850-tailscaled e850-access wpa_supplicant@wlan0; do echo SERVICE=$u:$(systemctl show --value -p ActiveState $u.service):$(systemctl show --value -p Result $u.service);done; echo NET=$(cat /sys/class/net/wlan0/operstate); echo VPN=$(cat /sys/class/net/tailscale0/operstate); wpa_cli -i wlan0 status|grep '^wpa_state='|sed s/wpa_state/STATE/; echo IP=$(ip -4 -o addr show dev wlan0 scope global|wc -l)""",r"""journalctl -b -u e850-access -u e850-tailscaled -u wpa_supplicant@wlan0 --since '6 min ago' --no-pager -o cat|grep -Eio 'CTRL-EVENT-[A-Z-]+|Authentication failed|timed out|link change|magicsock: derp-[0-9]+ connected|Connection reset|no route to host|connection closed|handshake failed|accepted publickey|session opened|session closed|no active users|failed to connect|dial tcp|i/o timeout'|sort|uniq -c|awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}'; echo TAINT=$(cat /proc/sys/kernel/tainted); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count)"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:IP|NET|VPN|EXT4|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
+### 등록한 보드 한 대의 VPN 경로
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$c=Get-Content "$d\ssh_config"
+$hname=@($c | Where-Object {$_ -match "^\s*HostName\s+([0-9.]+)\s*$"} | ForEach-Object { $_.Trim().Split(" ")[-1] })
+if($hname.Count -ne 1 -or $hname[0] -notmatch "^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+$"){throw "configuration"}
+$t="$env:ProgramFiles\Tailscale\tailscale.exe"
+$j=(& $t status --json|Out-String|ConvertFrom-Json)
+"TS="+$j.BackendState+" SELF="+$j.Self.Online
+$matchesPeer=@($j.Peer.psobject.Properties.Value|Where-Object {$_.TailscaleIPs -contains $hname[0]})
+if($matchesPeer.Count -ne 1){throw "peer"}
+$p=$matchesPeer[0]
+"Online="+$p.Online+" Active="+$p.Active+" RelayPresent="+[bool]$p.Relay+" DirectPresent="+[bool]$p.CurAddr
+$reply=& $t ping --timeout=4s --c=3 --until-direct=false $hname[0] 2>&1
+foreach($line in $reply){if($line -match " in ([0-9.ms]+)$"){"Delay="+$Matches[1]+" Relay="+[bool]($line -match "DERP")}elseif($line -match "timed out|timeout"){"TIMEOUT"}else{"OTHER"}}
+
+```
+
+### 끊어진 창과 SSH 재확인
+
+```powershell
+$ErrorActionPreference="Continue"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+if(!(Test-Path "$d\ssh_config")){throw "No config"}
+$cli="ssh.exe"
+$r=& $cli -T -o ConnectTimeout=7 -o BatchMode=yes -F "$d\ssh_config" e850  "test `$(id -u) -ge 1000 && systemctl is-active --quiet e850-desktop@`$(id -un).service && test -r /run/e850-desktop-`$(id -un)/vncpasswd && echo E850_SSH_DESKTOP" 2>&1
+"SSH_RC="+$LASTEXITCODE
+"SSH_DESKTOP="+($r -contains "E850_SSH_DESKTOP")
+foreach($test in "timed out","Connection refused","Connection closed","no route","denied","verification failed","reset","not resolve"){if($r -match $test){"SSH="+$test}}
+
+"Launcher="+(Get-FileHash "$d\Open-E850.ps1").Hash
+"Listeners="+@(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue).Count
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+
+$v=@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if($v.Count -eq 1){
+$p=$v[0]
+"Age="+[int]((Get-Date)-$p.StartTime).TotalSeconds
+"OnlyTiger="+($p.MainWindowTitle -eq "TigerVNC")
+"Target="+((Get-CimInstance Win32_Process -Filter ("ProcessID="+$p.Id)).CommandLine -match "127\.0\.0\.1::15990")
+"ActiveSockets="+@(Get-NetTCPConnection -OwningProcess $p.Id -State Established -ErrorAction SilentlyContinue).Count
+}
+```
+
+### 직전 두 촬영의 회수 시간과 센서 이벤트 비교
+
+```python
+with zipfile.ZipFile(d/'target-result.zip') as z:
+ b=z.read('kernel.kmsg')
+ print([(i,[((r['vc_ns']-r['queued_ns'])//1000,(r['done_ns']-r['vc_ns'])//1000, (r['queued_ns']-fr[j-1]['done_ns'])//1000 if j else 0) for fr in [json.loads(z.read('cycle%d.json'%i))['frames']] for j,r in enumerate(fr)]) for i in [0,1]])
+ print('\n'.join(x.partition(';')[2][:100] for x in b.decode(errors='replace').splitlines() if re.match(r'^\d+,(?:231[3-9]|232[0-9]|233[01]),',x)))
+```
+
+## Windows 전용 실행기 복구
+
+원격 창이 살아 있어도 SSH 터널이 사라지면 입력 시험을 진행할 수 없다. 동일한 자격증명 설정과 localhost 바인딩을 유지한다. 다음 PowerShell 본문의 __B64__는 저장소 tools/desktop/Open-E850.ps1 원본 바이트의 Base64다. 두 번째 블록은 교체 전용이다. 마지막 블록은 이번 세션에서 직접 시작한 창만 생성 시각과 경로·해시·대상·소켓을 확인해 연결 종료 대화상자를 닫고 기존 바로가기를 연다. 일반 설치에서는 사용하지 않는다.
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$cfg="$d\ssh_config"
+$f="$d\Open-E850.ps1"
+$raw=[Convert]::FromBase64String("__B64__")
+$hash=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($raw)).Replace("-","")
+if($hash -ne "ea76cd1a434dbfdd9dea81b8326fde85945bfe217b7adb8f1854ffe52671f448"){throw "source hash"}
+$s=[Text.Encoding]::ASCII.GetString($raw)
+$e=$null;$t=$null
+$ast=[Management.Automation.Language.Parser]::ParseInput($s,[ref]$t,[ref]$e)
+if($e.Count){throw "syntax"}
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne [Security.Principal.WindowsIdentity]::GetCurrent().User -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash $f).Hash -ne "46d84acc4d8af8cd3cc32aa844b3397a64133962266a34562a1119a9344410c5" -or ((Get-Item $f).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "old hash"}
+
+"PARSE_ACL_PASS"
+$start=$s.IndexOf("function Wait-E850Peer")
+$end=$s.IndexOf("function Invoke-E850View")
+. ([scriptblock]::Create($s.Substring($start,$end-$start)))
+Wait-E850Peer
+"PEER_PASS"
+$start=$s.IndexOf('        while (!$window.WaitForExit')
+$end=$s.IndexOf('    } finally {',$start)
+$mock=[scriptblock]::Create($s.Substring($start,$end-$start))
+function Get-E850Listener {return $listener}
+function Get-NetTCPConnection {return $socket}
+$viewer="own"
+foreach($case in "close","lost","wrong","socket","listener","refuse","live"){
+ $script:ticks=0;$script:closed=0;$listener=$case -eq "listener";$socket=$case -eq "socket"
+ $tunnel=[pscustomobject]@{HasExited=$case -ne "live"}
+ $window=[pscustomobject]@{Path="own";MainWindowTitle="TigerVNC";Id=1}
+ if($case -eq "wrong"){$window.Path="foreign"}
+ $window|Add-Member ScriptMethod WaitForExit {param($ms); $script:ticks++;return ($case -eq "close" -or $ms -eq 4000 -or $script:ticks -gt 3)}
+ $window|Add-Member ScriptMethod Refresh {}
+ $window|Add-Member ScriptMethod CloseMainWindow {$script:closed++;return ($case -ne "refuse")}
+ try{$out=& $mock}catch{if($_.Exception.Message -notmatch "viewer"){throw};$out="STOP"}
+ if($case -eq "lost"){if($out -ne $true -or $script:closed -ne 1){throw "lost test"}}
+ elseif($case -in "close","live"){if($out -ne $false -or $script:closed){throw "live test"}}
+ elseif($out -ne "STOP" -or ($case -ne "refuse" -and $script:closed)){throw "test"}
+}
+"MOCK_PASS_7"
+```
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$cfg="$d\ssh_config"
+$f="$d\Open-E850.ps1"
+$raw=[Convert]::FromBase64String("__B64__")
+$hash=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($raw)).Replace("-","")
+if($hash -ne "ea76cd1a434dbfdd9dea81b8326fde85945bfe217b7adb8f1854ffe52671f448"){throw "source hash"}
+$s=[Text.Encoding]::ASCII.GetString($raw)
+$e=$null;$t=$null
+$ast=[Management.Automation.Language.Parser]::ParseInput($s,[ref]$t,[ref]$e)
+if($e.Count){throw "syntax"}
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne [Security.Principal.WindowsIdentity]::GetCurrent().User -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash $f).Hash -ne "46d84acc4d8af8cd3cc32aa844b3397a64133962266a34562a1119a9344410c5" -or ((Get-Item $f).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "old hash"}
+
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){throw "listener present"}
+$bak=$f+".before-46d84acc"
+$tmp=$f+".next-ea76cd1a"
+if((Test-Path $bak) -or (Test-Path $tmp)){throw "check prior backup"}
+$stream=[IO.File]::Open($tmp,"CreateNew","Write","None")
+try{$stream.Write($raw,0,$raw.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+if((Get-FileHash $tmp).Hash -ne $hash){throw "temp hash"}
+[IO.File]::Replace($tmp,$f,$bak,$false)
+if((Get-FileHash $f).Hash -ne $hash -or (Get-FileHash $bak).Hash -ne "46d84acc4d8af8cd3cc32aa844b3397a64133962266a34562a1119a9344410c5"){throw "final hash"}
+"LAUNCHER_INSTALLED_AND_BACKED_UP"
+
+```
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$path="$d\Open-E850.ps1"
+if((Get-FileHash $path).Hash -ne "ea76cd1a434dbfdd9dea81b8326fde85945bfe217b7adb8f1854ffe52671f448"){throw "launcher"}
+$lnk=Join-Path ([Environment]::GetFolderPath("Desktop")) "E850 Linux.lnk"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if($s.TargetPath -ne "$PSHOME\powershell.exe" -or $s.Arguments -ne ("-NoProfile -NonInteractive -WindowStyle Hidden -File "+[char]34+$path+[char]34)){throw "shortcut"}
+$v=@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){throw "listener"}
+if($v.Count -eq 1){
+$p=$v[0]
+if($p.MainWindowTitle -ne "TigerVNC" -or ($p.StartTime -gt (Get-Date).AddMinutes(-10) -and ($p.StartTime -lt (Get-Date -Year 2026 -Month 12 -Day 15 -Hour 17 -Minute 21 -Second 30) -or $p.StartTime -gt (Get-Date -Year 2026 -Month 12 -Day 15 -Hour 17 -Minute 22 -Second 5))) -or (Get-NetTCPConnection -OwningProcess $p.Id -State Established -ErrorAction SilentlyContinue) -or (Get-FileHash $p.Path).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9" -or (Get-CimInstance Win32_Process -Filter ("ProcessID="+$p.Id)).CommandLine -notmatch "127\.0\.0\.1::15990"){throw "not orphaned viewer"}
+if(!$p.CloseMainWindow() -or !$p.WaitForExit(4000)){throw "viewer still open"}
+}elseif($v.Count -gt 1){throw "viewer count"}
+Start-Process -FilePath $lnk
+Start-Sleep 10
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+```

@@ -5,50 +5,93 @@ $cfg = Join-Path $d "ssh_config"
 $viewer = Join-Path $d "vncviewer.exe"
 $ssh = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
 $pwdFile = Join-Path $d ("session-" + [guid]::NewGuid().ToString("N") + ".vnc")
-$tunnel = $null
-$window = $null
 function Get-E850Listener {
     Get-NetTCPConnection -State Listen -LocalPort 15990 -ErrorAction SilentlyContinue
 }
+function Wait-E850Peer {
+    # Only the previously enrolled board. Never retry failed authentication.
+    $peer = @(Get-Content -LiteralPath $cfg | ForEach-Object {
+        if ($_ -match "^\s*HostName\s+(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+)\s*$") { $Matches[1] }
+    })
+    if ($peer.Count -ne 1 -or !([ipaddress]::Parse($peer[0]).ToString() -eq $peer[0])) {
+        throw "Check the enrolled peer"
+    }
+    $client = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+    for ($attempt=0; $attempt -lt 6; $attempt++) {
+        $answer = & $client ping --timeout=4s --c=1 --until-direct=false $peer[0]
+        if ($LASTEXITCODE -eq 0 -and $answer -match "^pong from ") { return }
+        Start-Sleep -Seconds 3
+    }
+    throw "Board VPN unavailable"
+}
+function Invoke-E850View {
+    $tunnel = $null
+    $window = $null
+    try {
+        $acl = Get-Acl $d
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        if (!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or
+            $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or
+            ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Check private folder" }
+        if ((Get-FileHash $viewer).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9") {
+            throw "Unexpected VNC viewer"
+        }
+        if (Get-E850Listener) { throw "Port 15990 is already in use. Check the existing viewer." }
+        $encoded = & $ssh -T -F $cfg e850 'base64 -w0 /run/e850-desktop-$(id -un)/vncpasswd'
+        if ($LASTEXITCODE -ne 0 -or $encoded -cnotmatch "^[A-Za-z0-9+/]{11}=$") {
+            throw "Check Tailscale, SSH and the desktop service."
+        }
+        $bytes = [Convert]::FromBase64String($encoded)
+        if ($bytes.Length -ne 8) { throw "Invalid VNC credential length" }
+        $stream = [IO.File]::Open($pwdFile, "CreateNew", "Write", "None")
+        try { $stream.Write($bytes,0,8) } finally { $stream.Dispose(); [Array]::Clear($bytes,0,8); $encoded=$null }
+        $tunnel = Start-Process -FilePath $ssh -WindowStyle Hidden -PassThru -ArgumentList @(
+            "-NT","-F",("`""+$cfg+"`""),"-o","ExitOnForwardFailure=yes",
+            "-o","ServerAliveInterval=5","-o","ServerAliveCountMax=12",
+            "-L","127.0.0.1:15990:127.0.0.1:15990","e850")
+        $end = (Get-Date).AddSeconds(14)
+        do {
+            Start-Sleep -Milliseconds 300
+            $listeners = @(Get-E850Listener)
+            if ($tunnel.HasExited) { throw "SSH tunnel stopped" }
+        } until ($listeners.Count -or (Get-Date) -ge $end)
+        if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne "127.0.0.1" -or
+            $listeners[0].OwningProcess -ne $tunnel.Id) { throw "Tunnel address or owner mismatch" }
+        $window = Start-Process -FilePath $viewer -PassThru -ArgumentList @(
+            "-SecurityTypes","VncAuth","-PasswordFile",("`""+$pwdFile+"`""),
+            "-AcceptClipboard=0","-SendClipboard=0","127.0.0.1::15990")
+        if ($window.WaitForExit(5000)) { throw "Viewer exited before session startup" }
+        [IO.File]::Delete($pwdFile)
+        while (!$window.WaitForExit(1000)) {
+            if (!$tunnel.HasExited) { continue }
+            # A disconnected dialog can survive the transport. Only close our own
+            # window after checking the process, listener and socket state.
+            if ($window.WaitForExit(1500)) { return $false }
+            $window.Refresh()
+            if ($window.MainWindowTitle -ne "TigerVNC" -or $window.Path -ne $viewer -or
+                (Get-E850Listener) -or
+                (Get-NetTCPConnection -OwningProcess $window.Id -State Established -ErrorAction SilentlyContinue)) {
+                throw "Check disconnected viewer"
+            }
+            if (!$window.CloseMainWindow() -or !$window.WaitForExit(4000)) {
+                throw "Disconnected viewer still open"
+            }
+            return $true
+        }
+        return $false
+    } finally {
+        if (Test-Path -LiteralPath $pwdFile) { [IO.File]::Delete($pwdFile) }
+        if ($tunnel -and !$tunnel.HasExited) { $tunnel.Kill() }
+    }
+}
 try {
-    $acl = Get-Acl $d
-    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
-    if (!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or
-        $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or
-        ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Check private folder" }
-    if ((Get-FileHash $viewer).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9") {
-        throw "Unexpected VNC viewer"
+    for ($session=0; $session -lt 3; $session++) {
+        if ($session -gt 0) { Wait-E850Peer }
+        if (!(Invoke-E850View)) { exit 0 }
     }
-    if (Get-E850Listener) { throw "Port 15990 is already in use. Check the existing viewer." }
-    $encoded = & $ssh -T -F $cfg e850 'base64 -w0 /run/e850-desktop-$(id -un)/vncpasswd'
-    if ($LASTEXITCODE -ne 0 -or $encoded -cnotmatch "^[A-Za-z0-9+/]{11}=$") {
-        throw "Check Tailscale, SSH and the desktop service."
-    }
-    $bytes = [Convert]::FromBase64String($encoded)
-    if ($bytes.Length -ne 8) { throw "Invalid VNC credential length" }
-    $stream = [IO.File]::Open($pwdFile, "CreateNew", "Write", "None")
-    try { $stream.Write($bytes,0,8) } finally { $stream.Dispose(); [Array]::Clear($bytes,0,8); $encoded=$null }
-    $tunnel = Start-Process -FilePath $ssh -WindowStyle Hidden -PassThru -ArgumentList @(
-        "-NT","-F",("`""+$cfg+"`""),"-o","ExitOnForwardFailure=yes","-L","127.0.0.1:15990:127.0.0.1:15990","e850")
-    $end = (Get-Date).AddSeconds(14)
-    do {
-        Start-Sleep -Milliseconds 300
-        $listeners = @(Get-E850Listener)
-        if ($tunnel.HasExited) { throw "SSH tunnel stopped" }
-    } until ($listeners.Count -or (Get-Date) -ge $end)
-    if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne "127.0.0.1" -or
-        $listeners[0].OwningProcess -ne $tunnel.Id) { throw "Tunnel address or owner mismatch" }
-    $window = Start-Process -FilePath $viewer -PassThru -ArgumentList @(
-        "-SecurityTypes","VncAuth","-PasswordFile",("`""+$pwdFile+"`""),
-        "-AcceptClipboard=0","-SendClipboard=0","127.0.0.1::15990")
-    if ($window.WaitForExit(5000)) { throw "Viewer exited before session startup" }
-    [IO.File]::Delete($pwdFile)
-    $window.WaitForExit()
+    throw "Repeated connection loss"
 } catch {
     Write-Host ("E850 connection: " + $_.Exception.Message)
     Start-Sleep -Seconds 8
     exit 1
-} finally {
-    if (Test-Path -LiteralPath $pwdFile) { [IO.File]::Delete($pwdFile) }
-    if ($tunnel -and !$tunnel.HasExited) { $tunnel.Kill() }
 }

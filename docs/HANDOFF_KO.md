@@ -1,10 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 17:18 KST)
+## 현재 재개 지점 (2026-12-15 17:26 KST)
 
-- **복구 범위 승인 확인, 실행 결과 대기**. [TMU 및 WLAN](archive/20261215-tmu-restore_KO.md) 동일 부팅 복구용 --review-tmu-repair 통과. 실제 적용은 --approved-tmu-repair 1회 한정. 중단 시 원본·실제 교환 상태·서비스·온도·로그를 확인하고 자동 재시도하지 않는다. 기존 028df33의 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건을 반복하지 않는다.
+- **f86f626 실제 복구 성공**. [TMU 및 WLAN](archive/20261215-tmu-restore_KO.md) 기존 부팅에서 적용 완료. --approved-tmu-repair 재실행 금지. 원본 /opt/e850-tmu-restore-4d74745e0c, WSL 비공개 동명 디렉터리. TMU+21, HDMI 초기화, Wi-Fi 인증·DHCP, VPN·전용 SSH와 GUI 서비스 정상. 76/76 Live, 실패 서비스 0. Windows 터널 단절 사례로 실행기 수정, 실제 재연결과 입력 확인 필요. 새 파일 구성으로 정상 재부팅은 미검증이다.
 
-- **복구 준비**. [온도 확인 수정과 시험](archive/20261215-tmu-debug_KO.md). WSL 비공개 ~/.local/share/e850-evidence/e850-tmu-cuE5LLae/{baseline,candidate}. 기존 6개 파일 해시 일치, 온도 후보 18개 심볼과 모의 8+6건 통과. 보드 변경 없음. e850-platform·e850-hdmi-init·e850-remote-dns 실패. 복구 승인 후 COM12에서 현재 boot·온도·taint·미적재·저장소와 /dev/kmsg 연속성을 재확인하고 기존 /run/e850-platform-startup.log 및 .kmsg를 보존해야 한다. 기존 서비스는 kmsg를 xb로 열어 원본이 있으면 시작할 수 없다. 이전 삽입의 일부 영역 로그를 재사용하지 않는다. 검증된 정상 기동 뒤 21개 초기화, Wi-Fi와 GUI, PC 접속, 저장 환경을 확인한다. 강제 조작과 자동 재시도 금지. 이더넷·DVS·NPU는 현재 실험 대상에서 보류한다.
+- **주의**. 과거 시험은 이전 서비스 해시를 고정한다. 새 부팅 시험을 하려면 TMU·HDMI·Wi-Fi 설치 바이트와 새 로그 경계를 대조한다. 028df33 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건은 재실행 금지. ITMON 표와 debug-kinfo 공급자, I²C DT, ISP·DVFS는 미해결. 이더넷·DVS·NPU는 사용자 지시에 따라 현 실험에서 보류한다.
 - **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
 - **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
