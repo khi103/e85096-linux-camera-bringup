@@ -3994,3 +3994,23 @@ HDMI 33.924–50.276초. 준비 15개, 마지막 검사 45°C 이후 41°C로 �
 WSL --approved-platform-install의 e850-platform-boot-10288fe435/session.log 52643 B 110e0c5e15e4640ed2c306958c051d63b7d81d4bf5c4ff7a1bb132c8e17115af. 전송 일치, I2C_LIVE_METADATA_PASS와 ENV_BACKUP 이후 206행 첫 gate에서 storage/thermal, rc1. 파일 생성 루프는 207행. 당시 수치가 없어 원인 확정 불가. 재부팅·영구 파일 생성·적재 없음. COM12 5/5 e850-tmu-readiness-166e888c4970.json af9f8ce7a750b3b53814fce51486d1770faf41e32f5c832d270c5c94d7292b9b. 동일 부팅, 원본 파일·전송 코드 일치, 링크·백업·시도 표식 부재, ext4 오류 0, 온도 42/41/39 → 39/39/39°C enabled.
 
 R85 대기를 배포 전 검사에도 적용하고 R87로 저장소와 여유 판정을 분리했다. 기존 제어기 395c4a873c3d0f0b4ad8f021b046c87b02d78f6d681fed039a0a7e95cd070a2c. WSL --review-platform-install 성공. 원래 생성 바이트를 대조하고 보드 /run 사본과 수정 후 해시 양쪽을 확인해 새 임시 경로에서 전체 검사부터 적용하는 1346 B 전달 코드 eebc45d606655d27f18bd48ba3f4693f80f20c25431790f4725ad86e88e6bd8f. 호스트 모의 45→44 허용, 55·10°C·지속 45°C 시간 초과 및 ext4 오류 1 거부. 설치·재부팅 결과 대기.
+
+## 2026-12-15 20:24–20:30 KST · 0936ac9 일반 부팅에서 I²C·debug-kinfo 영구 적용 실측
+
+WSL Ubuntu root에서 `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --approved-platform-install` 실행. HOME은 기존 실험 계정의 WSL 경로를 이용했다. 수정 전달 1346 B 해시 일치. 쓰기 전 LITTLE0 45°C 3회 후 44°C, 교환 전 45→43°C, 교환 후 44°C. 기존 보호 한계 유지. 각 1회 PLATFORM_FILES_UPDATED, OV_SAVED_PREBOOT_GUARD_PASS, ORDERLY_REBOOT_REQUEST_SENT, SAVED_AUTOMATIC_BOOT_UART_PASS, DEFAULT_GUARD_PASS. PLATFORM_BOOT_AND_ENV_PASS. 새 부팅의 DTB·원본 백업, 시작 코드 5206 B 및 unit 567 B는 20:19 기록의 해시와 일치. 이력과 [실행 코드](archive/20261215-platform-install_KO.md) SHA-256 d9f96347bfb694949914a585b4c8b09b7e4ffd7a05f2c86d46bb419c705ac250.
+
+WSL 비공개 e850-platform-boot-37abc00e55. Library 저장 수단 없음. ZIP CRC 정상, 22개 MODULE_LOAD_PASS, TMU 초기 표본 3회 42/42/40°C. kmsg 146653 B seq0–1827 연속 2f6afc7562eccfcaf2c5bc5a8833cf13ce8b477c6eca4c6f8f4812b952e788ce. TMU 완료·센서 준비 각 1회. 이전 but_zones modalias 실패, panic, CORE STOP, MMC 지연과 ext4 오류 0건.
+
+- session.log 462914 d0505b04b0157cc8a3ae4ccd2ffcd62a37507ef4efe86f6df8bb06c7d357f8e9
+- progress.log 325228 56e9bdbedbfa1026afb2890b70574b16e2e62ef270e7ffa2effe6429d0e53eca
+- restored-boot.json 484 5dae3d7090982e910b0d9e0d59a3c83c6bbcc916db849566b5cc5772f02fc17b
+- restored-service.zip 38739 66ac6f1f915f7d2a0cc7a3a1e20955da7c8a38cfb18bebcc7b1d7ee63150d5ad
+- after-boot1-env.bin 131072 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e. 두 환경 슬롯 및 이전 사본과 일치.
+
+COM12 22/22 rc0, e850-tmu-status-4a182ac29e5d.json cc09b39cff376333ea0f8bc6728114d52a9bacd25b184a6201223b311a46c976. I²C8 자식 7개, 심벌 및 codec 아래 0x160·3셀 참조 4개, 이전 위치 없음. is_cis_ov5647 결합. e850-debug-kinfo.service enabled/active/exited, ConditionResult=yes, 요청 및 성공 로그 각 1회. dss-debug-kinfo → debug-snapshot-debug-kinfo와 debug-kinfo → debug-kinfo 결합. 지연 1→0, 77/77 Live, systemd 실패 0, taint 12288 유지. ext4 0, boot1 RO, emul_call 0, 41/41/40°C enabled. ITMON@0 keepdata 오류와 probe -12는 남았다. cpuidle.off=1의 등록 거부도 유지. HDMI 전송 123/123, 쓰기 115, 동기 3, 모드 1, HPD false. 물리 모니터 확인 제외.
+
+Wi-Fi WPA2 Enterprise 자동 인증 34.312766초, DHCP 35.564349초. 기본 ssh는 inactive, 별도 e850-access 경유 SSH 및 데스크톱 성공. Windows 유선 PC VPN 직접 응답 12/15/195 ms. 뷰어와 리스너가 없어 바로가기로 연결했다. 처음에는 클릭 수신이 있었지만 색 변화 대기 초과, 이어진 검사에서 원격 창은 생성됐지만 클릭 증거가 없었다. 재조회에서 VPN 40/52/31 ms, SSH와 GUI 정상, 리스너와 뷰어 모두 0. 종료 원인은 미확정. R82에 따라 전용 바로가기로 재접속 후 시험 패턴을 확인하고 한 번 클릭했다. 800×600에서 초기색 표본 1, 녹색 표본 22, mapped·click True. e850-remote-input-20261215-203006.png 8932ba765dd4bef0fbd1d8c719602984940ac8581b3866e184379a4cea76068a. PC 자동 복귀 및 독립 POWER 시험은 남아 있다.
+
+같은 시간 028df33의 기존 target-result.zip CRC와 SHA 대조 후 seq2315–2331, 2406–2422를 재분석했다. is-device-csi_v4.c 433–447행에서 DMA 전환의 세 수는 REQUEST/PROCESS/COMPLETE다. 6회 경고 모두 직전 DMA off, PROCESS=0, 다음 DMA on의 F값이 경고의 실제 번호와 일치했다. is-groupmgr.c 2910–2936행 single 분기의 전진 보정과 부합한다. 역순 -EINVAL이나 DMA 미반환으로 단정할 수 없다. REQUEST가 1인 경고도 있어 단순 사용자 버퍼 부족으로 설명되지 않는다. 프레임 공백은 미해결이다. 연속 DMA 강제 및 경고 억제 없이 실제 ISP·DVFS와 구분한다. Windows Public 실험 ZIP 132개와 내부 ZIP 27개(4357028 B)를 확인했으며 해당 명칭의 OV5647 세트파일·DDK·RTA·ITMON 입력 0건. 다른 저장소의 부재를 뜻하지 않는다.
+
+R82 화면의 후속 색과 클릭 수신을 별도로 판정했다. 문서 검사 시 코드의 함수 호출을 링크로 해석한 오탐은 R88로 기록했다. 코드 블록의 Python 구문 검사와 본문 상대 경로 검사를 분리한다.

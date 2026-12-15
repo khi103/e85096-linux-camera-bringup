@@ -4,6 +4,8 @@
 
 ## 현재 재사용할 증거
 
+- 0936ac9, 20:30:06 KST. Windows 전용 폴더 e850-remote-input-20261215-203006.png, SHA-256 8932ba765dd4bef0fbd1d8c719602984940ac8581b3866e184379a4cea76068a. WSL e850-platform-boot-37abc00e55와 e850-tmu-status-4a182ac29e5d.json. [실행 이력](archive/20261215-platform-install_KO.md). 일반 부팅에서 새 DT와 두 진단 장치 결합, 자동 인증·주소 할당, 유선 PC에서 뷰어를 다시 연 뒤 800×600 보드 창의 실제 입력과 색 변화를 증명한다. 독립 전원·자동 재접속·실시간 카메라·물리 화면은 이 이미지로 판정하지 않는다.
+
 - 58b998d, 20:07:34 KST. `e850-remote-input-20261215-200734.png`와 WSL e850-i2c-boot-6fd9bb172a, e850-tmu-status-e8445c073111.json, e850-tmu-readiness-4eb9eb4f6536.json은 RAM에서 DT를 변경한 뒤 Linux 장치 경로, 부팅 로그, 늦은 Wi-Fi 자동 인증과 유선 PC 제어가 함께 성립한 증거다. 원격 클릭 후 화면 변화와 보드 측 수신을 대조했다. 직전 6bb98d의 e850-kinfo-307c3f7004/session.log는 공급자와 소비자 동시 결합 증거다. 서로 다른 부팅의 결과다.
 
 - 9887937, 19:43:29 KST Windows 전용 폴더 `e850-remote-input-20261215-194329.png` 및 WSL e850-tmu-boot-14584e0733, e850-tmu-status-1a0822033f29.json. 800×600에서 원격 클릭 후 녹색 표시와 보드 수신 표식을 대조했다. HDMI 브리지 전송·모드 판독은 같은 부팅의 별도 로그로 확인한다. HPD false였다. 다음 승인된 실물 통합 시 보드·HDMI 연결과 모니터 전체 화면이 한 프레임에 들어오게 촬영한다. 개인정보가 보이는 PC 창은 제외한다.

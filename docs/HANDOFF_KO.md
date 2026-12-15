@@ -1,14 +1,11 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 20:19 KST)
+## 현재 재개 지점 (2026-12-15 20:30 KST)
 
-- **3af2358 설치 전 중단**. e850-platform-boot-10288fe435의 첫 검사에서 중단, 영구 변경과 재부팅 없음. COM12 동일 부팅과 파일 부재·ext4 정상 확인. [기존 제어기](../tools/boot-stabilization/e850-ov-functional-trial.py)의 R87 수정과 WSL --review-platform-install 통과. 승인 범위 내 --approved-platform-install은 현재 부팅에서만 재개. /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 보존 및 정상 부팅 1회 예정. 이후 상태 불명 시 다시 실행하지 않고 파일과 부팅·서비스부터 확인한다.
-
-- **현재 58b998d RAM 한정 I²C 시험 부팅**. [결과](EXPERIMENT_LOG.md) 및 [실행 코드](archive/20261215-i2c-ram_KO.md). WSL 비공개 e850-i2c-boot-6fd9bb172a, e850-tmu-status-e8445c073111.json. 기본 DTB를 RAM에서만 수정했다. U-Boot 20개 확인 성공, 새 경로·셀·phandle과 참조 4개·심벌 일치, 기존 but_zones modalias 오류 0. I²C8 자식 7개, OV5647 결합 유지. boot1 앞 128 KiB 동일. 다음 일반 부팅은 원래 DTB로 복귀한다.
-- **현재 실측**. 22개 자동 초기화, 76/76 Live, systemd 실패 0, 온도 41/40/39°C enabled, ext4 오류 0. HDMI 45°C에서 준비 횟수 초기화 후 전송 123/123, 쓰기 115, 모드 판독 성공. HPD false, 실제 화면은 이번에 관측하지 않았다.
-- **원격**. Wi-Fi 인증 시도 시간 초과 2회 뒤 자동 인증 115.411초, DHCP 116.669초, 전용 SSH 서비스 124.581초. 유선 PC 전용 SSH 및 E850 Linux를 다시 열어 원격 클릭과 색 변화 확인. PC 뷰어 자동 복귀 및 독립 DC POWER는 미확인. 원격 DNS 준비 한도 90초 중 약 83초 사용.
-- **직전 6bb98d**. 삼성 원본 공급자를 승인하에 1회만 적재해 Live 76→77, 두 장치 결합과 지연 1→0을 실측했다. 자동 등록하지 않아 새 부팅에서 debug-kinfo 지연 1개로 복귀했다. ITMON은 keepdata 미확보로 미결합이다. cpuidle.off=1 유지.
-- **다음**. 기존 --approved-i2c-boot, --approved-kinfo, --approved-hdmi-recovery와 촬영 시험을 재실행하지 않는다. 두 실측 결과를 상시 적용하려면 기존 부팅 경로와 복구 입력을 보존하는 별도 배포·승인 필요. 보드 상태 조회는 Linux 셸에서 `systemctl --failed --no-pager`, `cat /sys/kernel/debug/devices_deferred`, `ls /proc/device-tree/acpm_mfd_bus@11A50000/aud3004x@07/but_zones`. 전원·케이블 조작 불필요.
+- **0936ac9 일반 부팅 적용 완료**. [실행 코드·구성·복구 경로](archive/20261215-platform-install_KO.md), [실험 기록](EXPERIMENT_LOG.md). WSL 비공개 e850-platform-boot-37abc00e55, e850-tmu-status-4a182ac29e5d.json. 첫 쓰기 전 중단 후 R87 적용, 파일 교환과 정상 재부팅 각 1회. 이전 제어기 및 0936ac9 설치 재실행 금지. 원본 /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 유지, 새 ov5647.dtb 161412 B 6c888940…92d1. boot1 앞 128 KiB 동일.
+- **실측**. I²C8 자식 7개, 메타데이터 경로·심벌·참조 정상, modalias 오류 0. OV5647 결합. e850-debug-kinfo.service enabled, 요청 1회, 두 장치 결합, 지연 0. 77/77 Live, systemd 실패 0, 온도 41/41/40°C enabled, ext4 오류 0. HDMI 123/123, 쓰기 115, HPD false. 물리 출력은 이번에 관측하지 않았다.
+- **원격**. Wi-Fi EAP 34.313초, DHCP 35.564초, 전용 SSH 정상. 뷰어가 사라진 후 E850 Linux 바로가기로 재연결해 800×600 클릭과 색 변화 확인. e850-remote-input-20261215-203006.png. PC 뷰어의 자동 복귀와 끊김 원인, 독립 DC POWER는 미검증.
+- **남은 문제**. ITMON은 모듈만 Live, keepdata 불일치로 probe -12. CPUIdle은 cpuidle.off=1 유지. 다음은 E850-96용 ITMON 표 제공 경로와 ISP 호환 자료의 확인, 카메라 센서와 DMA 프레임 동기 검토다. ITMON 표 조작·타 센서 파일 전용·미검증 펌웨어 실행 금지. 읽기 전용 확인은 보드 Linux 셸에서 `systemctl --failed --no-pager`, `cat /sys/kernel/debug/devices_deferred`, `journalctl -b -u e850-debug-kinfo --no-pager`. 기존 프로필과 복구 경로 유지. 전원 조작 불필요.
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU 제외. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
 - **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.

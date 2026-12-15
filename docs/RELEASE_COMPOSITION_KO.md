@@ -4,11 +4,11 @@
 
 ## U-Boot 설치 후 단일 파일로 설치하는 목표
 
-debug-kinfo는 삼성의 debug-snapshot-debug-kinfo.ko가 공유 예약 RAM을 매핑한 뒤 내장 Google 드라이버가 결합한다. [6bb98d1의 실제 결합](archive/20261215-i2c-ram_KO.md)은 한 부팅에서 검증했다. 자동 적재와 저장된 DTB 교체는 릴리스 확정 항목에 넣지 않았다.
+0936ac9에서 [debug-kinfo 기동 코드와 설치 이력](archive/20261215-platform-install_KO.md)을 일반 부팅으로 확인했다. e850-platform.service와 e850-wifi.service, e850-hdmi-init.service의 작업 후 e850-debug-kinfo.service가 기존 삼성 debug-snapshot-debug-kinfo.ko를 1회 적재한다. 내장 Google 드라이버까지 결합해 지연 목록이 비었다. ITMON은 별도 예약 데이터가 필요한 미해결 항목이다.
 
 현재 보드에서는 17224 B snapshot.ko, startup-plan.json, 10478 B 플랫폼 startup.py와 WLAN 워커가 자동 기동한다. [실기기 해시](EXPERIMENT_LOG.md)는 17:42 이후 기록에 있다. 9887937의 HDMI startup.py 26185 B, unit 666 B가 무선 드라이버 작업 종료 후 LT8912B에 전송한다. 무선 인증과 DHCP는 독립적으로 진행한다. [HDMI 교체 경로](archive/20261215-hdmi-temperature_KO.md) 참조.
 
-[I²C 소스 패치](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)를 적용한 병합 결과는 호스트에서 대조했고, 58b998d에서 같은 메타데이터 이동을 현재 기본 DT의 RAM 사본에 적용해 검증했다. **보드에 저장된 DTB는 이전 버전이다.** 비교용 ov5647-metadata-only.dtb는 161424 B다. 비활성 포트 조정까지 포함한 161472 B 후보와 구별한다. CPU 매핑, CQE, initramfs와 U-Boot 부팅 인자를 유지한다. 준비용 DTB의 내장 maxcpus=1은 실제 저장 프로필의 maxcpus=8과 다르다. 일반 부팅 영구 적용은 미검증이다.
+[I²C 소스 패치](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)와 동일한 노드 이동을 58b998d에서 RAM으로 검증했다. 0936ac9는 기본 DT의 161424 B 비교본에서 미사용 문자열과 패딩만 정리해 161412 B로 설치했다. [빌드 근거와 복구 원본](archive/20261215-platform-install_KO.md)을 참고한다. 비활성 포트 조정까지 포함한 161472 B 후보는 설치하지 않았다. CPU 매핑, CQE, initramfs, 커널과 U-Boot 환경은 유지했다. 준비용 DTB의 내장 maxcpus=1과 실제 저장 프로필의 maxcpus=8을 구분한다.
 
 후보를 구성할 때 TMU 모듈과 시작 계획·검사 코드, HDMI 내장 MANIFEST의 길이·해시를 한 묶음으로 검증한다. 무선 기동 코드는 원본에 verified-wlbt-apm-progress.patch, verified-storage-history.patch 순으로 적용한다. [복구 기록](archive/20261215-tmu-restore_KO.md)의 학생 보드별 사전 조건과 시험용 제어기는 최종 이미지에 포함하지 않는다.
 

@@ -17,7 +17,7 @@
 | CPU·EMS·저장소 | CPU 0–7, 스케줄러, Debian, eMMC 읽기·쓰기 확인 | 장시간 부하 안정성. 과거 MMC 지연과 dwmmc 설정 진단 별도 확인 |
 | CPUFreq·열관리 | schedutil 정책 2개, 주파수 변화 보고, 온도 영역 3개, CPU·GPU 냉각장치 등록 | 초기 ACME 정책 조회, 초기 온도 -22, ECT 계수 누락 시 DT 대체값 사용. 실제 전압 변화·열 제한 동작 미확인 |
 | CPUIdle | cpuidle.off=1에 따라 등록 비활성 | 부팅 정책 유지. CPUFreq와 별도 |
-| ITMON·I²C | ITMON keepdata 불일치, I²C8 but_zones 메타데이터 열거 오류 | ITMON probe 실패, I²C는 DTB 두 복사본만 수정. debug-kinfo 등록 보류 1건 |
+| ITMON·I²C·debug-kinfo | [0936ac9 일반 부팅](20261215-platform-install_KO.md)에서 I²C8 메타데이터 오류 0, debug-kinfo 두 장치 자동 결합, 77/77 Live, 지연 0 | ITMON@0은 keepdata 불일치로 probe -12, 미결합 |
 | OV5647·CSI | 수정 후보 RAW 8장, 기본 구성 HDMI 소프트웨어 컬러 4장 확인 | 별도 시도 첫 프레임 LOST_FS·VC0 오류·DTP, 후보 인터럽트 겹침 9회, 연속 수신·표시 미통과 |
 | 하드웨어 ISP | fimc_is 적재, 해당 장치 노드 확인 | **필수 미통과**. DDK·RTA 호환성 및 OV5647 세트파일, 실제 ISP 출력과 카메라 DVFS 확인 필요 |
 | DVS | 전용 모듈·DT 호스트 빌드 | OV5647과 CN4 공유. DVS용 부팅·이벤트 미검증 |
