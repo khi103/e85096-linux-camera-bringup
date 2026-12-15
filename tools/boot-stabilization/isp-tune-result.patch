@@ -1,0 +1,68 @@
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c
+@@ -1029,0 +1030,2 @@
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -1034,0 +1037,2 @@
++		if (ret)
++			return ret;
+@@ -1073,0 +1078,2 @@
++	if (scenario >= IS_MAX_SCENARIO)
++		return -EINVAL;
+@@ -1086,0 +1093,4 @@
++	if (setfile_index >= BITS_PER_LONG ||
++	    !test_bit(setfile_index, &hw_3aa->lib[instance].tune_count))
++		return -EINVAL;
++
+@@ -1093,0 +1104,2 @@
++		if (!cal_addr)
++			return -EINVAL;
+@@ -1096,0 +1109,2 @@
++		if (ret)
++			return ret;
+@@ -1110 +1124 @@
+-	int i, ret = 0;
++	int i, err, ret = 0;
+@@ -1129,0 +1144,2 @@
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -1132 +1148 @@
+-			ret = is_lib_isp_delete_tune_set(&hw_3aa->lib[instance],
++			err = is_lib_isp_delete_tune_set(&hw_3aa->lib[instance],
+@@ -1133,0 +1150,5 @@
++			if (err) {
++				if (!ret)
++					ret = err;
++				continue;
++			}
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c
+@@ -919,0 +920,2 @@
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -924,0 +927,2 @@
++		if (ret)
++			return ret;
+@@ -965,0 +970,2 @@
++	if (scenario >= IS_MAX_SCENARIO)
++		return -EINVAL;
+@@ -978,0 +985,4 @@
++	if (setfile_index >= BITS_PER_LONG ||
++	    !test_bit(setfile_index, &hw_isp->lib[instance].tune_count))
++		return -EINVAL;
++
+@@ -987 +997 @@
+-	int i, ret = 0;
++	int i, err, ret = 0;
+@@ -1016,0 +1027,2 @@
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -1019 +1031 @@
+-			ret = is_lib_isp_delete_tune_set(&hw_isp->lib[instance],
++			err = is_lib_isp_delete_tune_set(&hw_isp->lib[instance],
+@@ -1020,0 +1033,5 @@
++			if (err) {
++				if (!ret)
++					ret = err;
++				continue;
++			}

@@ -181,3 +181,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 ## Windows 자동 복귀와 CPU 후보 기능 확인
 
 [정상 재부팅 및 처리 순서](archive/20261216-opp-live_KO.md). Windows 28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89 전용 실행기에서 이미 열린 세션의 복구를 확인했다. 최초 Windows 로그인 때 실행기를 자동 시작하는 기능이나 전원 시험 결과로 인용하지 않는다.
+
+## 2026-12-16 ISP 튜닝 처리 후보
+
+[적용 순서와 명령](archive/20261216-isp-tuning_KO.md). 기존 길이·표 패치 위에 isp-tune-result.patch, isp-mcsc-tuning.patch, isp-cal-status.patch 순이다. WSL 개인 보관 e850-inactive-ispcal-ffs8lr3z의 fimc-is.ko는 OV 7648992 B da1e9560e88027aedcd08ba33b06421176d723d8909851f483adbf716ddaae4a, DVS 7652296 B 8cb42e3e7db6207bee69e551455d527b0d3c3f1e1aa30d80cc3d44129dc4f474이다. 중간본 e850-inactive-mcsc-zzvud057과 구분한다. 별도 CIS와 DTB 변경은 포함하지 않았다. 설치·배포·실기기 승인 전이다.

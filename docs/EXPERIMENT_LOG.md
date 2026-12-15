@@ -4350,3 +4350,19 @@ R115 보완. 최초 모의시험의 SSH·커널은 일치했으나 VPN sed 구�
 
 - f2d6d67. [연결 계층별 대조](archive/20261216-wlan-watchdog_KO.md) e850-platform-obs-f1ea7cbde387.json 58adc857ea005466550a557dd602f27f0229a0554aef73e9d87a27702673ff19. 3/3. 45–265초 선택 패턴에서 SSH 197초 Connection closed 1회와 VPN·커널 0건. 해당 연결은 서비스 준비 확인용 접속일 수도 있으므로 원인을 확정하지 않는다. 03:17 기준 Windows 전용 터널·뷰어 1개, 같은 기록의 session 1 응답 정상. 재인증·장애 재유발·대용량 전송은 실행하지 않았다.
 - [OV5647 mode1 후보](archive/20261216-ov5647-mode1_KO.md). 모드 1의 표기 46 fps와 픽셀 클럭·HTS·VTS 기반 계산 30.016 fps가 달랐다. ov5647-binned-rate.patch 910d0b714152fadb0de45268b08c1905b55871256be91ddab1f248084645140a. CIS와 DT를 함께 30 fps로 맞췄다. 호스트 빌드·ABI 18개, 실제 선택 반복문 대역 302건 확인. WSL e850-inactive-mode1-seu8hbg6에 세 파일 해시 대조. 실기기 미설치. 기존 센서 모드나 촬영 성공을 재시험하지 않았다. 공개 자료 검색에서도 현재 보드의 OV5647 ISP 튜닝을 확인하지 못했다.
+
+## 2026-12-16 07:52 KST — OV5647 하드웨어 ISP 우선, 튜닝 처리와 실제 연결 확인
+
+- f62f6c9712dd7faacb8adad1223e1187abffd34b 기준. [명령·입력·근거](archive/20261216-isp-tuning_KO.md). Windows에서 일반 계정 SSH 읽기만 수행했다. 같은 부팅에서 14430000.exynos_is와 14410000.is_sensor1이 IOMMU 그룹 2, suspended 상태다. video130은 이 코어에 속한다. 처음 두 출력은 일부 필드 손실로 부분 증거다. R116에서 키와 값을 분리한 뒤 필요한 코어 필드만 회수했다. 장치 열기·부하·설치·전원 조작 없음.
+- Linaro erd850 Android 10·13 브랜치 22커밋에서 센서 9종 파일명을 확인했다. OV5647용은 확인되지 않았다. 참고 저장소 브랜치와 릴리스 API는 404다. 비공개 자료 여부는 미확정이다. R117을 고쳐 공식 파일 3개의 MCSC 972 B 및 0x14027434 대조를 마쳤다. DISABLE_SETFILE을 켜면 MCSC 초기화까지 생략되어 안전한 우회가 되지 않는다.
+- isp-tune-result.patch SHA256 4dd9ffc65eb71f7ff9adc0727cd3490ef55aebe32dfe29cddff6ae690073c980, isp-mcsc-tuning.patch SHA256 442852b41ec9fb2a81b3cfa92a6810c3707c5d5be72da01f61b05641b439a186. 호스트에서 3AA·ISP의 앞선 생성 실패 소실과 MCSC 항목 위치 무시를 재현했다. 수정 후 동일 함수에 모의 DDK 및 합성 표를 사용해 생성·적용·삭제 오류와 위치·길이·버전 검사를 통과했다. OV·DVS 각각 두 차례 증분 빌드, 심벌 309/52 일치. 최종 4개 파일 WSL e850-inactive-mcsc-zzvud057 개인 보관 및 해시 재확인. Library 도구 미제공. 실기기 ISP·카메라 DVFS·컬러는 미확인이다.
+- 추가 취득 경로 점검에 앞서 메모리 ZIP 안의 중첩 SETFILE_OV5647.BIN과 확장자 불일치 시험으로 일치 1개, ZIP 2개 확인. 파일 실행·디스크 추출 없이 프로젝트 ZIP의 이름만 대조한다.
+
+### 07:54 KST — 보정 처리 오류 분리와 보존 자료 추가 확인
+
+- 앞선 ZIP 모의 항목 1건을 초기화한 뒤 실자료 최상위 133개 및 중첩 27개에서 지정 파일명 0건. ZIP 이외 형식이나 다른 이름·경로의 부재를 뜻하지 않는다.
+- vendor/default/is-vender.o와 ENABLE_CAL_LOAD를 확인했다. EEPROM 또는 OTP 입력이 없으면 복사를 건너뛸 수 있다. interface/is-interface-ddk.c의 보정 적재·조회 오류가 모두 apply_tune_set으로 표시됐다. 버전 11바이트 복사와 종료 위치 사이에 한 바이트가 초기화되지 않았다. isp-cal-status.patch SHA256 49e03c9e2e642ed647dae9a37f9ca863b23749365a46eec0f7500f7b58304048. 실제 두 구성의 함수와 모의 반환값으로 잘못된 라벨을 재현하고, 보정 단계 구분·실패 반환·빈 주소·짧은 문자열·11자 상한을 호스트에서 검증했다. 기존 보정값이나 튜닝 내용 변경 없음.
+
+### 07:56 KST — ISP 보정 포함 비활성 후보 보존
+
+- 최종 두 프로필의 증분 빌드 및 309/52 심벌 대조 통과. WSL e850-inactive-ispcal-ffs8lr3z에 두 모듈과 로그를 복사하고 재해시했다. [입력·실행·산출물](archive/20261216-isp-tuning_KO.md) SHA256 00b6776cd7a835b8100bf45dc4ba6ab4a8bb008cf12165283b105853e23e8bcd. 프로그램 실행 기록의 Bash와 Python 구문, 내부 링크, 빌드 산출물 해시 18개 수록을 검사했다. 상위 종료 오류 처리와 센서 보정 유효성, 실제 ISP 영상은 미검증이다. 활성 부팅 변경 없음.

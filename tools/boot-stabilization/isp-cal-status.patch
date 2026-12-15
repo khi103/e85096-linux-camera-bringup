@@ -1,0 +1,17 @@
+--- a/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c
++++ b/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c
+@@ -847 +847 @@
+-	char version[32];
++	char version[IS_CAL_VER_SIZE] = { 0 };
+@@ -854,2 +854,3 @@
+-	memcpy(version, (void *)(addr + 0x20), (IS_CAL_VER_SIZE - 1));
+-	version[IS_CAL_VER_SIZE] = '\0';
++	if (!addr)
++		return -EINVAL;
++	memcpy(version, (void *)(addr + 0x20), sizeof(version) - 1);
+@@ -860 +861 @@
+-		err_lib("apply_tune_set fail (%d)", ret);
++		err_lib("load_cal_data fail (%d)", ret);
+@@ -879 +880 @@
+-		err_lib("apply_tune_set fail (%d)", ret);
++		err_lib("get_cal_data fail (%d)", ret);

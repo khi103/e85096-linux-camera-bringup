@@ -14,6 +14,8 @@
 
 [공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. OV5647과 실제 렌즈·모드용 setfile_ov5647.bin, 두 라이브러리와 PABLO v8.20.0의 호환 근거, 사용 조건을 공급처에서 확보해야 한다. [튜닝 표 조건](archive/20261216-isp-layout_KO.md)을 먼저 확인한다. 다른 센서 파일로 대체하거나 준비가 안 된 ISP를 열지 않는다.
 
+[보정 조건과 공급처 확인 사양](archive/20261216-isp-tuning_KO.md)을 함께 확인한다. WSL Ubuntu에서 공급받은 원본 폴더에서 `sha256sum is_lib.bin is_rta.bin setfile_ov5647.bin`으로 공급처 체크섬을 대조한다. 확인할 수 없는 파일은 설치하지 않는다. 대상 Linux 셸에서 `grep -H . /sys/class/video4linux/video*/name`으로 exynos-is-i0s를 찾아 해당 노드의 device 링크를 확인한다. 장치 번호는 부팅마다 달라질 수 있다. 이 단계는 노드 등록만 입증한다.
+
 U-Boot Minicom에서 `printenv e850_dtb e850_initrd`로 실제 부팅 경로와 크기 검사를 먼저 확인한다. 실습 보드에 해당 변수가 없거나 다르면 그 보드의 명령을 기준으로 다시 계산한다. [검증한 ITMON 구성](archive/20261215-itmon-activation_KO.md)은 [크기 조정](archive/20261215-itmon-fit_KO.md)을 거쳐 일반 부팅에서 확인했다. Linux 셸에서 `readlink -f /sys/bus/platform/devices/ITMON@0/driver`의 마지막 요소가 exynos-itmon인지 보고 `grep -E 'Level +(DATA|PERI) *$' /proc/interrupts`에서 각 1행을 확인한다. 실제 장치 이름은 Device Tree와 대조한다. IRQ 번호를 고정하지 않는다. 드라이버 결합은 실제 버스 고장 검출 시험과 구분한다.
 
 [무선 서비스 설정](archive/20261215-itmon-return_KO.md) 후 보드 Linux 셸에서 `systemctl is-active e850-wifi.service`와 `ip -4 -brief addr`로 서비스와 할당 주소를 확인한다. [일반 재부팅 실측](archive/20261215-wlan-live_KO.md)에서 약 36초에 주소를 받았다. 이 시간은 고정 제한이 아니다. 개별 등록한 Windows PC에서 `E850 Linux` 바로가기로 연결하고 원격 터미널에서 `uname -s`의 출력이 `Linux`인지 확인한다. SSH가 되는데 TigerVNC에 10054가 남으면 끊긴 전용 창만 닫고 다시 연다. 보드 재설치나 전원 차단은 필요 없다. 다른 PC의 SSH 키·주소를 복제하지 않는다.

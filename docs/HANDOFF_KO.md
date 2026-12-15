@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 03:21 KST)
+## 현재 재개 지점 (2026-12-16 07:56 KST)
+
+- f62f6c9 이후 **OV5647 하드웨어 ISP 우선**. [연결·튜닝 처리·공급처 확인 사양](archive/20261216-isp-tuning_KO.md). video130 → 14430000.exynos_is, 센서와 그룹 2 확인. 3AA·ISP, MCSC 및 보정 패치는 호스트 시험과 증분 빌드 통과. 최종 WSL e850-inactive-ispcal-ffs8lr3z의 OV da1e9560…, DVS 8cb42e3e… 모두 미설치다. ZIP 160개와 공식 이력에서도 OV5647 모듈·렌즈용 튜닝을 확보하지 못했다. 우선 지원 튜닝·보정 사양과 DDK·RTA 호환 근거를 대조한다. 현재 부팅에서 ISP 열기, 타 센서 파일 대체, DISABLE_SETFILE 사용 금지.
 
 - 8458f9a [일반 부팅 적용 완료](archive/20261216-dm-ready_KO.md), 22500b0에 결과 보존. e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. 26/26, 77/77 Live, 42/40/39°C, DHCP 36.874초. 활성 DTB ca0efc62…, initramfs f58a2acd…, ACME b4e6430c…. **교환·설치·부하 재실행 금지**. /boot/e850-ports-test는 직전 OPP, e850-opp-test는 기존 ITMON, .next-itmon은 최초 구성. DM 6개는 부팅 불가. [보존본](RELEASE_COMPOSITION_KO.md)은 개인 WSL e850-verified-profiles-p3eagea8 및 e850-retired-dm-lrzaup_n.
 - f2d6d67 이후 [원격 단절 대조](archive/20261216-wlan-watchdog_KO.md). 03:12:37 SSH 255, 화면 자동 복귀. 큐 71개 시간 초과 0, EAP 1회. 원인 미확정. [ISP 표 경로](archive/20261216-isp-layout_KO.md)와 [1296×972 모드 30 fps 수정](archive/20261216-ov5647-mode1_KO.md)은 호스트 시험만 통과했다. 현재 부팅에는 기존 46 fps 표기가 남는다. 비활성 WSL e850-inactive-mode1-seu8hbg6. 다음 입력은 동일 OV5647·렌즈용 setfile_ov5647.bin 또는 허용된 생성 규격 및 호환 DDK·RTA 근거다. 받은 뒤 WSL에서 sha256sum과 버전·모드·표 대조를 먼저 하고, 현재 구성과 일치하는 통합 후보로 실제 ISP 입력·출력, 프레임 번호와 전후 QoS를 확인한다. 타 센서 대체·무리한 장치 열기·단독 DT 교환 금지.

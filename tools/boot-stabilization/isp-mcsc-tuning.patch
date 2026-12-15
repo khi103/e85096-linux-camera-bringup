@@ -1,0 +1,58 @@
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c
+@@ -1050 +1050 @@
+-	struct hw_mcsc_setfile *setfile_addr;
++	u32 version;
+@@ -1071,0 +1072,2 @@
++	if ((u32)sensor_position >= SENSOR_POSITION_MAX)
++		return -EINVAL;
+@@ -1087,3 +1089,22 @@
+-	if (setfile->table[0].size != sizeof(struct hw_mcsc_setfile))
+-		mswarn_hw("tuneset size(%x) is not matched to setfile structure size(%lx)",
+-			instance, hw_ip, setfile->table[0].size,
++	/* Verify every entry before publishing any scaler parameters. */
++	if (!setfile->using_count || setfile->using_count > IS_MAX_SETFILE)
++		return -EINVAL;
++	for (setfile_index = 0; setfile_index < setfile->using_count; setfile_index++) {
++		const void *src = (const void *)setfile->table[setfile_index].addr;
++
++		if (!src || setfile->table[setfile_index].size != sizeof(struct hw_mcsc_setfile)) {
++			mserr_hw("invalid MCSC entry %d, size %u", instance, hw_ip,
++				setfile_index, setfile->table[setfile_index].size);
++			return -EINVAL;
++		}
++		memcpy(&version, src, sizeof(version));
++		if (version != MCSC_SETFILE_VERSION) {
++			mserr_hw("setfile[%d] version(0x%x) is incorrect",
++				instance, hw_ip, setfile_index, version);
++			return -EINVAL;
++		}
++	}
++
++	for (setfile_index = 0; setfile_index < setfile->using_count; setfile_index++)
++		memcpy(&hw_mcsc->setfile[sensor_position][setfile_index],
++			(const void *)setfile->table[setfile_index].addr,
+@@ -1091,17 +1111,0 @@
+-
+-	/* copy MCSC setfile set */
+-	setfile_addr = (struct hw_mcsc_setfile *)setfile->table[0].addr;
+-	memcpy(hw_mcsc->setfile[sensor_position], setfile_addr,
+-		sizeof(struct hw_mcsc_setfile) * setfile->using_count);
+-
+-	/* check each setfile Magic numbers */
+-	for (setfile_index = 0; setfile_index < setfile->using_count; setfile_index++) {
+-		setfile_addr = &hw_mcsc->setfile[sensor_position][setfile_index];
+-
+-		if (setfile_addr->setfile_version != MCSC_SETFILE_VERSION) {
+-			mserr_hw("setfile[%d] version(0x%x) is incorrect",
+-				instance, hw_ip, setfile_index,
+-				setfile_addr->setfile_version);
+-			return -EINVAL;
+-		}
+-	}
+@@ -1142,0 +1147,2 @@
++	if ((u32)sensor_position >= SENSOR_POSITION_MAX)
++		return -EINVAL;
+@@ -1144,0 +1151,2 @@
++	if (scenario >= IS_MAX_SCENARIO || !test_bit(HW_TUNESET, &hw_ip->state))
++		return -EINVAL;
