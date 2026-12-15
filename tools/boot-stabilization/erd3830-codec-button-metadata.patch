@@ -1,0 +1,12 @@
+--- a/arch/arm64/boot/dts/exynos/board/erd/erd3830-pmic.dtsi
++++ b/arch/arm64/boot/dts/exynos/board/erd/erd3830-pmic.dtsi
+@@ -27,4 +26,0 @@
+-
+-	but_zones: but_zones {
+-		#list-but-cells = <3>;
+-	};
+@@ -48,0 +45,4 @@
++
++		but_zones: but_zones {
++			#list-but-cells = <3>;
++		};

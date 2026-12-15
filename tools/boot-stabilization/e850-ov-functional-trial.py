@@ -801,8 +801,101 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
     note('TMU_BOOT_AND_ENV_PASS')
 
 
+def stable_startup(source):
+    """Wait for the initial measurement window without accepting any failed read."""
+    need(sha(source)=='0ee926d12bea97f9be0a2c21870468bced1e305d3ecfb0e1ad60de947e108bd2','startup input')
+    s=source.decode()
+    old="activate=sys.argv[1:]==['--activate'];state(activate)"
+    need(s.count(old)==1 and s.count("'Temperature STOP '+n)")==1,'thermal anchors')
+    s=s.replace("'Temperature STOP '+n)","'Temperature STOP '+n+' mC='+str(t))")
+    s=s.replace(old,"""activate=sys.argv[1:]==['--activate']
+    if activate:
+        # No driver is started during the settling period. The kernel thermal
+        # controller remains active. Never retry a failed or out-of-range read.
+        time.sleep(max(0.0,22.0-time.monotonic()))
+        for i in range(3):
+            state(True)
+            print('E850_THERMAL_READY_SAMPLE',i,round(time.monotonic(),3),temps(),flush=True)
+            if i<2:time.sleep(0.3)
+    else:
+        state(False)""")
+    compile(s,'thermal startup','exec')
+    return s.encode()
+
+def tmu_settle(review):
+    os.umask(0o077)
+    private=Path.home()/'.local/share/e850-evidence'
+    fail=private/'e850-tmu-boot-e8a176aad6'
+    raw=checked(fail/'restored-service.zip','53cd39966a5f87bdab6e18423ad2f1fddae229f29c7f0676b7ef6b179ce2cc9a',442)
+    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+        report=json.loads(zf.read('result.json'))
+        need(zf.testzip() is None and report['rc']==1 and report['service']['ActiveState']=='failed' and
+             zf.read('e850-platform-startup.log')==b'STOP: Temperature STOP LITTLE1\n','initial failure')
+    boot=sha(report['boot'].encode())
+    for n,h in [('6b20c2e8036d','de219bc51e9dd8e65abb778422f61df192b7ce17e2f920d41d24fea776118269'),
+                ('615a8d135b11','3ba1a42907faf66def32aedda7dc03b3e43cbf2c604e217c2c8adab099bf5e9c')]:
+        obs=json.loads(checked(private/('e850-tmu-readiness-'+n+'.json'),h,8192))
+        need(obs['boot_sha256']==boot and obs['status']=='COLLECTED','observation')
+    f,ctx=context();z,promote,ins,x,mf,_,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    root=private/'e850-tmu-cuE5LLae'
+    sums=checked(root/'SHA256SUMS','5c585d5ed6665fe94d8fdad7e299a818b2282f6186e2b120ba1f6c6f3311bef5',2048)
+    old=mf.copy()
+    for h,n in (line.split() for line in sums.decode().splitlines()):
+        if n.startswith('candidate/'):old[Path(n).name]=f.ident(checked(root/n,h,32768))
+    startup=stable_startup((root/'candidate/startup.py').read_bytes())
+    new={**old,'startup.py':f.ident(startup)}
+    params=dict(boot=boot,old=old,new=new,order=[required[-1],*required[:-1]],envsha=sha(env),startup=startup)
+    s=TMU_TARGET
+    s=f.once(s,"raw.startswith(previous) and not health","not health")
+    s=f.once(s,"raw.index(event)],previous","raw.index(event)],raw")
+    s=f.once(s,"verify(wl,'454de00a5ec426ca2b1627f97cc5293ca016df8df95ad0cf53f1f9f5bbbc47eb')",
+             "worker=verify(wl,'"+sha(tmu_worker())+"')")
+    s=f.once(s,'31cbf7d2259c7705d228da36f6bdeba26b163ab49175419b2c99c0b361d90862',
+             '7e00d152f12a8b8a882f1666ad12f1a73fc5121889d3801d55889e81d7297104')
+    i=s.index('    logs={');j=s.index('    for n,h in logs.items():verify',i)
+    s=s[:i]+"""    logs={'e850-platform-startup.log':'067922498e6de477e9d8ba989476feba2f11578012a4344b529ccec9d465b75c',
+          'e850-hdmi-init.log':'4576ead6568d16b255ad4e0d0d04818d01a4e9da8b45a7bdef30c3fbea7c4b6f'}
+    need(not os.path.lexists('/run/e850-platform-startup.kmsg'),'unexpected prior kmsg')
+"""+s[j:]
+    i=s.index('    backup.mkdir(');j=s.index("    print('TMU_FILES_PASS",i)
+    s=s[:i]+"""    backup.mkdir(mode=0o700)
+    put(backup/'startup.py',startup);put(backup/'hdmi.py',hdbytes)
+    for n,h in logs.items():put(backup/n,verify(P('/run')/n,h))
+    os.sync()
+    preflight(runpy.run_path(str(root/'startup.py')))
+    for a,b in [(hd,backup/'hdmi.py'),(root/'startup.py',backup/'startup.py')]:
+        if exchange(-100,os.fsencode(a),-100,os.fsencode(b),2):raise OSError(ctypes.get_errno(),'exchange '+a.name)
+    os.sync();check(root,new);verify(hd,digest(hdbytes))
+    verify(backup/'startup.py',old['startup.py'][1])
+    verify(backup/'hdmi.py','7e00d152f12a8b8a882f1666ad12f1a73fc5121889d3801d55889e81d7297104')
+"""+s[j:]
+    s=f.once(s,"need(P('/run/e850-platform-startup.kmsg').read_bytes().startswith(previous),'lost history')",
+             "need(s.count('E850_THERMAL_READY_SAMPLE')==3 and P('/run/e850-platform-startup.kmsg').stat().st_size>0,'missing evidence')")
+    src=(''.join(k+'='+repr(v)+'\n' for k,v in params.items())+s).encode()
+    compile(src,'settle','exec')
+    if review:
+        need(s.count('ctl(\'start\',')==1 and 'verify(wl,' in s and 'put(backup/\'wifi.py\'' not in s,'service scope')
+        note('SETTLE_REVIEW_PASS '+sha(src)+' '+str(new['startup.py']))
+        return
+    need(os.geteuid()==0,'WSL FTDI access')
+    result=private/('e850-tmu-restore-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+        need(sha(f.native(m,a,d,expected).encode())==boot,'boot changed')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        q=lambda c,t=45:m.query(a,c,t)
+        out=ins.run_code(e,q,z[5],'/run/'+result.name,src,timeout=180)
+        ins.assert_rc(out,'TMU_DEPENDENTS_REQUESTED')
+    note('THERMAL_READY_PLATFORM_PASS; dependent services requested')
+
+
 def main():
     args=sys.argv[1:]
+    if args in (['--review-tmu-settle'],['--approved-tmu-settle']):
+        tmu_settle(args==['--review-tmu-settle'])
+        return 0
     if args in (['--review-tmu-boot'],['--approved-tmu-boot']):
         tmu_boot(args==['--review-tmu-boot'])
         return 0

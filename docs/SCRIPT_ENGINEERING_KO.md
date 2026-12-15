@@ -348,3 +348,7 @@ COM12에서 E850_END가 수신되어도 중간 행이 유실될 수 있다. 각 
 ### R80 — 커널 헤더와 설치 구성의 실제 바인딩
 
 PAGE_ALIGNED는 해당 r3에서 linux/mm.h에 있다. 두 드라이버의 첫 빌드에서 암묵 선언 오류를 확인하고 직접 include한 후 다시 빌드했다. 기존 구성의 bootargs는 deployment/opt/e850-platform/startup-plan.json에서 읽고 실기기 파일 해시와 대조한다. 상위 manifest에 bootargs_trial이 있다는 가정은 KeyError를 일으켰다. 크기·해시가 변경된 snapshot.ko는 startup.py와 startup-plan.json을 함께 검토해야 한다. 확인 단계에서는 파일 교체나 모듈 삽입을 하지 않는다.
+
+### R83 — 초기 온도와 실패 산출물
+
+실패 당시 영역과 m°C 원시 정수를 함께 기록한다. 모듈 적재 전 첫 검사부터 온도 한계, 모드, 에뮬레이션, 누락 판정을 적용한다. 비정상 판독을 버리고 다음 성공을 채택하지 않는다. 조기 중단은 kmsg 생성 이전일 수 있다. 정상 3개와 초기 실패 2개 항목을 구분하고 실제 unit과 로그를 확인한다. 모의 결함은 목표 횟수와 영역에만 주입한다. [R83 모의 및 실패 ZIP](archive/20261215-tmu-restore_KO.md) 참조.

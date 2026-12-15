@@ -251,6 +251,167 @@ Start-Sleep 10
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
 
+## 부팅 초기 온도 판정 및 I²C 소스
+
+615b720에서 한 차례 정상 재부팅했다. systemd의 e850-platform 실행은 14.392207초에 시작해 Temperature STOP LITTLE1로 중단했다. 7.4초 단계에서 온도 영역 등록 중 -22가 확인됐으나 직전의 -16과 다른 경로이며 최초 온도는 출력하지 않았다. 118초 시점에는 3회 모두 37–38°C, enabled, emul_call=0이었다. 과거 READ_TEMP의 10°C 사례를 이번 수치로 가정하지 않는다. 안정화 시간은 가설이다. 활성화 시작을 22초 이후로 옮기고 세 번의 연속 정상 판독과 각 단계의 기존 검사를 모두 요구한다. 원래 기준을 통과하지 못하면 1회라도 즉시 중단한다. 이전 실패의 원본이 없는 경우 강제로 성공 판정을 만들지 않는다.
+
+WSL Ubuntu에서 동일 제어기의 --review-tmu-settle을 확인했다. --approved-tmu-settle은 이번 부팅에 한정한 복구 경로다. 이전 두 시작 파일과 로그를 백업한 뒤 startup.py와 HDMI 검증 목록만 교환한다. 최초 단계에서 중단하여 kmsg가 생성되지 않은 경우에도 /dev/kmsg seq0부터 전부 검사한다. 펌웨어, 커널, DT, 사용자 계정은 바꾸지 않는다.
+
+아래는 실제 사용한 Python 본문이다. 순서대로 COM12 최초 실패, 후속 온도, 준비 시간 모의, WSL I²C 패치와 두 오버레이 빌드다. 공통 erd3830-pmic.dtsi 입력 해시를 검사하고 메타데이터를 codec 아래로 옮긴다. 기존 파일은 삼성 GPL-2.0 원문을 유지한다. 교수님 저장소를 입력으로 사용하지 않는다. 원본 식별용 r3 커밋은 3b6b9ca5103485746684be1921bc01c0c04c8420이다. 생성된 DTBO는 개인 개발 트리의 호스트 비교용이며 설치할 병합 DTB와 구분한다.
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""for f in /run/e850-platform-startup.log /run/e850-platform-startup.kmsg /run/e850-hdmi-init.log; do if test -f "$f";then echo SZ=$(stat -c %s "$f");echo HASH=$(sha256sum "$f"|cut -d" " -f1);fi;done; tail -4 /run/e850-platform-startup.log |sed -E 's/[^A-Za-z0-9_.:-]/_/g;s/^/LOG=/'|cut -c1-128;systemctl show e850-platform.service -p ActiveState -p Result -p ExecMainStatus -p ConditionResult|sed 's/=/:/;s/^/SERVICE=/'; echo TAINT=$(cat /proc/sys/kernel/tainted); echo EARLIEST=$(python3 -I -c 'import os; f=os.open("/dev/kmsg",os.O_RDONLY|os.O_NONBLOCK);os.lseek(f,0,0);print(os.read(f,65536).split(b",")[1].decode())')""",r"""for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat $z/type):$(cat $z/temp):$(cat $z/mode); done; echo EMUL=$(cat /sys/kernel/debug/exynos-thermal/emul_call); echo CPU=$(cat /sys/devices/system/cpu/online); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); awk '{n++;if($5!="Live")b++} END {print "LIVE="(n-b)":"n}' /proc/modules; systemctl list-units --failed --plain --no-legend --no-pager|awk '{print "FAILUNIT="$1}';journalctl -b -k --no-pager -o cat|grep -E '^E850_TMU_INIT|Unexpected interrupt latency|EXT4-fs error|I/O error|[[:space:]]BUG:|WARNING: CPU:|E850_CORE STOP'|sed -E 's/[^A-Za-z0-9_.:-]/_/g;s/^/KERNEL=/'|cut -c1-115"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:CPU|SZ|HASH|EXT4|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""journalctl -b -k --no-pager -o short-monotonic|grep -Ei 'therm|tmu|10070000|critical temp|overheat|acpm.*(error|timeout)|I/O error|latency'|tail -20|sed -E 's/[^a-zA-Z0-9.=-]/_/g;s/^/KERNEL=/'|cut -c1-122; for u in e850-platform e850-wifi e850-hdmi-init e850-tailscaled e850-access e850-remote-dns;do echo SERVICE=$u:$(systemctl show -p ActiveState --value $u.service):$(systemctl show -p ExecMainStartTimestampMonotonic --value $u.service);done; echo UPTIME=$(cut -d. -f1 /proc/uptime)""",r"""for k in 1 2 3; do for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat $z/type):$(cat $z/temp):$(cat $z/mode); done; sleep 0.3; done; echo ACTIVE=$(find /run/e850-hdmi-init -mindepth 1 |wc -l);echo ENV=$(test "$(cat /sys/block/mmcblk0boot1/force_ro)" = 1 && head -c 131072 /dev/mmcblk0boot1 |sha256sum|cut -d" " -f1);echo LOG=$(stat -c %a /run/e850-platform-startup.log)"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:UPTIME|ACTIVE|ENV|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
+```python
+import runpy,types
+from pathlib import Path
+m=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+s=m['stable_startup']((Path.home()/'.local/share/e850-evidence/e850-tmu-cuE5LLae/candidate/startup.py').read_bytes()).decode()
+scope={'P':Path}
+exec(s[s.index('def need('):s.index('def read(')]+s[s.index('def temps('):s.index('class Monitor:')]+s[s.index('def main('):s.index('    dt_preflight();paths=files()')],scope)
+zones=[Path(x) for x in ['LITTLE0','LITTLE1','G3D']]
+class Mock:
+ def glob(self,s):return zones
+for v in [38000,5000,54999,10000,0,-22000,4999,55000,80000,'disabled','broken']:
+ calls=[];sleeps=[];logs=[]
+ def read(p):
+  if p.name=='type':return str(p.parent)
+  if p.name=='mode':return 'disabled' if v=='disabled' and len(calls)==2 and str(p.parent)=='LITTLE1' else 'enabled'
+  return v if len(calls)==2 and str(p.parent)=='LITTLE1' else 37000
+ def state(a):
+  calls.append(a)
+  scope['temps']()
+ scope.update(read=read,P=lambda s:Mock(),state=state,sys=types.SimpleNamespace(argv=['test','--activate']),time=types.SimpleNamespace(monotonic=lambda:14.392207,sleep=sleeps.append),print=lambda *a,**k:logs.append(a))
+ try:scope['main']()
+ except (RuntimeError,ValueError) as e:
+  assert v not in [38000,5000,54999] and len(calls)==2 and len(logs)==1
+  if isinstance(v,int):assert 'mC='+str(v) in str(e)
+ else:assert v in [38000,5000,54999] and calls==[True]*3 and len(logs)==3 and abs(sleeps[0]-7.607793)<0.0001 and sleeps[1:]==[.3,.3]
+print('3 PASS 8 STOP')
+```
+
+```python
+import tempfile,hashlib,subprocess,runpy,shutil,difflib
+from pathlib import Path
+root=Path(tempfile.mkdtemp(prefix='e850-erd-'))
+print(root,flush=True)
+out=Path.home()/'soc-project/linux510-out-base'
+p=Path('tools/boot-stabilization/erd3830-codec-button-metadata.patch').resolve()
+path=Path('arch/arm64/boot/dts/exynos/board/erd')
+name='erd3830-pmic.dtsi'
+f=path/name
+m=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')
+h=lambda b:hashlib.sha256(b).hexdigest()
+for tag in ['OV','DVS']:
+ src=m[tag];work=root/tag
+ s=(src/f).read_bytes()
+ assert h(s)=='07ae51e62ae1ddf96dad50727c2d0a7f28462676b72e9b22fd7e929f7b131391'
+ shutil.copytree(src/path,work/path)
+ dest=work/f
+ fields='\tbut_zones: but_zones {\n\t\t#list-but-cells = <3>;\n\t};\n\n'
+ tail='\t\tbtn-release-value = <1404>;\n'
+ old=s.decode()
+ assert old.count(fields)==old.count(tail)==1
+ new=old.replace(fields,'').replace(tail,tail+'\n'+''.join('\t'+line+'\n' for line in fields.rstrip().splitlines()))
+ patch=''.join(difflib.unified_diff(old.splitlines(True),new.splitlines(True),'a/'+str(f),'b/'+str(f),n=0)).encode()
+ if not p.exists():p.write_bytes(patch)
+ assert patch==p.read_bytes()
+ trees=[]
+ for label in ['old','new']:
+  if label=='new':
+   apply=['git','apply','--unidiff-zero','--whitespace=error']
+   subprocess.run(apply+[p],cwd=work,check=True)
+   assert dest.read_text()==new
+   assert subprocess.run(apply+['--check',p],cwd=work,capture_output=True).returncode!=0
+  file=work/path/'s5e3830-erd3830.dts'
+  cpp=['cpp','-nostdinc','-undef','-D__DTS__','-x','assembler-with-cpp','-I',src/'include','-I',src/'scripts/dtc/include-prefixes','-I',src/path,'-I',src/'arch/arm64/boot/dts',file]
+  pre=subprocess.check_output(cpp)
+  assert str(dest).encode() in pre
+  r=subprocess.run(['dtc','-@','-I','dts','-O','dtb'],input=pre,capture_output=True)
+  (work/(label+'.log')).write_bytes(r.stderr)
+  if r.returncode:print(r.stderr[:450]);r.check_returncode()
+  b=r.stdout;(work/(label+'.dtbo')).write_bytes(b)
+  trees.append(m['parse_fdt'](b)[2]);print(tag,label,len(b),h(b),len(r.stderr.splitlines()))
+ a,b=trees
+ before=a['/__symbols__']['but_zones'][:-1].decode();after=b['/__symbols__']['but_zones'][:-1].decode()
+ assert after==before.replace('/but_zones','/aud3004x@07/but_zones')
+ a[after]=a.pop(before);a['/__symbols__']['but_zones']=b['/__symbols__']['but_zones']
+ print('DIFF',[(n,k) for n,x in a.items() for k,v in x.items() if b.get(n,{}).get(k)!=v][:12])
+ assert a==b
+print('DTS_OK',h(p.read_bytes()),h(dest.read_bytes()))
+```
+
 ## 저장 프로필 자동 기동 전 확인
 
 WSL Ubuntu에서 `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --review-tmu-boot`로 검토했다. 같은 실행 경로에서 --approved-tmu-boot는 위 복구 직후의 부팅에만 사용한다. 준비한 19개 파일과 CSI 5개, 실설치 Wi-Fi와 HDMI, 온도 서비스 6개 항목, 복구 파일·저장 부팅 환경·현재 장치 유휴 상태를 확인한다. 보드의 systemctl reboot 한 번 외 U-Boot 입력은 없다. 직후의 새 부팅 ID 및 서비스 원본과 boot1 앞 128 KiB를 검증한다. 이전 복구 디렉터리와 이번 로그는 비공개 보존한다. 아래는 부팅 경계와 차단 요인을 확인한 읽기 전용 명령이다.
