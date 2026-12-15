@@ -117,3 +117,15 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 새 보드는 U-Boot `mmc list`, `part list mmc 0`과 Linux `lsblk`·`blkid`의 장치 및 파일시스템 용량/이름/범위를 서로 확인한다. `0`은 기존 보드의 관측값으로, 대상 컨트롤러가 다르면 실제 번호를 사용한다. 확정한 파티션을 바탕으로 bootdev와 파일시스템 식별자를 생성한다. 예를 들어 기존 보드의 `userdata` 24는 U-Boot `ext4load` 표기에서는 `0:18`이고 Linux에서는 p24다. 학생 원본의 GUID·UUID·COM·환경 백업을 복제하지 않는다. 신규 기기를 위한 적용 및 복구 절차와 검증 조건은 [실습 가이드](START_HERE_KO.md)와 [설치 안전 조건](INSTALLATION_GATE_KO.md)에 연결한다.
 
 최종 재현 입력에는 baseline/variant 커널 Config와 전체 `modules.order`·`modules.dep`·`Module.symvers`, DT 소스/overlay, 자동 적재 여부와 적재 순서, 모듈별 선택 근거, 펌웨어 허용 취득 경로, rootfs 패키지·unit·네트워크·응용 프로그램 설정의 확정 manifest가 필요하다. 현재 공통 initramfs와 21개 모듈 startup, 변형별 ABI는 위 구성과 대응하며, 135개 GUI 관련 설치 검증은 최종 전체 rootfs manifest와 구분한다. 해당 파일마다 원본 대비 변경, 적용 명령, 정상 출력을 기록한다. 최종 설치기와 계정·키 없는 설정 템플릿, 신규 보드에서의 전 기능 검증은 미완료다.
+
+## 원격 접속 구성
+
+2026-12-15의 실습 보드는 유선 Windows에서 직접 들어오는 TCP가 시간 초과였다. 승인된 동일 사용자 네트워크에 양쪽을 등록해 인터넷에 SSH나 VNC 포트를 공개하지 않고 제어했다. 기기와 PC가 바뀌면 VPN 등록·기기 주소·SSH 키를 새로 대조한다.
+
+1. Windows x64에서 [공식 설치 파일](https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi)의 SHA-256과 Authenticode를 확인한다. 설치와 계정 연결은 [실험 로그](EXPERIMENT_LOG.md)의 Windows 설치 항목을 따른다. tray 앱은 유지한다. Windows에서는 Tailscale DNS 및 별도 서브넷 수용을 중지하고 PC가 연결을 시작하도록 했다.
+2. 보드는 [공식 ARM64 1.106.6](https://pkgs.tailscale.com/stable/tailscale_1.106.6_arm64.tgz)에서 두 바이너리를 사용했다. 시스템 전역의 iptables 기본값은 변경하지 않았다. [Debian 원본 패키지](https://deb.debian.org/debian/pool/main/i/iptables/)의 iptables, libip4tc2, libip6tc2, libxtables12 1.8.9-2 ARM64를 서비스 전용으로 풀었다. 각 파일의 SHA와 경로, 설치·검증 명령은 [설치기](../tools/desktop/install-remote.py)에 있다. 커널은 TUN, IP 다중 라우팅 테이블과 xtables legacy를 사용한다.
+3. 기존 Wi-Fi 인증 → networkd의 임대 게이트웨이 → e850-remote-dns가 준비한 전용 DNS → e850-tailscaled → e850-access 순서다. [게이트웨이 설정](../tools/desktop/40-remote-gateway.conf)은 /etc/systemd/network/20-wlan0.network.d 아래에 둔다. 기존 시스템 resolv.conf가 아닌 DHCP DNS가 필요한 두 프로세스에만 읽기 전용 마운트를 적용했다. DHCP DNS가 바뀌는 경우와 새 부팅 시의 자동 복구는 추가 검증 대상이다.
+4. PC 전용 키를 생성하고 공개키만 보드에 저장한다. 보드 콘솔에서 확인한 Ed25519 호스트 키로 Windows known_hosts를 고정한다. [접속 제약](../tools/desktop/e850-access.py)은 tailscale0에서 지정 PC의 IPv4 TCP 2222만 통과시킨다. 다른 인터페이스와 사용자 방화벽 정책을 보존한다. 일반 계정, 공개키 인증, internal-sftp와 127.0.0.1:15990 로컬 전달만 사용한다. 주소 또는 키가 달라지면 해시 검사를 해제하지 말고 관리 콘솔에서 두 기기와 원인을 대조한다.
+5. Windows 사용자 전용 폴더 %LOCALAPPDATA%/E850Remote에 ssh_config, known_hosts, e850_ed25519 키 쌍, vncviewer.exe와 [실행기](../tools/desktop/Open-E850.ps1)가 있다. 이 PC의 설정과 비밀은 재배포하지 않는다. 실행기는 세션마다 발급되는 VNC 파일을 SSH로 받아 사용한 다음 지운다. 수신 포트가 점유되면 기존 뷰어와 터널을 확인한다. 서비스 상태는 보드의 systemctl status e850-remote-dns e850-tailscaled e850-access 및 systemctl status "e850-desktop@$USER"로 대조한다.
+
+보드 앱·설치기·unit은 학생 작성분이다. Tailscale, TigerVNC, Debian 패키지 및 OpenSSH는 각 원 배포처의 이용 및 라이선스 조건을 따른다. 전용 설치기는 실제 과거 상태를 확인하는 재개 도구이며 신규 시스템의 설치 시험은 아직 남아 있다.

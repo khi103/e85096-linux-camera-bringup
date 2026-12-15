@@ -127,7 +127,11 @@ ss -ltn 'sport = :15990'
 
 ### 6.2 네트워크와 원격 접속 판정
 
-유선 PC와 보드의 Wi-Fi는 서로 다른 망이어도 된다. 각 장치에서 외부 HTTPS가 성공해도 두 장치 사이의 통신은 별도로 확인한다. 실습 보드는 DHCP 기본 경로와 DNS 수용을 제한해 외부 HTTPS 확인에 임시 목적지 경로가 필요했다. 이때 사용한 주소를 부팅 설정에 고정하지 않는다. 유선 PC의 직접 TCP 접속은 시간 초과였고, 승인된 VPN 연결은 아직 확인하지 않았다.
+유선 PC와 보드의 Wi-Fi는 서로 다른 망이어도 된다. 각 장치에서 외부 HTTPS가 성공해도 두 장치 사이의 통신은 별도로 확인한다. 실습 보드는 DHCP 기본 경로와 DNS 수용을 제한해 외부 HTTPS 확인에 임시 목적지 경로가 필요했다. 이때 사용한 주소를 부팅 설정에 고정하지 않는다. 직접 TCP 접속은 시간 초과였다. 두 장치에서 Tailscale 1.106.6으로 같은 사용자 네트워크에 접속한 뒤 유선 Windows PC에서 SSH·SFTP·VNC 입력까지 확인했다.
+
+Windows에서 `E850 Linux` 바로가기 또는 PowerShell `& "$env:LOCALAPPDATA\E850Remote\Open-E850.ps1"`을 사용한다. 800×600의 Openbox 바탕에 E850 Linux 제목의 xterm이 뜬다. `E850 $`는 보드 일반 계정의 프롬프트다. SSH만 쓰려면 `ssh.exe -F "$env:LOCALAPPDATA\E850Remote\ssh_config" e850`을 실행한다. SFTP도 같은 설정과 별칭을 쓴다. 뷰어를 닫으면 전용 터널을 정리한다.
+
+신규 PC에는 [공식 MSI](https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi), Windows OpenSSH, 서명을 검증한 TigerVNC Viewer, 사용자별 전용 키가 필요하다. 두 장치에서 본인 계정 연결 후 VPN 주소·호스트 키를 대조한다. 설치 당시 `install-remote.py --install`과 `--access`는 기존 보드 한정 재개 도구다. 신규 보드에서는 [구성 및 순서](RELEASE_COMPOSITION_KO.md#원격-접속-구성)를 참고한다. 신규 환경 자동 설치는 검증 전이다.
 
 보드의 가상 데스크톱에는 Debian의 Xtigervnc·tigervncpasswd·xauth·Openbox·xterm이 필요하다. [서비스 정의](../tools/desktop/e850-desktop@.service)는 e850-platform 이후 일반 사용자로 [세션 프로그램](../tools/desktop/e850-desktop.py)을 시작한다. Wi-Fi가 늦어도 로컬 데스크톱을 시작할 수 있게 두 서비스를 분리했다. 현재 보드용 `install-desktop.py --runtime`은 과거 증거에 묶인 임시 배치 명령이다. 새 보드에는 적용하지 않는다.
 

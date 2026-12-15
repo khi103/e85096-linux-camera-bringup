@@ -3624,3 +3624,55 @@ CLI가 Windows 브라우저를 연 뒤에 트레이 클라이언트가 없어 No
 수정 --install로 `e850-remote-20261215-150125-2a351d0d59d1.zip` 400 B SHA-256 `a808fd16fe061fedb706ff59ee3f23fd3feb0c219da84a31b4847b7ab9702a9d` CRC PASS, payload `e78a2fe5fa275a8676917dd252c64f7a764d2eec65f30972f336102202903e79`. 실제 16/16 RC0, 폴링 RC0, KMSG 672–2491. 임대 DNS를 사용해 5개 파일과 바이너리 해시 일치, iptables 및 ip6tables legacy 1.8.9와 CLI 1.106.6 확인. e850-tailscaled enabled/active NeedsLogin. docs/archive/remote-145906.patch는 최초 실패 버전 복원용으로 git apply --check 확인했다. Windows 본인 전용 ACL 폴더에 별도 Ed25519 키 쌍 생성 및 공개키 형식 확인. 개인키는 PC 외부로 내보내지 않는다.
 
 다음은 동일 boot, 온도와 설치된 CLI 해시, NeedsLogin을 확인하고 제한 시간 6분으로 `/opt/e850-remote/tailscale up --accept-dns=false --accept-routes=false --shields-up --hostname=e850-96 --timeout=6m` 실행. 브라우저로 로그인 링크를 전달할 때 도메인과 경로를 검사한다. 링크는 root 전용 /run 임시 영역에서 읽어 Windows 표준입력으로만 전달한다. 기존 ACM exchange Bash -n 685/946/629 B.
+
+### 보드 인증 및 PC 준비 (2026-12-15 15:03 KST)
+
+`785fdaf`의 설치 결과에 이어 COM12 3/3 RC0. 인증 링크 1개를 Windows 브라우저에 전달했고 이후 Windows Tailscale에서 대상 이름·Online 기기 1개 확인. %LOCALAPPDATA% 내 전용 폴더에 기존 TigerVNC Viewer 1.16.2 배치 및 Authenticode·해시 재검증. 보드에서 현재 backend·peer·netfilter·리스너·키 권한·세션 수 확인 예정. 기존 transport와 Bash -n 781/792 B. SSH 비밀키 및 VPN 주소는 업로드하지 않는다.
+
+### 양쪽 실제 VPN 인증 확인 (2026-12-15 15:03 KST)
+
+COM12 RC0, 2/2 단계 성공. 보드 Tailscale Running·Online, health 0, 같은 실습 PC 이름 Online 1개, tailscale0 IPv4 1개, ShieldsUp true, NetfilterMode 2. 데스크톱 1개, SSH 호스트 키 root 0600, /run/sshd는 없다. Windows에서 대상 기기 1개·계정 일치 확인, 키 ACL의 본인·SYSTEM·Administrators 이외 사용자 0, 로컬 포트 15990 사용 없음. VPN 등록 후 새로 보이는 TCP 2개를 ss로 검사한다. Bash -n 753 B. 포트 개방 전에 소유자를 확인하고 SSH는 VPN IPv4 전용으로 제한한다.
+
+### VPN 전용 SSH/SFTP 단계 (2026-12-15 15:06 KST)
+
+COM12 1/1 RC0. 새 TCP 2개는 tailscaled, 별도 UDP도 있어 tailscale0 입력을 등록된 PC IPv4의 2222/TCP로 제한한다. 기존 ssh.service는 disabled를 유지한다. `785fdaf` 설치기 확장. 기존 remote-platform-test의 ssh_config를 그대로 사용해 호스트 키를 ACM에서 가져온다. root·비밀번호·일반 외부 주소·게이트웨이 전달 금지, AllowUsers 및 키 from 제약, PermitOpen 127.0.0.1:15990, SFTP internal, StrictHostKeyChecking yes. VPN netfilter on 유지. 전용 입력 차단 규칙과 리스너 확인 후에만 등록 시 임시로 설정한 수신 전면 차단을 지정 PC 수신 정책으로 전환하고 재확인한다. 실패 시 다시 전면 차단한다.
+
+WSL `python3 -I tools/desktop/install-remote.py --access`. tools/desktop SHA-256 install-remote.py 21627 B `6c7008f494f3454222cb06a0c2108c5154d8ff0c4994b9c093b79ce447c8374d`, e850-access.py 1555 B `936b77c5d673847d4c8c9f6c4757bdcfb431f962959b7bf834cb72f372310681`, e850-access.service 634 B `90ae3f4ecae74691424ffc2c62978da9ebe81fc608898a39f817855c7f05a95e`. 모의 주소로 18줄 최대 726 B 복원, SSH 옵션과 페어 제한, 비VPN 주소 거부, 필터 신규/기존·전용 인터페이스 범위, 모의 service 및 원래 설치 16단계 회귀 확인. PC와 보드에서 실제 인증은 대기.
+
+### VPN SSH 설정 실측 (2026-12-15 15:07:09 KST)
+
+`e850-remote-20261215-150709-bc9c0efe6950.zip` 336 B SHA-256 `7505c6e52aef1fe7b0c1f278abff1745bacbb12e5ebf76a67958357a4f9cd0af` CRC PASS, payload `05da44fe690f5a767aba897491f745f016e8ed3c62963bac01e1eca13c3451d9`. 18/18 RC0, SSH_CONFIGURED, 대조한 페어·설정 파일·전용 리스너·방화벽 우선순위·서비스 enable과 PC 호스트 키 고정 완료. 다음은 Windows ssh.exe로 일반 UID, 실제 데스크톱 active, 본인 런타임 파일 읽기 권한과 SFTP 무작위 32자 파일 업로드·다운로드 후 SHA 비교 및 해당 파일만 제거. 개인키·주소와 VNC 암호 내용은 출력하지 않는다.
+
+### PC에서 보드 제어 실측 및 GUI 실행기 (2026-12-15 15:08 KST)
+
+Windows PowerShell에서 ssh.exe -T -F "$env:LOCALAPPDATA\E850Remote\ssh_config" e850 명령으로 일반 UID, 본인 e850-desktop 인스턴스 active, 세션 파일 읽기권 확인. SSH_RC=0, SSH_DESKTOP=True. sftp.exe -q -b - -F 동일 설정으로 /tmp에 무작위 32자 파일 put/get/rm, SFTP_RC=0, SFTP_MATCH=True. 이번에 만든 임시 파일만 정리. COM12로 SSH 명령을 대신 실행하지 않았다. 이 단계는 케이블을 제거한 POWER 시험과 분리한다.
+
+Windows 실행기 `tools/desktop/Open-E850.ps1` 2932 B SHA-256 `46d84acc4d8af8cd3cc32aa844b3397a64133962266a34562a1119a9344410c5`. 전용 ACL·뷰어 SHA·포트 충돌 및 소유권 확인, VNC 파일을 고정 SSH를 통해 받아 뷰어 실행 후 삭제하고 뷰어 종료 시 생성한 터널만 정리한다. 클립보드 전송 차단. Windows 구문 검사 및 정상·비정상 형식, 실제 복사·ACL·해시 PASS. [TigerVNC 인수](https://tigervnc.org/doc/vncviewer.html). 실제 GUI 기동 대기.
+
+### Windows 실제 GUI 기동 (2026-12-15 15:09 KST)
+
+LauncherAlive=True, ViewerCount=1, Window=True, Tunnel=1, SessionFiles=0. 예상 제목 패턴은 일치하지 않아서 제목만으로 판단하지 않는다. 해당 경로의 vncviewer.exe 창 한 개에 한해 Windows PrintWindow로 클라이언트 영역만 캡처한다. Windows 화면 전체나 다른 응용 프로그램은 수집하지 않는다.
+
+### 실제 PC VNC 표시 확인 (2026-12-15 15:09:24 KST)
+
+Windows PrintWindow로 정확한 전용 프로세스 1개의 뷰어 클라이언트 영역을 저장했다. 800×600, Minimized=False. `e850-viewer-20261215-150924.png` 9086 B SHA-256 `a11dee592ca914ed71a0a0492c38fb33e44ebfee81883a0ae095b3b920715476`. E850 Linux 제목과 프롬프트를 직접 확인했다. 다음은 기존 SSH 위에서 12초 한정 Tk 창을 띄우고 네 모서리 색·800×600·뷰어 경로가 일치할 때만 해당 창 중앙에 클릭을 보낸다. 보드의 Button-1 이벤트와 화면 색 변화를 함께 요구한다. Python 컴파일과 Bash -n 818 B 확인.
+
+### 유선 PC에서 보드 GUI 입력 실측 PASS (2026-12-15 15:10:27 KST)
+
+전용 뷰어 800×600 영역과 320×100 시험 창의 색(네 점)을 확인한 뒤 Windows PostMessage를 해당 창 핸들로만 전송했다. SSH로 실행한 보드 Tk의 Button-1 이벤트 E850_CLICK_OK, ssh RC0, PC 창에서 녹색 Remote input OK 확인. 원본 `e850-remote-input-20261215-151027.png` 15466 B SHA-256 `c272d934fafe83084fcee69aeca951744c22b02cb47d4c58497deae31390efb7`. 임시 창만 종료했다. 사용자도 일반 터미널 E850 $ 표시 확인. Windows 전용 폴더의 실행기를 대상으로 바탕화면에 E850 Linux.lnk를 신규 생성해 대상과 인수를 읽어 일치 확인. 뷰어 연결은 유지했다. 자동 시작 등록 및 실제 현 세션 합격이고 독립 부팅과 원격 재접속 시험은 남았다.
+
+사용자가 연결 유지 상태 확인. 보드 관리자 전용 /opt 후보·현 모듈·열·비디오 FD 수·동작 중 오류를 동일 boot ACM으로 조회한다. Bash -n 685/800/720 B. 기기를 열거나 모듈을 적재하지 않는다.
+
+### OV5647 현재 조건 조회 (2026-12-15 15:12 KST)
+
+동일 boot COM12 3/3 RC0, HEALTH 통과. is_cis_ov5647 및 fimc_is Live, 비디오 장치 28, 열린 영상 FD 0, UDC configured. /opt/e850-residual-trial/ov5647 root 0700, service inactive, authorized 없음, 별도 후보 fimc-is.ko `1ef7971466b603c41341541fedde9fe42ef45aac33dc4157138e95a9d2311403`, snapshot.ko `bc525d6da8fbafac7247755c8f7287c67d127f9d6db67741acfbd4945e63f020`. model 이름의 OV 문자열 0회, 커널 광범위 일치 10건은 원문 분류 전이므로 센서 상태를 단정하지 않는다. 다음 조회는 전용 문자열만 비식별화해 확인하고 실제 DT·모듈 파일 해시를 대조한다. Bash -n 650/572 B. 하드웨어 제어 없음.
+
+### 카메라 후보와 실제 오류 분리 (2026-12-15 15:16 KST)
+
+PowerShell 2/2 RC0. 광범위한 대소문자 무시 BUG: 부분 검색 10건은 Kernel virtual for debug: 1건과 slsi_rx_debug: 9건이었다. 이들을 실제 BUG로 판정하지 않는다. 기존 공통 KernelMonitor는 단어 경계를 사용한다. OV DT 이름 3건, NumPy 1.24.2, aarch64. modinfo가 현재 선택한 fimc-is.ko `4c173c92fa45495c5608f079dad1dc69be51fd4a283eff2d11324fc41997be71`, CIS `19f28b780ebbdb91d8aa64bc82716ab2a1ae3068fc9f8ce1aed2c5ce47238072`. sysfs srcversion은 공란이라 현재 메모리의 바이너리 해시로 간주하지 않는다. 별도 후보와 다르다.
+
+사용자 임시 OV 시험 부팅·제한 캡처·정상 복귀 승인. Windows FTDI COM9 Shared, ACM COM12, Minicom 없음. 12월 14일 `e850-ov-trial-20261214-102652-23fe7c.zip` SHA-256 `ba3e4186c837a7d09b56dc5594cb0d46179c53a380ad44efba5a0cc2205f1e84` 및 CRC 재확인. 이미 동일 후보의 두 사이클 8프레임과 기본 환경 복귀가 성공했고 CSI overlap 9건이 있다. 재부팅으로 같은 PASS를 반복하지 않는다. 시험 프로필의 e850-platform 마스크는 현재 Wi-Fi·GUI 의존성과 충돌한다. 기존 모듈을 강제로 언로드하지 않는다. 사용자는 ISP, DVFS와 나머지 실제 오류 해결을 요구했다. 다음은 실제 unit 실패와 kmsg 원인 분류 및 ISP 바이너리 존재 여부 확인. 기존 transport Bash -n 727/796/845 B, 파일 이름만 조회한다.
+
+### 모듈 및 ISP 현재 상태 (2026-12-15 15:17 KST)
+
+실보드 COM12 3/3 RC0. /proc/modules 76개 Live, taint 12288, journal 커널 행 2569. 실패 unit은 기존 e850-wifi와 처음 DNS가 실패한 임시 설치 worker이며 둘 다 이력 보존. platform, wpa_supplicant@wlan0, networkd, e850-remote-dns, e850-tailscaled, e850-access는 active이다. deferred 1개. 커널에서 CPUIdle 등록 실패, ITMON -12, ECT power coeff 2건, 초기 온도 -22, ACME 정책 조회, I2C8 및 USB PHY/TCXO·UFS가 아닌 dwmmc DT, ABOX 펌웨어 및 WLBT 진단이 관찰됐다. 단순 단어 일치와 모듈 Live를 기능 판정에 쓰지 않는다. 3AA·i0·MCSC 노드는 있으나 조사한 펌웨어 경로에 is_lib*.bin과 OV ISP 세트파일은 미발견. 실제 빌드와 기존 벤더 백업을 추가 대조한다. 인계 문서의 중복 역사는 `785fdaf`와 실험 로그에 유지했다.

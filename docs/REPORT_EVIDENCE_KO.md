@@ -36,3 +36,12 @@
 - **부팅과 제어:** DC/POWER → 설치된 U-Boot가 eMMC의 Image·DTB·initramfs 적재 → 초기 모듈과 p24 root 검증 → Debian systemd → 검증된 core/HDMI 초기화 서비스. USB Device ACM은 설치·관리·복구 경로이며 FTDI의 초기 로그 관측과 Debian 상호작용 합격 범위는 각각의 실험 기록을 따른다.
 - **카메라:** CN4의 선택된 OV5647 또는 DVS → 별도 DT와 CIS 모듈 → FIMC-IS/CSI 프로바이더와 VC/leader 버퍼 → OV RAW10 변환/표시 또는 DVS 이벤트 디코더/렌더. OV의 직접 framebuffer·HDMI 경로는 제한된 컬러 출력이 확인됐다. 연속 처리와 원격 GUI 창, DVS의 이벤트 경로는 승인된 별도 시험에서 검증한다.
 - **WLAN·원격:** S612 계열 펌웨어와 `scsc_mx`/`scsc_wlan` 의존 순서 → `wlan0` → `wpa_supplicant` EAP → DHCP → 승인된 PC의 SSH/SFTP 및 SSH 터널을 통한 루프백 Xvnc. 임시 EAP/DHCP와 로컬 Xvnc까지 실측했다. 영구 서비스의 의존성·기동 순서와 원격 PC 제어는 적용 후 측정한다. [빌드·부팅 구성](RELEASE_COMPOSITION_KO.md)
+
+## 유선 Windows 원격 제어
+
+| 시점(KST) | 전용 폴더 원본 | 확인 범위 |
+|---|---|---|
+| 2026-12-15 15:09:24 | e850-viewer-20261215-150924.png | 800×600 TigerVNC 클라이언트의 Openbox 및 E850 Linux 터미널 |
+| 2026-12-15 15:10:27 | e850-remote-input-20261215-151027.png | Windows에서 보내고 보드 Tk에서 수신한 클릭과 녹색 결과 표시 |
+
+두 화면은 이 체크포인트의 Open-E850.ps1 및 install-remote.py로 구성한 연결에서 얻었다. 파일 크기와 SHA는 실험 로그에 있다. 보드 Wi-Fi, PC 유선 Ethernet, Tailscale 1.106.6, OpenSSH 포트 전달 조건이다. 창 내부만 캡처했고 원본은 비공개다. 복구용 케이블이 남아 있었으므로 독립 POWER 입증 사진이나 실시간 카메라 영상으로 쓰지 않는다.

@@ -201,7 +201,141 @@ def checked(path,sha):
         raise RuntimeError('Changed input '+path.name)
     return raw
 
-def plan():
+ACCESS = r'''
+import pwd, json
+STAGE=Path('/run/sshd')
+def access():
+    global mon,ns
+    raw=Path('/usr/local/libexec/e850-wlan-boot.py').read_bytes()
+    need(digest(raw)==WORKER and os.geteuid()==0 and
+         digest(Path('/proc/sys/kernel/random/boot_id').read_bytes().strip())==BOOT,'identity')
+    ns={'__name__':'guards'}
+    exec(compile(raw,'guards','exec'),ns)
+    mon,start=current_kernel(ns,2181)
+    ts=str(root/'tailscale')
+    need(ns['digest'](root/'tailscale')==BIN['tailscale'],'ts binary')
+    need(out('systemctl','is-active','e850-platform')=='active' and
+         out('systemctl','is-active','e850-tailscaled')=='active','services')
+    j=json.loads(out(ts,'status','--json'))
+    me=j['Self']
+    peers=[p for p in j['Peer'].values() if p.get('Online') and PEER in p['TailscaleIPs']]
+    need(j['BackendState']=='Running' and LOCAL in me['TailscaleIPs'] and me['Online']
+         and len(peers)==1 and peers[0]['UserID']==me['UserID'],'peer binding')
+    prefs=json.loads(out(ts,'debug','prefs'))
+    need(prefs['ShieldsUp'] and prefs['NetfilterMode']==2 and not prefs['CorpDNS'] and not prefs['RouteAll'],'VPN preferences')
+    need(not out('ss','-Hltn','sport = :2222'),'port busy')
+    for line in out('ss','-Hltnp').splitlines():
+        need(line.split()[3].startswith(('127.','[::1]')) or '"tailscaled"' in line,'unexpected TCP listener')
+    users=[u for u in pwd.getpwall() if 1000<=u.pw_uid<60000]
+    need(len(users)==1 and users[0].pw_gid!=0,'account')
+    user=users[0].pw_name
+    need(re.fullmatch('[a-z_][a-z0-9_-]{0,31}',user) and
+         out('systemctl','is-active','e850-desktop@'+user)=='active','desktop user')
+    hostkey=Path('/etc/ssh/ssh_host_ed25519_key')
+    need(ns['file_mode'](hostkey,0o600),'host key permissions')
+    pub=out('ssh-keygen','-y','-f',str(hostkey)).split()
+    need(pub[0]=='ssh-ed25519' and re.fullmatch('[A-Za-z0-9+/=]{68}',pub[1]),'host key')
+    keys=hostkey.parent/'e850-authorized-keys'
+    cfg=hostkey.parent/'e850-sshd.conf'
+    accessunit=unit.with_name('e850-access.service')
+    app=root/'e850-access.py'
+    pair=root/'access-pair'
+    ssh=ssh_config(user,PEER,LOCAL,keys,2222)+'Subsystem sftp internal-sftp\nAllowStreamLocalForwarding no\n'
+    for path in [keys,cfg,accessunit,app,pair,accessunit.parent/'multi-user.target.wants'/accessunit.name]:
+        need(not os.path.lexists(path) and path.parent.resolve()==path.parent and path.parent.stat().st_uid==0
+             and not path.parent.stat().st_mode & 0o022,'destination conflict')
+    need(not os.path.lexists(STAGE),'sshd runtime collision')
+    check()
+    idle(mon,ns['temperature'])
+    print('ACCESS=BOUND',flush=True)
+    newfile(keys,('from="'+PEER+'",restrict,port-forwarding,pty '+KEY+'\n').encode())
+    newfile(cfg,ssh.encode(),0o600)
+    newfile(app,APP)
+    newfile(pair,(LOCAL+' '+PEER+'\n').encode(),0o600)
+    newfile(accessunit,SERVICE)
+    print('ACCESS=FILES',flush=True)
+    ns['command'](['systemctl','daemon-reload'],mon)
+    need(out('systemctl','show','--value','-p','FragmentPath',accessunit.name)==str(accessunit)
+         and not out('systemctl','show','--value','-p','DropInPaths',accessunit.name),'unit mismatch')
+    ns['command'](['systemctl','start',accessunit.name],mon,timeout=18)
+    check()
+    need(out('systemctl','is-active',accessunit.name)=='active','unit')
+    rows=out('ss','-Hltnp','sport = :2222').splitlines()
+    need(len(rows)==1 and rows[0].split()[3]==LOCAL+':2222' and '"sshd"' in rows[0],'SSH listener')
+    print('ACCESS=LISTENER',flush=True)
+    def protected():
+        lib=root/'usr/lib/aarch64-linux-gnu'
+        env=dict(os.environ,LD_LIBRARY_PATH=str(lib),XTABLES_LIBDIR=str(lib/'xtables'))
+        for b,n in [('iptables',3),('ip6tables',1)]:
+            rules=subprocess.check_output([root/'usr/sbin'/b,'-S','INPUT'],env=env,text=True,timeout=4)
+            entries=[r for r in rules.splitlines() if r.startswith('-A INPUT ')]
+            need(len(entries)>=n and all(' -i tailscale0 ' in r and r.endswith(' -j DROP')
+                                        for r in entries[:n]),'VPN rule priority')
+    protected()
+    print('ACCESS=FILTER',flush=True)
+    try:
+        ns['command']([ts,'set','--shields-up=false'],mon)
+        protected()
+        ns['command'](['systemctl','enable',accessunit.name],mon)
+        check()
+        need(out('systemctl','is-enabled',accessunit.name)=='enabled','enable')
+    except BaseException:
+        subprocess.run([ts,'set','--shields-up=true'],check=True,timeout=8)
+        raise
+    print('ACCESS=READY',flush=True)
+    print('HOST='+user+' '+pub[1],flush=True)
+
+try: access()
+except Exception as e:
+    reason=str(e) if type(e)==RuntimeError else type(e).__name__
+    print('ACCESS=HOLD '+re.sub(r'[^A-Za-z0-9_. -]','_',reason)[:90])
+    sys.exit(1)
+'''
+
+
+def windows(port,script,data=b''):
+    proc=subprocess.run([port.POWERSHELL,'-NoProfile','-NonInteractive','-Command',
+                         '$ErrorActionPreference="Stop";'+script],input=data,capture_output=True,timeout=18)
+    if proc.returncode: raise RuntimeError('Windows access settings')
+    return proc.stdout.decode('ascii').strip()
+
+
+def pair(port):
+    import ipaddress
+    row=windows(port,r'''
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+if((Test-Path "$d\ssh_config") -or (Test-Path "$d\known_hosts")){exit 1}
+$j=& "$env:ProgramFiles\Tailscale\tailscale.exe" status --json | ConvertFrom-Json
+$b=@($j.Peer.PSObject.Properties.Value|Where-Object {$_.HostName -eq "e850-96" -and $_.Online})
+if(!$j.Self.Online -or $b.Count -ne 1 -or $j.Self.UserID -ne $b[0].UserID){exit 2}
+$addr=@($b[0].TailscaleIPs|Where-Object {$_ -match "^100\."})
+$pc=@($j.TailscaleIPs|Where-Object {$_ -match "^100\."})
+if($addr.Count -ne 1 -or $pc.Count -ne 1){exit 3}
+$addr[0]+" "+$pc[0]+" "+(Get-Content "$d\e850_ed25519.pub" -Raw).Trim()
+''')
+    local,peer,key=row.split(' ',2)
+    if (not re.fullmatch(r'ssh-ed25519 [A-Za-z0-9+/=]{68} e850-lab',key) or peer==local or
+            not all(ipaddress.IPv4Address(i) in ipaddress.ip_network('100.64.0.0/10') for i in (peer,local))):
+        raise RuntimeError('Invalid device pair')
+    return local,peer,key
+
+
+def bind_host(port,local,host):
+    if not re.fullmatch(r'HOST=[a-z_][a-z0-9_-]{0,31} [A-Za-z0-9+/=]{68}',host):
+        raise RuntimeError('host identity')
+    data=(local+' '+host[5:]+'\n').encode('ascii')
+    windows(port,r'''
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$addr,$u,$key=([Console]::ReadLine()).Split(" ")
+$p=$d.Replace("\","/")
+$cfg=@("Host e850"," HostName $addr"," User $u"," Port 2222"," IdentityFile `"$p/e850_ed25519`""," UserKnownHostsFile `"$p/known_hosts`""," StrictHostKeyChecking yes"," IdentitiesOnly yes"," BatchMode yes"," ConnectTimeout 8"," ServerAliveInterval 15"," ServerAliveCountMax 3"," ForwardAgent no"," ForwardX11 no")
+if((Test-Path "$d\ssh_config") -or (Test-Path "$d\known_hosts")){exit 5}
+[IO.File]::WriteAllLines("$d\known_hosts",@("["+ $addr + "]:2222 ssh-ed25519 "+ $key),[Text.Encoding]::ASCII)
+[IO.File]::WriteAllLines("$d\ssh_config",$cfg,[Text.Encoding]::ASCII)
+''',data)
+
+
+def plan(access=False,fixture=None):
     desktop=HERE/'install-desktop.py'
     checked(desktop,'4048210aaf7eb45522ae15b9f6bea0abe2b2ecf7d889522807665617c11021af')
     d=runpy.run_path(str(desktop))
@@ -217,42 +351,62 @@ def plan():
         DNSUNIT=checked(HERE/'e850-remote-dns.service','a177f9ec242660979e2d9b467f51264bb2fc7e041a7b975541109006b49fc506'),
         GATEWAY=checked(HERE/'40-remote-gateway.conf','189a341575428d22d25b500c93edb9ee6a6fe0888da950536ae0e6ba1cf87990'))
     body=(''.join(k+'='+repr(v)+'\n' for k,v in inputs.items())+common+idle['IDLE']+'\n'+TARGET).encode()
+    if access:
+        local,peer,key=fixture or pair(port)
+        source=checked(HERE.parent/'functional-acceptance/e850-remote-platform-test.py',
+                       '3bde1e45c95876ccf23789f9933b186ca19f17c1025457ff5a1cba73f5e3d24d').decode()
+        ssh=source[source.index('def ssh_config('):source.index('def gui_start(')]
+        extra=dict(LOCAL=local,PEER=peer,KEY=key,APP=checked(HERE/'e850-access.py',
+                   '936b77c5d673847d4c8c9f6c4757bdcfb431f962959b7bf834cb72f372310681'),
+                   SERVICE=checked(HERE/'e850-access.service',
+                   '90ae3f4ecae74691424ffc2c62978da9ebe81fc608898a39f817855c7f05a95e'))
+        body=body.split(b'def install():')[0]+(''.join(k+'='+repr(v)+'\n' for k,v in extra.items())+ssh+ACCESS).encode()
     lines,marks,sha=d['transfer'](pre,port,boot,token,stage,body)
     return wlan,helper,pre,port,boot,token,stage,lines,marks,sha
 
 def main():
-    if sys.argv[1:]!=['--install']: raise SystemExit('Use --install')
-    wlan,h,p,port,boot,t,stage,lines,marks,sha=plan()
+    if sys.argv[1:] not in (['--install'],['--access']): raise SystemExit('Use --install or --access')
+    access=sys.argv[1]=='--access'
+    wlan,h,p,port,boot,t,stage,lines,marks,sha=plan(access)
     result=dict(status='HOLD',payload_sha256=sha)
     pattern=r'REMOTE=[A-Za-z0-9_. -]{1,110}|WLAN_IDLE_[A-Za-z0-9 _-]{1,110}'
+    if access: pattern=r'ACCESS=[A-Za-z0-9_. -]{1,110}|HOST=[a-z_][a-z0-9_-]{0,31} [A-Za-z0-9+/=]{68}'
     def run(commands,keys):
         rc,raw,n=wlan['invoke'](h,p,port,commands,keys,pattern,t,25000)
         parsed=p.parse(rc,raw,n)
         rows=raw.decode('ascii',errors='replace').splitlines()
         result['steps']=parsed['steps']
-        result['events']=[s for s in rows if re.fullmatch(pattern,s)]
+        result['events']=[s for s in rows if re.fullmatch(pattern,s) and not s.startswith('HOST=')]
         if rc or parsed['steps']!=[(i,0) for i in range(n)] or rows.count('PHASE=COMPLETE')!=1:
             raise RuntimeError('ACM')
+        if access:
+            hosts=[s for s in rows if s.startswith('HOST=')]
+            if len(hosts)!=1 or result['events'][-1:]!=['ACCESS=READY']:
+                raise RuntimeError('SSH activation')
+            local,_,_=pair(port)
+            bind_host(port,local,hosts[0])
+            result['status']='SSH_CONFIGURED'
     try:
         orig=p.QUERY
         try: run(lines,marks)
         finally: p.QUERY=orig
-        if 'REMOTE=LAUNCHED' not in result['events']: raise RuntimeError('launch')
-        result['transfer']=result['steps']
-        mark='WIFI_CHECK_'+t+'_0'
-        poll=(f'test "$(sha256sum {stage}/provision.py | cut -c1-64)" = {sha} || exit 2; '
-              f'f={stage}/progress; for i in $(seq 1 16); do grep -qE "^REMOTE=(DONE|HOLD)" "$f" 2>/dev/null && break; sleep 1; done; cat "$f"')
-        wire=f"""( {poll} ); printf '\\n%s %s\\n' {mark} "$?" """
-        until=time.monotonic()+220
-        while time.monotonic()<until:
-            try: run([wire],[mark])
-            finally: p.QUERY=orig
-            events=result['events']
-            print(events,flush=True)
-            if any(e.startswith('REMOTE=HOLD') for e in events): break
-            if events and events[-1]=='REMOTE=DONE':
-                if any(e.startswith('REMOTE=ACTIVE ') for e in events): result['status']='VPN_INSTALLED'
-                break
+        if not access:
+            if 'REMOTE=LAUNCHED' not in result['events']: raise RuntimeError('launch')
+            result['transfer']=result['steps']
+            mark='WIFI_CHECK_'+t+'_0'
+            poll=(f'test "$(sha256sum {stage}/provision.py | cut -c1-64)" = {sha} || exit 2; '
+                  f'f={stage}/progress; for i in $(seq 1 16); do grep -qE "^REMOTE=(DONE|HOLD)" "$f" 2>/dev/null && break; sleep 1; done; cat "$f"')
+            wire=f"""( {poll} ); printf '\\n%s %s\\n' {mark} "$?" """
+            until=time.monotonic()+220
+            while time.monotonic()<until:
+                try: run([wire],[mark])
+                finally: p.QUERY=orig
+                events=result['events']
+                print(events,flush=True)
+                if any(e.startswith('REMOTE=HOLD') for e in events): break
+                if events and events[-1]=='REMOTE=DONE':
+                    if any(e.startswith('REMOTE=ACTIVE ') for e in events): result['status']='VPN_INSTALLED'
+                    break
     except (RuntimeError,subprocess.SubprocessError,OSError) as e:
         result['error']=type(e).__name__
     path=port.PUBLIC/('e850-remote-'+datetime.now().strftime('%Y%m%d-%H%M%S-')+t+'.zip')
@@ -260,7 +414,7 @@ def main():
     with zipfile.ZipFile(path) as z:
         if z.testzip(): raise RuntimeError('CRC')
     print(result['status'],path.name,path.stat().st_size,hashlib.sha256(path.read_bytes()).hexdigest(),result)
-    return int(result['status']!='VPN_INSTALLED')
+    return int(result['status']!=('SSH_CONFIGURED' if access else 'VPN_INSTALLED'))
 
 if __name__=='__main__':
     sys.exit(main())
