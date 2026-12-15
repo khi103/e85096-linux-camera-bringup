@@ -4277,3 +4277,7 @@ done
 ## 2026-12-16 02:05 KST — 복귀 상태 판독
 
 - e850-tmu-status-3e6cf9f6ab1c.json dd14fd6477d19e988d042ff29f58fa82a2effdf9403b7c9a78fdf672d1d5d0fb. 기존 ACM 확인 23/23, DHCP 35.788353초, 실패 서비스 0, 모듈 77/77, 지연 0, EXT4 0, IERR 0. 두 부팅에서 모두 seq247 cpuidle.off 정책, 1088 ACME의 초기 dm_scaler 정책 참조 실패, 1251 dwmmc 지연 1회. 시간순으로 정책 등록 직전의 참조와 이후 동작을 구별한다. WARN=1은 WLAN_KMSG_EARLY_MMC_REVIEW 카운터다. 신규 스토리지 오류가 없으며 원본을 숨기지 않는다. 세션 로그 SHA256 e37b1f9acbf5aa63e16b4a1301701eedd9c587d4c82a307c4fedfe6fc71a905f.
+
+## 2026-12-16 02:07 KST — CPU 검증본 일반 적용 전 복구 경로 점검
+
+- be46db7 기반 e850-ov-functional-trial.py 719e6cd43f5ef642cd07ce5ad6c68927ae77f358de8e6a127f3c9c71a7bd90f2. [직전 ITMON 복구 경로](archive/20261216-opp-live_KO.md) UART 52개 재생, 11개 반례 확인. 세 폴더의 실제 60개 입력 사본, 대역 유휴·카메라·온도 조건에서 교환 후 20+20+20개 해시 검증. 작업 중 및 중복 교환 거부. WSL --review-opp-default 37936 B fed7228fe09e83cb8e951744e11517e4892bfbb2a1cfee8f26c8d335169cad2b. /boot/e850-opp-test의 기존 입력을 사용한다. 환경 및 .next-itmon은 변경하지 않는다.

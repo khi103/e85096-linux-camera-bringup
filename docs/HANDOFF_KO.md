@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 02:05 KST)
+## 현재 재개 지점 (2026-12-16 02:07 KST)
+
+- be46db7 검증본 일반 적용 --review-opp-default 통과. --install-opp-default 한 번만 진행하며, 재개 시 ITMON_EXCHANGED 및 양쪽 해시와 부팅 ID를 확인한다. 성공 후 /boot/e850-opp-test에 직전 ITMON이 남는다. 이전 시험 명령과 역교환 금지.
 
 - e86429b [시험 부팅과 정상 복귀](archive/20261216-opp-live_KO.md) 완료. e850-itmon-boot-305950c09b/e850-itmon-boot-5e5b9b982d. 저장 환경 불변, 3abda2e0940f3d1b… 복귀. CPU4 전환 168, CPU0 354, 표 밖 0, ITMON IRQ 및 카메라 표 237개 확인. 기본 부팅은 아직 원래 ITMON. /boot/e850-opp-test 20개 전송·일회 시험 반복 금지. 다음은 검증본 일반 적용과 적용 후 확인이다.
 - bd1271f Windows 28a80162… 실제 정상 재부팅 후 무선 DHCP, 자동 데스크톱, Windows 재연결, 입력까지 통과. [화면 증거](REPORT_EVIDENCE_KO.md). 서비스 재설치 금지.

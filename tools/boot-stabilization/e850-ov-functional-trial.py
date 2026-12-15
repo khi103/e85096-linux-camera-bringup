@@ -959,6 +959,7 @@ PAIR_CRC={'candidate':('b94ad730','ca7e75b9'),'current':('2f08224f','1eb20199')}
 PAIR_HASH={'candidate':'1e33d2332a9a5896cea450b4bbd13323ca8af126bb22356f912ca0927a78b57f',
            'current':'40351bd58eae8ce5d8560406e07842cc29d463f0a05278ae0be05405dcdfc2ac'}
 PAIR_CRC['opp']=('c4320052','14623381')
+PAIR_CRC['prior-opp']=PAIR_CRC['candidate']
 PAIR_HASH['opp']='62bd2c0a76ef72edb5d8e93594b3b278e29babc4395959dfb59df173bc245150'
 
 def itmon_pair_files(folder,role):
@@ -1020,7 +1021,7 @@ def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None):
     for addr,name,n,crc in files:
         path='/boot/'+name if name=='Image-r3' else '/boot/e850-r3-tmu-trial/'+name
         if itmon and name!='Image-r3':path=ITMON_DIR+'/'+name
-        if pair is not None and name!='Image-r3':path=(OPP_DIR if pair=='opp' else PAIR_DIR)+'/'+name
+        if pair is not None and name!='Image-r3':path=(OPP_DIR if pair in ('opp','prior-opp') else PAIR_DIR)+'/'+name
         text=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
         need(re.search(r'\b'+str(n)+r' bytes read\b',text),'load size '+name)
         a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
@@ -1535,9 +1536,35 @@ def installed_profile(prof,manifest):
              for r in files),'conflicting boot identities')
     return dict(prof,boot_files=files)
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False):
+def opp_checkpoint(private):
+    trial=private/'e850-itmon-boot-305950c09b'
+    live=trial/'e850-itmon-boot-5e5b9b982d'
+    checked(trial/'session.log','e37b1f9acbf5aa63e16b4a1301701eedd9c587d4c82a307c4fedfe6fc71a905f',2000000)
+    data=json.loads(checked(trial/'cpu.json','21bca99e90432d1641227c103783318a0cd7724eea27e36e3dbf3e9e82eee228',13614))
+    need(len(data['rows'])==157,'trial rows')
+    for i,phase in enumerate(('cpu0','cpu4')):
+        before,after,_=data['stats'][phase]
+        ticks=lambda rec:{int(k):int(t) for k,t in (line.split() for line in rec[i]['ticks'].splitlines())}
+        first,last=ticks(before),ticks(after)
+        need(len(first)==12 and all(last[k]>first[k] for k in first) and
+             after[i]['total']>before[i]['total'] and all(r[i+2] in first and r[i+4] in first
+             for r in data['rows'] if r[0]==phase),'trial policy '+phase)
+    boot=json.loads(checked(live/'restored-boot.json','e80dd0110f750840ed20ddf0109e2072443f388098863c41407d2250eecb4a2b',484))['boot']
+    for folder in (trial,live):
+        checked(folder/'itmon.txt','472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48',23)
+        checked(folder/'after-boot1-env.bin','01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e',131072)
+    status=json.loads(checked(private/'e850-tmu-status-3e6cf9f6ab1c.json','dd14fd6477d19e988d042ff29f58fa82a2effdf9403b7c9a78fdf672d1d5d0fb',16384))
+    prefix=[150362,'37222856a7bf74f8725eac4e2769c86aad91076352ef9d2182ef5689cbb94510']
+    need(status['boot_sha256']==sha(boot.encode()) and status['status']=='WLAN_DHCP_OBSERVED' and
+         status['steps']==[[i,0] for i in range(23)] and
+         {'LIVE=77:77','FAILED=0','EXT4=0','LOGHASH='+prefix[1],'LOGSIZE=150362','LAST=1861',
+          'HDMIPASS=1','BOOTRO=1','NDEFER=0','BOUND=ITMON@0','IERR=0','GUI=loaded:active:running'}<=set(status['details']),'returned boot')
+    return live,boot,status,prefix,1861
+
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False,opp_install=False):
     need(sum((shutdown,measure,bool(desktop),opp))<=1,'distinct transactions')
     current=shutdown or measure or desktop or opp
+    need(not opp_install or (pair_install and pair_trial and not current and not pair_resume),'OPP installation path')
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1641,7 +1668,10 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         need(status['boot_sha256']==sha(boot.encode()) and status['status']=='CURRENT_WLAN_DHCP_OBSERVED' and
              {'LIVE=77:77','FAILED=0','EXT4=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
               'LOGSIZE=150803','LAST=1865','HDMIPASS=1','BOOTRO=1','NDEFER=0','BOUND=ITMON@0','IERR=0','GUI=loaded:active:running'}<=set(status['details']),'default evidence')
-    if pair_install:
+    if opp_install:
+        live,boot,status,prefix,last=opp_checkpoint(private)
+        need('HDHASH='+hdsha in status['details'],'HDMI after return')
+    elif pair_install:
         need(pair_trial and not pair_resume,'pair activation mode')
         live=private/'e850-itmon-boot-1be8c2af6c'
         boot=json.loads(checked(live/'restored-boot.json','7144819db5078dba106201d2549ce4f6d38dc0c01739e375fea745de5f4af437',484))['boot']
@@ -1685,12 +1715,15 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         need(checked(prev/('after-boot1-env.complete.bin' if pair_stage or pair_trial else 'after-boot1-env.bin'),sha(env),131072)==env,'recovery env')
         need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and 'zcheck' not in new,'profile')
     r.AUTH=CSI_DIR+'/authorized'
-    if current:
+    if current or opp_install:
         active=Path(I2C_DTB).parent
         for folder,role in ((active,'candidate'),(Path(PAIR_DIR),'current')):
             local=Path('/tmp/e850-itmon-pair-7bnqyoow')/role
             for n,h in itmon_pair_files(local,role).items():combined[str(folder/n)]=[(local/n).stat().st_size,h]
         prof=installed_profile(prof,combined)
+        if opp_install:
+            opp_items=itmon_pair_files(OPP_ROOT,'opp')
+            for n,h in opp_items.items():combined[OPP_DIR+'/'+n]=[(OPP_ROOT/n).stat().st_size,h]
     ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
     src=csi_guard(f,ctx,boot,combined,prefix=prefix,last=last)
     check=f"""need(ident('/opt/e850-hdmi-init/startup.py')[1]=='{hdsha}','HDMI startup changed')
@@ -1724,6 +1757,8 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
                   TMP='/dev/shm/e850-prepare-'+PAIR_BLOB[1][:20],BLOB_ID=PAIR_BLOB)
         body=PAIR_STAGE if pair_stage else PAIR_STAGE.split('def pair_write(mon):')[0]+PAIR_CHECK
         if pair_install:
+            if opp_install:
+                vals.update(ORIG=dest,DEST=opp_items,PEER=OPP_DIR)
             body=PAIR_STAGE.split('def pair_write(mon):')[0]+'TRIAL=True\n'+ITMON_POST.removeprefix(THERMAL_WAIT)
             body+="need(opt and bound and lines==[1,1],'live ITMON binding')\n"+PAIR_ACTIVATE
         if current:
@@ -1759,14 +1794,19 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
             else:
                 return pair_poweroff(review,f,ctx,private,boot,src)
         else:
-            combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
+            if not opp_install:combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
             combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
         if pair_install:
             # The preboot guard above still contains the original manifest.
             # Postboot readback must instead bind both exchanged directories.
-            for folder,role,items in ((vals['ACTIVE'],'candidate',dest),(PAIR_DIR,'current',orig)):
-                root=Path('/tmp/e850-itmon-pair-7bnqyoow')/role
+            roles=('opp','candidate') if opp_install else ('candidate','current')
+            for folder,role,items in ((vals['ACTIVE'],roles[0],vals['DEST']),(vals['PEER'],roles[1],vals['ORIG'])):
+                root=OPP_ROOT if role=='opp' else Path('/tmp/e850-itmon-pair-7bnqyoow')/role
                 for n,h in items.items():combined[folder+'/'+n]=[(root/n).stat().st_size,h]
+            if opp_install:
+                need(combined[I2C_DTB][1]==opp_items['ov5647.dtb'] and
+                     combined[OPP_DIR+'/ov5647.dtb'][1]==dest['ov5647.dtb'] and
+                     combined[PAIR_DIR+'/ov5647.dtb'][1]==orig['ov5647.dtb'],'three profiles')
             need(src.count('exchange(fd,')==1 and 'pair_check(' not in src and
                  not any(x in src for x in ('saveenv','insmod ','systemctl reboot','poweroff')),'activation scope')
         if pair_resume:
@@ -1875,7 +1915,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if itmon:itmon_restore(f,ctx,result,boot,fresh)
     if pair_trial:
         need((result/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'ITMON test: check binding and IRQ')
-        note('ITMON_DEFAULT_BOOT_AND_ENV_PASS' if pair_install else 'ITMON_PAIR_RUNNING_VOLATILE; saved profile unchanged')
+        note('OPP_DEFAULT_BOOT_AND_ENV_PASS' if opp_install else 'ITMON_DEFAULT_BOOT_AND_ENV_PASS' if pair_install else 'ITMON_PAIR_RUNNING_VOLATILE; saved profile unchanged')
         return
     if itmon:
         note((result/'itmon.txt').read_text().strip()+' SAVED_BOOT_RESTORED')
@@ -2382,6 +2422,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-opp-default'],['--install-opp-default']):
+        tmu_boot(args==['--review-opp-default'],settled=True,wlan=True,pair_trial=True,pair_install=True,opp_install=True)
+        return 0
     if args in (['--review-opp'],['--approved-opp-trial']):
         tmu_boot(args==['--review-opp'],settled=True,wlan=True,pair_trial=True,opp=True)
         return 0
