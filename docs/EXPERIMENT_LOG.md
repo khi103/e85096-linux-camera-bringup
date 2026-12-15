@@ -4246,3 +4246,8 @@ done
 
 - 84c4489 WSL --enable-panel e850-panel-c2bcd389cf PANEL_ACTIVE_ENABLED. 같은 부팅과 기존 Xtigervnc 서비스 PID 유지. 실제 SSH enabled active, 패널·바탕화면 각 1, Thunar 0. WSL 비공개 e850-xfce-h_xraeov.png 19345 B 3b9fb7ac98145facc19b7005aede5e982cda3da4906b87ad30b873149cca8288. 실제 메뉴·아이콘·터미널 확인, 다음 부팅 자동 시작 미확인. [파일 관리자 입력](archive/20261216-xfce_KO.md) PowerShell ParseInput 통과, 기존 클릭 경로 재사용.
 - [ACME 선택 함수](archive/20261216-cpu-rail_KO.md). exynos-acme-resolve.patch 60b5f53dae1cbe4f6987442db7042c280ef3519ae7cfacd9fe597f996b8819fe. /tmp/e850-acme-cyAiBUTv/exynos_acme.ko 547942623b520cc461c19d301f191e0a732c08348c18adc9372d8fbcddb7c8ee. 원래 모듈과 ABI 110개, 의존성·이름·vermagic 일치. 실측 중간값 15개 포함 7956건 및 빈 표 1건 C 모의 통과. 보드 적용 전.
+
+## 2026-12-16 00:29 KST — 원격 Thunar 확인 및 시험 부팅 크기 해결
+
+- 3606a96 [Windows와 WSL 화면](REPORT_EVIDENCE_KO.md). 프로세스명 대소문자 오탐 R106. thunar·xfdesktop·xfce4-panel, NRestarts=0 active running. 38/38/37°C. 원본 로그와 장치 경로는 비공개다.
+- [WSL 후보](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 첫 fdtput -d 다중 속성의 노드 반복 오류를 고쳐 별도 입력에서 비교했다. dtc 1.7.0 재해석 및 경고 162행은 재포장 전후 동일. DTB 161412 B c4320052 b436757413453bf8e76bc87f3434060c2cbb31e3a3fa5024032fa90545ac0d7d. initramfs 2764600 B 14623381 10367fc880f347643dc58dcec1817af975d9a92b20f7eb007c1b2ab153ad22c2. 20개 묶음 62bd2c0a76ef72edb5d8e93594b3b278e29babc4395959dfb59df173bc245150. 이전·변경 조합 반례 2건 거부. 미적용. 공개 검색으로 OV5647 전용 PABLO setfile의 검증 가능한 배포처를 추가로 찾지 못했다.

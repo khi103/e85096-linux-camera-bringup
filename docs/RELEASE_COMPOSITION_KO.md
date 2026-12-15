@@ -171,3 +171,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 5. Windows 사용자 전용 폴더 %LOCALAPPDATA%/E850Remote에 ssh_config, known_hosts, e850_ed25519 키 쌍, vncviewer.exe와 [실행기](../tools/desktop/Open-E850.ps1)가 있다. 이 PC의 설정과 비밀은 재배포하지 않는다. 실행기는 세션마다 발급되는 VNC 파일을 SSH로 받아 사용한 다음 지운다. 수신 포트가 점유되면 기존 뷰어와 터널을 확인한다. 서비스 상태는 보드의 systemctl status e850-remote-dns e850-tailscaled e850-access 및 systemctl status "e850-desktop@$USER"로 대조한다.
 
 보드 앱·설치기·unit은 학생 작성분이다. Tailscale, TigerVNC, Debian 패키지 및 OpenSSH는 각 원 배포처의 이용 및 라이선스 조건을 따른다. 전용 설치기는 실제 과거 상태를 확인하는 재개 도구이며 신규 시스템의 설치 시험은 아직 남아 있다.
+
+## 2026-12-16 적용 상태
+
+[Debian arm64 패키지와 표시](archive/20261216-xfce_KO.md)는 Openbox·Xtigervnc에 패널과 바탕화면을 추가했다. tools/desktop/e850-xfce.py와 e850-xfce@.service는 각각 /usr/local/bin과 /etc/systemd/system에 설치했다. dbus-run-session으로 세션 버스를 분리한다. [ACME와 카메라 표 후보](archive/20261216-opp-dvfs_KO.md)는 기존 ITMON 기본 부팅과 구분한다. 현재 부팅에서 확인한 기능과 다음 부팅에서의 자동 실행을 구별한다.

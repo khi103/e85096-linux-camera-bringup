@@ -86,3 +86,7 @@
 ## 2026-12-16 00:19 KST — Xfce 실제 표시 및 PC 입력
 
 80bbda0, 기존 암호화 경로, 800×600, HDMI 미러링과 구별한다. 비공개 WSL e850-xfce-g47pm2bi.png 19267 B 48c15a0a4ff12877321f669f5312f3cc894303fe71cecf4cfcdfc27bb4cc4abc. Applications, 패널, Home, File System, 기존 터미널 표시 확인. 같은 42초 구간 Windows E850Remote/e850-remote-input-20261216-001909.png 34212e430b74ff3904eac85530f34bdebc95d4d1159825a5d29a8664fac3c8bd. 전용 뷰어에서 제어 색상과 Tk 수신 동시 확인. GUI 구현과 실제 제어 증거이며 자동 재접속·카메라 수용 증거로 사용하지 않는다.
+
+## 2026-12-16 00:25 KST — Windows에서 보드 파일 관리자 실행
+
+3606a96. [전용 화면 기준점과 클릭](archive/20261216-xfce_KO.md). 바탕화면 e850-xfce-h_xraeov.png 3b9fb7ac98145facc19b7005aede5e982cda3da4906b87ad30b873149cca8288, Windows E850Remote/e850-files-20261216-002538.png d2b12a9628598eb871987dd2e9dc33477d323a0b76549fe1fe0d6e2b6fc0c731, WSL e850-xfce-x_80maad.png b30e2e31f863e6a20ce5ef8614f721ce8e0b083caf330ee6cfd011a49ece7862. 800×600 Thunar workspace 창 확인. 로컬 경로·계정명은 공개 전 가린다.

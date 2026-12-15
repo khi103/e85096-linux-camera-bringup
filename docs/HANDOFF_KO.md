@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 00:25 KST)
+## 현재 재개 지점 (2026-12-16 00:29 KST)
+
+- 3606a96 원격 Windows에서 파일 관리자 실행과 실제 Thunar 표시 확인. [ITMON+ACME+카메라 표](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 호스트 크기·내용 검증 통과. 새 시험 승인·복구 조건 전 보드 미변경.
 
 - 84c4489 e850-panel-c2bcd389cf 기존 PID 보존, 실제 Xfce 표시와 enabled active. --enable-panel 반복 금지. Thunar 실행 확인. [ACME 후보](archive/20261216-cpu-rail_KO.md) /tmp/e850-acme-cyAiBUTv/exynos_acme.ko 54794262… 호스트 시험만 완료. 동작 중 교체 금지.
 
