@@ -4,6 +4,9 @@
 
 ## 현재 재사용할 증거
 
+- 2026-12-15 15:59:45 KST 시작, `be6345c`의 시험용 OV5647 및 `2fe0784`의 시작 순서 수정. 비공개 WSL `e850-ov-trial-20261215-155945-08f310/target-result.zip` 안의 두 RAW10 표본과 커널 로그는 제한 촬영과 CSI 타이밍 비교용이다. 시각 자료로 사용하기 전에 피사체의 개인정보를 검토한다. 실시간 ISP 영상은 별도 확보 대상이다.
+- 같은 시험의 저장 프로필 복귀 직후 `e850-ov-return-wifi-fdec938d899f.json` 및 16:11:57 Windows `%LOCALAPPDATA%\E850Remote\e850-remote-input-20261215-161157.png`는 자동 인증·DHCP와 유선 PC의 복귀 후 원격 클릭을 입증한다. [확인 코드](archive/20261215-host-evidence_KO.md)와 실제 해시는 [실험 기록](EXPERIMENT_LOG.md)에 연결했다. PC에서 뷰어를 다시 열었다. 독립 DC 시작과 네트워크 단절 복구 증거는 별도로 필요하다.
+
 2026-12-15 14:46:37 KST의 `e850-desktop-20261215-144637.png`는 [학생 작성 서비스](../tools/desktop)의 800×600 가상 화면 원본이다. `856d6ba` 이후 R73 수정과 같은 체크포인트에 해당한다. e850-platform 활성, 일반 계정 Openbox, X :90, 24비트, E850 Linux xterm 창과 E850 프롬프트가 보인다. 보드 XGetImage → ACM → 비공개 WSL 보관본 SHA-256 `0d1cc8782215b7d234435c7560784f42dcc003cfc655bb248fbe7587f7625fa5`. 보고서의 보드측 GUI 실행 증거로 사용한다. HDMI 물리 출력, 유선 PC에서의 인증·키 입력, OV5647 영상 증거는 별도로 확보한다.
 
 | 기능 | 보존된 실제 자료 및 기록 commit | 보고서 활용 |

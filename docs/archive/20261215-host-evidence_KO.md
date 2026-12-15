@@ -139,3 +139,112 @@ if first==b'E850_MAPPED':
 out,err=p.communicate(timeout=20)
 print('ssh',p.returncode,'mapped',first==b'E850_MAPPED','click',b'E850_CLICK_OK' in out,'display_error',b'display' in err,'stderr',len(err))
 ```
+
+## 정상 재부팅 뒤 전용 뷰어 입력 확인
+
+WSL Ubuntu에서 위 시험의 창 선택 부분을 수정했다. 아래 본문은 `python3 -I - dry`로 명령 형식을 확인한 뒤 `python3 -I - live`로 실행했다. 마지막 개행 포함 SHA-256 `c02d15987696e2a7dba349737ec60183c44d10250568b09afe3061a08c2d560d`. Windows 전용 뷰어에서 창 크기와 시험 패턴이 맞아야 클릭한다. 화면 파일은 PC의 사용자 전용 폴더에만 저장한다.
+
+```python
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[1]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+tk="""import tkinter as t
+w=t.Tk()
+w.overrideredirect(True)
+w.geometry('320x100+240+250')
+w.attributes('-topmost',True)
+def yes(e):
+ b.config(bg='#157d55',text='E850-96   /   Remote input OK')
+ w.update()
+ print('E850_CLICK_OK',flush=True)
+ w.after(2300,w.destroy)
+b=t.Label(w,text='E850-96   /   Input check',fg='white',bg='#164b88',font=('DejaVu Sans',14))
+b.pack(fill='both',expand=True)
+b.bind('<Button-1>',yes)
+w.after(12000,w.destroy)
+w.after(600,lambda:print('E850_MAPPED',flush=True))
+w.mainloop()
+"""
+compile(tk,'click','exec')
+cmd='cd /run/e850-desktop-$(id -un) && DISPLAY=:90 XAUTHORITY=$PWD/Xauthority HOME=$PWD timeout 17 python3 -I -c \x27import base64;exec(base64.b64decode("'+base64.b64encode(tk.encode()).decode()+'"))\x27'
+ps=r"""
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$v=@(Get-Process vncviewer|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if($v.Count -ne 1){throw "unique viewer required"}
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class E850Window {
+ public delegate bool EnumWin(IntPtr h,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(EnumWin cb, IntPtr l);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out System.Drawing.Rectangle r);
+ public static IntPtr Find(uint p) {
+ IntPtr found=IntPtr.Zero; int count=0;
+ EnumWindows(delegate(IntPtr h,IntPtr l){
+ uint id; GetWindowThreadProcessId(h,out id);
+ if(id==p && IsWindowVisible(h)) {
+ System.Drawing.Rectangle r; GetClientRect(h,out r);
+ Console.WriteLine("{0}x{1} minimized={2}",r.Width,r.Height,IsIconic(h));
+ if(r.Width==800 && r.Height==600 && !IsIconic(h)){found=h;count++;}
+ }
+ return true;},IntPtr.Zero);
+ if(count!=1) return IntPtr.Zero;return found;
+ }
+}
+"@ -ReferencedAssemblies System.Drawing
+$h=[E850Window]::Find($v[0].Id)
+if(!$h.ToInt64()){throw "No unique visible E850 view"}
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class E850Test {
+[DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd,out System.Drawing.Rectangle r);
+[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd,IntPtr dc,int opt);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,int msg, int keys,int pos);
+}
+"@ -ReferencedAssemblies System.Drawing
+$size=New-Object System.Drawing.Rectangle
+if(![E850Test]::GetClientRect($h,[ref]$size) -or $size.Width -ne 800 -or $size.Height -ne 600){throw "client area"}
+function Read-E850Image {
+ $b=New-Object System.Drawing.Bitmap(800,600)
+ $g=[System.Drawing.Graphics]::FromImage($b); $dc=$g.GetHdc()
+ try{$ok=[E850Test]::PrintWindow($h,$dc,3)}finally{$g.ReleaseHdc($dc);$g.Dispose()}
+ if(!$ok){throw "capture"}; return $b
+}
+$b=Read-E850Image
+foreach($x in 266,534){foreach($y in 267,333){$p=$b.GetPixel($x,$y);if([math]::Abs($p.R-22)+[math]::Abs($p.G-75)+[math]::Abs($p.B-136) -gt 25){throw "test pattern absent"}}}
+$b.Dispose()
+$pos=300*65536+400
+$null=[E850Test]::PostMessage($h,512,0,$pos)
+Start-Sleep -Milliseconds 100
+$null=[E850Test]::PostMessage($h,513,1,$pos)
+Start-Sleep -Milliseconds 120
+$null=[E850Test]::PostMessage($h,514,0,$pos)
+Start-Sleep -Milliseconds 750
+$b=Read-E850Image
+if($b.GetPixel(266,267).G -gt 100){
+ $name="e850-remote-input-"+(Get-Date -Format "yyyyMMdd-HHmmss")+".png"
+ $b.Save("$d\$name",[System.Drawing.Imaging.ImageFormat]::Png)
+ $name
+ (Get-FileHash "$d\$name").Hash
+}else{"NO_COLOR_CHANGE"}
+$b.Dispose()
+"""
+if sys.argv[1]=='dry':
+ subprocess.run(['bash','-n','-c',cmd],check=True)
+ print('dry',len(cmd),len(ps));sys.exit()
+p=subprocess.Popen(['ssh.exe','-T','-F',cfg,'e850',cmd],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+first=p.stdout.readline().strip()
+if first==b'E850_MAPPED':
+ r=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=10)
+ print('PS',r.returncode,r.stdout.decode('ascii',errors='ignore').strip(),b'test pattern absent' in r.stderr, b'client area' in r.stderr)
+out,err=p.communicate(timeout=20)
+print('ssh',p.returncode,'mapped',first==b'E850_MAPPED','click',b'E850_CLICK_OK' in out,'display_error',b'display' in err,'stderr',len(err))
+```

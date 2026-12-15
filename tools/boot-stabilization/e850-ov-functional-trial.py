@@ -139,13 +139,15 @@ def worker(result,mode,boot=None):
             with f.serial(a) as fd:passive_restore(a,code,cold,expected,fd)
             restored=f.native(m,a,d,expected,boot);need(restored!=cold.BOOT,'Not a new restored boot');f.jwrite(result/'restored-boot.json',{'boot':restored,'args':expected})
 
-def collect_restored(f,ctx,result,boot):
+def collect_restored(f,ctx,result,boot,retained=None):
     z,promote,ins,x,mf,new,env=ctx;t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     restored=f.native(m,a,d,expected,boot);need(restored!=cold.BOOT and json.loads((result/'restored-boot.json').read_text())=={'boot':restored,'args':expected},'Restore native identity differs')
     q=lambda c,t=45:m.query(a,c,t);stage='/run/'+result.name+'-collect';src=''.join(n+'='+repr(v)+'\n' for n,v in {'REL':base.REL,'EXPECTED':expected,'OLD_BOOT':boot,'ORDER':list(required[:-1])}.items())+ins.COLLECT;compile(src,'restored service collector','exec')
-    out=ins.run_code(e,q,r15,stage,src.encode(),timeout=240);rows=re.findall(r'(?m)^AUTONOMOUS_ARCHIVE (\d+) ([0-9a-f]{64})\s*$',out);rc=re.findall(r'(?m)^AUTONOMOUS_RC=(\d+)\s*$',out);need(len(rows)==len(rc)==1,'Restored service archive marker absent')
-    raw=promote.read_file(e,q,stage+'/result.zip',result/'restored-service.zip',int(rows[0][0]),rows[0][1])
+    out=ins.run_code(e,q,r15,stage,src.encode(),timeout=240) if retained is None else retained
+    rows=re.findall(r'(?m)^AUTONOMOUS_ARCHIVE (\d+) ([0-9a-f]{64})\s*$',out);rc=re.findall(r'(?m)^AUTONOMOUS_RC=(\d+)\s*$',out);need(len(rows)==len(rc)==1,'Restored service archive marker absent')
+    local=result/('restored-service.zip' if retained is None else 'restored-service.recovered.zip')
+    raw=promote.read_file(e,q,stage+'/result.zip',local,int(rows[0][0]),rows[0][1])
     with zipfile.ZipFile(io.BytesIO(raw)) as zz:
         need(zz.testzip() is None and set(zz.namelist())=={'result.json','e850-platform-startup.log','e850-platform-startup.kmsg'} and len(zz.namelist())==3,'Restored service archive invalid');meta=json.loads(zz.read('result.json'));startup=zz.read('e850-platform-startup.kmsg')
     need(meta=={'boot':restored,'rc':0,'service':{'ActiveState':'active','ConditionResult':'yes','ExecMainStatus':'0','Result':'success','SubState':'exited'}} and rc==['0'],'Saved service failed')
@@ -153,13 +155,15 @@ def collect_restored(f,ctx,result,boot):
     # The old guard's AFTER branch reads fresh startup records and environment.
     # Additionally confirm every separately staged file and authorization absence.
     s=promote.guard_source(base,expected,mf,required,restored,True).decode()
+    if r.AUTH==CSI_DIR+'/authorized':
+        s=csi_monitor(f,s)
     s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)","for p,v in STAGED.items():need(P(p).resolve(strict=True)==P(p) and ident(p)==v,'Staged identity changed '+p)\nfor p in ABSENT:need(not os.path.lexists(p),'Unexpected authorization/unit '+p)\nbackup();print('DEFAULT_GUARD_PASS',flush=True)")
     # Fresh-startup monitor: anchor to the new actual service records, not old boot.
     s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)","mon=Monitor()\ntry:mon.drain();state();mon.drain()\nfinally:mon.close()\nbackup();print('DEFAULT_GUARD_PASS',flush=True)")
     # Promote guard Monitor references LAST/KMSG_SHA; bind to exact newly collected startup.
     records=prep.records(startup);need(records and records[0][0]==0,'Restored startup records invalid')
     s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(records[-1][0])+'\n');s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(sha(startup)))
-    vals={'STAGED':manifest,'ABSENT':(r.AUTH,'/opt/e850-residual-trial/dvs/authorized','/etc/systemd/system/e850-residual-trial.service','/etc/systemd/system/multi-user.target.wants/e850-residual-trial.service')}
+    vals={'STAGED':manifest,'ABSENT':(r.AUTH,'/opt/e850-residual-trial/ov5647/authorized','/opt/e850-residual-trial/dvs/authorized','/etc/systemd/system/e850-residual-trial.service','/etc/systemd/system/multi-user.target.wants/e850-residual-trial.service')}
     s=''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+s;compile(s,'restored final guard','exec')
     st='/run/'+result.name+'-restored-guard';out=ins.run_code(e,q,r15,st,s.encode(),timeout=120);ins.assert_rc(out,'DEFAULT_GUARD_PASS');rows=re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out);need(rows==[('131072',sha(env))],'Restored saved env marker differs')
     raw=promote.read_file(e,q,st+'/boot1-env.bin',result/'after-boot1-env.bin',131072,sha(env));need(raw==env and promote.env_check(raw,saved,new)==[(0,5),(65536,4)],'Saved environment changed')
@@ -279,6 +283,11 @@ CSI_SCAN="""        for _,record in self.old:
             need(not(re.search(FAULT,msg,re.I) and not re.search(BENIGN,msg)),'Archived kernel fault '+msg)
 """
 
+def csi_monitor(f,s):
+    s=f.once(s,'    def drain(self):',CSI_SCAN+'    def drain(self):')
+    anchor='            except BlockingIOError:break\n'
+    return f.once(s,anchor,anchor+CSI_GAP)
+
 def csi_guard(f,ctx,boot,manifest):
     z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,initial,packet,k=z
@@ -287,9 +296,7 @@ def csi_guard(f,ctx,boot,manifest):
     s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(CSI_LAST)+'\n')
     s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(CSI_START[1]))
     s=f.once(s,'PREFIX_ID='+repr(f.ident(k)),'PREFIX_ID='+repr(CSI_START))
-    s=f.once(s,'    def drain(self):',CSI_SCAN+'    def drain(self):')
-    a1='            except BlockingIOError:break\n'
-    s=f.once(s,a1,a1+CSI_GAP)
+    s=csi_monitor(f,s)
     s=f.once(s,"for p in ('/opt/e850-residual-trial/ov5647/authorized',","for p in ("+repr(CSI_DIR+'/authorized')+",'/opt/e850-residual-trial/ov5647/authorized',")
     compile(s,'saved-csi','exec')
     return s
@@ -476,8 +483,51 @@ def csi_cycle(review):
         collect_restored(f,ctx,result,fresh)
         phase('CSI_TRIAL_SAVED_RESTORE_PASS; no promotion')
 
+def csi_return(review):
+    # Resume only the failed download. No boot, authorization or capture here.
+    need(os.geteuid()==0,'WSL administrative read of private session required')
+    os.umask(0o077)
+    result=Path.home()/'.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310'
+    need(result.resolve(strict=True)==result and result.stat().st_uid==0 and not result.stat().st_mode&0o077,'Unsafe private session')
+    log=checked(result/'session.log','70f28888e16ff719596c37da59f50a90aa027a16115f086d6e85f5f2b20bc4ad',2000000)
+    trial=json.loads(checked(result/'trial-boot.json','00c6f8ca467c5f3bce5ac5ac6cf21f9ede5e15862ee429df2f48fdefba45cdd8',1024))
+    restored=json.loads(checked(result/'restored-boot.json','243aeebb1775635c52858caecca9380fe5e4151ab55f118d1e09184e43e9e192',1024))
+    outcome=json.loads(checked(result/'capture-outcome.json','2c37ce8f511a1ce2c5653174517dc4e50a66d49438a90ba3c943571e417121ab',1024))
+    checked(result/'target-result.zip','737720472b8a2e1aff7e51adcb5830ac19b453699a36589b89ee8517c542dc98',833822)
+    ids=set(re.findall(rb'(?m)^([a-f0-9-]{36})\s*$',log))
+    fresh=trial['boot']
+    need(len(ids)==3 and fresh!=restored['boot'] and {fresh.encode(),restored['boot'].encode()}<=ids and outcome['boot']==fresh and outcome['restore_ready'] is True and outcome['reboot_sent'] is False,'Wrong trial')
+    old,=ids-{fresh.encode(),restored['boot'].encode()}
+    pos=log.rfind(b'AUTONOMOUS_ARCHIVE ')
+    tail=log[pos:].decode('ascii',errors='replace')
+    need(pos>0 and tail.splitlines()[0]=='AUTONOMOUS_ARCHIVE 38845 fc1d033426889cc97fe388cd32273ea2241b34749dd3e24a41a9bf6a905a2707' and tail.splitlines().count('AUTONOMOUS_RC=0')==1,'Missing archive')
+    f,ctx=context()
+    ctx,_=csi_bind(f,ctx,old.decode())
+    z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    need(trial['args']==z[6]['linux_args'] and restored['args']==expected and checked(result/'before-boot1-env.bin',sha(env),131072)==env,'Profile mismatch')
+    e.CHUNK=4096
+    if review:
+        compile(csi_monitor(f,promote.guard_source(base,expected,mf,required,restored['boot'],True).decode()),'monitor','exec')
+        try:e.chunk(tail,0,24576)
+        except RuntimeError as exc:need(str(exc)=='Chunk content differs','Unexpected failure')
+        else:raise RuntimeError('Corruption not detected')
+        block=env[:e.CHUNK]
+        frame='E850_CHUNK 0 4096 '+sha(block)+'\n'+''.join('E850D '+base64.b64encode(block[i:i+48]).decode()+'\n' for i in range(0,len(block),48))+'E850_END 0\n'
+        need(e.chunk(frame,0,e.CHUNK)==block,'Small chunk contract')
+        note('CSI_RETURN_REVIEW_PASS')
+        return
+    with (result/'return.log').open('xb') as raw,(result/'return-progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=raw
+        a.host_guard()
+        collect_restored(f,ctx,result,fresh,tail)
+    note('CSI_TRIAL_SAVED_RESTORE_PASS; retained return archive verified')
+
 def main():
     args=sys.argv[1:]
+    if args in (['--review-csi-return'],['--collect-csi-return']):
+        csi_return(args==['--review-csi-return'])
+        return 0
     if args in (['--review-csi-cycle'],['--approved-csi-cycle']):
         csi_cycle(args==['--review-csi-cycle'])
         return 0

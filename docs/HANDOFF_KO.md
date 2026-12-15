@@ -1,28 +1,12 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 15:58 KST)
+## 현재 재개 지점 (2026-12-15 16:14 KST)
 
-- **실기기 비활성 배치 완료** — `72d3f35`로 별도 시험 경로 5개 파일 저장·검증. 실제 WSL --review-csi-cycle 통과. 다음은 승인된 --approved-csi-cycle 1회다. 이미 재부팅을 요청했거나 부팅 ID가 달라졌다면 재실행하지 말고 현재 상태만 확인한다. 실험 로그와 WSL 비공개 결과 디렉터리를 먼저 대조한다.
-
-- 새 OV 시험용 /opt/e850-ov-csi-test 추가·임시 부팅·제한 촬영·정상 조건 복귀 승인. FTDI 0403:6001이 WSL ttyUSB0에 연결됐고 R68 독점 열기 통과. COM12 기존 부팅 확인. 현재 kmsg의 780–1114 누락은 동일 부팅의 시작 로그와 양쪽 경계 일치를 요구한다. 다음은 기존 OV 컨트롤러의 --stage-approved-csi-pair, 적재와 재부팅은 아직 하지 않았다.
-
-- **[OV5647 CSI 시작 순서 후보](archive/20261215-ov-csi_KO.md)** — `158cebe` 이후 모드 설정 완료를 CSI 활성화 전에 확인하도록 수정했다. OV 전용 fimc-is.ko와 is-cis-ov5647.ko 증분 빌드 및 ABI·모의 29건 통과. WSL `~/.local/share/e850-evidence/ov-csi-chIVUmry/` 보존. 실기기 미적용. 이전 프로필은 구형 모듈을 사용하므로 두 파일을 함께 지정하는 별도 시험 구성이 필요하다. 다음은 기존 서비스·경로와 FTDI 복구 상태 확인이다.
-
-- **[ISP 로더 공통 수정](archive/20261215-isp-setfile_KO.md)** — `487a847` 이후 OV5647·DVS 각각 카메라 모듈 빌드와 309/52 CRC 일치 확인. 호스트 모의 시험 8/8 통과. 비공개 후보는 WSL `~/.local/share/e850-evidence/isp-setfile-chIVUmry/`에 보존. 실기기 적용·재부팅 없음. 기존 DDK·RTA의 버전 필드 위치가 현재 빌드와 다르다. 호환 입력 및 OV5647 튜닝 확보가 필요하다. 이와 독립적으로 CSI 수신 활성화와 센서 시작 순서, 실제 카메라 DVFS 경로를 검토한다. 기존 시험용 배포 묶음은 새 모듈을 포함하지 않는다.
-
-- **[실보드 모듈 76개와 문제 목록](archive/20261215-modules_KO.md)** — 동일 부팅에서 전부 Live, 실패 이력 unit 두 개. 하드웨어 ISP 처리가 필수다. CPU 컬러 변환은 참고 결과다. 기존 촬영 성공·실패 양쪽에서 같은 DVFS 미선택 메시지가 나왔다. CSI 시작 누락과 후보의 시작·종료 동시 수신은 별도 분기다. ISP용 적법한 바이너리 확보, 로더 오류 처리 보완, CSI 시작 시점 및 카메라 DVFS 검증이 남았다.
-
-- **실측과 수정** — `e907523` 이후 COM12로 CPUIdle off와 CPUFreq 두 정책, OV5647 DT의 `setfile_ov5647.bin` 참조를 확인했다. 이전 vendor.img에 is_lib.bin·is_rta.bin은 있으나 OV 세트파일과 r3 호환성은 미확인이다. 복사·적재 없음. I²C8 but_zones 오열거는 [두 DTB 복사본에서 수정](archive/20261215-host-evidence_KO.md)하고 호스트 검증 완료. 원본 및 출력 해시는 실험 로그, 비공개 후보는 WSL `~/.local/share/e850-evidence/i2c-dt-gcqebbtf/`. 설치·재부팅하지 않았다.
-- **다음** — 기존 17:53 CSI 첫 프레임 오류와 수정 후보의 overlap을 큐 처리 및 DVFS 경로와 대조한다. I²C 수정은 다음 승인된 통합 후보에서 확인한다. [단일 설치 패키지](RELEASE_COMPOSITION_KO.md)는 설계 단계다. 현재 보드의 eMMC를 다시 굽지 않는다.
-
-- **PC 원격 GUI 입력 실측 PASS** — Windows 바탕화면의 `E850 Linux` 바로가기 확인. SSH/SFTP·GUI 표시·실제 클릭까지 완료. 800×600 화면의 검은 배경은 Openbox이고 `E850 $`는 일반 계정 xterm이다. 케이블이 연결된 현 boot의 수동 Wi-Fi 시작 이후 결과다. 독립 POWER, 네트워크 중단 후 복귀, 카메라 영상은 별도다. 사용자가 OV5647·냉각·복구 연결을 확인했다. 다음은 현 boot 모듈과 12월 14일 첫 프레임 전 CSI 오류 대조. 위험한 재적재·재부팅·센서 조작은 승인 없이 진행하지 않는다.
-
-- **설치 및 실행** — Windows와 보드 Tailscale 1.106.6, e850-remote-dns → e850-tailscaled → e850-access. SSH와 SFTP 왕복 성공. `E850 Linux` 바로가기 또는 Windows PowerShell `& "$env:LOCALAPPDATA\E850Remote\Open-E850.ps1"`. 이미 열려 있으면 중복 실행하지 않는다. 개인키와 VPN 주소는 비공개다.
-- **실험 증거** — 보드 GUI 14:46:37, VPN 설치 15:01:25, 전용 SSH 15:07:09, Windows 화면 15:09:24, 원격 입력 15:10:27. 원본 이름과 SHA-256은 [실험 로그](EXPERIMENT_LOG.md)와 [증거 목록](REPORT_EVIDENCE_KO.md)에 있다. 마지막 원격 설치 근거는 `785fdaf`와 이후 SSH 변경이다.
-- **부팅** — 저장 프로필의 WPA2-EAP/CCMP와 DHCP 실측. 이전 WLAN 서비스는 APM 메시지 오탐으로 정지했고 worker를 교체한 뒤 이 부팅에서는 supplicant를 직접 기동했다. 이후 자동 접속, 전원 단독 부팅, 네트워크 재연결은 별도 미검증이다. 전원·케이블은 유지한다.
-- **카메라** — 12월 14일 10:26 수정 후보의 2×4 프레임과 기본 부팅 복귀는 이미 성공했다. CSI overlap 9건으로 승격은 보류다. 17:17 기본 프로필에서 HDMI 컬러 4장 확인. 17:53 첫 프레임 전 LOST_FS/VC0/DTP 발생. 현재 RAW10 소프트웨어 색 변환과 하드웨어 ISP는 구분한다.
-- **승인 및 제한** — 사용자 연결 확인 및 15:13경 임시 OV 시험 부팅·제한 캡처·정상 조건에서 복귀 승인. 현재 FTDI COM9(usbipd Shared, WSL 미부착), COM12 ACM 정상, Minicom 미실행. 과거 OV 진입점은 이전 boot 고정이며 e850-platform 마스크가 현재 Wi-Fi·GUI와 충돌한다. 기존 2사이클 시험을 그대로 반복하지 않는다. 새 시험은 실제 부팅·UART·ACM 및 안전 조건을 재검증하고 진행한다. 모듈 강제 언로드, saveenv나 강제 초기화 금지.
-- **다음 작업** — 실제 ISP 구성과 DVFS 경로, 다른 모듈 오류를 원인별로 해결한다. [직전 상세 인계본](https://github.com/khi103/e85096-linux-camera-bringup/blob/785fdaf/docs/HANDOFF_KO.md), [시작 안내](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md). 과거 기록의 다음 단계는 현재 실행 지시가 아니다.
+- **실제 시험 및 복귀 완료**. `be6345c`의 승인된 OV 임시 부팅, 두 사이클 각 4장 촬영과 저장 프로필 복귀 완료. 마지막 COM12 부분 전송 실패는 R76으로 같은 원본만 복구했다. CSI_TRIAL_SAVED_RESTORE_PASS. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. boot1 앞 131072 B는 전후 동일. 기본 서비스 정상, 시험용 권한 없음. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
+- **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.
+- **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
+- **다음**. R42에 따라 실제 큐 공급 공백과 프레임 번호 전진을 대조하고 기존 캡처 코드에서 파일·통계 처리와 DMA 수신을 분리한다. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
+- **안전**. COM12 ACM 및 FTDI 복구 연결 유지. 새 시험 부팅·영구 적용·전원/케이블 조작은 기존 승인 재사용 금지. 강제 언로드·saveenv·MMC 쓰기 금지. [실험](EXPERIMENT_LOG.md), [증거](REPORT_EVIDENCE_KO.md), [신규 보드 절차](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md). 과거 기록의 다음 단계는 현재 실행 지시가 아니다.
 
 ## 통합 Blocker/Fix Matrix (STEP48)
 
