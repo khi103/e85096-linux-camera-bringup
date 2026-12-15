@@ -3400,3 +3400,27 @@ WSL 보존 원본 모듈 트리의 `modules.dep` 144개와 원본/교체 두 모
 ### 실제 재부팅 시도는 호스트 FTDI 권한에서 STOP (2026-12-15 12:09:15 KST)
 
 실제 `e850-wifi-recovery-reboot-20261215-120915-640acc39c4a1.zip` 271 B SHA-256 `60e986f40be2d9ec63efa0fd205ed2034c696566a08610b026eb82aca23ea0c9`, ZIP CRC PASS. 호스트 `PermissionError`, UART 0 B, `preboot` 결과 없음. 소스 호출 순서상 `uart()` 열기 이전/중 실패로 COM12 대상 검증이나 `systemctl reboot` 요청에 도달하지 못했다. 승인된 샌드박스 외부 WSL 검사에서 현재 로그인 그룹에 `dialout`이 없고 `/dev/ttyUSB0`는 0660 `dialout`, `sudo -n /usr/bin/test -r /dev/ttyUSB0`는 `a password is required`. 사용자 로컬 WSL에서 1회 sudo 인증을 요구한다. 동일 SHA의 스크립트를 `sudo --preserve-env=WSL_INTEROP /usr/bin/python3 -I ~/soc-project/e85096-linux-camera-bringup/tools/functional-acceptance/e850-wifi-recovery-reboot.py --approved-reboot`로 실행한다. 호스트 ACL/그룹 변경, 복구 guard 우회, 강제 RESET/POWER를 수행하지 않는다. 보드 계정 또는 Wi-Fi 비밀번호는 다시 필요하지 않다. Wi-Fi 파일 저장 PASS 유지, 부팅 활성화 `NOT_RUN`.
+
+### 실제 sudo 재부팅 전 검사에서 커널 로그 단계 STOP (2026-12-15 12:18:30 KST)
+
+`e850-wifi-recovery-reboot-20261215-121830-8b393561f07d.zip` 737 B SHA-256 `7cf20cc27cd57ddd3bb94cc7c1c4a16bab895d36a19b46d33c2b79163c9bd2a7`, CRC PASS. 실제 로컬 sudo 이후 UART 수신 1063 B SHA-256 `0429c0496d2dbd962e86ff5e7288ff2c57507411aea66ac49fce486bc8a92855`, 기존 boot identity/환경/온도/작업 검사 0–3 RC0, 현재 kmsg 검사 4 RC1, `reboot_request=false`. 저장소와 부팅 설정 변경 없음. 내부 kmsg 검사에서 fault, gap, 시간, 기준 seq23265 보존 실패를 구별하지 못한 구형 요약 한계를 확인했다. 조건 변경 여부를 보기 위해 기존 읽기 전용 readiness 조회의 현 커널 범위만 후속 판단에 쓰고, 재부팅을 반복하지 않는다. 운영자 질문의 sudo 반복 문제는 WSL 직렬 권한 `dialout`을 1회 인가하는 선택으로 설명한다. 호스트 그룹 또는 암호 정책 변경은 수행하지 않았다.
+
+### 실제 최근 kmsg 범위 재확인 및 WSL 관리 실행 경로 검증 (2026-12-15 12:20:43 KST)
+
+실제 `e850-wifi-boot-readiness-20261215-122043-09b2936a576b.zip` 464 B SHA-256 `b713bbf75b38c0b5f2f883c5d7bc596fe12996a76f3db9faea18c63dd82c855c` CRC PASS. 같은 boot와 비활성 unit, 현재 인덱스 및 후보 dry-run 결과 유지. 현재 kmsg `23771–25032`, priority 0–2 카운트 0. 원래 복구 확인의 최근 anchor `23265`가 보존 범위 이전으로 밀렸다. 12:18의 기존 도구는 정확한 개별 guard 오류를 수집하지 않았으므로 그 당시의 직접 원인을 문자열로는 확인하지 못했다. 승인된 복구 목적에 한해 새 실제 읽기 전용 결과를 고정하여 local pending endpoint 25032를 확인한다. Wi-Fi 활성화용 과거 endpoint 2423의 연속성은 재설정하거나 합격 처리하지 않는다.
+
+WSL의 일반 `sudo -n`은 이후에도 암호가 필요했다. 승인된 Windows WSL 실행의 동일 배포판 `--user root --exec /usr/bin/test -r /dev/ttyUSB0`은 반환 0으로 확인했다. 이를 승인된 관측 및 복구 실행에 사용하면 sudo 암호 입력을 요청하지 않아도 되며 그룹·계정·비밀번호 정책 자체는 변경하지 않았다. [Microsoft WSL 관리 명령](https://learn.microsoft.com/en-us/windows/wsl/basic-commands)
+
+`e850-wifi-recovery-reboot-resume.py` 3492 B SHA-256 `187ed64e9263d7ad8f8acc39bbddfc420adc6464012feccfea56861096bad33a`. 기존 SHA-검증 복구기와 exact 최신 결과를 재사용하고, 이전에 끊어진 커널 검사의 실패 분류를 allowlist `RECORD/GAP/FAULT/TIMEOUT/ENDPOINT_MISSING`으로 구별한다. 정렬된 최근 로그의 기존 및 이후 위험 징후 검사, 모든 기존 전·후 boot/idle/FTDI·환경 guard와 한 번만 인가하는 reboot 동작을 유지한다. 현재 줄 최대 881 B, 새 boot 검사 최대 869 B. 현재·새 부팅의 실제 인코딩 원문에 대해 Bash 구문, wrong-boot, 현재 기준점 충족·유실·빈 링·I/O fault fixture PASS. 이 절차로 실제 reboot는 다음 실행 전까지 `NOT_RUN`이다.
+
+실제 Windows PowerShell 가상 COM의 precheck 성공 1회 요청, `ENDPOINT_MISSING` 분류와 미요청, postboot 미요청 3건 PASS.
+
+### 정상 재부팅 1회 실행 및 UART 자동 판정 줄 절단 (2026-12-15 12:24:57 KST)
+
+동일 WSL 배포판의 Windows 관리 실행에서 사용자 암호 없이 FTDI 확보. 실제 `e850-wifi-recovery-reboot-resume-20261215-122457-980cbf91c666.zip` 6133 B SHA-256 `4a5b7e371486b412bda06b2189dc71620f342e4fc496646e022ec2bab5a45b06`, CRC PASS. preboot 5/5 RC0, Windows RC0, `reboot_request=true`. UART 29068 B SHA-256 `a4eb3d95e94e6409cf28dda03d793b2aec6bafc53cd9b3b59875d68afe0f11d3`에 `reboot: Restarting system`, U-Boot 배너, LDFW 복호화 5회, Linux 5.10.157 시작이 확인된다. 수신 종료 조건이 `Kernel command line:` 라벨에서 일찍 멈춰 실제 417 B 중 331 B를 저장한 뒤 `Expected reboot UART evidence missing`으로 후속 판정 STOP. 새 boot native 상태 확인은 미실행이다. 승인된 정상 재부팅 1회는 실제 실행됐다. 재부팅 재시도, 새 인덱스 쓰기, 서비스 활성화 없이 COM12 postboot를 읽기 전용 확인한다.
+
+`e850-wifi-fresh-boot-evidence.py` 4624 B SHA-256 `8c791bfa58f52f6bfff47265db46605dc8bda8a1a0842f99823950e8485ac773`. 실제 UART/ZIP과 기존 helper 확인 후 postboot 전용으로 새 boot ID, 기존 저장 환경, live cmdline/CPU8/PID1/root/thermal/idle 및 kmsg seq0부터의 보존을 검증한다. 최대 완전 wire 889 B. 실제 UART 절단 archive replay, shell 구문, 같은 boot 또는 초기 로그 유실 거부의 parser fixture PASS. 기존 명령 재전송 분기 없음. 실보드 postboot 조회는 실행 전까지 `NOT_RUN`.
+
+### 실제 새 Debian 부팅·초기 로그 확인 PASS (2026-12-15 12:27:51 KST)
+
+`e850-wifi-fresh-boot-evidence-20261215-122751-2f8a96c9ff7e.zip` 314 B SHA-256 `da26e0446fbb0161d20fe0a9b4e837c5ee5ba86923b8b011c8b1520b9bab8238`, ZIP CRC PASS. 실제 PowerShell 모의 COM에서 postboot 재부팅 명령 0회 검증 후 실보드 조회에서 RC0, 5/5 조회 PASS, `FRESH_SAVED_BOOT_PASS`. 기존 저장 부팅 설정과 일치하는 Exynos850 Debian·CPU8·root/온도/idle 조건, 새 boot ID (SHA-256 `2edc6625909c83c82f1a4ca32b47cf989628de07f3b96239340bcb253adc4add`), 초기 kmsg seq0–1835 연속 및 선정 fault 검사 통과. 12:24:57에 발행한 정상 재부팅 1회가 확인됐다. 예전 boot의 누락 이력은 역사적 HOLD로 보존하고, 새 boot의 후속 실험에는 새 연속 기준을 사용한다. 기존 프로필 재입력·재저장 및 재부팅 반복 불필요. WLAN unit/모듈 인덱스 변경과 자동 연결은 `NOT_RUN`. 원본 UART·boot ID는 Windows Public에 보존하며 GitHub에는 이 검증값만 기록한다.

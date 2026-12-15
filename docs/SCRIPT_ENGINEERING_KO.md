@@ -278,3 +278,13 @@ The first recovery controller fixture rejected the wrong shape of a guard: `not`
 
 ### R68 — verify effective FTDI access before a reboot sequence
 USBIPD attachment and a character device with the correct VID/PID are insufficient to establish that the running WSL user can open it. Actual `PermissionError` before the COM12 phase, 0660 `dialout`, ordinary user outside the group, and `sudo -n` requiring authentication were confirmed. Test the actual effective OS access and exclusivity before issuing any reboot command. Use the existing explicit local sudo authentication when required, preserve WSL Interop for the Windows child, and never mark a terminal STOP without reboot acknowledgement as a reboot. Preserve the recovery path instead of bypassing it or changing persistent host privileges. See EXPERIMENT_LOG.
+
+R68 actual follow-up: the documented Windows WSL administrative invocation for the same distribution proved FTDI read permission. Scope it to the approved operation and keep host account/group configuration unchanged. See the 12:20:43 entry in EXPERIMENT_LOG.
+
+### R69 — recent recovery cursor expiry and target guard reporting
+The actual sudo-launched recovery precheck completed the first four checks, then STOP before reboot on the kmsg command. The ensuing read-only range shows the old recent reference no longer retained. Distinguish stale recent endpoint, empty window, record/gap and fault in sanitized target output. Pin a new measured endpoint for a specifically approved recovery-only attempt and reject current fault or missing overlap; do not refresh the historic WLAN activation acceptance boundary. Test both valid and expired emitted checks and prove no reboot on guard failure. See EXPERIMENT_LOG.
+
+### R70 — a partial UART boot line after a confirmed reboot requires observation only
+Actual UART evidence contains `Restarting system`, U-Boot, LDFW and Linux banner, but an early collector stop on the command-line label cut the line at 331 of 417 bytes. Require a complete newline before accepting a line or await verified native ACM state. Preserve the one reboot already issued and do not retry it after an observer STOP. Verify the live exact bootargs and a changed boot ID with a strictly read-only path. Test with the real truncated archive and new/same boot and dropped-prefix cases. See EXPERIMENT_LOG.
+
+R70 actual outcome: native COM12 observation confirmed the fresh saved profile, a distinct boot ID, and contiguous new kernel sequence 0–1835 on the one reboot already performed. Historical lost interval remains in the record. Existing WLAN activation remains unexecuted.
