@@ -4119,3 +4119,9 @@ done
 - 기준 66e79a2. [비교 명령·해시·취득 절차](archive/20261215-isp-source_KO.md) SHA256 ee97bc9366a302392595b631211a8c369394c1004ed5d92f98a174cadc04a5c1. 원격 교수님 저장소 main API 404, Git 조회 실패. 로컬 ff875bb와 사용자 포크 e514a95의 RAW 우회, 센서 헤더 생성 및 소프트웨어 컬러 변환 확인. 참조 파일의 이름을 실제 ISP 튜닝 파일로 오인하지 않는다.
 - Linaro 매니페스트에서 연결된 erd850, erd850-prebuilts, platform/vendor/samsung, platform/vendor/samsung_slsi, platform/hardware/samsung_slsi의 해당 Android 10·13 브랜치 파일명 대조. Android 13 erd850 b15a82a9…의 두 라이브러리는 572바이트 위치 버전과 일치, 현재 원본과 카메라 트리 동일. Android 10은 백업과 같은 해시. OV5647 전용 ISP 튜닝 파일은 조사 범위에서 찾지 못함. 외부 모든 경로의 부재를 의미하지 않는다. 설치·실행 없음. 임시 WSL 참고 경로 /tmp/e850-reference-3vsi871c. 공개 저장소에는 바이너리를 올리지 않았다.
 - 사용자 지시에 따라 상태 보고와 작업 종료를 구분했다. 승인된 후속 작업을 이어가고 실제 제약이 있는 경로만 보류하도록 AGENTS.md 보완.
+
+## 2026-12-15 22:41 KST — ISP 라이브러리 입력과 페이지 수 검사
+
+- fa0c839 [실행 명령·결함·입력](archive/20261215-isp-bounds_KO.md) SHA256 3e85c71bc23f206c0d2b1570f0c97e150e508052ddd4994f1d684b5194a5e817. camera-isp-input-bounds.patch 2923 B 2d13567cf1722fbb04a9d85e9b7569364e35890aa7b1c30d68e7c7b1e44ad854. 첫 후보 /tmp/e850-ispbound-VQRFpZL2에서 is-interface-library.c:2528 C99 혼합 선언 경고. 원본의 대입식을 초기화로 수정했다. 패치 세 구간 제외 시 뒤쪽 행 번호도 재계산해야 최초 해시가 일치하며 원본 소스에서 재생성해 대조했다. /tmp/e850-ispbound-WUZKSOfA에서 Clang 14.0.7, 두 변경 파일, 최종 컴파일 진단 0건, 두 프로필 각각 필수 기호 309와 제공 기호 52 CRC 및 기존 .config·Module.symvers·release 동일.
+- OV5647 build.log 68650ff4b56a0fe9bdfa94d2ed9166c81595594165c0c015529ab89b2d63f8b8, fimc-is 전체 b5e6f3ffb7660e4a0cb9bd130696104c8f5dad4859b8f1f6b987141589157afa, 디버그 제거 7086b4b6dbf3ec6d874717e105612beff5ec2b67858865ba7668b8371ae0b893. DVS build.log cc69f7e628e8170b97a33d014c3cc33804a117152eecbbc65ab6a7553b679493, 전체 3d719f2ed9ab443c40a9939021ffb3e44f601e8fd140c56fdfa2e0829a69fd10, 디버그 제거 ebcec6e9a82dd98c473c8c09165675537355aa8da55d6f2532c7df1feaa115d9.
+- 첫 모의시험은 ptrace 하에서 LeakSanitizer 종료 오류. 일반 WSL에서 같은 검사를 유지하고 MOCK_PASS 26. 공식 파일의 길이만 사용했으며 실제 바이너리 미실행. 기존 촬영·온도·모듈 실측과 구분한다.

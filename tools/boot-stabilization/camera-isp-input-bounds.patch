@@ -1,0 +1,99 @@
+--- a/drivers/media/platform/exynos/camera/interface/is-interface-library.c
++++ b/drivers/media/platform/exynos/camera/interface/is-interface-library.c
+@@ -2510 +2510 @@
+-	struct is_binary bin;
++	struct is_binary bin, original;
+@@ -2515 +2514,0 @@
+-	size_t bin_size;
+@@ -2523 +2522 @@
+-	bin_size = VRA_LIB_SIZE + DDK_LIB_SIZE;
++	const size_t bin_size = VRA_LIB_SIZE + DDK_LIB_SIZE;
+@@ -2525 +2524 @@
+-	bin_size = DDK_LIB_SIZE;
++	const size_t bin_size = DDK_LIB_SIZE;
+@@ -2561,0 +2561,10 @@
++	/* The CDH-adjusted view never owns the allocation. */
++	original = bin;
++#if !defined(USE_TZ_CONTROLLED_MEM_ATTRIBUTE) && defined(USE_CDH_BINARY)
++	if (!bin.data || bin.size <= CDH_SIZE) {
++		err_lib("DDK header incomplete (%zu)", bin.size);
++		release_binary(&original);
++		return -EINVAL;
++	}
++#endif
++
+@@ -2568,0 +2578,12 @@
++
++	/* The copy must cover the code, and a reload also skips CDH. */
++	if (!bin.data || bin.size > bin_size ||
++	    bin.size <= CAMERA_BINARY_DDK_DATA_OFFSET ||
++	    (loadType == BINARY_LOAD_DATA &&
++	     (bin.size <= CAMERA_BINARY_DDK_DATA_OFFSET + CDH_SIZE ||
++	      bin.size < CAMERA_BINARY_VRA_DATA_OFFSET + CDH_SIZE + CAMERA_BINARY_VRA_DATA_SIZE)) ||
++	    (loadType != BINARY_LOAD_ALL && loadType != BINARY_LOAD_DATA)) {
++		err_lib("invalid DDK payload (%zu, type %d)", bin.size, loadType);
++		release_binary(&original);
++		return -EINVAL;
++	}
+@@ -2592 +2613 @@
+-			return ret;
++			goto fail;
+@@ -2599 +2620 @@
+-			return ret;
++			goto fail;
+@@ -2628 +2649 @@
+-			return ret;
++			goto fail;
+@@ -2635 +2656 @@
+-			return ret;
++			goto fail;
+@@ -2671 +2692 @@
+-	release_binary(&bin);
++	release_binary(&original);
+@@ -2685 +2706 @@
+-			goto fail;
++			return ret;
+@@ -2715 +2736 @@
+-	release_binary(&bin);
++	release_binary(&original);
+@@ -2820,0 +2842,8 @@
++	if (!bin.data || bin.size <= CAMERA_BINARY_RTA_DATA_OFFSET ||
++	    bin.size > RTA_LIB_SIZE ||
++	    (loadType != BINARY_LOAD_ALL && loadType != BINARY_LOAD_DATA)) {
++		err_lib("invalid RTA payload (%zu, type %d)", bin.size, loadType);
++		release_binary(&bin);
++		return -EINVAL;
++	}
++
+@@ -2837 +2866 @@
+-			return ret;
++			goto fail;
+@@ -2863 +2892 @@
+-			return ret;
++			goto fail;
+@@ -2901 +2930 @@
+-			goto fail;
++			return ret;
+--- a/drivers/media/platform/exynos/camera/is-resourcemgr.c
++++ b/drivers/media/platform/exynos/camera/is-resourcemgr.c
+@@ -291 +291 @@
+-	struct page **tpages;
++	int filled = 0;
+@@ -298,2 +297,0 @@
+-
+-	tpages = pages;
+@@ -313 +311,3 @@
+-		if (i >= npages) {
++		/* One scatterlist entry can span many pages. */
++		if (!page || sg->offset || !IS_ALIGNED(sg->length, PAGE_SIZE) ||
++		    npages_this_entry <= 0 || npages_this_entry > npages - filled) {
+@@ -321 +321,8 @@
+-			*(tpages++) = page++;
++			pages[filled++] = page++;
++	}
++
++	if (filled != npages) {
++		probe_err("incomplete camera mapping: %d pages missing", npages - filled);
++		CALL_VOID_BUFOP(pb, free, pb);
++		vfree(pages);
++		return -EINVAL;
