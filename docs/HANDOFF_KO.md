@@ -1,9 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 11:42:16 KST)
+## 현재 재개 지점 (2026-12-15 11:51:13 KST)
 
 - **실제 WLAN 영구 파일 저장 PASS.** `e850-wifi-profile-save-resume-20261215-114216-915ad9a2cf43.zip` 261 B SHA-256 `81f2250406314bb82aa58b4deda62428febfd4385ac18bb45d819bf8facd2b5e` CRC PASS, `PROFILE_AND_MODULES_SAVED`, target/Windows RC0, 프로필 0600, 두 교체 `.ko` 및 DHCP 설정 0644. 계정 재입력·재저장 불필요. `boot_activation=NOT_RUN`, `module_index=UNCHANGED`는 예상 상태로 이번 단계에서 인증·자동 연결을 실행하지 않았다.
-- **다음은 자동 부팅 승인 준비.** WSL 고립 트리 `depmod -n`이 실제 144개 baseline과 검증된 두 교체 파일에서 `updates/e850-wifi/`를 선택했으며 target 인덱스는 변경하지 않았다. 현재 기존 `e850-wifi.sh up`은 `disable_recovery_handling=0` 및 networkd/supplicant 재시작을 사용한다. 12월 14일 실제 초기화는 `Auto-recovery: off`. 별도 복구 검토와 함께 기존 검증과 같은 모듈 시작 조건 및 인터페이스 단위 서비스 시작을 먼저 확정한다. 독립 복구 및 커널 연속성 HOLD, 승인 전 depmod 쓰기·service 변경·재부팅 미실행.
+- **실제 대상 준비 확인.** `e850-wifi-boot-readiness-20261215-115113-3b791d61ac26.zip` 464 B SHA-256 `90c11e82cf05780c47cc4ccec4961a5bac8276bedf665cdc12279479c52a2f08`, CRC PASS, 다섯 확인 RC0. 현재 인덱스는 기존 두 모듈, 실보드 `depmod -n`은 `updates/e850-wifi`의 두 교체 모듈 선택. `e850-wifi`/인터페이스 supplicant inactive/disabled, networkd active/disabled, `wlan0` down, 기존 모듈 복구 파라미터 1. 이전 startup의 `0`과 global networkd 재시작 경로를 그대로 적용하지 않는다.
+- **실제 자동 연결은 복구 승인 대기.** 같은 boot의 retained kmsg `22006–23265`이고 기존 endpoint `2423` 부재. 엄격한 이전 기록 연속성 HOLD 유지. 기존 저장 부팅/파일로 정상 재부팅 1회와 필요 시 현장 복구 가능 상태를 운영자에게 요청했다. 승인되면 현재 native/저장/열/idle/recovery 조건부터 확인하고 새 boot의 초기 로그를 확보한다. 기존 프로필 재입력 없이 진행한다. 아직 reboot, target `depmod` 쓰기, service 변경·활성화는 미실행.
 
 - **ACM root 셸 재접근 성공.** 동일 boot/release/systemd/root 고유 확인과 읽기 전용 경로 조회 RC0. `e850-wifi-acm-redraw-20261215-111922-61e6fe61fc80.zip` 331 B SHA-256 `1a90957ca4a85de452f920d8950e46a7bbf4941a928c44601ee4a54d9f16dd07` CRC PASS. 실패한 `/run` 디렉터리는 root:0700, `src.b64`·`provision.py`와 영구 모듈·프로필·networkd 목적지 모두 부재. 실제 문제 구간은 디렉터리 생성 후 전송 완료 전까지 좁혀졌다. 구형 provisioning의 정확한 ACK/전송 실패 지점은 미확정이다. FTDI USBIPD attached와 WSL `/dev/ttyUSB0` 확인, Debian FTDI 양방향 응답은 미확인.
 - **실제 WLAN 저장 전 검사 PASS.** `e850-wifi-profile-preflight-20261215-112430-2ed009e242b0.zip` 422 B SHA-256 `d645d96b06739e6d8ad98fd40550e67f23c22f2d7d852e790474729753db60f2` CRC PASS, 11/11 RC0. exact staged `/run/e850-wifi-profile-preflight-20261215-112430-2ed009e242b0/provision.py` SHA-256 `d6df027c337aad1d26547fd79b59c4c76b55fb271f0a98bd718743f803fb7f29`, 기존 unit 실제 argv `e850-wifi.sh up` 일치. 프로필/모듈/네트워크 영구 저장과 부팅 활성화 미실행. 다음 작업은 동일 boot·payload와 모듈을 검증하고 운영자 로컬 숨김 입력으로 표준 경로에 저장한다. 모듈 인덱스 변경·서비스 활성화·재부팅은 별도 승인까지 대기한다.

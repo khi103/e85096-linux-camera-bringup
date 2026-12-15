@@ -3378,3 +3378,15 @@ Windows Public에서 실제 `e850-wifi-profile-save-20261215-113404-e452b2708a49
 WSL 보존 원본 모듈 트리의 `modules.dep` 144개와 원본/교체 두 모듈의 SHA-256을 확인했다. `modules.order` 142개 외에 `extra/e850-cpuhp.ko`, `extra/e850-vbus.ko`가 필요함을 확인하여 두 파일을 포함했다. 임시 WSL 트리에서 `depmod -n -b <temp> 5.10.157-debian-r3-g3b6b9ca51034-dirty` 실행. 호스트 kmod 31, RC0, stderr 없음, 인덱스 생성·변경 없음. 출력에서 `scsc_mx.ko`와 `scsc_wlan.ko`를 각각 `updates/e850-wifi/`에서 유일하게 선택했다. `scsc_wlan`은 `scsc_wifilogger` 및 교체 `scsc_mx`에 의존하며, 전이 의존성에는 검증된 core 모듈과 ABOX 관련 의존 모듈이 포함된다. 호스트 검증이라 실제 대상 index 및 부팅 module load까지 확정하지 않는다.
 
 기존 시작 스크립트와 `mxman.c` 및 12월 14일 23:30 실제 성공 시의 kmsg seq2045를 대조했다. 검증된 WLAN 초기화는 `Auto-recovery: off`였고 기존 `e850-wifi.sh up`은 `modprobe scsc_mx disable_recovery_handling=0`으로 펌웨어 자동 복구를 켜며 `systemd-networkd`·인터페이스 supplicant를 재시작한다. 기존 unit을 그대로 활성화하면 이전 검증과 다른 모듈 옵션 및 서비스 전환 경로를 사용한다. 실제 대상 모듈 선택과 부팅 의존성을 확인하고 안전한 초기화/복구 방안을 검토한 뒤 모듈 인덱스 변경, 시작 서비스 활성화, 실제 재부팅의 별도 승인 경계를 적용한다. 보존된 kernel endpoint의 부족은 기존 HOLD 유지. [Debian kmod의 depmod 문서](https://manpages.debian.org/bookworm/kmod/depmod.8.en.html)
+
+### 실제 대상 부팅 준비 상태 읽기 전용 확인 준비 (2026-12-15 KST)
+
+`e850-wifi-boot-readiness.py` 8156 B SHA-256 `c140e1ffc947c26f88170ffdbac9725ae20ea309bf05c2555b5f8ca91cd4963a`. 실제 저장 결과 ZIP과 기존 전송 helper를 SHA 검증해 동일 boot에서 기존 WLAN 서비스 상태·저장 파일 mode, 현재 `modinfo`의 모듈 경로 분류, 실제 대상 `depmod -n`의 후보 선택, link/복구 파라미터 및 현재 읽을 수 있는 `/dev/kmsg`의 순번 범위를 조회한다. 기존 endpoint2423의 유무는 순번 보존 범위로만 기록하며 이 결과를 엄격한 이력 연속성 PASS로 사용하지 않는다. raw 커널 로그, WLAN 프로필 바이트 및 자격증명을 내보내지 않는다. 전체 serial wire 380/421/578/380/653 B, shell syntax/wrong boot STOP 및 result parser 정상·누락·중복·실패 RC, 연속/누락 kmsg fixture PASS. 실제 Windows PowerShell 가상 시리얼에서 한 번의 prompt-to-query session 전체 정상 및 중간 STOP PASS. 실보드 실행 전까지 `NOT RUN`. 입력 파일·커널 설정·모듈 인덱스 변경 및 서비스 시작·활성화 미실행.
+
+### 실제 Wi-Fi 부팅 준비 확인 및 연속성 HOLD (2026-12-15 11:51:13 KST)
+
+실제 `e850-wifi-boot-readiness-20261215-115113-3b791d61ac26.zip` 464 B SHA-256 `90c11e82cf05780c47cc4ccec4961a5bac8276bedf665cdc12279479c52a2f08`, ZIP CRC PASS. ACM 정상, 다섯 확인 모두 RC0. 실제 대상의 현재 `modinfo`는 두 기존 모듈을 조회하고 실제 대상 `depmod -n`은 두 모듈 모두 `updates/e850-wifi/`를 선택했다. `e850-wifi.service` 및 `wpa_supplicant@wlan0.service`는 inactive/disabled, `systemd-networkd.service`는 active/disabled, `wlan0`은 down, 현재 `scsc_mx` 복구 파라미터 1. 프로필 mode 0600, DHCP mode 0644를 실제 metadata로 재확인했다. 기존 startup의 `0`은 실제 정상 초기화에서 유지한 `1`을 변경하므로 그대로 활성화하지 않는다. Global networkd를 불필요하게 재시작할 이유도 없다.
+
+같은 boot에서 `/dev/kmsg` retained 순번 22006–23265, 연속, priority 0–2 0건. 승인된 과거 endpoint 2423이 없으므로 R10/R61의 전체 연속성 HOLD를 유지한다. 확인 가능한 12월 15일 당시 Windows Public의 Enterprise/저장 결과 ZIP들은 raw kmsg를 포함하지 않는다. 현재 부팅을 유지한 채 검증을 완료한 것으로 판정할 수 없다. 기존 부팅 설정과 저장 파일을 유지하는 정상 재부팅 1회 및 부팅 실패 시 현장 복구 가능 여부를 운영자에게 요청했다. 현재까지 재부팅, 실제 인덱스 쓰기, unit 변경·활성화 또는 연결은 미실행이다. 새 부팅에서도 동일 저장·기기 상태 및 초기 커널 기록 확인 후 별도 승인된 WLAN 적용으로 진행한다.
+
+복구 경로의 호스트 장치 확인에서 실제 `/dev/ttyUSB0`은 FTDI `0403:6001`, `ftdi_sio`, `0660 dialout` 문자 장치다. `fuser`에서 보고한 점유자와 실행 중인 Minicom은 없었다. 이 결과는 호스트 측 접근 준비이며 현장 복구 가능 여부와 부팅 후 UART/ACM 복구는 별도 확인한다.
