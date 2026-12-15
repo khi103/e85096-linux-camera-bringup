@@ -176,15 +176,20 @@ def restored_records(raw,restored,rc):
             raise RuntimeError('Service failed before kernel archive; inspect private startup log')
         return meta,zz.read('e850-platform-startup.kmsg')
 
-def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False,cached_pair=False,review=False):
+def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False,cached_pair=False,review=False,opp=False):
     z,promote,ins,x,mf,new,env=ctx;t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     if cached_pair:
         need(result.name=='e850-itmon-boot-1be8c2af6c' and retained is None and not itmon_return,'pair checkpoint')
         restored=json.loads(checked(result/'restored-boot.json','7144819db5078dba106201d2549ce4f6d38dc0c01739e375fea745de5f4af437',484))['boot']
         log=checked(result/'session.log','6dc956bc0bb21794d611fe649e30cb895deebfc19654eaf714ccec22a056605a',281418)
-        need(restored!=boot and b'RuntimeError: temperature before handoff' in log and
-             not any((result/p).exists() for p in ('itmon.txt','after-boot1-env.bin')),'handoff already completed or wrong state')
+        need(restored!=boot and b'RuntimeError: temperature before handoff' in log,'wrong retained boot')
+        if opp:
+            need(review,'never resume an old handoff for OPP')
+            checked(result/'itmon.txt','472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48',23)
+            need(checked(result/'after-boot1-env.bin',sha(env),131072)==env,'historical environment')
+        else:
+            need(not any((result/p).exists() for p in ('itmon.txt','after-boot1-env.bin')),'handoff already completed')
     else:
         need(not review,'review requires a cache')
         restored=f.native(m,a,d,expected,boot)
@@ -222,10 +227,16 @@ def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False,cached
     watch="mon=Monitor()\ntry:mon.drain();state();mon.drain()\nfinally:mon.close()\n"
     if result.name.startswith('e850-itmon-'):
         watch=watch.replace('state();mon.drain()', 'wait_thermal(mon);mon.drain()')
-    s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",watch+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
-    if cached_pair:
+    if opp:
+        need(result.name.startswith('e850-itmon-boot-') and not itmon_return,'OPP binding')
+        watch='ENV_SHA='+repr(sha(env))+'\n'+opp_measure(f,base)+f.once(watch,'wait_thermal(mon);mon.drain()',
+            "wait_thermal(mon);mon.drain();backup();measure_opp(mon);mon.drain()")
+        s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",watch+"print('DEFAULT_GUARD_PASS',flush=True)")
+    else:
+        s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",watch+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
+    if cached_pair or opp:
         need(s.count('AFTER=True\n')==1 and s.split('if AFTER:')[-1].count('mon=Monitor()')==2 and
-             s.count('wait_thermal(mon)')==2 and 'check_handoff(' not in s,'one handoff monitor')
+             s.count('wait_thermal(mon)')==(3 if opp else 2) and 'check_handoff(' not in s,'one handoff monitor')
     # Promote guard Monitor references LAST/KMSG_SHA; bind to exact newly collected startup.
     records=prep.records(startup);need(records and records[0][0]==0,'Restored startup records invalid')
     s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(records[-1][0])+'\n');s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(sha(startup)))
@@ -246,6 +257,10 @@ def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False,cached
         note(row.strip())
         (result/'itmon.txt').write_text(row.strip()+'\n')
     raw=promote.read_file(e,q,st+'/boot1-env.bin',result/'after-boot1-env.bin',131072,sha(env));need(raw==env and promote.env_check(raw,saved,new)==[(0,5),(65536,4)],'Saved environment changed')
+    if opp:
+        need(out.splitlines().count('TABLE_READBACK 237')==1,'table evidence')
+        (size,h),=re.findall(r'(?m)^CPU_REPORT (\d+) ([a-f0-9]{64})\s*$',out)
+        promote.read_file(e,q,st+'/cpu.json',result/'cpu.json',int(size),h)
     note('OV_TRIAL_SAVED_PROFILE_RESTORE_PASS; no persistent promotion')
 
 def session(result,log):
@@ -943,6 +958,8 @@ PAIR_DIR='/boot/e850-r3-tmu-trial.next-itmon'
 PAIR_CRC={'candidate':('b94ad730','ca7e75b9'),'current':('2f08224f','1eb20199')}
 PAIR_HASH={'candidate':'1e33d2332a9a5896cea450b4bbd13323ca8af126bb22356f912ca0927a78b57f',
            'current':'40351bd58eae8ce5d8560406e07842cc29d463f0a05278ae0be05405dcdfc2ac'}
+PAIR_CRC['opp']=('c4320052','14623381')
+PAIR_HASH['opp']='62bd2c0a76ef72edb5d8e93594b3b278e29babc4395959dfb59df173bc245150'
 
 def itmon_pair_files(folder,role):
     """The peer directory holds the candidate before exchange, the original after."""
@@ -1003,7 +1020,7 @@ def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None):
     for addr,name,n,crc in files:
         path='/boot/'+name if name=='Image-r3' else '/boot/e850-r3-tmu-trial/'+name
         if itmon and name!='Image-r3':path=ITMON_DIR+'/'+name
-        if pair is not None and name!='Image-r3':path=PAIR_DIR+'/'+name
+        if pair is not None and name!='Image-r3':path=(OPP_DIR if pair=='opp' else PAIR_DIR)+'/'+name
         text=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
         need(re.search(r'\b'+str(n)+r' bytes read\b',text),'load size '+name)
         a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
@@ -1448,6 +1465,60 @@ def pair_check(mon):
     print('PAIR_TRIAL_INPUTS_VERIFIED',flush=True)
 """
 
+OPP_DIR='/boot/e850-opp-test'
+OPP_ROOT=Path('/tmp/e850-opp-dvfs-gfz3teqo/candidate')
+OPP_STEM='/exynos_is@14440000/is_dvfs/table0'
+
+def opp_stage(f,src,active):
+    """Reuse the proven writer but create only the third, inactive directory."""
+    items=itmon_pair_files(OPP_ROOT,'opp')
+    parts={n:checked(OPP_ROOT/n,h,9000000) for n,h in sorted(items.items()) if active[n]!=h}
+    need(set(parts)=={'boot-identity.json','trial-boot-plan.json','ov5647.dtb','trial-initramfs.cpio.gz',
+                      'core/sha256.txt','core/exynos_acme.ko'},'new boot inventory')
+    blob=b''.join(parts.values())
+    tmp='/dev/shm/e850-opp-'+sha(blob)[:20]
+    writer='def pair_write(mon):'+PAIR_STAGE.split('def pair_write(mon):')[1]
+    writer=f.once(writer,'old,d,cam=map(P,(ACTIVE,PEER,CAM))','old,d=map(P,(ACTIVE,OPP))')
+    writer=f.once(writer,'(old.parent,cam.parent)','(old.parent,)')
+    writer=f.once(writer,'for p in (d,cam)','for p in (d,)')
+    writer=f.once(writer,'|set(CAMHASH)','')
+    writer=f.once(writer,'((d,DEST,0o755),(cam,CAMHASH,0o700))','((d,OPPHASH,0o755),)')
+    writer=f.once(writer,'k for k in DEST if DEST[k]!=ORIG[k]','k for k in OPPHASH if OPPHASH[k]!=ORIG[k]')
+    vals=dict(OPP=OPP_DIR,OPPHASH=items,TMP=tmp,BLOB_ID=f.ident(blob),PARTS={n:f.ident(v) for n,v in parts.items()})
+    body=''.join(n+'='+repr(v)+'\n' for n,v in vals.items())+writer
+    src=f.once(src,'state();mon=Monitor()\n',body+'state();mon=Monitor()\n')
+    src=f.once(src,'    pair_check(mon)\n','    pair_check(mon)\n    pair_write(mon)\n    idle_for_reboot()\n')
+    need(src.index('    backup()')<src.index('    pair_check(mon)')<src.index('    pair_write(mon)') and
+         not any(s in src for s in ('renameat2','saveenv','poweroff','systemctl reboot','insmod ')),'inactive scope')
+    compile(src,'inactive OPP','exec')
+    return src,blob,tmp,items
+
+def opp_measure(f,base):
+    import runpy
+    parse=runpy.run_path(str(Path(__file__).with_name('e850-residual-stabilization.py')))['parse_fdt']
+    nodes=parse(checked(OPP_ROOT/'ov5647.dtb','b436757413453bf8e76bc87f3434060c2cbb31e3a3fa5024032fa90545ac0d7d',161412))[2]
+    props=nodes[OPP_STEM]
+    need(len(props)==237,'camera table inventory')
+    digest=sha(b''.join(k.encode()+b'\0'+props[k] for k in sorted(props)))
+    worker=base.TARGET.split('WORKER="""')[1].split('"""')[0]
+    need('sched_setaffinity' in worker and 'monotonic()+8' in worker and 'time.sleep(.065)' in worker,'worker')
+    compile(worker,'CPU workload','exec')
+    return ('WORKER='+repr(worker)+'\nTABLE_SHA='+repr(digest)+'\n'+
+            PAIR_STAGE[PAIR_STAGE.index('def pair_guard(mon):'):PAIR_STAGE.index('def pair_write(mon):')]+CPU_RAIL+OPP_OBSERVE)
+
+OPP_OBSERVE=r"""
+def measure_opp(mon):
+    path=P('/proc/device-tree/exynos_is@14440000/is_dvfs/table0')
+    props={p.name:p.read_bytes() for p in path.iterdir() if p.name!='name'}
+    need(len(props)==237 and hashlib.sha256(b''.join(k.encode()+b'\0'+props[k] for k in sorted(props))).hexdigest()==TABLE_SHA,'live camera DVFS table')
+    need(opt and bound and lines==[1,1],'ITMON after trial')
+    need(read('/sys/module/exynos_acme/initstate')=='live','ACME')
+    print('TABLE_READBACK',len(props),flush=True)
+    idle_for_reboot()
+    observe_cpu(mon)
+    idle_for_reboot()
+"""
+
 def installed_profile(prof,manifest):
     # The original profile is still required for pre-exchange and recovery.
     name='trial-initramfs.cpio.gz'
@@ -1464,9 +1535,9 @@ def installed_profile(prof,manifest):
              for r in files),'conflicting boot identities')
     return dict(prof,boot_files=files)
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False):
-    need(sum((shutdown,measure,bool(desktop)))<=1,'distinct transactions')
-    current=shutdown or measure or desktop
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False):
+    need(sum((shutdown,measure,bool(desktop),opp))<=1,'distinct transactions')
+    current=shutdown or measure or desktop or opp
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1674,9 +1745,22 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
             if desktop=='panel':return current_job(review,f,ctx,private,boot,src,'panel',panel_service(),'start_panel')
             if desktop is True:return current_job(review,f,ctx,private,boot,src,'xfce',xfce_install(f),'install_xfce')
             if measure:return cpu_rail(review,f,ctx,private,boot,src)
-            return pair_poweroff(review,f,ctx,private,boot,src)
-        combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
-        combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
+            if opp:
+                src,blob,tmp,items=opp_stage(f,src,dest)
+                need(sha(blob)=='ae702b805f647c16b3340e85511662f00734af8d5afa9419e1bbb8a0ad904c9a','OPP payload')
+                for n,h in items.items():
+                    combined[OPP_DIR+'/'+n]=[(OPP_ROOT/n).stat().st_size,h]
+                combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
+                need('fdt apply' not in new['e850_fdt'] and promote.env_check(env,saved,new)==[(0,5),(65536,4)],'boot environment')
+                note('OPP_PRE_REVIEW '+sha(src.encode())+' '+str(len(src.encode()))+' '+sha(blob)+' '+str(len(blob)))
+                if review:
+                    previous=private/'e850-itmon-boot-1be8c2af6c'
+                    collect_restored(f,ctx,previous,boot,review=True,cached_pair=True,opp=True)
+            else:
+                return pair_poweroff(review,f,ctx,private,boot,src)
+        else:
+            combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
+            combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
         if pair_install:
             # The preboot guard above still contains the original manifest.
             # Postboot readback must instead bind both exchanged directories.
@@ -1742,11 +1826,14 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(f.native(m,a,d,expected)==boot,'boot changed')
         ctl.samples(m,a,d);ctl.faults(m,a,d)
         q=lambda c,t=45:m.query(a,c,t)
-        if itmon:csi_transfer(blob,tmp)
+        if itmon or opp:csi_transfer(blob,tmp)
         stage='/run/'+result.name+'-preboot'
         out=ins.run_code(e,q,r15,stage,src,timeout=150)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
         if itmon:need(out.splitlines().count('ITMON_STAGE_READBACK_PASS')==1,'ITMON readback')
+        if opp:
+            need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','INACTIVE_READBACK e850-opp-test 20',
+                 'PAIR_INACTIVE_VERIFIED')) and f.native(m,a,d,expected)==boot,'OPP preboot readback')
         if pair_install:
             need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','ITMON_EXCHANGED','ITMON_DIRECTORIES_VERIFIED')),'activation readback')
         elif pair_trial:need(out.splitlines().count('PAIR_TRIAL_INPUTS_VERIFIED')==1,'pair preboot')
@@ -1764,7 +1851,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
             if pair_install:
                 passive_restore(a,ps,cold,expected,fd)
             elif pair_trial:
-                adapter=types.SimpleNamespace(configure_loaded=lambda *args:i2c_loaded(*args,pair='candidate'))
+                adapter=types.SimpleNamespace(configure_loaded=lambda *args:i2c_loaded(*args,pair='opp' if opp else 'candidate'))
                 f.trial_boot(m,a,b,ctl,d,default,saved,new,resume,adapter,integration,plan,expected,boot,fd)
             elif itmon:
                 adapter=types.SimpleNamespace(configure_loaded=lambda *args:i2c_loaded(*args,itmon=True))
@@ -1777,7 +1864,14 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         f.jwrite(result/'restored-boot.json',{'boot':fresh,'args':expected})
         print('SAVED_BOOT_NEW_KERNEL',file=console,flush=True)
         e.CHUNK=4096
-        collect_restored(f,ctx,result,boot)
+        collect_restored(f,ctx,result,boot,opp=opp)
+        if opp:
+            need((result/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'trial ITMON')
+            cpu=json.loads((result/'cpu.json').read_bytes())
+            need(set(cpu['stats'])=={'cpu0','cpu4'} and len(cpu['rows'])>=40,'trial measurement incomplete')
+            itmon_restore(f,ctx,result,boot,fresh,opp=True)
+            print('OPP_MEASURED_DEFAULT_RESTORED',file=console,flush=True)
+            return
         if itmon:itmon_restore(f,ctx,result,boot,fresh)
     if pair_trial:
         need((result/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'ITMON test: check binding and IRQ')
@@ -2039,10 +2133,10 @@ def itmon_result(trial,restored):
     need(trial.splitlines()==['ITMON_OBSERVED 1 1 1 1'],'saved profile restored but ITMON trial binding or IRQ count failed')
 
 
-def itmon_restore(f,ctx,result,boot,fresh):
+def itmon_restore(f,ctx,result,boot,fresh,*,opp=False):
     z,promote,ins,x,mf,new,env=ctx
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
-    restored=result/('e850-itmon-return-'+os.urandom(5).hex())
+    restored=result/(('e850-itmon-boot-' if opp else 'e850-itmon-return-')+os.urandom(5).hex())
     restored.mkdir(mode=0o700)
     ctl.uart_guard(a,as_root=True)
     need(f.native(m,a,d,expected)==fresh,'trial identity')
@@ -2052,7 +2146,13 @@ def itmon_restore(f,ctx,result,boot,fresh):
     need(current!=boot,'old boot identity')
     f.jwrite(restored/'restored-boot.json',{'boot':current,'args':expected})
     collect_restored(f,ctx,restored,fresh)
-    itmon_result((result/'itmon.txt').read_text(),(restored/'itmon.txt').read_text())
+    if opp:
+        need((restored/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'default ITMON')
+        q=lambda c,t=45:m.query(a,c,t)
+        out=q('test ! -e /proc/device-tree/exynos_is@14440000/is_dvfs && echo DEFAULT_TABLE_ABSENT')
+        need(out.splitlines().count('DEFAULT_TABLE_ABSENT')==1,'default tree')
+    else:
+        itmon_result((result/'itmon.txt').read_text(),(restored/'itmon.txt').read_text())
     note('ITMON_BINDING_AND_IRQ_REGISTRATION_PASS')
 
 def itmon_resume(review,f,ctx,private,boot):
@@ -2282,6 +2382,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-opp'],['--approved-opp-trial']):
+        tmu_boot(args==['--review-opp'],settled=True,wlan=True,pair_trial=True,opp=True)
+        return 0
     if args in (['--review-panel'],['--enable-panel']):
         tmu_boot(args==['--review-panel'],settled=True,wlan=True,pair_trial=True,desktop='panel')
         return 0

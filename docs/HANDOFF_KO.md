@@ -1,14 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 00:29 KST)
+## 현재 재개 지점 (2026-12-16 00:36 KST)
 
-- 3606a96 원격 Windows에서 파일 관리자 실행과 실제 Thunar 표시 확인. [ITMON+ACME+카메라 표](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 호스트 크기·내용 검증 통과. 새 시험 승인·복구 조건 전 보드 미변경.
-
-- 84c4489 e850-panel-c2bcd389cf 기존 PID 보존, 실제 Xfce 표시와 enabled active. --enable-panel 반복 금지. Thunar 실행 확인. [ACME 후보](archive/20261216-cpu-rail_KO.md) /tmp/e850-acme-cyAiBUTv/exynos_acme.ko 54794262… 호스트 시험만 완료. 동작 중 교체 금지.
-
-- cc9a8cc e850-xfce-853d59e47f 49개 설치 완료. 남은 루트 공간 361103360 B. --install-xfce 반복 금지. [원격 창 실측](archive/20261216-xfce_KO.md)과 서비스 연동을 진행한다.
-
-- 2158826 [CPU 156개 표본](archive/20261216-cpu-rail_KO.md) e850-cpu-rail-1cd14ef7a3. R105 해결. CPU0 부하 140회 전환, CPU4 부하 정책 4 통계 미반영. 기존 부하 반복 금지. [GUI용 49개 패키지](archive/20261216-xfce_KO.md) 확정. PAM 유지, 오프라인 설치·실제 화면 미검증.
+- 1efa11b [ITMON+ACME+카메라 표와 기존 제어기](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 크기·ABI·모의 시험, WSL --review-opp 통과. 실제 전송·부팅 전이다. 새 시험 승인 요청 중. 새 승인과 안전 조건 충족 시에만 WSL Ubuntu 관리 환경에서 기존 제어기 --approved-opp-trial 1회로 별도 배치, 정상 재부팅, 측정 및 정상 복귀한다. OPP_MEASURED_DEFAULT_RESTORED 이후 cpu.json과 GUI 자동 기동 상태를 판정한다. 정지·부팅 불일치·I/O 또는 열 오류 시 강제 재시도 금지.
+- cc9a8cc·84c4489·3606a96 [데스크톱 실제 표시](archive/20261216-xfce_KO.md). 49개 설치 후 e850-panel-c2bcd389cf 기존 세션 보존, enabled active, PC 클릭과 Thunar 확인. 재설치 금지. 재부팅 후 자동 실행은 미검증이다. 2158826 [CPU 156개 표본](archive/20261216-cpu-rail_KO.md) CPU0 전환 140회, CPU4 부하 중 정책 4 통계 미반영. 기존 부하 반복 금지.
 
 - **POWER 최종 단계 보류**. a1cd052의 다음 물리 단계 지시는 사용자 지시로 철회했다. 현재 연결과 부팅을 유지한다. CPU 두 정책의 전환과 TMU, GUI 및 재접속, ISP·카메라 DVFS·실시간 컬러와 시험 가능한 잔여 오류를 먼저 처리한다. 기존 종료 경로 실행 금지.
 - f929e06 Windows 80e5db0a… 적용. 전용 바로가기 입력 확인, 자연 단절 후 복귀 미검증. COM12와 WSL ttyUSB0 인식 확인. 현재 부팅 SHA 접두부 a4c3627165704646.

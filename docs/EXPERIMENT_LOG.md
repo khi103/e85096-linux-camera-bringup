@@ -4251,3 +4251,9 @@ done
 
 - 3606a96 [Windows와 WSL 화면](REPORT_EVIDENCE_KO.md). 프로세스명 대소문자 오탐 R106. thunar·xfdesktop·xfce4-panel, NRestarts=0 active running. 38/38/37°C. 원본 로그와 장치 경로는 비공개다.
 - [WSL 후보](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 첫 fdtput -d 다중 속성의 노드 반복 오류를 고쳐 별도 입력에서 비교했다. dtc 1.7.0 재해석 및 경고 162행은 재포장 전후 동일. DTB 161412 B c4320052 b436757413453bf8e76bc87f3434060c2cbb31e3a3fa5024032fa90545ac0d7d. initramfs 2764600 B 14623381 10367fc880f347643dc58dcec1817af975d9a92b20f7eb007c1b2ab153ad22c2. 20개 묶음 62bd2c0a76ef72edb5d8e93594b3b278e29babc4395959dfb59df173bc245150. 이전·변경 조합 반례 2건 거부. 미적용. 공개 검색으로 OV5647 전용 PABLO setfile의 검증 가능한 배포처를 추가로 찾지 못했다.
+
+## 2026-12-16 00:36 KST — 일회 시험 입력과 정상 복귀 제어기 검증
+
+- 1efa11b 기준 e850-ov-functional-trial.py 397d7b093f886f552f5d47611ce6091c8794306f5e61a696612b382bf3dd7366. [실행 코드와 경계](archive/20261216-opp-dvfs_KO.md). 보관 UART 명령 52개와 바뀐 파일 네 응답 대역, 거부 11건 확인. 재생 중 완료된 인계에 대한 재실행 거부 확인. R107로 오프라인 재생의 완료 해시를 검사한다. 임시 폴더 20개 검증과 입력 길이·해시·권한·기존 경로 거부, 복귀 모의 5건 확인.
+- WSL --review-opp 생성 39535 B 73a0bdc1a09ec1e2b10845a269026125ff100717d3e6e2009d2ac5e52e931706, 전송 후보 2995898 B ae702b805f647c16b3340e85511662f00734af8d5afa9419e1bbb8a0ad904c9a, 보관 사례 시험 후 검사 34577 B 712d28c5ac921a641b8819956124dfb1389209a8c3253982a468a6a9a99622d0. 시험 부팅·복귀·POWER 미실행. 과거 ITMON 승인을 재사용하지 않았다.
+- GitHub 코드 검색 setfile_ov5647.bin 및 setfile_ov5647 일치 0건. 해당 검색 범위에서 취득 경로 미확보. 라이브러리·타 센서 튜닝 파일은 대체하지 않는다.
