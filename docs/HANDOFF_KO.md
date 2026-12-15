@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 00:36 KST)
+## 현재 재개 지점 (2026-12-16 01:54 KST)
 
-- 1efa11b [ITMON+ACME+카메라 표와 기존 제어기](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 크기·ABI·모의 시험, WSL --review-opp 통과. 실제 전송·부팅 전이다. 새 시험 승인 요청 중. 새 승인과 안전 조건 충족 시에만 WSL Ubuntu 관리 환경에서 기존 제어기 --approved-opp-trial 1회로 별도 배치, 정상 재부팅, 측정 및 정상 복귀한다. OPP_MEASURED_DEFAULT_RESTORED 이후 cpu.json과 GUI 자동 기동 상태를 판정한다. 정지·부팅 불일치·I/O 또는 열 오류 시 강제 재시도 금지.
+- ff96b6e [ITMON+ACME+카메라 표와 기존 제어기](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 직접 POWER가 필요 없는 작업은 상시 승인 완료. --approved-opp-trial 별도 배치, 정상 재부팅, 측정, 정상 복귀까지 진행. 재개 시 새 로그와 보드 상태부터 확인하고 중복 배치·재시도 금지.
 - cc9a8cc·84c4489·3606a96 [데스크톱 실제 표시](archive/20261216-xfce_KO.md). 49개 설치 후 e850-panel-c2bcd389cf 기존 세션 보존, enabled active, PC 클릭과 Thunar 확인. 재설치 금지. 재부팅 후 자동 실행은 미검증이다. 2158826 [CPU 156개 표본](archive/20261216-cpu-rail_KO.md) CPU0 전환 140회, CPU4 부하 중 정책 4 통계 미반영. 기존 부하 반복 금지.
 
 - **POWER 최종 단계 보류**. a1cd052의 다음 물리 단계 지시는 사용자 지시로 철회했다. 현재 연결과 부팅을 유지한다. CPU 두 정책의 전환과 TMU, GUI 및 재접속, ISP·카메라 DVFS·실시간 컬러와 시험 가능한 잔여 오류를 먼저 처리한다. 기존 종료 경로 실행 금지.
@@ -30,7 +30,7 @@
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU 제외. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
 - **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
-- **안전**. COM12 ACM 및 FTDI 복구 연결 유지. 새 시험 부팅·영구 적용·전원/케이블 조작은 기존 승인 재사용 금지. 강제 언로드·saveenv·MMC 쓰기 금지. [실험](EXPERIMENT_LOG.md), [증거](REPORT_EVIDENCE_KO.md), [신규 보드 절차](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md). 과거 기록의 다음 단계는 현재 실행 지시가 아니다.
+- **안전**. COM12 ACM과 FTDI 복구 유지. 직접 POWER 조작이 필요 없는 프로젝트 작업은 2026-12-16 사용자 상시 승인 적용. 새 시험·정상 복귀·검증본 적용에 중복 질문 금지. 실제 보호 조건과 복구본 유지, 강제 언로드·saveenv·원시 MMC 쓰기 금지. [실험](EXPERIMENT_LOG.md), [증거](REPORT_EVIDENCE_KO.md), [신규 보드 절차](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md).
 
 ## 통합 Blocker/Fix Matrix (STEP48)
 

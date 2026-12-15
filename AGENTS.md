@@ -1,5 +1,7 @@
 # Repository collaboration and session continuity
 
+2026-12-16 사용자 상시 승인. E850-96 프로젝트에서 사용자가 직접 POWER 버튼을 누를 필요가 없는 작업은 사용자가 일괄 승인했다. 새 시험 부팅, 별도 후보 배치, 정상 재부팅, UART 시험, 실측, 정상 복귀 및 검증된 구성 적용도 이 범위에 포함한다. 과거의 작업별 승인 문구를 이유로 중복 질문하거나 멈추지 않는다. 실제 안전 점검, 복구본 보존, 위험 시 해당 동작 중단과 원인 분석은 유지한다. 사용자 조작이 실제 필요한 경우에만 구체적인 행동을 알린다. 독립 POWER 시험은 기존 지정 순서대로 마지막에 진행한다.
+
 2026-12-16 사용자 지정 순서. CPUFreq와 CPU DVFS, TMU, 원격 GUI, 하드웨어 ISP, 카메라 DVFS, OV5647 실시간 컬러 및 현재 시험 가능한 나머지 오류를 해결하고 실제 동작을 검증한 뒤에만 독립 전원 POWER 시험을 진행한다. 그 전에는 POWER를 위한 정상 종료, 케이블 분리 지시, 현장 대기 요청을 하지 않는다. 77/77 Live, 빌드, 모의 시험, 비활성 배치를 기능 통과로 대체하지 않는다. 진행 보고와 GitHub 기록 후에도 가능한 다음 작업을 계속한다. 기존 안전 조건과 물리 조작 경계는 유지한다.
 
 2026-12-15 연속 작업 원칙. Bring-up 진행 중 사용자가 상태나 원인을 물으면 중간 메시지로 즉시 답하고, 보고나 체크포인트 저장으로 작업을 종료하지 않는다. 같은 작업 안에서 승인 범위의 다음 구현·시험·복구를 이어간다. 한 경로가 막히면 독립적으로 가능한 작업을 계속한다. 실제 위험이나 물리 조작이 필요할 때는 해당 작업을 보류하고 필요한 조치와 근거를 구체적으로 알린다. 기존 안전 조건과 검증 기준은 유지한다. 응답 종료 후 백그라운드 실행을 약속하지 않는다.
@@ -80,6 +82,8 @@ The user explicitly requires this policy across all future sessions. It supersed
 - GitHub is an external checkpoint, not background synchronization of ChatGPT conversations. If repository write access is unavailable, tell the user what was not saved and provide a compact handoff they can preserve. New chat must be given this repository or its handoff link and have access.
 
 ## Hardware safety
+
+아래 이전 기록에서 요구하는 프로젝트 범위의 개별 승인은 위 2026-12-16 사용자 상시 승인으로 충족한다. 새 후보를 과거 결과만 믿고 적용하거나 물리 조작 없이 복구할 수 있다고 가정하지 않는다.
 
 2026-12-15 사용자 확인. 승인된 작업을 계속하기 위해 설정 변경 없이 기존 저장 프로필로 정상 재부팅하는 경우, 매번 별도 승인을 요구하는 규칙을 추가하지 않는다. 먼저 실제 냉각·온도 보호, 독립 복구 경로, 저장 환경과 로그 연속성, 사용 중인 작업 및 기동 차단 요인을 확인한다. 미확인 상태나 실제 이상이 있으면 해당 전환을 중단하고 자동 재시도하지 않는다. 새 시험 부팅이나 영구 변경은 해당 작업의 승인 범위를 확인한다. 물리 조작, 위험한 하드웨어 상태 변경, 복구가 필요한 작업은 기존대로 명시적 승인이 필요하다.
 
