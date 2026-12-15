@@ -14,6 +14,8 @@
 
 최종 실습의 시작점은 **U-Boot 설치가 완료되어 UART에서 U-Boot 프롬프트를 확인할 수 있는 보드**다. 보드에서 확인한 부트로더 버전, 저장장치 및 부팅 경로를 기록하고 [설치 안전 조건](INSTALLATION_GATE_KO.md)을 적용한다. 아래 초기 U-Boot 설치 이력은 과거 실험과 복구 참조로 보존한다.
 
+[실측 eMMC 파티션 및 부팅 구성](RELEASE_COMPOSITION_KO.md#7-설치-이후-emmc와-부팅-구성의-실제-기준선)으로 설치 대상과 보존 대상을 대조하고 신규 보드에서 식별자를 다시 확인한다.
+
 - WinLink E850-96, 보드 정격 전원 어댑터, USB 데이터 연결, 1.8 V 호환 UART 및 해당 보드 핀 배치/전압 확인. UART 핀 및 부트 모드 스위치는 해당 보드 매뉴얼과 [이전 U-Boot 프로젝트](https://github.com/khi103/e85096-uboot)를 확인한다. 3.3/5 V UART 임의 연결 금지.
 - Windows 11, WSL2 Ubuntu 24.04. USBIPD, FTDI, Minicom: [설치/실행 안내](../tools/uart-oneclick/README_KO.md), EXP-002~005. USB 장치의 BUSID와 COM 번호는 기기마다 확인한다. 기존 COM12는 특정 PC에서의 관측값이다.
 - Linux vendor source: https://gitlab.com/Linaro/96boards/e850-96/kernel.git, branch android-exynos-5.10-linaro, base commit `3b6b9ca5103485746684be1921bc01c0c04c8420`.

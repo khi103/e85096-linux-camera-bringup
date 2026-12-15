@@ -69,7 +69,7 @@
 | --- | --- | --- |
 | 벤더 커널 | Linaro 96Boards E850-96 vendor kernel, `android-exynos-5.10-linaro`, `3b6b9ca5103485746684be1921bc01c0c04c8420`. 실제 로컬 checkout의 origin과 HEAD 확인. `drivers/misc/samsung/scsc/`, `drivers/net/wireless/scsc/`가 빌드 기준이다. 기존 regulatory parser와 규칙은 유지했다. | 정확한 원본 URL은 [START_HERE](START_HERE_KO.md#1-시작-전-준비-및-출처). 새 WSL에서의 취득 및 전체 빌드 검증은 남아 있다. |
 | 교수님 참고 변경 | 개발 당시 참조 `ff875bb8fa31bfece6f6b1e937374761fea31170`의 `modules/scsc-wifi/vendor-fixes.patch`, Git blob `b52bac33d4efa9f0ceab3fd9780828876495d80d`. `drivers/misc/samsung/scsc/mxproc.c`에서 펌웨어 panic 제어를 root 전용으로 제한하고, `drivers/net/wireless/scsc/dev.c`에서 WLAN 로그 버퍼·락·포맷을 보정했다. LK 환경의 부팅 명령과 서비스 동작은 이식 근거에 포함되지 않는다. | 기존 [빌드 컨트롤러](../tools/functional-acceptance/e850-reference-integrate.py)의 적용 이력은 12월 14일 22:25의 10개 모듈 export/import ABI 확인과 연결된다. 이 코드는 개발 때 참조 checkout을 사용했다. 최종 재현은 적법하게 보존한 벤더 기준 패치 또는 검증한 대체 구현이 필요하다. |
-| 학생 통합 | 기존 r3 ABI에서 두 모듈만 교체하는 후보를 준비했다. 기존 unit을 보존하고 `/lib/modules/<release>/updates/e850-wifi/`, `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf`, `/etc/systemd/network/20-wlan0.network`를 표준 목적지로 지정했다. [저장 컨트롤러](../tools/functional-acceptance/e850-wifi-provision.py)에 TTLS/PAP·시스템 CA·서버 도메인 제한과 IPv4 DHCP의 기본 라우트/DNS 제외 이유 및 설정값이 연결된다. | 22:40 임시 모듈 적재, 23:30 펌웨어 초기화 및 12월 15일 임시 인증/DHCP는 실보드 증거가 있다. 현재 영구 모듈 선택·프로필 저장 및 자동 활성화와 원격 접속은 미검증이다. 기존 서비스 상태에 영향을 주는 작업은 별도 승인 및 복구 확인 후 검증한다. |
+| 학생 통합 | 기존 r3 ABI에서 두 모듈만 교체하는 후보를 준비했다. 기존 unit을 보존하고 `/lib/modules/<release>/updates/e850-wifi/`, `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf`, `/etc/systemd/network/20-wlan0.network`를 표준 목적지로 지정했다. [저장 컨트롤러](../tools/functional-acceptance/e850-wifi-provision.py)에 TTLS/PAP·시스템 CA·서버 도메인 제한과 IPv4 DHCP의 기본 라우트/DNS 제외 설정값이 연결된다. | 22:40 임시 모듈 적재, 23:30 펌웨어 초기화 및 12월 15일 임시 인증/DHCP는 실보드 증거가 있다. 12월 15일 11:24 실보드 저장 전 검사 PASS와 실제 unit `e850-wifi.sh up` 인자 확인. 현재 영구 모듈 선택·프로필 저장 및 자동 활성화와 원격 접속은 미검증이다. 기존 서비스 상태에 영향을 주는 작업은 별도 승인 및 복구 확인 후 검증한다. |
 | WLBT 펌웨어 | 실제 사용한 펌웨어는 학생 보드의 Android `super` 백업에서 필요한 논리 파티션 범위를 확인하여 확보했다. 실보드의 `/vendor/etc/wifi`와 `/lib/etc/wifi` 연결을 사용한다. LK 참고 추출 코드와 실제 취득 경로를 구분한다. | 제조사 원본 배포 이미지의 정확한 버전, 신규 실습자용 적법한 취득 절차 또는 대체 이미지의 검증이 남아 있다. 원본 펌웨어는 비공개로 유지한다. |
 
 12월 14일 22:25 후보의 크기와 SHA-256
@@ -82,3 +82,32 @@
 WSL에 보존된 actual `reference.patch` 2132 B는 위 참조 blob과 일치하며 SHA-256 `2dbfc2ff854c052015d099c4ff48e0fb2852b9ed900cf7d0b820150d1f2dcc79`다. 동일 작업공간의 `build/.config` 206829 B는 `ce14f5e364b6dfc5f4800ed1f29428fb3d725ac1fcef48c8fcfd759153147777`, `build/Module.symvers` 936149 B는 `87ece75e122ad0f3582e8205ace13c86cb03619433e6a3acdb3c4278fcbc4d0d`다. 이 식별자와 개별 모듈 ABI 근거를 보존했다. 신규 실습에서 사용할 해당 입력의 배포 및 취득 절차는 아직 검증 전이다.
 
 단계별 입력·실행·출력과 실패 근거는 [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)의 12월 12일 17:46/18:46, 12월 14일 22:25/22:40/23:30 및 12월 15일 WLAN 항목에 있다. 실제 작업 재개는 [HANDOFF_KO.md](HANDOFF_KO.md), 기능별 시각 증거와 데이터 흐름은 [REPORT_EVIDENCE_KO.md](REPORT_EVIDENCE_KO.md)를 따른다.
+
+## 7. 설치 이후 eMMC와 부팅 구성의 실제 기준선
+
+12월 7일에 보존한 primary GPT 17408 B를 기존 Windows 원본에서 읽었다. 헤더 CRC `b1fdacdd`, 24개 128 B 엔트리 배열 CRC `b76c7246`, 배열 SHA-256 `0537d791c15dd381a9deb8ebc5889bdd42ad437154283b0ca3c250d80f53cdc0`가 검증됐다. 표는 해당 보드의 512 B 논리 섹터에서 유효한 14개 엔트리 전체다. 역할의 세부 증거가 없는 Android 영역은 저장된 GPT 이름을 표기했고, 변경 범위는 승인된 Linux 설치 이력을 기준으로 했다.
+
+| GPT 번호 | GPT 이름 | 시작–끝 LBA (16진수) | 관측한 역할 및 처리 |
+| ---: | --- | --- | --- |
+| 1 | `efs` | `00000400–0000a3ff` | 기존 Android `efs`, 보존 |
+| 5 | `dtbo` | `00026420–00026c1f` | 기존 Android DT overlay 영역, 보존 |
+| 12 | `super` | `0003f390–0074738f` | Android 논리 파티션 컨테이너. 보존된 이미지에서 일부 펌웨어를 읽기 전용으로 회수 |
+| 13 | `cache` | `00747390–007dd38f` | 기존 Android 캐시 영역, 보존 |
+| 14 | `modem` | `007dd390–0080f38f` | 기존 `modem`, 보존 |
+| 15 | `boot` | `0080f390–0084138f` | 기존 Android 부트 영역, 보존 |
+| 16 | `persist` | `00841390–0085038f` | 기존 `persist`, 보존 |
+| 17 | `recovery` | `00850390–0086438f` | 기존 Android 복구 영역, 보존 |
+| 18 | `misc` | `00864390–0087838f` | 기존 `misc`, 보존 |
+| 19 | `mnv` | `00878390–0088238f` | 기존 `mnv`, 보존 |
+| 20 | `frp` | `00882390–0088278f` | 기존 `frp`, 보존 |
+| 21 | `vbmeta` | `00882790–0088280f` | 기존 Android 부팅 검증 메타데이터, 보존 |
+| 22 | `metadata` | `00882810–0088a80f` | 기존 `metadata`, 보존 |
+| 24 | `userdata` | `0088b010–0747bfaf` | Linux 설치 대상. 승인된 ext4 3 GiB 초기 이미지 구간을 기록해 전체 설치 구간 readback 및 Debian `/` 동작 확인 |
+
+eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 파티션 목록과 별개다. 기존 `saveenv`는 boot1 환경을 갱신했고, STEP29-5에서 보조 GPT 엔트리 6 sectors와 헤더 1 sector만 복구했다. 그때 보존한 것은 메타데이터 사본이다. 실제 eMMC 전체 백업 및 복구 확인 범위는 [설치 안전 조건](INSTALLATION_GATE_KO.md)과 [STEP29 기록](EXPERIMENT_LOG.md)을 따른다.
+
+학생 보드의 검증된 부팅은 `bootdev=mmc`, `bootdevnum=0`, `bootdevpart=24`, `bootdelay=5`를 사용했다. 12월 14일 POWER 시험 환경 백업에는 정상 CPU8 프로필의 `/boot/Image-r3`, `/boot/e850-r3-tmu-trial/ov5647.dtb`, `/boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz`와 구형 복구용 환경이 남아 있다. `e850_kernel`, `e850_dtb`, `e850_initrd`는 ext4 적재와 실제 크기 검사 명령을 보관하며 `e850_fdt`는 선택한 DT의 `/chosen/bootargs` 설정을 담당한다. `bootcmd`는 네 검사 후 `booti`로 전달한다. `/EFI/firmware/ldfw.bin`은 LDFW에 쓰인다. 실제 RAM 주소·크기의 유효성은 현재 U-Boot의 DRAM/LMB와 각 파일 readback으로 검증한다.
+
+새 보드는 U-Boot `mmc list`, `part list mmc 0`과 Linux `lsblk`·`blkid`의 장치 및 파일시스템 용량/이름/범위를 서로 확인한다. `0`은 기존 보드의 관측값으로, 대상 컨트롤러가 다르면 실제 번호를 사용한다. 확정한 파티션을 바탕으로 bootdev와 파일시스템 식별자를 생성한다. 예를 들어 기존 보드의 `userdata` 24는 U-Boot `ext4load` 표기에서는 `0:18`이고 Linux에서는 p24다. 학생 원본의 GUID·UUID·COM·환경 백업을 복제하지 않는다. 신규 기기를 위한 적용 및 복구 절차와 검증 조건은 [실습 가이드](START_HERE_KO.md)와 [설치 안전 조건](INSTALLATION_GATE_KO.md)에 연결한다.
+
+최종 재현 입력에는 baseline/variant 커널 Config와 전체 `modules.order`·`modules.dep`·`Module.symvers`, DT 소스/overlay, 자동 적재 여부와 적재 순서, 모듈별 선택 근거, 펌웨어 허용 취득 경로, rootfs 패키지·unit·네트워크·응용 프로그램 설정의 확정 manifest가 필요하다. 현재 공통 initramfs와 21개 모듈 startup, 변형별 ABI는 위 구성과 대응하며, 135개 GUI 관련 설치 검증은 최종 전체 rootfs manifest와 구분한다. 해당 파일마다 원본 대비 변경, 적용 명령, 정상 출력을 기록한다. 최종 설치기와 계정·키 없는 설정 템플릿, 신규 보드에서의 전 기능 검증은 미완료다.
