@@ -288,14 +288,14 @@ def csi_monitor(f,s):
     anchor='            except BlockingIOError:break\n'
     return f.once(s,anchor,anchor+CSI_GAP)
 
-def csi_guard(f,ctx,boot,manifest):
+def csi_guard(f,ctx,boot,manifest,*,prefix=CSI_START,last=CSI_LAST):
     z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,initial,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     s=f.saved_guard(promote,base,expected,mf,required,manifest,prof,k,boot).decode()
-    s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(CSI_LAST)+'\n')
-    s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(CSI_START[1]))
-    s=f.once(s,'PREFIX_ID='+repr(f.ident(k)),'PREFIX_ID='+repr(CSI_START))
+    s=f.once(s,'LAST='+str(promote.LAST)+'\n','LAST='+str(last)+'\n')
+    s=f.once(s,'KMSG_SHA='+repr(promote.KMSG_SHA),'KMSG_SHA='+repr(prefix[1]))
+    s=f.once(s,'PREFIX_ID='+repr(f.ident(k)),'PREFIX_ID='+repr(prefix))
     s=csi_monitor(f,s)
     s=f.once(s,"for p in ('/opt/e850-residual-trial/ov5647/authorized',","for p in ("+repr(CSI_DIR+'/authorized')+",'/opt/e850-residual-trial/ov5647/authorized',")
     compile(s,'saved-csi','exec')
@@ -384,10 +384,54 @@ def csi_stage_main():
         csi_stage(f,ctx,result,files,boot)
     note('CSI_STAGE_CONFIRMED; no activation or reboot')
 
-def csi_bind(f,ctx,boot):
+def deferred_finite(f,raw):
+    """One fresh pair at a time. Keep the four mappings until after STREAMOFF."""
+    need(sha(raw)=='4d5e2a5b8ed5627aed38c8311ac957be5ba13e56f27f6394137340a1cf0df67b','Finite source differs')
+    s=raw.decode()
+    s=f.once(s,'    for i in range(n):\n        vc.qbuf(i);ldr.qbuf(i);',
+        '    ready=[]\n    for i in range(n):\n        queued_ns=time.monotonic_ns()\n        vc.qbuf(i);ldr.qbuf(i);')
+    read="b=vc.bufs[idx][0][1][:];f=out/f'frame_{len(frames)}.raw';f.write_bytes(b);m=raw_metrics(b);m.update(name=f.name,buffer=idx,flags=flags,bytesused=used);frames.append(m);print('VC0_DQBUF',idx,hex(flags),used,m['sha256'],flush=True)"
+    s=f.once(s,read,"vc_status=(idx,flags,used,time.monotonic_ns())")
+    s=f.once(s,"    need(len({f['pixel_sha256'] for f in frames})==n,'Duplicate RAW pixel payloads');rc=0",
+        """        ready.append((*vc_status,queued_ns,time.monotonic_ns()))
+    need(ldone==vdone==set(range(n)) and [r[0] for r in ready]==list(range(n)),'Incomplete drain')
+    rc=0""")
+    # No buffer is requeued. On failure skip export and preserve the original
+    # close path, including the SIGTERM and kernel-monitor contracts.
+    anchor='    for node in (ldr,vc):\n        if node is not None:'
+    s=f.once(s,anchor,"""    if rc==0 and not errors:
+        try:
+            for idx,flags,used,vc_ns,queued_ns,done_ns in ready:
+                b=vc.bufs[idx][0][1][:]
+                m=raw_metrics(b)
+                f=out/f'frame_{idx}.raw'
+                with f.open('xb') as fp:need(fp.write(b)==len(b),'Short frame write')
+                m.update(name=f.name,buffer=idx,flags=flags,bytesused=used,
+                         queued_ns=queued_ns,vc_ns=vc_ns,done_ns=done_ns)
+                frames.append(m)
+                print('VC0_DQBUF',idx,hex(flags),used,m['sha256'],flush=True)
+            need(len({f['pixel_sha256'] for f in frames})==n,'Duplicate RAW pixel payloads')
+        except BaseException as e:errors.append('Frame export: '+str(e))
+"""+anchor)
+    compile(s,'finite deferred export','exec')
+    return s.encode()
+
+def csi_bind(f,ctx,boot,*,defer=False):
     z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
-    need(sha(boot.encode())==csi_boot_digest(),'Wrong starting boot')
+    prefix,last=CSI_START,CSI_LAST
+    if defer:
+        prior=Path.home()/'.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310'
+        need(prior.resolve(strict=True)==prior and prior.stat().st_uid==0 and not prior.stat().st_mode&0o077,'Unsafe prior session')
+        raw=checked(prior/'restored-service.recovered.zip','fc1d033426889cc97fe388cd32273ea2241b34749dd3e24a41a9bf6a905a2707',38845)
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            need(archive.testzip() is None and json.loads(archive.read('result.json'))['boot']==boot,'Not the restored boot')
+            start=archive.read('e850-platform-startup.kmsg')
+        prefix=f.ident(start)
+        last=prep.records(start)[-1][0]
+        need(prefix==[147402,'ae7db45aa2327170fdaa89e31c9e4617b290e759e2ee208425c25fc8d416877c'] and last==1833 and checked(prior/'after-boot1-env.bin',sha(env),131072)==env,'Invalid restored prefix or environment')
+    else:
+        need(sha(boot.encode())==csi_boot_digest(),'Wrong starting boot')
     files,updated,combined=csi_files(f,plan,manifest)
     need(integration.verify_profile(prof,updated,new)==prof['uboot_args'],'CSI boot changed')
     need(sha(b''.join(files.values()))=='7b53e857e6aca53516dacab0669f7676d3817268d573c0a2060f2c66711e43a1','Stage mismatch')
@@ -397,11 +441,16 @@ def csi_bind(f,ctx,boot):
     old=t.literals(original,{'OLD_BOOT','OPTDIR','MANIFEST','FINITE','FINITE_ID','EXTRA_FAULT'})
     need(old['OPTDIR']+'/authorized'==r.AUTH and all(manifest.get(n)==v for n,v in old['MANIFEST'].items()),'Original payload differs')
     s=original.decode()
-    for key,value in [('OLD_BOOT',boot),('OPTDIR',CSI_DIR),('MANIFEST',combined)]:
+    updates=dict(OLD_BOOT=boot,OPTDIR=CSI_DIR,MANIFEST=combined)
+    if defer:
+        need(f.ident(old['FINITE'])==old['FINITE_ID'],'Original finite identity')
+        finite=deferred_finite(f,old['FINITE'])
+        updates.update(FINITE=finite,FINITE_ID=f.ident(finite))
+    for key,value in updates.items():
         s=f.once(s,key+'='+repr(old[key])+'\n',key+'='+repr(value)+'\n')
     payload=s.encode()
     bound=t.literals(payload,set(old))
-    need(bound==dict(old,OLD_BOOT=boot,OPTDIR=CSI_DIR,MANIFEST=combined),'Finite capture binding changed')
+    need(bound==dict(old,**updates),'Finite capture binding changed')
     need(t.OLD_BOOT==r.OLD_BOOT==cold.BOOT==old['OLD_BOOT'],'Inconsistent historical boot')
     prev=r.AUTH
     r.AUTH=CSI_DIR+'/authorized'
@@ -425,9 +474,9 @@ def csi_bind(f,ctx,boot):
     for code in (r.source(r.AUTH_SOURCE,**common),r.source(r.RESTORE_SOURCE,**common,ROOT='/run/check',PAYLOAD_ID=t.PAYLOAD_ID,KMSG_ID=f.ident(k)),restore(r,combined,prof,boot,Path('check'),k)):
         compile(code,'bound target','exec')
     updated_ctx=((t,r,cold,prep,integration,r15,prof,updated,combined,transfer,k),promote,ins,x,mf,new,env)
-    return updated_ctx,csi_guard(f,ctx,boot,combined).encode()
+    return updated_ctx,csi_guard(f,ctx,boot,combined,prefix=prefix,last=last).encode()
 
-def csi_cycle(review):
+def csi_cycle(review,*,defer=False):
     need(os.geteuid()==0,'Use approved WSL administrative invocation')
     os.umask(0o077)
     f,ctx=context()
@@ -443,7 +492,7 @@ def csi_cycle(review):
         a.LOG=log
         a.host_guard();ctl.uart_guard(a,as_root=True)
         boot=f.native(m,a,d,expected)
-        ctx,src=csi_bind(f,ctx,boot)
+        ctx,src=csi_bind(f,ctx,boot,defer=defer)
         z=ctx[0]
         t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
         q=lambda c,t=45:m.query(a,c,t)
@@ -452,6 +501,7 @@ def csi_cycle(review):
             need(ps.count('ORDERLY_REBOOT_REQUEST_SENT')==1 and ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'Reboot guard differs')
         phase('CSI_BIND_PASS '+sha(src)+' '+sha(packet))
         if review:return
+        if defer:e.CHUNK=12288
         ctl.samples(m,a,d);ctl.faults(m,a,d)
         stage='/run/'+result.name+'-preboot'
         out=ins.run_code(e,q,r15,stage,src,timeout=150)
@@ -480,6 +530,7 @@ def csi_cycle(review):
         restored=f.native(m,a,d,expected,fresh)
         need(restored!=boot,'Saved boot not fresh')
         f.jwrite(result/'restored-boot.json',{'boot':restored,'args':expected})
+        if defer:e.CHUNK=4096
         collect_restored(f,ctx,result,fresh)
         phase('CSI_TRIAL_SAVED_RESTORE_PASS; no promotion')
 
@@ -525,6 +576,9 @@ def csi_return(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-deferred-capture'],['--approved-deferred-capture']):
+        csi_cycle(args==['--review-deferred-capture'],defer=True)
+        return 0
     if args in (['--review-csi-return'],['--collect-csi-return']):
         csi_return(args==['--review-csi-return'])
         return 0
