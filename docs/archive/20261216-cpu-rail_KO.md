@@ -155,3 +155,7 @@ for fault in ({a:old},{b:live},{'dtb':live},{a:[1,live[1]]}):
  else:raise AssertionError
 print("INSTALLED_PAIR 5")
 ```
+
+## CPU 부하 결과
+
+2158826 실행. cpu.json은 개인 보관한다. 표본 156개 중 두 주파수 인터페이스가 동시에 일치한 행은 111개다. 정책 0이 2002000 kHz, 정책 4가 546000 kHz일 때 1125000 µV 81행, 둘 다 546000 kHz일 때 637500 µV 15행. 비동기 전환 중 예외가 있다. CPU4 부하 중 해당 정책의 cpuinfo_cur_freq는 546000 kHz 44행과 표에 없는 값 15행이다. cpufreq_stats.c의 cpufreq_stats_record_transition은 정확한 표 색인이 없으면 갱신하지 않는다. 실제 발진 주파수를 증명하지 않는다.

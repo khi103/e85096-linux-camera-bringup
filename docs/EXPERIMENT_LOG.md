@@ -4222,3 +4222,8 @@ done
 
 - 13f7e15 e850-cpu-rail-d87b3126a8/session.log 5f9eae77d1eb9b1a397a277944bf4a823cc5e108fa15a68bb55e31849a5cff94. Boot file differs, 부하 미진입. [이전 및 수정한 생성 경로](archive/20261216-cpu-rail_KO.md). e850-ov-functional-trial.py 571e94d363baeaf71cea918de3384893742f19b909eadd32409ee4e8a8504cf6. 실제 WSL 생성 37338 B 88c5832c07fc50597ca06bdf472fe4f0896aad5fbe89e77f20f9ea4eae6bf903, 20+20과 별도 3개 사양 대조, 모의 목록 5건 및 전압·저장소 4건, 종료 차단 확인.
 - 실제 SSH apt 모의 설치 50개 추가, 교체·제거 0. / 406622208 B 여유. /tmp/e850-xfce-dtk7wb82/packages.json 11059 B ade4913f86af92d545a3409a96fbef13872318926ae0b81740fa868afa4373b3. Debian 공식 deb 50개 색인 크기·SHA256·이름·버전·아키텍처 일치. 제어 정보 추출 전 ctrl 부모를 먼저 생성했다. libpam-systemd postinst가 pam-auth-update를 호출하므로 로그인 환경을 건드리지 않는 별도 설치 방식을 검토한다.
+
+## 2026-12-16 00:12 KST — CPU 부하 실측 및 49개 GUI 조합 확정
+
+- 2158826 WSL --measure-cpu-rail 성공. e850-cpu-rail-1cd14ef7a3/cpu.json 13452 B dcb78cf6d4d52aa9a2522b81b01c6dd675ab5aa13be18694f82887ea13172329. [156개 표본 분석](archive/20261216-cpu-rail_KO.md). CPU0 부하 중 정책 0 전환 140회, 2002 MHz 381 tick, CPU4 부하 중 정책 4 전환 0회와 546 MHz 823 tick. 최대 온도 LITTLE0/1/G3D 43/41/39°C, 냉각 상태 0. 센서·연결과 주파수·설정 전압 변화를 확인했다. 정책 4 통계와 실제 동작점 대응 및 열 제한 작동은 미확정이다.
+- [GUI 설치 입력](archive/20261216-xfce_KO.md). dbus-x11로 libpam-systemd와 dbus-user-session 변경 제외. 두 번째 실제 모의 설치 49개, 추가 91895 KiB, 18155348 B. tools/desktop/xfce-packages.json 10808 B b72e46559f6baebc7518b9c38db50a8e2ca75321e490a3c8d8816faf1c5a24d1. 48개 재사용, dbus-x11 추가 확보. 전송 묶음 18166156 B 3fc06cf5ebe403d26a1c730091d6c766408d3c1e996ddd07663bf8d78c864f98. csi_transfer의 전용 키·tmpfs·덮어쓰기 금지·해시 검증 재사용. 보드 설치 전.
