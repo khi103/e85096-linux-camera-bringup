@@ -251,6 +251,104 @@ Start-Sleep 10
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
 
+## 18시 정상 재부팅 검증
+
+WSL Ubuntu에서 4fd490b 기준 `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --approved-settled-boot`를 한 번 실행했다. 이전 복구 직후의 저장 프로필과 설치 파일에 고정한 이력용 명령이다. 이미 실행한 진입점을 새 보드에 사용하지 않는다. 자동 시작 성공은 플랫폼 서비스의 세 차례 정상 온도, 신규 TMU 완료, 모듈 순서와 서비스 종료 상태를 함께 확인한다. 아래 두 블록은 WSL root의 비공개 결과 폴더 e850-tmu-boot-498c58648c를 d로 설정하고 pathlib.Path, re, hashlib, json, zipfile, io를 가져온 뒤 실행한 판독 본문이다. 원문은 외부로 보내지 않는다. session.log에는 검사 명령이 들어 있어 단순 문자열 검색으로 kernel panic 여부를 판단할 수 없다. 실제 결과는 startup.kmsg와 구분한다.
+
+```python
+print([(p.name,p.stat().st_size) for p in d.iterdir()])
+lines=(d/'session.log').read_bytes().decode(errors='replace').splitlines()
+print([l[:115] for l in lines if re.match(r'^(?:OV_|KMSG_ARCHIVE|RESUME_SCRIPT|AUTONOMOUS_RC|RuntimeError|FileNotFoundError|Traceback|STOP:|ACM_STOP:|ORDERLY_REBOOT|SAVED_AUTOMATIC_BOOT|ERR:)',l)][-6:])
+if (d/'restored-boot.json').exists():
+ boot=json.loads((d/'restored-boot.json').read_text())['boot']
+ print("DIGEST",hashlib.sha256(boot.encode()).hexdigest())
+if (d/'restored-service.zip').exists() and zipfile.is_zipfile(d/'restored-service.zip'):
+ with zipfile.ZipFile(d/'restored-service.zip') as z:
+  assert z.testzip() is None
+  result=json.loads(z.read('result.json'));assert result['boot']==boot
+  print(result['rc'],result.get('service'))
+  s=z.read('e850-platform-startup.log').decode().splitlines()
+  print([v[:128] for v in s if v.startswith(('E850_THERMAL_READY_SAMPLE','STOP:', 'AUTONOMOUS_DRIVER_INIT_PASS'))])
+  print('loads',sum(v.startswith('MODULE_LOAD_PASS') for v in s))
+
+buf='\n'.join(lines);start=buf.find('Restarting system')
+assert start>0
+print('fault records',len(re.findall(r'(?m)^.*(?:Kernel panic|E850_CORE STOP).*$',buf[start:])), 'diagnostic search', len([s for s in lines if ('Kernel panic' in s or 'E850_CORE STOP' in s) and 'grep' in s]))
+print('UART marker',buf.count('SAVED_AUTOMATIC_BOOT_UART_PASS'))
+
+```
+
+```python
+import hashlib
+from collections import Counter
+buf=(d/'session.log').read_bytes()
+markers=[b'OV_SAVED_PREBOOT_GUARD_PASS',b'ORDERLY_REBOOT_REQUEST_SENT',b'SAVED_AUTOMATIC_BOOT_UART_PASS',b'DEFAULT_GUARD_PASS',b'AUTONOMOUS_RC=0']
+print([(x.decode(),buf.count(x)) for x in markers])
+print('checks',sum(x in buf and b'grep' in x for x in buf.splitlines() if b'Kernel panic' in x or b'E850_CORE STOP' in x))
+with zipfile.ZipFile(d/'restored-service.zip') as z:
+ assert z.testzip() is None
+ k=z.read('e850-platform-startup.kmsg')
+ seq=[int(x) for x in re.findall(rb'(?m)^\d+,(\d+),\d+,[^;\n]+;',k)]
+ assert seq==list(range(len(seq)))
+ print('prefix',len(k),len(seq),hashlib.sha256(k).hexdigest())
+ for key in (b'E850_TMU_INIT COMPLETE',b'E850_TMU_INIT STOP',b'Kernel panic',b'E850_CORE STOP',b'Unexpected interrupt latency',b'EXT4-fs error',b'Buffer I/O error',b'E850_CAMERA_SENSOR_READY device_id=1'):
+  print(key.decode(),k.count(key))
+for p in sorted(d.iterdir()):
+ print(p.name,p.stat().st_size,hashlib.sha256(p.read_bytes()).hexdigest() if p.name.endswith(('zip','json')) else '')
+```
+
+Windows PowerShell에서 현재 등록된 단일 보드와 전용 뷰어를 확인한다. 이미 연결된 경우 바로가기를 중복으로 열지 않는다. 이후 이 문서의 11초 유지 버전으로 보드 클릭 수신과 Windows 화면 변화를 확인했다. COM12에서는 앞서 14개 항목을 검사한 동일 본문을 이번 부팅 해시에 맞춰 사용한다.
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$c=Get-Content "$d\ssh_config"
+$hname=@($c | Where-Object {$_ -match "^\s*HostName\s+([0-9.]+)\s*$"} | ForEach-Object { $_.Trim().Split(" ")[-1] })
+if($hname.Count -ne 1 -or $hname[0] -notmatch "^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+$"){throw "configuration"}
+$t="$env:ProgramFiles\Tailscale\tailscale.exe"
+$j=(& $t status --json|Out-String|ConvertFrom-Json)
+"TS="+$j.BackendState+" SELF="+$j.Self.Online
+$matchesPeer=@($j.Peer.psobject.Properties.Value|Where-Object {$_.TailscaleIPs -contains $hname[0]})
+if($matchesPeer.Count -ne 1){throw "peer"}
+$p=$matchesPeer[0]
+"Online="+$p.Online+" Active="+$p.Active+" RelayPresent="+[bool]$p.Relay+" DirectPresent="+[bool]$p.CurAddr
+$reply=& $t ping --timeout=4s --c=3 --until-direct=false $hname[0] 2>&1
+foreach($line in $reply){if($line -match " in ([0-9.ms]+)$"){"Delay="+$Matches[1]+" Relay="+[bool]($line -match "DERP")}elseif($line -match "timed out|timeout"){"TIMEOUT"}else{"OTHER"}}
+
+$ErrorActionPreference="Continue"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+if(!(Test-Path "$d\ssh_config")){throw "No config"}
+$cli="ssh.exe"
+$r=& $cli -T -o ConnectTimeout=7 -o BatchMode=yes -F "$d\ssh_config" e850  "test `$(id -u) -ge 1000 && systemctl is-active --quiet e850-desktop@`$(id -un).service && test -r /run/e850-desktop-`$(id -un)/vncpasswd && echo E850_SSH_DESKTOP" 2>&1
+"SSH_RC="+$LASTEXITCODE
+"SSH_DESKTOP="+($r -contains "E850_SSH_DESKTOP")
+if($LASTEXITCODE -ne 0 -or !($r -contains "E850_SSH_DESKTOP")){exit 3}
+
+"Launcher="+(Get-FileHash "$d\Open-E850.ps1").Hash
+"Listeners="+@(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue).Count
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$path="$d\Open-E850.ps1"
+if((Get-FileHash $path).Hash -ne "ea76cd1a434dbfdd9dea81b8326fde85945bfe217b7adb8f1854ffe52671f448"){throw "launcher"}
+$lnk=Join-Path ([Environment]::GetFolderPath("Desktop")) "E850 Linux.lnk"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if($s.TargetPath -ne "$PSHOME\powershell.exe" -or $s.Arguments -ne ("-NoProfile -NonInteractive -WindowStyle Hidden -File "+[char]34+$path+[char]34)){throw "shortcut"}
+$v=@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){
+if($v.Count -eq 1 -and (Get-NetTCPConnection -OwningProcess $v[0].Id -RemoteAddress 127.0.0.1 -RemotePort 15990 -State Established -ErrorAction SilentlyContinue)){"AlreadyConnected=True";exit 0}
+throw "listener"}
+if($v.Count -eq 1){
+$p=$v[0]
+if($p.MainWindowTitle -ne "TigerVNC" -or $p.StartTime -gt (Get-Date).AddMinutes(-10) -or (Get-NetTCPConnection -OwningProcess $p.Id -State Established -ErrorAction SilentlyContinue) -or (Get-FileHash $p.Path).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9" -or (Get-CimInstance Win32_Process -Filter ("ProcessID="+$p.Id)).CommandLine -notmatch "127\.0\.0\.1::15990"){throw "not orphaned viewer"}
+if(!$p.CloseMainWindow() -or !$p.WaitForExit(4000)){throw "viewer still open"}
+}elseif($v.Count -gt 1){throw "viewer count"}
+Start-Process -FilePath $lnk
+Start-Sleep 10
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+```
+
 ## 무선 절전과 원격 전송 지연 비교 조건
 
 WSL의 공급자 소스에서 cfg80211_ops.c의 slsi_set_power_mgmt 및 mlme.c의 slsi_mlme_powermgt_unlocked 경로를 확인했다. 무선 주파수와 송신 출력을 유지하고 연결된 station의 절전 요청만 60초 동안 변경한다. 기존 모드가 on일 때만 사용하며 보드의 transient 타이머가 먼저 준비돼야 한다. 아래 세 본문은 격리 모의, COM12 한시 설정, 원복 확인 순서다. 신규 보드 설치 절차가 아니다.

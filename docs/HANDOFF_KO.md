@@ -1,12 +1,11 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 17:46 KST)
+## 현재 재개 지점 (2026-12-15 18:32 KST)
 
-- **현재 보드는 켜져 있고 서비스 복구 완료**. c6e7df3의 시작 코드로 온도 3회 확인 및 22개 초기화, 76/76 Live, 실패 서비스 0. Wi-Fi 인증·DHCP·전용 SSH·800×600 GUI의 실제 클릭과 화면 변화 확인. 17:45:56 KST에 절전 on 원복 후에도 입력과 화면 갱신 성공, 지연 편차 잔여. [복구 및 관측 코드](archive/20261215-tmu-restore_KO.md), [실험 기록](EXPERIMENT_LOG.md). 보드 원본 /opt/e850-tmu-restore-fadfd7dff7 및 WSL 동명 폴더. 615b720의 정상 재부팅에서 첫 검사 실패 후 동일 부팅 복구다. 수정본의 부팅 직후 자동 기동은 미검증이다.
-
-- **다음 단계**. 242bb1b의 --review-settled-boot 통과. 추가 정상 재부팅 1회에 대한 사용자 승인과 실제 냉각·복구 연결 유지 확인 후에만 WSL Ubuntu에서 `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --approved-settled-boot`를 사용한다. 기존 승인 재사용 금지. SAVED_PROFILE_VERIFIED → SAVED_BOOT_NEW_KERNEL → TMU_BOOT_AND_ENV_PASS 뒤 새 부팅에서 Wi-Fi·GUI를 별도 확인한다. 상태 불일치·오류 시 중단하고 실패 ZIP과 원본을 보존한다. 이전 복구 명령과 60초 절전 시험을 반복하지 않는다.
-
-- **주의**. 과거 시험은 이전 서비스 해시를 고정한다. 새 부팅 시험을 하려면 TMU·HDMI·Wi-Fi 설치 바이트와 새 로그 경계를 대조한다. 028df33 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건은 재실행 금지. ITMON 표와 debug-kinfo 공급자, I²C DT, ISP·DVFS는 미해결. 이더넷·DVS·NPU는 사용자 지시에 따라 현 실험에서 보류한다.
+- **저장 프로필 정상 재부팅 1회에서 자동 기동 확인**. 4fd490b에서 --approved-settled-boot 완료. 재실행 금지. [실측](EXPERIMENT_LOG.md) WSL 비공개 e850-tmu-boot-498c58648c. 3개 온도 영역 정상 3회, TMU 포함 22개 자동 초기화, 76/76 Live, boot1 앞 128 KiB 동일. 34.56초 Wi-Fi 인증, 35.77초 DHCP, 전용 SSH와 GUI 서비스 자동 기동. Windows 바로가기로 연결 후 원격 클릭 및 색 변화 실측. 독립 DC 부팅과 PC 뷰어 무인 복귀는 미확인.
+- **실패 서비스 1개**. HDMI 초기화 시 LITTLE0 55°C 보호 중단. 22/115회 쓰기까지 부분 설정. 같은 부팅에서 재실행·추가 쓰기 금지. 현재 온도 39/39/38°C enabled 및 ext4 오류 0. [원인 및 후보 검증](archive/20261215-hdmi-temperature_KO.md). WSL e850-hdmi-evidence-fee76ddf1b 원본, hdmi-ready-m48ygt9f 후보 미설치.
+- **다음 단계**. 물리 조작 없는 HDMI 부분 설정 복구에 대한 명시적 승인이 필요하다. 통상적인 정상 재부팅마다 재승인을 요구하지 않는다. 승인 후 이전 HDMI 자동 설치 명령을 재사용하지 말고 현재 상태, 냉각과 복구 수단, 실제 설치 및 원본 보존·교체 경로를 확인한다. 호스트 후보의 기동 순서와 쓰기 전 준비 검사를 적용하고 새 부팅에서 HDMI 전송 123회·쓰기 115회·모드 판독 및 무선과 GUI 유지 확인. 현재 보드에서는 `systemctl --failed --no-pager`와 `tail -n 4 /run/e850-hdmi-init.log`로 중단 원인을 읽을 수 있다.
+- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영, 온도 복구 및 60초 절전 비교 재실행 금지. ITMON 표·debug-kinfo 공급자·I²C DT·ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU는 이번 시험에서 제외했다.
 - **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
 - **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.

@@ -75,6 +75,8 @@ The user explicitly requires this policy across all future sessions. It supersed
 
 ## Hardware safety
 
+2026-12-15 사용자 확인. 승인된 작업을 계속하기 위해 설정 변경 없이 기존 저장 프로필로 정상 재부팅하는 경우, 매번 별도 승인을 요구하는 규칙을 추가하지 않는다. 먼저 실제 냉각·온도 보호, 독립 복구 경로, 저장 환경과 로그 연속성, 사용 중인 작업 및 기동 차단 요인을 확인한다. 미확인 상태나 실제 이상이 있으면 해당 전환을 중단하고 자동 재시도하지 않는다. 새 시험 부팅이나 영구 변경은 해당 작업의 승인 범위를 확인한다. 물리 조작, 위험한 하드웨어 상태 변경, 복구가 필요한 작업은 기존대로 명시적 승인이 필요하다.
+
 Follow the latest HANDOFF and installation gate. Keep verified recovery inputs and current working connection. No unapproved flash, erase, GPT repair, boot0/boot1 write, saveenv, firmware load/copy, rw mount, switch_root, power cycle or risky driver probe. Existing userdata installation authorization is not authorization for other changes. Review write/recovery risk and obtain specific authorization where required before entering a new write-capable stage. Stop on mismatches, unexpected device state or I/O errors; do not auto-retry. Do not silently treat upstream reference behavior as proof of student board behavior.
 
 ## Independent reproduction requirement

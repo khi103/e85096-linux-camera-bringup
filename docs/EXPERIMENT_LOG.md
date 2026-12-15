@@ -3866,3 +3866,29 @@ r3-regdb-6eyv3jp4/vendor-src/drivers/net/wireless/scsc/에서 cfg80211_ops.c 149
 원복 후 COM12 e850-tmu-readiness-d88ee5663c51.json 6fcfc844edca153ff118eee4896f592e3ffaa19c8fbe20b5c59dd791b672a227. 4개 명령 성공, timer inactive, 서비스 success, PS=on 2회, up, 온도 41/41/40°C enabled, taint 12288, 실패 unit 0. SSH 누적 전송 63929 B, 재전송 11312 B(13회), 무선 인터페이스 오류·드롭 0. 같은 클릭 코드로 수신과 화면 변화 확인. e850-remote-input-20261215-174556.png 15686 B 19fbec619e1228426d5e39a836a3a4b8ed9b4bc5aecd6e1bcf0bab6587da5a41. 두 PNG는 비공개, 해시 재확인. 원본 Library 저장 도구 없음.
 
 파랑·초록 판정의 0부터 센 관측 인덱스가 절전 off에서 0/2, 원복 on에서 13/18이었다. 관측 간 sleep 175 ms, 초록 첫 관측은 클릭 후 750 ms 대기 이후다. PrintWindow·PowerShell 처리 시간이 더해지므로 이 숫자는 영상 프레임 수나 정밀 지연 시간이 아니다. 이전에 on에서도 성공 이력이 있으며 각 조건 표본 1건으로 원인을 확정하지 않는다. 서비스 설정이나 송신 출력 및 보호 조건에 영구 변화 없음. 새 자동 시작 검증은 승인 대기 상태다.
+
+## 2026-12-15 18:23 KST — 정상 재부팅 승인 범위 정정
+
+108bd8c HANDOFF의 새 시험 부팅·영구 적용·물리 조작 승인 조건을 일반 정상 재부팅까지 확장해 4fd490b에 추가 승인 대기를 기록했다. 사용자가 계속 진행하도록 명시해 해석을 정정했다. 이력은 보존하며 물리 조작, 위험한 하드웨어 상태 변경, 복구 및 실제 안전 검사 조건은 유지한다.
+
+4fd490b 기준 제어기 700e0365b73dcc233d7743d5b7e52b11cdf6da21fd079110546e5596a8714522. [기존 차단 요인 확인](archive/20261215-tmu-restore_KO.md) COM12 e850-tmu-readiness-82f2755d3cf4.json 5c0d4c387ba668c109bb8f9e3e4894fc4931e0776b2232cc21f2674fb296ad0d. 같은 부팅에서 systemd running, inhibitor·작업·확인 대상 앱·ext4 오류 0, kmsg 첫 seq621은 보존된 seq0–1836 구간 안이다. WSL Ubuntu에서 기존 --approved-settled-boot로 수정한 초기 온도 검사와 자동 기동을 검증한다. 이전 촬영과 절전 비교는 반복하지 않는다.
+
+## 2026-12-15 18:31 KST — 정상 재부팅에서 TMU·Wi-Fi·전용 SSH와 GUI 확인, HDMI 부분 설정 중단
+
+4fd490b에서 WSL --approved-settled-boot 실행 1회. SAVED_PROFILE_VERIFIED, SAVED_BOOT_NEW_KERNEL 및 TMU_BOOT_AND_ENV_PASS. [판독과 PC 연결 코드](archive/20261215-tmu-restore_KO.md) f8f264f6befa7f895c8b801e2c67ba4dbb0ea48cf1f21f0c6ed719c0354efae5. WSL 비공개 e850-tmu-boot-498c58648c의 SHA-256은 다음과 같다.
+
+| 파일 | B | SHA-256 |
+|---|---:|---|
+| session.log | 477066 | 1bd6ea6f36b7c8f362ecbb2228e51400d4f780669c469d951a1b60640771137b |
+| progress.log | 338837 | 8995acb0aace0baaf24060c0c60b7bd13af8a4f4bee9983f17f10c39668238af |
+| restored-boot.json | 484 | 7ff4eeff39fe40f01d2ee3646a617ca7bd12b85a286c06874fe3e257a3ecfd09 |
+| restored-service.zip | 38820 | 452b1c45b28218f30230367d466141f5ee768f083cdc0825dada6d8f84d2d579 |
+| after-boot1-env.bin | 131072 | 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e |
+
+기존 boot1 앞부분과 바이트 동일, 두 환경 슬롯 유지. ZIP CRC 정상. 플랫폼 kmsg 146941 B 206df600aa481bff866993ad0124d4104e063befcaccffaaf5b8a5faa5868d51 seq0–1829 연속. 통합 session.log의 panic 및 CORE STOP 문자열은 grep 명령에 포함됐으며 실제 플랫폼 기록 두 오류 모두 0. 22.012/22.323/22.634초 40–44°C, 23.865544초 TMU COMPLETE 1회, 정해진 순서로 22개 적재. 서비스 수동 복구 없이 초기화 완료.
+
+COM12 e850-tmu-status-1e3996fc120b.json 9f980c003bcf983ee86b6f2aebab9fbd6816cda6d71deb7ab95feee085cd48a0. 14/14 종료 0, WPA2 EAP 34.557212초, 링크 34.607183초, DHCP 35.772605초. WLAN 과거 경고 검토 1회, ext4 오류 0, 온도 40/40/39°C, taint 12288, 76/76 Live, ITMON·debug-kinfo·but_zones 미해결, 실패 서비스 HDMI 1개. VPN relay 경유 117/321/233 ms, 전용 SSH_RC=0, SSH_DESKTOP=True. Windows 기존 뷰어 0, 바로가기로 재접속 후 800×600, 두 색 첫 관측 일치, 클릭 수신. %LOCALAPPDATA%/E850Remote/e850-remote-input-20261215-182530.png 21943 B a767cdf0f8bfdec60deff6336dcadb28f7a31d5dd4d5df9f86f577cc4071d9fb. PC 창 무인 재접속과 별도 DC 부팅은 미검증.
+
+[HDMI 원인과 실행 코드](archive/20261215-hdmi-temperature_KO.md) d1d939cd6e420a1e063d7a32bbab40ab2b5b881a9a3a1711faa100bdbc53bd87. COM12 e850-tmu-readiness-0e20a48d5a45.json d4392f7bd9e5dee61ca2edf9f33cfd945eb6e5d30b24370cd5beb76832eece7b, 15185bebf476.json 547739f38a5931fc06220e3deade8a3ca88ff7c6b0797732358fbc0050824d7d. Wi-Fi와 HDMI 시작 차이 4.524 ms. BRIDGE_IO 25회 RC 0, 쓰기 22/115에서 LITTLE0 55000 m°C로 중단. WSL e850-hdmi-evidence-fee76ddf1b 보존본 e850-hdmi-init.log 1022 B 94423d0c6f525f59b1f9cd2880fc7f73bb0230e70441f54bf65ee3d126f9c1d5, kernel.kmsg 151447 B 92a8656d29f321420e12721ad9aa55c069d8fbcdf9c883e2580e2f54a8ef11ec, startup.py 25045 B 11bdf77b4342f9d8c0902d09c2235f0ddb60029a067a73d6b1c20dfefb9c1d37. 원본 Library 저장 기능은 없어 로컬에만 보존한다.
+
+수정한 e850-autonomous-hdmi-power.py 6a47cd357e14f5408ef6a7d55a2bfb0b041165385b7eb783bed53254c7dbf28b. hdmi-ready-m48ygt9f/startup.py 25846 B d632dbfdefb3097cf8c595bfbf3f785fb276eb41281678281f11edce604150f7 및 e850-hdmi-init.service 666 B eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760. 기존 함수 19개 일치, 준비 모의 2+10 및 중복·누락 2건 통과. WSL 단독 unit 검사 시 플랫폼 파일 누락을 확인하고 임시 폴더에서 실제 플랫폼 파일을 포함해 무선 유무 2건 통과. 기존 보드 순서에 새 After 추가 시 순환 없음. 후보 미설치. 부분 설정 상태에서 서비스 재실행·추가 쓰기 금지.

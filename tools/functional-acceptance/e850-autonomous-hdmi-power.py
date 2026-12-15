@@ -16,7 +16,8 @@ ENV_SHA='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e'
 UNIT='e850-hdmi-init.service'; DEST='/opt/e850-hdmi-init'; RUNDIR='/run/e850-hdmi-init'; AUTH=b'E850-HDMI-AUTONOMOUS-APPROVED\n'
 UNIT_TEXT=b'''[Unit]
 Description=E850-96 guarded LT8912B display startup
-After=local-fs.target e850-platform.service
+Requires=e850-platform.service
+After=local-fs.target e850-platform.service e850-wifi.service
 ConditionKernelCommandLine=maxcpus=8
 ConditionKernelCommandLine=e850.core_test=1
 ConditionKernelCommandLine=!e850.residual_trial
@@ -122,6 +123,35 @@ def fresh_anchor():
     LAST=rows[-1][0];KMSG_SHA=hashlib.sha256(k).hexdigest();return k
 '''
 
+THERMAL_READY=r'''
+def bridge_ready(mon):
+    # Check readiness only before the first access. Never retry a transaction.
+    deadline=time.monotonic()+30
+    stable=0
+    while time.monotonic()<deadline:
+        mon.drain()
+        sample=temps()  # existing mode, coverage, 10 C and 5..54 C guards
+        stable=stable+1 if max(sample.values())<=44000 else 0
+        print('HDMI_TEMPERATURE',round(time.monotonic(),3),sample,stable,flush=True)
+        if stable==5:
+            state()
+            check_env()
+            mon.drain()
+            need(time.monotonic()<deadline and max(temps().values())<=44000,
+                 'HDMI startup margin changed before bridge access')
+            return
+        time.sleep(1)
+    raise RuntimeError('HDMI temperature did not settle before first access')
+'''
+
+def with_bridge_ready(source):
+    need('def bridge_ready(' not in source,'HDMI readiness already present')
+    source=once(source,'\nrc=1;mon=None\n',THERMAL_READY+'\nrc=1;mon=None\n')
+    source=once(source,'    inv=inventory();r=program_bridge(mon);',
+                '    inv=inventory();bridge_ready(mon);r=program_bridge(mon);')
+    compile(source,'HDMI thermal readiness','exec')
+    return source.encode()
+
 def startup_source(b,h,promote,base,expected,mf,required,manifest,prof,ops):
     # Make generated boot bytes deterministic in parent, child and post phases.
     promote.LAST=h.LAST;promote.KMSG_SHA=h.START_SHA
@@ -145,7 +175,7 @@ finally:
     if mon:mon.close()
 sys.exit(rc)
 '''
-    compile(s,'autonomous HDMI startup','exec');return s.encode()
+    return with_bridge_ready(s)
 
 INSTALL=r'''
 def verify_new(active=False):
