@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+I²C 메타데이터 이동을 적용한 구성은 보드 Linux 셸에서 `ls /proc/device-tree/acpm_mfd_bus@11A50000/aud3004x@07/but_zones`로 확인한다. `#list-but-cells`와 `phandle` 파일이 보여야 한다. `test ! -e /proc/device-tree/acpm_mfd_bus@11A50000/but_zones && echo OK`로 이전 위치가 사라졌는지 확인하고 `journalctl -k -b --no-pager | grep -F 'modalias failure on /acpm_mfd_bus@11A50000/but_zones'`에 해당 행이 없는지 확인한다. 58b998d의 RAM 시험은 다음 일반 부팅까지 유지되지 않는다. 새 보드의 phandle 번호는 해당 빌드에서 다시 확인한다.
+
 진단 모듈의 적재와 장치 결합은 별도로 확인한다. [debug-kinfo 판정과 I²C 수정 근거](archive/20261215-i2c-ram_KO.md)를 참고한다. 자동 적재를 설정하지 않은 보드에서 debug-kinfo가 재부팅 뒤 다시 지연될 수 있다. 이전 보드용 시험 스위치를 설치 명령으로 사용하지 않는다.
 
 정상 재부팅의 판정 예시는 9887937 실측을 사용한다. 보드 Linux 셸에서 `systemctl --failed --no-pager`에 실패 서비스가 없고 `grep -E '^HDMI_BEFORE_IO|^AUTONOMOUS_HDMI_INIT_PASS' /run/e850-hdmi-init.log`에 최종 온도와 완료 표식이 있어야 한다. 관리자 권한으로 `cat /run/e850-hdmi-init/result.json`에서 bridge의 writes 115, transactions 123, sync_bits 3, hdmi_mode_bit 1을 확인한다. 원문에는 장치 정보가 있으므로 공개하지 않는다. 모니터 연결 여부는 hpd_after와 실제 화면을 함께 본다. HDMI를 쓰지 않는 원격 실습에서는 유선 PC의 E850 Linux 바로가기를 열고 입력에 대한 응답을 확인한다.

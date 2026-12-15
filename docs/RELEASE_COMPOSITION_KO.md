@@ -6,7 +6,9 @@
 
 debug-kinfo는 삼성의 debug-snapshot-debug-kinfo.ko가 공유 예약 RAM을 매핑한 뒤 내장 Google 드라이버가 결합한다. [6bb98d1의 실제 결합](archive/20261215-i2c-ram_KO.md)은 한 부팅에서 검증했다. 자동 적재와 저장된 DTB 교체는 릴리스 확정 항목에 넣지 않았다.
 
-현재 보드에서 17224 B snapshot.ko, startup-plan.json, 10478 B 플랫폼 startup.py와 WLAN 워커가 자동 기동한다. [실기기 해시](EXPERIMENT_LOG.md)는 17:42 이후 기록에 있다. 9887937의 HDMI startup.py 26185 B, unit 666 B로 새 부팅에서 자동 초기화와 모드 판독에 성공했다. 플랫폼 필수 기동 → 무선 드라이버 작업 종료 → HDMI 온도 준비 → LT8912B 전송 순서다. AP 인증과 DHCP는 HDMI의 선행 조건에 포함되지 않는다. [원인과 교체 경로](archive/20261215-hdmi-temperature_KO.md) 참조. [I²C 수정](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)을 반영한 OV 병합 DTB는 기존 후보와 1035개 노드 속성이 일치했다. 원본 기본 DTB의 CPU 번호, CQE, 부팅 인자를 그대로 사용할 수 없다. 내장된 초기 준비용 maxcpus=1과 저장 부팅에서 U-Boot가 적용하는 8코어 인자를 구분한다. 해당 후보는 보드 미설치다.
+현재 보드에서는 17224 B snapshot.ko, startup-plan.json, 10478 B 플랫폼 startup.py와 WLAN 워커가 자동 기동한다. [실기기 해시](EXPERIMENT_LOG.md)는 17:42 이후 기록에 있다. 9887937의 HDMI startup.py 26185 B, unit 666 B가 무선 드라이버 작업 종료 후 LT8912B에 전송한다. 무선 인증과 DHCP는 독립적으로 진행한다. [HDMI 교체 경로](archive/20261215-hdmi-temperature_KO.md) 참조.
+
+[I²C 소스 패치](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)를 적용한 병합 결과는 호스트에서 대조했고, 58b998d에서 같은 메타데이터 이동을 현재 기본 DT의 RAM 사본에 적용해 검증했다. **보드에 저장된 DTB는 이전 버전이다.** 비교용 ov5647-metadata-only.dtb는 161424 B다. 비활성 포트 조정까지 포함한 161472 B 후보와 구별한다. CPU 매핑, CQE, initramfs와 U-Boot 부팅 인자를 유지한다. 준비용 DTB의 내장 maxcpus=1은 실제 저장 프로필의 maxcpus=8과 다르다. 일반 부팅 영구 적용은 미검증이다.
 
 후보를 구성할 때 TMU 모듈과 시작 계획·검사 코드, HDMI 내장 MANIFEST의 길이·해시를 한 묶음으로 검증한다. 무선 기동 코드는 원본에 verified-wlbt-apm-progress.patch, verified-storage-history.patch 순으로 적용한다. [복구 기록](archive/20261215-tmu-restore_KO.md)의 학생 보드별 사전 조건과 시험용 제어기는 최종 이미지에 포함하지 않는다.
 

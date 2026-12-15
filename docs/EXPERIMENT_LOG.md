@@ -3957,3 +3957,24 @@ WSL 비공개 e850-kinfo-307c3f7004/session.log 23199 B 47fd3678c47f94a025654700
 6bb98d1 이후 [호스트 비교와 실제 사전 조회](archive/20261215-i2c-ram_KO.md). WSL 비공개 e850-ov-i2c-only-8354f6xn/ov5647-metadata-only.dtb 161424 B 0f76502f028cadf41c737f678894895ad123e07070b121c463befca068ca0882 CRC32 98e5df3f. 미사용 포트 두 개의 상태 변경을 제외하면 기존 DTS 병합 후보와 1035개 노드 동등. 중복 거부. 로컬 U-Boot 127a42c7257a6ffbbd1575ed1cbaa8f5408a44b3의 libfdt로 재현한 작업 영역 167936 B 392625659e3795f7d38919d7cc7f7932255278ae0385b139b6ab329e321945c9. 모의 결과는 실제 부팅 인자 적용 전이다.
 
 COM12 e850-tmu-readiness-449c25b17a83.json d5bad794ba18123b15269fee7d74056f2274eb721d04e1815833b0f3720b7b79. 3/3 rc0, 77개 적재, 41/41/39°C enabled, 활성 편집 및 대기 작업·억제·ext4 오류 0. 부팅 원본 DTB 161412 B e5a9f318317398874a2c8ea85f7c1283171578e7d78ffdac37b545ffa145ff41 CRC32 65522f5b, Image-r3 46926148 B 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1, initramfs 2764600 B 43f55b3e12f592c9528ee30ceca8588ce8d25c5fbe555999f726522475e3bbc9. WSL Ubuntu root --review-i2c-boot에서 기존 제어기 ba87b6e1acfe36fe5801ebfb7fcf1c8d93804b235008ff698776afec9ecc4a6d, 생성 코드 19431 B 7be036345e5dda6405f1a00c410bb3cc3255996ce237bb6bc63cb3ddb37a90d9. 기존 short-args와 실제 R15, guard, UART, CRC 및 trial_boot 호출 경로 확인. 메타데이터와 bootargs 검사 명령 20개 최대 125 B. 양성 모의와 각 단계 Z_BAD 20건 중단 확인. 재부팅 전이다.
+
+## 2026-12-15 20:09 KST — 58b998d I²C RAM 시험 통과 및 원격 접속 복귀
+
+[실행 이력과 재현 입력](archive/20261215-i2c-ram_KO.md). WSL Ubuntu `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --approved-i2c-boot` 1회. 비공개 e850-i2c-boot-6fd9bb172a. 부팅 전 원본 세 파일의 길이·CRC 검사, ORDERLY_REBOOT_REQUEST_SENT 1회, 실제 U-Boot Z_OK 20개 및 Z_BAD 0개, I2C_RAM_FDT_READBACK_PASS 1회, I2C_LIVE_METADATA_PASS 1회, I2C_RAM_BOOT_AND_ENV_PASS. 자동 부팅을 중간에 제어한 RAM 시험이다. 저장 환경과 boot1 앞 128 KiB 동일. U-Boot 환경 저장, 부팅 파일 교체 및 debug-kinfo 재적재 없음. 바이트 수와 SHA-256을 기록한다.
+
+- after-boot1-env.bin 131072 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e
+- progress.log 344448 f75bc3bcf4ab689eafb94769d03dcaa6e61a0976ca651ddd7674533d767ee3d6
+- restored-boot.json 484 2d1a31804ff64559f612737fcbc7cfd8178e9ec3464390518383de795eecd242
+- restored-service.zip 38691 5c658a8b107909a5419d43d54d64ee42462eb65c399522d198ef50f17b4555bd
+- session.log 486763 a2911836e0cdf94e0623333825bc26d10b28598ef89bd2181d9254fc951ed323
+
+ZIP CRC 정상, 초기 kmsg 146561 B 7097e16218ce290d17fa2bff39ad03d5416fe9ac0dc97e82576b090936b7a77e seq0–1826 연속, TMU 완료 1, 카메라 센서 준비 1. 이전 but_zones 오류 0, panic·CORE STOP·MMC 지연·ext4 오류 0. COM12 20/20 rc0 e850-tmu-status-e8445c073111.json 68f18e5a65e2eeabb702eeb1cd49e4d02e1d762b058e89c3b00f780dc6bd00b9. 원래 경로 없음, 새 경로·심벌 일치, 0x160·3셀·64 B 4개 항목, I²C8 장치 7개와 is_cis_ov5647 결합. 모듈 76/76 Live, 실패 unit 0. 이전 debug-kinfo 시험의 효과는 정상 재부팅으로 사라져 지연 1건. ITMON -12, cpuidle 비활성 유지.
+
+e850-tmu-readiness-4eb9eb4f6536.json 0ef845b51101d13b4ffe459e9772cf0af1aaacdc045eb2bbb7077a436f8fae83, 인증 시간 초과 104.235/114.642초, 후속 자동 인증 115.411초와 DHCP 116.669초. 절전 on, 확인 시 -69 dBm. DNS 서비스 준비 83.314초, 코드의 90초 기한에 근접했다. 초기 VPN 응답 없음과 SSH 255 이후 등록된 보드의 VPN 직접 응답 89/117/227 ms, SSH_RC=0, 새 DT 경로와 HDMI active 확인. 뷰어 0에서 기존 바로가기로 다시 연결한 뒤 800×600 입력·색 변경 실측. Windows e850-remote-input-20261215-200734.png 900da963063c41504b5dcf8a5920cb89f4ccdb321ad81ea6bdab4874840eb5bd.
+
+HDMI 33.924–50.276초. 준비 15개, 마지막 검사 45°C 이후 41°C로 회복해 실제 R85 대기 동작 확인. 123개 순번·RC0, 쓰기 115회, 동기 3·모드 1, HPD false. 모니터 관측 제외. R86 증거 회수 중 e850-tmu-boot 접두어가 남아 파일 확인 단계에서 거부했다. 실제 e850-i2c-boot 폴더와 두 해시를 대조 후 수집만 진행했다. kmsg의 panic 일치는 panicmon_isr 등록. WSL 비공개 e850-hdmi-evidence-23e1bc8cca, Library 저장 기능 없음.
+
+- e850-hdmi-init.log 6469 8e77f8c2f555b2e8dfbad6e98f42e1bb2c6454f8778e9ecb7b622041abb97d4a
+- kernel.kmsg 180917 00fc6a070c8cfc1e09e879068e6424ab0f55a81b9eaa4621b6f06254e108479b
+- log 76473 f86e27257f7dad3d9483c3c44683466b3d907566afb2a15ebce3374525e59253
+- result.json 2215 b2ab6639e1463c0e1392562b3fd7df40a3c9fa8341f782f275457faa5df29039

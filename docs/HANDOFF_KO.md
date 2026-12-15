@@ -1,14 +1,13 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 20:01 KST)
+## 현재 재개 지점 (2026-12-15 20:08 KST)
 
-- **9887937 적용 후 저장 프로필 정상 재부팅 완료**. `--approved-hdmi-recovery` 두 버전 모두 재실행 금지. [실험 로그](EXPERIMENT_LOG.md), [온도·기동 순서 및 재현 근거](archive/20261215-hdmi-temperature_KO.md). WSL 비공개 e850-tmu-boot-14584e0733, e850-tmu-status-1a0822033f29.json. 22개 자동 적재, 76/76 Live, 실패 unit 0개, boot1 앞 128 KiB 보존. 3개 온도 정상, emul_call=0, ext4 오류 0.
-- **HDMI 자동 초기화 통과**. Wi-Fi 드라이버 이후 기동, 42.233초 최종 40/44/42°C, 43.807초 완료. 123/123 RC0, 쓰기 115회, 동기 3·모드 1. HPD false로 이번 실물 화면 미확인. 다음 통합 시 물리 화면과 사진 확보. Wi-Fi 인증 34.46초, DHCP 35.69초. 유선 PC의 SSH와 800×600 원격 GUI 클릭·색 변화 확인. PC에서 기존 바로가기를 다시 열었다. 뷰어 무인 복귀와 독립 DC POWER 미확인.
-- **6bb98d1 debug-kinfo 이번 부팅 실측 통과**. 승인받은 원본 공급자 적재 1회 종료. [예약과 파일 대조](archive/20261215-hdmi-runtime_KO.md), [실험 증거](EXPERIMENT_LOG.md). WSL 비공개 e850-kinfo-307c3f7004. Live 76→77, dss-debug-kinfo와 debug-kinfo 모두 결합, 지연 1→0. 영구 등록하지 않았다. `--approved-kinfo` 재실행 및 언로드 금지. 이후 정상 재부팅 시 자동 적재가 보장되지 않는다. ITMON은 별도 미결합이다.
-- **다음**. [I²C RAM 시험](archive/20261215-i2c-ram_KO.md) 1회 승인. WSL Ubuntu root `python3 -I tools/boot-stabilization/e850-ov-functional-trial.py --approved-i2c-boot` 실행 예정. 저장 설정 유지, U-Boot RAM에서 메타데이터만 이동. 실패 시 재부팅 반복 금지, 현재 UART 상태와 로그부터 확인. debug-kinfo 자동 재적재 금지.
-- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영, 온도 복구 및 60초 절전 비교 재실행 금지. ITMON 표·I²C DT·ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU는 이번 시험에서 제외했다.
-- **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.
-- **원격 제어**. 정상 재부팅 후 수동 조작 없이 Wi-Fi 인증 47.234초, DHCP 48.633초. e850-remote-dns → e850-tailscaled → e850-access 및 e850-desktop, Windows 유선 PC의 전용 SSH 확인. 부팅 직후 첫 접속 timeout 이후 성공. PC에서 `E850 Linux`를 다시 열어 800×600 Openbox와 원격 클릭 실측. `E850 $`는 일반 계정 xterm이다. SFTP는 기존 검증 유지. USB·UART 연결 상태로 독립 DC POWER 및 네트워크 단절 후 복구는 미검증이다.
+- **현재 58b998d RAM 한정 I²C 시험 부팅**. [결과](EXPERIMENT_LOG.md) 및 [실행 코드](archive/20261215-i2c-ram_KO.md). WSL 비공개 e850-i2c-boot-6fd9bb172a, e850-tmu-status-e8445c073111.json. 기본 DTB를 RAM에서만 수정했다. U-Boot 20개 확인 성공, 새 경로·셀·phandle과 참조 4개·심벌 일치, 기존 but_zones modalias 오류 0. I²C8 자식 7개, OV5647 결합 유지. boot1 앞 128 KiB 동일. 다음 일반 부팅은 원래 DTB로 복귀한다.
+- **현재 실측**. 22개 자동 초기화, 76/76 Live, systemd 실패 0, 온도 41/40/39°C enabled, ext4 오류 0. HDMI 45°C에서 준비 횟수 초기화 후 전송 123/123, 쓰기 115, 모드 판독 성공. HPD false, 실제 화면은 이번에 관측하지 않았다.
+- **원격**. Wi-Fi 인증 시도 시간 초과 2회 뒤 자동 인증 115.411초, DHCP 116.669초, 전용 SSH 서비스 124.581초. 유선 PC 전용 SSH 및 E850 Linux를 다시 열어 원격 클릭과 색 변화 확인. PC 뷰어 자동 복귀 및 독립 DC POWER는 미확인. 원격 DNS 준비 한도 90초 중 약 83초 사용.
+- **직전 6bb98d**. 삼성 원본 공급자를 승인하에 1회만 적재해 Live 76→77, 두 장치 결합과 지연 1→0을 실측했다. 자동 등록하지 않아 새 부팅에서 debug-kinfo 지연 1개로 복귀했다. ITMON은 keepdata 미확보로 미결합이다. cpuidle.off=1 유지.
+- **다음**. 기존 --approved-i2c-boot, --approved-kinfo, --approved-hdmi-recovery와 촬영 시험을 재실행하지 않는다. 두 실측 결과를 상시 적용하려면 기존 부팅 경로와 복구 입력을 보존하는 별도 배포·승인 필요. 보드 상태 조회는 Linux 셸에서 `systemctl --failed --no-pager`, `cat /sys/kernel/debug/devices_deferred`, `ls /proc/device-tree/acpm_mfd_bus@11A50000/aud3004x@07/but_zones`. 전원·케이블 조작 불필요.
+- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU 제외. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
 - **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
 - **안전**. COM12 ACM 및 FTDI 복구 연결 유지. 새 시험 부팅·영구 적용·전원/케이블 조작은 기존 승인 재사용 금지. 강제 언로드·saveenv·MMC 쓰기 금지. [실험](EXPERIMENT_LOG.md), [증거](REPORT_EVIDENCE_KO.md), [신규 보드 절차](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md). 과거 기록의 다음 단계는 현재 실행 지시가 아니다.
