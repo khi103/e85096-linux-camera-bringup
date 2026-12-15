@@ -2,7 +2,7 @@
 
 ## 새 보드에서 시작하기
 
-[시험 부팅 복귀와 무선 서비스 확인](archive/20261215-itmon-return_KO.md)을 참조한다. 새 보드는 개별 등록한 PC의 바로가기로 SSH 터널과 응용 프로그램 화면을 확인한다. 연결 후 원격 입력이 보드에 전달되고 결과가 PC 화면에 반영돼야 한다. 실험 당시의 전용 Windows 폴더·SSH 키·주소는 복제하지 않는다.
+[무선 서비스 설정](archive/20261215-itmon-return_KO.md) 후 보드 Linux 셸에서 `systemctl is-active e850-wifi.service`와 `ip -4 -brief addr`로 서비스와 할당 주소를 확인한다. [일반 재부팅 실측](archive/20261215-wlan-live_KO.md)에서 약 36초에 주소를 받았다. 이 시간은 고정 제한이 아니다. 개별 등록한 Windows PC에서 `E850 Linux` 바로가기로 연결하고 원격 터미널에서 `uname -s`의 출력이 `Linux`인지 확인한다. SSH가 되는데 TigerVNC에 10054가 남으면 끊긴 전용 창만 닫고 다시 연다. 보드 재설치나 전원 차단은 필요 없다. 다른 PC의 SSH 키·주소를 복제하지 않는다.
 
 [카메라 DVFS 시험 변경](archive/20261215-dvfs-index_KO.md)의 `fallback`은 일치하는 시나리오가 없어 기본값을 선택했다는 뜻이다. 보드 Linux 셸에서 `journalctl -b -k --no-pager | grep -Ei 'dvfs|scenario|QoS'`로 선택 단계와 요청·반납을 함께 확인한다. 커널 메시지와 실측 영상은 모두 보존한다. 현재 검토 중인 DTB는 설치 대상에서 제외한다.
 

@@ -1,17 +1,17 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 21:45 KST)
+## 현재 재개 지점 (2026-12-15 21:47 KST)
 
 - **복귀 완료**. c9c1e6a [ITMON 일회 시험](archive/20261215-itmon-live_KO.md) 및 [기존 부팅 복귀](archive/20261215-itmon-return_KO.md). WSL e850-itmon-boot-26b625d472/e850-itmon-return-f08c318fd6. 실제 ITMON 결합 및 두 IRQ 등록 확인 후 정상 재부팅으로 원복했다. 두 단계 모두 저장 환경 일치. 현재 ITMON은 원래의 미결합 상태다. 기존 --approved-itmon-boot 및 --approved-itmon-return 재실행 금지.
 - **일반 재부팅 후 자동 접속 확인**. ccd6fa2 [실측·복구](archive/20261215-wlan-live_KO.md). e850-platform-boot-4c1dbfce19 및 e850-tmu-status-acea5d10c6c1.json. worker 374038a9…, DHCP 36.076초, DNS·VPN·SSH·GUI 서비스 정상. 수집 도중 종료 143, 같은 부팅에서 누락분만 읽어 환경 전체 일치 확인. 재부팅 반복 금지.
-- **PC**. df8fc173…에서 연결 종료 10054 창이 남음. b8fa35f7… Windows 모의 19건 통과. 다음은 [마지막 절](archive/20261215-wlan-live_KO.md)에서 기존 연결 보호 후 교체·바로가기 및 전용 입력 검증. 자동 재연결·독립 DC POWER 미검증.
+- **PC 복구 완료**. 7c5c952에서 Windows Open-E850.ps1 b8fa35f7… 적용, 원본 .before-df8fc173. 전용 바로가기로 다시 열어 실제 800×600 원격 입력·화면 변화 확인. e850-remote-input-20261215-214630.png. 자연 단절 후 자동 복귀 및 USB/UART 없는 DC POWER는 별도 검증 대상.
 - **카메라**. /tmp/e850-dvguard-MtyOCdu8. DVFS 시나리오 인덱스 -1 접근 수정 후 OV5647·DVS ABI와 모의시험 통과. 실제 DVFS 적용 및 ISP 영상 미검증. 미사용 0·2 포트와 MIF 46개 항목 수정은 별도 후보이며 시험에 섞지 않는다.
 
 - **GUI 상태**. 같은 부팅의 전용 SSH로 Xtigervnc·Openbox·xterm 각 1개 확인. 현재 E850 $ 터미널만 자동 실행된다. [실기기 APT 모의 계산](EXPERIMENT_LOG.md)에서 Openbox를 유지하고 xfdesktop4·xfce4-panel·thunar 추가 시 50개, 약 90 MiB, 제거·업그레이드 0개다. 설치하지 않았다. 이후 전용 세션의 D-Bus·파일 권한과 기존 원격 복구 경로를 유지하고 실제 바탕화면·앱 실행·재접속으로 판정한다.
 
 - **0936ac9 일반 부팅 적용 완료**. [실행 코드·구성·복구 경로](archive/20261215-platform-install_KO.md), [실험 기록](EXPERIMENT_LOG.md). WSL 비공개 e850-platform-boot-37abc00e55, e850-tmu-status-4a182ac29e5d.json. 첫 쓰기 전 중단 후 R87 적용, 파일 교환과 정상 재부팅 각 1회. 이전 제어기 및 0936ac9 설치 재실행 금지. 원본 /boot/e850-r3-tmu-trial/ov5647.before-i2c.dtb 유지, 새 ov5647.dtb 161412 B 6c888940…92d1. boot1 앞 128 KiB 동일.
 - **실측**. I²C8 자식 7개, 메타데이터 경로·심벌·참조 정상, modalias 오류 0. OV5647 결합. e850-debug-kinfo.service enabled, 요청 1회, 두 장치 결합, 지연 0. 77/77 Live, systemd 실패 0, 온도 41/41/40°C enabled, ext4 오류 0. HDMI 123/123, 쓰기 115, HPD false. 물리 출력은 이번에 관측하지 않았다.
-- **원격**. Wi-Fi EAP 34.313초, DHCP 35.564초, 전용 SSH 정상. 뷰어가 사라진 후 E850 Linux 바로가기로 재연결해 800×600 클릭과 색 변화 확인. e850-remote-input-20261215-203006.png. PC 뷰어의 자동 복귀와 끊김 원인, 독립 DC POWER는 미검증.
+- **이전 일반 부팅의 원격 기록**. 20:30:06 수동 복구 실측은 [증거 목록](REPORT_EVIDENCE_KO.md)에 보존했다.
 - **남은 문제**. 일반 부팅의 ITMON은 keepdata 불일치로 probe -12다. 일회 시험에서 정적 표 결합을 확인했으나 일반 구성 승격과 안정성 검증은 남았다. CPUIdle은 cpuidle.off=1 유지. 타 센서 파일 전용·미검증 펌웨어 실행 금지. 물리 조작 불필요.
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU 제외. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.

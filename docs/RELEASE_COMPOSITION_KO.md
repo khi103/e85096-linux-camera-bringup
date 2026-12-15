@@ -2,7 +2,7 @@
 
 2026-12-15 갱신. 기존 성공 산출물을 보존한다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
 
-[ITMON 복귀와 WLAN 변경](archive/20261215-itmon-return_KO.md). PC 실행기 df8fc173… 적용. 시험용 ITMON은 결합과 IRQ 등록 확인 후 기존 구성을 복원했다. 실제 오류 검출 및 일반 부팅 영구 적용은 미검증이다. WLAN 저장소 확인 변경은 다음 부팅 검증이 남았다.
+[ITMON 복귀와 WLAN 변경](archive/20261215-itmon-return_KO.md) 후 [정상 재부팅](archive/20261215-wlan-live_KO.md)에서 기동 프로그램 374038a9…로 자동 인증과 DHCP를 확인했다. Windows [실행기](../tools/desktop/Open-E850.ps1) b8fa35f7…의 새 세션에서 PC 입력과 보드 반응을 확인했다. 전용 터널과 개별 인증이 필요하다. 독립 전원 기동·자동 재접속은 미검증이다. 시험용 ITMON은 결합과 IRQ 등록 확인 후 기존 구성을 복원했다. 실제 오류 검출 및 일반 부팅 영구 적용은 미검증이다.
 
 [DVFS 공통 패치 적용 순서](archive/20261215-dvfs-index_KO.md)는 기존 ISP 로더 보호, OV5647에만 CSI 순서 수정, 공통 인덱스 보호 순서다. DVS와 OV5647의 fimc-is.ko는 각각 빌드한다. 실기기 적용 전 후보로 구분하며 ITMON 시험에 포함하지 않는다.
 
