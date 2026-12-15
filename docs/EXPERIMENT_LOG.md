@@ -3896,3 +3896,17 @@ COM12 e850-tmu-status-1e3996fc120b.json 9f980c003bcf983ee86b6f2aebab9fbd6816cda6
 ## 2026-12-15 19:31 KST — HDMI 복구 승인과 적용 전 검사
 
 사용자의 계속 진행 지시로 직전 부분 설정 복구 범위를 승인받았다. main 56cbf44에서 COM12와 FTDI 확인. 비공개 e850-tmu-readiness-a0fd18b8ae7d.json e5783bd01b45c5bc90e77d322f7279c0e962822fcd1c00259e4605a0bb03bb14. 직전 부팅 유지, 오류 서비스 HDMI, 작업·억제 없음, ext4 오류 0, kmsg 최초 779. [모의 시험](archive/20261215-hdmi-temperature_KO.md) 실제 원본 교체와 사본 일치 1건, 온도·해시·백업 중복·링크·추가 실패 서비스 거부 5건. R84 보호 및 기존 환경 슬롯·UART 검사 유지. 기존 tools/boot-stabilization/e850-ov-functional-trial.py SHA256 d5944534598b21b608a30ce3428e4420facdd08d53ebd98ae81270a340895786. WSL Ubuntu root --review-hdmi-recovery에서 실제 생성 코드 24288 B 286330b91f09f18ea6fd075282e9d9fd61babce8e04666b67fb656abb45e607c. 보드 적용 전이다.
+
+## 2026-12-15 19:39 KST — 804915f 적용과 R85 검증
+
+WSL root --approved-hdmi-recovery 1회. [관찰과 모의 시험 코드](archive/20261215-hdmi-temperature_KO.md). HDMI_FILES_UPDATED, OV_SAVED_PREBOOT_GUARD_PASS, ORDERLY_REBOOT_REQUEST_SENT, SAVED_AUTOMATIC_BOOT_UART_PASS, DEFAULT_GUARD_PASS 각 1회. e850-tmu-boot-f636860534. 비공개 보존본 SHA-256은 아래와 같다.
+
+
+
+boot1 앞 128 KiB 동일, ZIP CRC 및 kmsg seq0–1830 확인. 147033 B bd346b37d5ad006184904b0244510c14c2c1be192c267e069105499e5bc508b6. 초기 온도 38–40°C, TMU COMPLETE 1회, 22개 자동 적재. 12.524411초 dwmmc0 Unexpected interrupt latency 1건. dw_mci_cto_timer가 MINTSTS의 명령 완료 또는 오류 인터럽트 대기 중에 경고 후 반환하는 경로다. 기한 경합 원인은 미확정이며 I/O 및 ext4 오류 0. panic 검색 일치는 wlbt panicmon_isr 등록 메시지다.
+
+COM12 e850-tmu-status-7232237a0c4b.json aeed774550082d2c4bfc60edd24b2fad3f59f0b9d7bffd0dd08fb2869905123d. 17/17 rc0, 76/76 Live. Wi-Fi 드라이버 30.240–33.102초, HDMI 33.142–39.014초. 33.801초 49°C 이후 5회 연속 44°C 이내, 최종 준비 기준 이탈. BRIDGE_IO 0, HDMI 실패. 50.079초 EAP, 51.289초 DHCP. 초기 VPN no reply에서 PowerShell 진단 중단 후 해당 ping 결과 처리만 분리. relay 170/118/77 ms, SSH_RC=0, Windows E850 Linux 재연결과 보드 클릭·색 변화 확인. e850-remote-input-20261215-193454.png 405bcdec8b76778aca76d90a02fdae1ae26fcbd3e8bb4e3323495a2610b26c12.
+
+e850-tmu-readiness-76e214feb592.json fa0800d222f16323243c31ef65736078e63292b52a358b2f62356d0129a19bc4 및 e850-hdmi-evidence-df3c000319. e850-hdmi-init.log 516 B bf5ac1505ee49d2dbdf82b7525c1eb75900358e30252e9868ac64ef64104e985, kernel.kmsg 178772 B 90c4caf0eb2644eee6c9e576c2e7574ee419b60bb15155324540ed7ad90d5880. startup.py와 unit은 후보와 동일. Library 접근 불가. R85 생성기 0aaa9f29c2563672c371b2c9aa2af2477cd25dbe1bb2696cd734ac0ac2b156c4, 제어기 b3a131071cb0687ae1b3c612d9d2ab90ab336d94aed9f7c03ea367b467163b8d. 19개 기존 함수 동일, 준비 3+13 및 앵커 2, 교체 모의 1+5 통과. hdmi-ready-7077xxnc/startup.py 26185 B e6f8d1a1998bdded43bb710c24890d716e8c1b091d8b8be7d7dd389fd0120aa8. --review-hdmi-recovery 생성 코드 23831 B 0b984a8b72dc0bef41b10b394187af364f3f9a73013fa006c2cafdd29d69d06d. 적용 전.
+
+OV 기본 DTB + 수정 DTBO 병합 161384 B 3c5b4155327a001df43b369cc350b57076fbd86745f12ab489c22d0d6515db25. /tmp/e850-ov-merge-5_zcf4z3/ov5647-metadata-port-guard.dtb 161472 B 33e3bb0c9693e8ce839fe4af6614a8b25e1108b14695f313e5834e0d599aa3f7. 7개 CPU reg·CQE·부팅 인자·미사용 포트 2개 적용. 과거 직접 수정 후보와 바이너리는 다르며 1035개 노드 및 속성, 예약·버전 동일, dtc -s DTS 두 결과 SHA256 920e9db93695ef16514fcbcff90b8f411313296bc692555fc61c1c9456af9c55. 포트 재적용 거부. 보드 DT 변경 없음.

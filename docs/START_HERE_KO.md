@@ -6,7 +6,7 @@
 
 현재 실험 기동 코드는 부팅 후 22초가 지나면 온도 검사를 시작한다. 보드 Linux 셸의 `grep -E 'E850_THERMAL_READY_SAMPLE|AUTONOMOUS_DRIVER_INIT_PASS|STOP' /run/e850-platform-startup.log`에서 준비 표식 3개와 완료 표식 1개를 확인한다. 실제 정상 재부팅에서 40–44°C 및 자동 초기화를 확인했다. 무선은 부팅 후 약 36초에 IP를 받았다. 이 시간은 한 번의 관측값이다.
 
-HDMI는 별도로 `systemctl status e850-hdmi-init.service --no-pager` 및 `tail -n 4 /run/e850-hdmi-init.log`에서 완료를 확인한다. 온도 오류가 발생하면 전원이나 서비스를 반복해서 켜지 않는다. 부분 설정 중단 시 원본 로그와 부팅 상태를 보존한다. [실제 중단 사례와 아직 적용 전인 후보](archive/20261215-hdmi-temperature_KO.md)를 참조한다.
+HDMI는 보드 Linux 셸에서 `systemctl status e850-hdmi-init.service --no-pager`와 `tail -n 4 /run/e850-hdmi-init.log`로 확인한다. 플랫폼 필수 기동과 무선 드라이버 시작 이후에 온도 준비 검사를 수행한다. 무선 인증이나 DHCP를 기다리지 않는다. `grep -c '^BRIDGE_IO ' /run/e850-hdmi-init.log`가 123이며 완료 표식과 모드 판독이 있어야 한다. 온도 오류 시 서비스나 전원을 반복해 켜지 않는다. [첫 접근 전 대기와 부분 중단 사례](archive/20261215-hdmi-temperature_KO.md)를 참고해 로그를 보존한다.
 
 기동 중단 원인을 확인할 때는 플랫폼 → HDMI와 무선 드라이버 → 인증 및 DHCP → DNS·VPN·SSH 순서로 확인한다. 데스크톱은 플랫폼에 의존하며 네트워크가 없어도 시작할 수 있다. `cat /sys/fs/ext4/mmcblk0p24/errors_count`는 이 보드의 root에서 확인한 예다. 다른 보드에서는 먼저 `findmnt -n -o SOURCE /`로 실제 장치를 확인한다. [과거 경고와 현재 장애의 구분](archive/20261215-tmu-restore_KO.md)을 참조한다.
 

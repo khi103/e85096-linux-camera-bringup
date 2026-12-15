@@ -4,6 +4,8 @@
 
 ## 현재 재사용할 증거
 
+- 804915f, 19:34:54 KST Windows 전용 폴더 `e850-remote-input-20261215-193454.png`, WSL e850-tmu-boot-f636860534 및 e850-tmu-status-7232237a0c4b.json. 무선 자동 인증 후 유선 PC에서 바로가기를 열고 클릭한 결과다. 가상 화면과 HDMI 초기화는 독립적으로 판정한다.
+
 - 4fd490b, 18:25:30 KST, Windows 전용 폴더 `e850-remote-input-20261215-182530.png`와 WSL `e850-tmu-boot-498c58648c/restored-service.zip`, `e850-tmu-status-1e3996fc120b.json`. 정상 재부팅 후 보드의 자동 초기화·Wi-Fi·전용 SSH와 일반 사용자 GUI, 유선 PC에서 다시 연 뷰어의 실제 입력 및 화면 변화에 대응한다. [HDMI 부분 설정 중단](archive/20261215-hdmi-temperature_KO.md)은 별도 실패다. 이 자료로 물리 HDMI나 독립 DC 부팅을 입증하지 않는다.
 
 - eb2bec9, 17:44:30 및 17:45:56 KST Windows 전용 폴더의 `e850-remote-input-20261215-174430.png` 및 `e850-remote-input-20261215-174556.png`. 각각 Wi-Fi 절전 임시 해제 및 자동 원복 직후에 보드 Tk 클릭과 Windows 800×600의 초록 배경을 함께 확인했다. COM12 JSON, SHA-256 및 시간 해석은 [실험 기록](EXPERIMENT_LOG.md) 참조. 이 이미지는 원격 조작 증거이며 카메라 영상이나 독립 POWER 증거로 사용하지 않는다.

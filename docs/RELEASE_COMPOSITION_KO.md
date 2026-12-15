@@ -4,7 +4,7 @@
 
 ## U-Boot 설치 후 단일 파일로 설치하는 목표
 
-현재 보드의 17224 B snapshot.ko, startup-plan.json, 10478 B startup.py와 WLAN 워커는 저장 프로필 정상 재부팅 1회에서 자동 기동했다. [실기기 해시](EXPERIMENT_LOG.md)는 17:42 및 18:31 항목에 기록했다. HDMI 25045 B startup.py는 55°C에서 중단했다. [순서와 준비 검사 변경 후보](archive/20261215-hdmi-temperature_KO.md)는 호스트에서만 검증했다. [I²C 수정](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)은 DTBO 소스 비교 단계다. 무선 화면 안정성과 최종 병합 DTB도 릴리스 합격 전 확인한다.
+현재 보드에서 17224 B snapshot.ko, startup-plan.json, 10478 B 플랫폼 startup.py와 WLAN 워커가 자동 기동한다. [실기기 해시](EXPERIMENT_LOG.md)는 17:42 이후 기록에 있다. 804915f의 HDMI startup.py 25846 B와 unit 666 B를 적용했고 브리지 접근 전 여유 부족으로 중단했다. [원인과 교체 경로](archive/20261215-hdmi-temperature_KO.md) 참조. [I²C 수정](../tools/boot-stabilization/erd3830-codec-button-metadata.patch)을 반영한 OV 병합 DTB는 기존 후보와 1035개 노드 속성이 일치했다. 원본 기본 DTB의 CPU 번호, CQE, 부팅 인자를 그대로 사용할 수 없다. 내장된 초기 준비용 maxcpus=1과 저장 부팅에서 U-Boot가 적용하는 8코어 인자를 구분한다. 해당 후보는 보드 미설치다.
 
 후보를 구성할 때 TMU 모듈과 시작 계획·검사 코드, HDMI 내장 MANIFEST의 길이·해시를 한 묶음으로 검증한다. 무선 기동 코드는 원본에 verified-wlbt-apm-progress.patch, verified-storage-history.patch 순으로 적용한다. [복구 기록](archive/20261215-tmu-restore_KO.md)의 학생 보드별 사전 조건과 시험용 제어기는 최종 이미지에 포함하지 않는다.
 

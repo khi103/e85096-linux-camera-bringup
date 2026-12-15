@@ -128,18 +128,26 @@ def bridge_ready(mon):
     # Check readiness only before the first access. Never retry a transaction.
     deadline=time.monotonic()+30
     stable=0
+    checked_at=None
     while time.monotonic()<deadline:
         mon.drain()
         sample=temps()  # existing mode, coverage, 10 C and 5..54 C guards
         stable=stable+1 if max(sample.values())<=44000 else 0
         print('HDMI_TEMPERATURE',round(time.monotonic(),3),sample,stable,flush=True)
-        if stable==5:
-            state()
+        if stable>=5:
+            if checked_at is None or time.monotonic()-checked_at>6:
+                state()
+                checked_at=time.monotonic()
             check_env()
             mon.drain()
-            need(time.monotonic()<deadline and max(temps().values())<=44000,
-                 'HDMI startup margin changed before bridge access')
-            return
+            final=temps()
+            now=time.monotonic()
+            print('HDMI_BEFORE_IO',round(now,3),final,flush=True)
+            need(now<deadline,'HDMI preparation timeout')
+            if max(final.values())<=44000 and now-checked_at<=6:
+                return
+            # No I2C access yet. A warm but valid sample breaks the streak.
+            stable=0
         time.sleep(1)
     raise RuntimeError('HDMI temperature did not settle before first access')
 '''

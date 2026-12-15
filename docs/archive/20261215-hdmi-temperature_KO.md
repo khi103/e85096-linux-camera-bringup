@@ -291,3 +291,282 @@ for case in ('good','hot','drift','existing','link','extra'):
 print('all fixtures passed')
 print([x for x in source.decode().splitlines() if 'def ident(' in x or 'def temps(' in x or 'import subprocess' in x])
 ```
+
+## 804915f 적용과 첫 접근 전 중단
+
+이전 복구 분기는 해당 커밋에서 확인한다. 보드 스크립트가 38.816초까지 준비 표본 5회를 얻고 39.014초 이전에 최종 검사에서 멈췄다. 30초 기한까지 여유가 있었고 최종 온도는 기록되지 않았다. 상태 검사와 boot1 검사 직후의 발열 원인은 확정하지 않는다. 수정본은 마지막 표본도 출력하고 44°C 초과 시 연속 횟수를 초기화한다. 전체 상태 검사는 6초 안에만 유효하며 첫 접근 직전 boot1·커널 감시·온도·기한을 확인한다. 기존 트랜잭션 내부 검사는 동일하다. 새 분기는 804915f의 실제 첫 접근 전 중단에만 대응해 startup.py를 /opt/e850-hdmi-before-804915f/에 보존한다.
+
+다음은 당시의 WSL 실험 입력이다. COM12 관찰에는 부팅 ID의 SHA-256과 dry 또는 live를 전달했다. 개인 식별자는 생략한다.
+
+### 직후 관찰
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=[
+"""echo FAILED=$(systemctl list-units --failed --no-legend --plain --no-pager |wc -l); for u in e850-platform e850-hdmi-init wpa_supplicant@wlan0 e850-wifi e850-remote-dns e850-tailscaled e850-access; do echo SERVICE=$u:$(systemctl show --value -p ActiveState $u.service):$(systemctl show --value -p Result $u.service); done; systemctl list-units --all 'e850-desktop@*.service' --no-legend --plain --no-pager|awk '{print "GUI="$2":"$3":"$4}'; awk '{n++;if($5!="Live") b++} END {print "LIVE="(n-b)":"n}' /proc/modules; echo TAINT=$(cat /proc/sys/kernel/tainted)""",
+"""for n in dss-debug-kinfo debug-kinfo ITMON.0 ITMON@0; do d=/sys/bus/platform/devices/$n; if test -d "$d"; then if test -L "$d/driver"; then echo BOUND=$n; else echo UNBOUND=$n; fi; fi; done; if test -r /sys/kernel/debug/devices_deferred; then awk '{print "DEFER="$1}' /sys/kernel/debug/devices_deferred; fi; find /lib/modules/$(uname -r) -name '*kinfo*.ko*' -printf 'KINFO=%f\\n'; echo KINFO_MODULE=$(test -d /sys/module/debug_snapshot_debug_kinfo && echo Y || echo N); echo ITMON_MODULE=$(test -d /sys/module/exynos_itmon && echo Y || echo N)""",
+"""journalctl -k -b -o cat --no-pager |grep -Eio 'Invalid Keep data of ITMON|modalias failure on .*/but_zones|probe of ITMON[^ ]* failed with error -[0-9]+|Unexpected interrupt latency|I/O error|EXT4-fs error|DTP detected|[[:space:]]BUG:|Oops:|kernel panic|thermal shutdown|deferred probe pending|Failed to register cpuidle|regulatory.db is malformed|firmware: failed to load [A-Za-z0-9._/-]+' |sort |uniq -c |awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}'; echo JOURNAL=$(journalctl -k -b -o cat --no-pager|wc -l)"""]
+extra.append("""echo SAMPLES=$(grep -c '^E850_THERMAL_READY_SAMPLE' /run/e850-platform-startup.log);echo HDHASH=$(sha256sum /opt/e850-hdmi-init/startup.py|cut -d" " -f1); echo START=$(sha256sum /opt/e850-platform/startup.py|cut -d" " -f1); echo LOGHASH=$(sha256sum /run/e850-platform-startup.kmsg|cut -d" " -f1);echo LOGSIZE=$(stat -c %s /run/e850-platform-startup.kmsg);echo LAST=$(grep -aE '^[0-9]+,[0-9]+,' /run/e850-platform-startup.kmsg|tail -1|cut -d, -f2)""")
+extra.append("""echo MODULES=$(grep -c '^MODULE_LOAD_PASS ' /run/e850-platform-startup.log); echo HDMIPASS=$(grep -c '^AUTONOMOUS_HDMI_INIT_PASS' /run/e850-hdmi-init.log); echo TMU=$(journalctl -b -k --no-pager -o cat|grep -c '^E850_TMU_INIT COMPLETE'); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count); echo WARN=$(journalctl -b -u e850-wifi --no-pager -o cat |grep -c '^WLAN_KMSG_EARLY_MMC_REVIEW'); for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat "$z/type"):$(cat "$z/temp"):$(cat "$z/mode"); done; echo BOOTRO=$(cat /sys/block/mmcblk0boot1/force_ro)""")
+extra.append(r"""f=/run/e850-hdmi-init.log;echo READY=$(grep -c '^HDMI_TEMPERATURE ' "$f");echo GOOD=$(grep -c '^BRIDGE_IO .* RC 0' "$f");echo OPS=$(grep -c '^BRIDGE_IO ' "$f");echo WRITES=$(grep -c '^BRIDGE_IO [0-9]* write ' "$f");echo UNIT=$(sha256sum /etc/systemd/system/e850-hdmi-init.service|cut -d" " -f1);tail -n 2 "$f"|sed -E 's/[^a-zA-Z0-9.=-]/_/g;s/^/ENDLOG=/'|cut -c1-127""")
+extra.append(r"""if test -f /run/e850-hdmi-init/result.json;then python3 -I -c 'import json; d=json.load(open("/run/e850-hdmi-init/result.json"));assert d["boot"]==open("/proc/sys/kernel/random/boot_id").read().strip(); b=d["bridge"]; print("RESULT=%s:%s:%s:%s:%s:%s:%s:%s"%(b["volatile_programming"],b["writes"],b["transactions"],b["sync_bits"],b["hdmi_mode_bit"],b["hpd_after"],*b["chip_id"]))';else echo RESULT=absent;fi""")
+extra.append(r"""for u in e850-platform e850-hdmi-init e850-wifi;do echo TIME=$u:$(systemctl show --value -p ExecMainStartTimestampMonotonic $u.service):$(systemctl show --value -p ExecMainExitTimestampMonotonic $u.service);done;for f in /opt/e850-hdmi-before-56cbf44/*;do echo OLD=$(sha256sum "$f"|cut -d" " -f1);done; echo HASH=$(sha256sum /run/e850-hdmi-init.log|cut -d" " -f1)""")
+lines,marks=m['commands'](helper,port,token)
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:READY|GOOD|OPS|WRITES|UNIT|ENDLOG|RESULT|TIME|OLD|HASH|SAMPLES|HDHASH|START|LOGHASH|LOGSIZE|LAST|TEMP|MODULES|HDMIPASS|TMU|EXT4|WARN|BOOTRO|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels,optional_index=3)
+res=m['parse'](preflight,rc,stdout,count)
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-status-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res.get('observations'),res['details'])
+```
+
+### 준비 중단 원본 회수
+
+```python
+import runpy,os,contextlib,hashlib,json,re,io,zipfile
+from pathlib import Path
+os.umask(0o077)
+t=runpy.run_path("tools/boot-stabilization/e850-ov-functional-trial.py")
+private=Path.home()/'.local/share/e850-evidence'
+d=private/'e850-tmu-boot-f636860534'
+boot=json.loads(t['checked'](d/'restored-boot.json','081f8563ddb9123b6beb5d3b7e2029a0e7f5d128d093574cf493431e6687ab6b',484))['boot']
+with zipfile.ZipFile(io.BytesIO(t['checked'](d/'restored-service.zip','364c3de5c092856d748ebffd0dbe7a823b41b3b63fecf6223bec46c897356d76',38820))) as z:
+ assert z.testzip() is None
+ core=z.read('e850-platform-startup.kmsg')
+f,ctx=t['context']()
+z,promote,ins,x,mf,new,env=ctx
+base,r20,probe,resume,ctl,e,rr,m,kit,dummy,a,b,default,saved,expected,deploy,required=x
+out=private/('e850-hdmi-evidence-'+os.urandom(5).hex())
+out.mkdir(mode=0o700);print(out.name,flush=True)
+e.CHUNK=4096
+with (out/'log').open('xb') as log,contextlib.redirect_stdout(logfile:=io.StringIO()):
+ a.LOG=log
+ a.host_guard()
+ assert f.native(m,a,dummy,expected)==boot
+ q=lambda c,t=45:m.query(a,c,t)
+ files={'/run/e850-hdmi-init.log':'bf5ac1505ee49d2dbdf82b7525c1eb75900358e30252e9868ac64ef64104e985','/opt/e850-hdmi-init/startup.py':'d632dbfdefb3097cf8c595bfbf3f785fb276eb41281678281f11edce604150f7','/run/e850-hdmi-init/kernel.kmsg':None}
+ for path,h in files.items():
+  c='test -f '+path+' && test ! -L '+path+' && echo EVIDENCE $(stat -c %s '+path+') $(sha256sum '+path+'|cut -d" " -f1)'
+  (size,digest),=re.findall(r'(?m)^EVIDENCE (\d+) ([0-9a-f]{64})\s*$',q(c))
+  if h:
+   assert h==digest and int(size)<=26000
+   blob=promote.read_file(e,q,path,out/Path(path).name,int(size),h)
+  else:
+   assert int(size)==178772 and len(core)==147033
+   pos=len(core)
+   blob=core
+   for i in range(pos,int(size),e.CHUNK):
+    n=min(e.CHUNK,int(size)-i)
+    blob+=e.chunk(q(e.cmd(e.GET,path,i,n),90),i,n)
+   assert t['sha'](blob)==digest
+   with (out/'kernel.kmsg').open('xb') as p:p.write(blob)
+s=(out/'e850-hdmi-init.log').read_text()
+rows=re.findall(r'(?m)^BRIDGE_IO (\d+) (read|write) .*? RC (\d+)',s)
+assert not rows and s.count('HDMI_TEMPERATURE')==6
+print('ops',len(rows),'writes',sum(x[1]=='write' for x in rows),'STOP',s.splitlines()[-1])
+extra=(out/'kernel.kmsg').read_bytes()[len(core):]
+print('activity',[(key,len(re.findall(key.encode(),extra,re.I))) for key in ['scsc','wlbt','thermal','tmu','I/O error','panic','BUG:','WARNING: CPU:']])
+for p in sorted(out.iterdir()):print(p.name,p.stat().st_size,t['sha'](p.read_bytes()))
+```
+
+### 준비 표본 회귀 검사
+
+```python
+import ast,contextlib,io,os,runpy,types,hashlib,subprocess,tempfile
+from pathlib import Path
+os.umask(0o077)
+d=Path.home()/'.local/share/e850-evidence/e850-hdmi-evidence-fee76ddf1b'
+mod=runpy.run_path('tools/functional-acceptance/e850-autonomous-hdmi-power.py')
+read=mod['checked']
+old=read(d/'startup.py','11bdf77b4342f9d8c0902d09c2235f0ddb60029a067a73d6b1c20dfefb9c1d37',25045)
+log=read(d/'e850-hdmi-init.log','94423d0c6f525f59b1f9cd2880fc7f73bb0230e70441f54bf65ee3d126f9c1d5',1022)
+assert log.endswith(b'STOP: Temperature safety STOP LITTLE0 55000\n')
+new=mod['with_bridge_ready'](old.decode())
+unit=mod['UNIT_TEXT']
+assert mod['sha'](unit.replace(b'Requires=e850-platform.service\n',b'').replace(b' e850-wifi.service\n',b'\n'))=='2cb2dc69c6527c08c1534c3a16da0adc882cc2aa14e208551b0c80f563442ca2'
+assert b'Restart=no' in unit and b'Requires=e850-wifi' not in unit
+assert new.count(b'bridge_ready(mon);r=program_bridge(mon)')==1
+for bad in (new,old.replace(b'inv=inventory()',b'inv=None')):
+ try:mod['with_bridge_ready'](bad.decode())
+ except RuntimeError:pass
+ else:raise AssertionError('bad anchor')
+def funcs(src):
+ return {n.name:ast.get_source_segment(src,n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
+a=funcs(old.decode());b=funcs(new.decode())
+assert set(b)-set(a)=={'bridge_ready'} and all(a[k]==b[k] for k in a)
+for name in ['temps','bridge_transfer','bridge_preflight','program_bridge','state','installed','check_env']:assert name in a
+for case in ('steady','warm','limit','high','low','fixed','missing','off','drain','clock','env','last','last_limit','last_stuck','state','late'):
+ state={'time':0,'reads':0}
+ class Clock:
+  def monotonic(self):return state['time']
+  def sleep(self,v):state['time']+=v
+ class Mock:
+  def glob(self,pattern):return [Path(n) for n in (['LITTLE0','LITTLE1'] if case=='missing' else ['LITTLE0','LITTLE1','G3D'])]
+ def read_zone(p):
+  if p.name=='type':return p.parent.name
+  if p.name=='mode':return 'disabled' if case=='off' else 'enabled'
+  if p.parent.name!='LITTLE0':return '40000'
+  state['reads']+=1
+  return str({'warm':50000 if state['reads']==3 else 43000,'limit':55000,'high':61000,'low':4999,
+              'fixed':10000,'clock':45000,'last_limit':55000 if state['reads']==6 else 44000,'last_stuck':45000 if state['reads']%6==0 else 44000,'last':45000 if state['reads']==6 else 44000}.get(case,44000))
+ def guard(which):
+  if case==which:raise RuntimeError(which)
+  if case=='late' and which=='env':state['time']+=27
+ ns=dict(need=mod['need'],read=read_zone,P=lambda _:Mock(),time=Clock(),state=lambda:guard('state'),check_env=lambda:guard('env'))
+ exec(b['temps']+'\n'+b['bridge_ready'],ns)
+ try:
+  with contextlib.redirect_stdout(io.StringIO()):ns['bridge_ready'](types.SimpleNamespace(drain=lambda:guard('drain')))
+ except RuntimeError as ex:
+  assert case not in ('steady','warm','last')
+  if case=='limit':assert str(ex)=='Temperature safety STOP LITTLE0 55000' and state['reads']==1
+  if case=='last_limit':assert '55000' in str(ex) and state['reads']==6
+  if case in ('clock','last_stuck'):assert state['time']==30
+ else:assert (case,state['time']) in [('steady',4),('warm',7),('last',9)]
+print('READY 3 positive 13 negative 2 anchor; unchanged functions',len(a))
+out=Path(tempfile.mkdtemp(prefix='hdmi-ready-',dir=d.parent))
+for name,data in [('startup.py',new),('e850-hdmi-init.service',unit)]:
+ path=out/name
+ with path.open('xb') as f:f.write(data)
+ assert path.read_bytes()==data
+ print(name,len(data),mod['sha'](data))
+print(out.name)
+```
+
+### 시작 파일 보존 검사
+
+```python
+import runpy,tempfile,os,hashlib,subprocess,types,contextlib,io
+from pathlib import Path as P
+from unittest.mock import Mock
+t=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+hd=runpy.run_path('tools/functional-acceptance/e850-autonomous-hdmi-power.py')
+private=P.home()/'.local/share/e850-evidence'
+source=(private/'e850-hdmi-evidence-fee76ddf1b/startup.py').read_bytes()
+new=hd['with_bridge_ready'](source.decode())
+source=(private/'e850-hdmi-evidence-df3c000319/startup.py').read_bytes()
+k=(private/'e850-hdmi-evidence-df3c000319/kernel.kmsg').read_bytes()
+import re
+print([re.sub(r'0x[0-9A-Fa-f]+','address',v.decode(errors='replace'))[:155] for v in k[147033:].splitlines() if b'panic' in v.lower()])
+unit=hd['UNIT_TEXT']
+prior=unit
+def ident(p):
+ b=P(p).read_bytes();return [len(b),hashlib.sha256(b).hexdigest()]
+for case in ('good','hot','drift','existing','link','extra'):
+ with tempfile.TemporaryDirectory() as d:
+  root=P(d);startup=root/'startup.py';service=root/'e850-hdmi-init.service'
+  link=root/'multi-user.target.wants'/service.name;link.parent.mkdir();link.symlink_to(service)
+  backup=root/'prior'
+  (root/'authorized').write_bytes(hd['AUTH'])
+  startup.write_bytes(source);service.write_bytes(prior)
+  for p in (startup,service):p.chmod(0o644)
+  env=dict(P=P,os=os,need=t['need'],ident=ident,HD_AUTH=hd['AUTH'],HD_READY=hd['THERMAL_READY'],HD_UNIT=unit,
+           HD_BEFORE={str(p):ident(p) for p in (startup,service)},HD_AFTER={str(p):[len(b),t['sha'](b)] for p,b in ((startup,new),(service,unit))},
+           state=lambda:None,temps=lambda:dict(a=55000 if case=='hot' else 44000),failed_hdmi_only=lambda:None)
+  if case=='existing':backup.mkdir()
+  if case=='drift':service.write_bytes(prior+b' ')
+  if case=='link':link.unlink()
+  if case=='extra':
+   env['subprocess']=Mock()
+   env['subprocess'].run.return_value=types.SimpleNamespace(returncode=1,stdout='degraded')
+   env['subprocess'].check_output.return_value='e850-hdmi-init.service failed\nother.service failed'
+  try:
+   if case=='extra':exec(t['HDMI_FAILED'],env)
+   exec(t['HDMI_EXCHANGE'].replace('/opt/e850-hdmi-before-804915f',str(backup)),env)
+   env['hdmi_exchange'](Mock())
+  except RuntimeError as e:
+   assert case!='good' and startup.read_bytes()==source and (not backup.exists() or not list(backup.iterdir()))
+   print(case,str(e));continue
+  assert case=='good' and startup.read_bytes()==new and service.read_bytes()==unit and (backup/startup.name).read_bytes()==source and not (backup/service.name).exists()
+  print('exchange ok')
+print('all fixtures passed')
+print([x for x in source.decode().splitlines() if 'def ident(' in x or 'def temps(' in x or 'import subprocess' in x])
+```
+
+### OV 기본 DTB와 수정 DTBO 병합
+
+```python
+from pathlib import Path
+import tempfile, subprocess, hashlib,runpy
+out=Path.home()/'soc-project/linux510-out-base'
+base=out/'arch/arm64/boot/dts/exynos/s5e3830.dtb'
+over=Path('/tmp/e850-erd-s7n275t0/OV/new.dtbo')
+saved=out/'dt-verify/merged.dtb'
+candidate=Path('/tmp/e850-i2c-dt-gcqebbtf/ov5647-inactive-ports-candidate-metadata.dtb')
+for p,h in zip([base,over,saved,candidate],['388a10382f1d60299af3d3a4f567432463142c9a45692160b9a3ad956c138401','ab091614fdb6c9211894f37985be2d0b06c0637f2925a148ceca187e48d79a01','9ccebed095017651d93a41a60d17706b76639848f5a76a34de70de48bebd403e','7bb3248f9d21727af9f62aec0b1c39fd8910f0defd729f24f7cc85fd8554c632']):
+ assert hashlib.sha256(p.read_bytes()).hexdigest()==h
+root=Path(tempfile.mkdtemp(prefix='e850-ov-merge-'))
+merged=root/'ov5647-codec-metadata-merged.dtb'
+subprocess.run(['fdtoverlay','-i',base,'-o',merged,over],check=True)
+raw=merged.read_bytes()
+print(root,len(raw),hashlib.sha256(raw).hexdigest())
+parse=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')['parse_fdt']
+a,b,c=[parse(p.read_bytes()) for p in (saved,merged,candidate)]
+old='/acpm_mfd_bus@11A50000/but_zones'
+new=old.replace('/but_zones','/aud3004x@07/but_zones')
+assert a[1]==b[1] and a[0][5:8]==b[0][5:8]
+x,y,z=[v[2] for v in (a,b,c)]
+assert x['/__symbols__']['but_zones']==old.encode()+b'\0' and y['/__symbols__']['but_zones']==new.encode()+b'\0'
+x[new]=x.pop(old);x['/__symbols__']['but_zones']=new.encode()+b'\0'
+assert x==y and x[new]==z[new]
+print('merge ok',len(x),'nodes')
+def delta(y,z):
+ return sorted((p,k) for p in y.keys()|z.keys() for k in y.get(p,{}).keys()|z.get(p,{}).keys() if y.get(p,{}).get(k)!=z.get(p,{}).get(k))
+diff=delta(y,z)
+print(len(diff),diff[:24])
+```
+
+### 기존 보드용 변환과 동등성 비교
+
+```python
+from pathlib import Path
+import runpy,hashlib
+parse=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')['parse_fdt']
+root=Path('/tmp/e850-ov-merge-5_zcf4z3')
+merged=root/'ov5647-codec-metadata-merged.dtb'
+candidate=Path('/tmp/e850-i2c-dt-gcqebbtf/ov5647-inactive-ports-candidate-metadata.dtb')
+assert hashlib.sha256(merged.read_bytes()).hexdigest()=='3c5b4155327a001df43b369cc350b57076fbd86745f12ab489c22d0d6515db25'
+assert hashlib.sha256(candidate.read_bytes()).hexdigest()=='7bb3248f9d21727af9f62aec0b1c39fd8910f0defd729f24f7cc85fd8554c632'
+b,c=[parse(p.read_bytes()) for p in (merged,candidate)]
+y,z=b[2],c[2]
+import subprocess,shutil
+m=runpy.run_path('tools/boot-stabilization/e850-residual-stabilization.py')
+stage=root/'ov5647-metadata-stage.dtb'
+dest=root/'ov5647-metadata-port-guard.dtb'
+assert not stage.exists() and not dest.exists()
+shutil.copyfile(merged,stage)
+for i in range(1,8):
+ subprocess.run(['fdtput','-t','x',stage,f'/cpus/cpu@{i:04d}','reg','0',format((i//4)*256+i%4,'x')],check=True)
+subprocess.run(['fdtput','-d',stage,'/dwmmc0@12100000','support-cmdq'],check=True)
+args='maxcpus=1 console=ram keep_bootcon earlycon=exynos4210,mmio32,0x13820000 cpuidle.off=1 panic=0 clocksource=arch_sys_counter clk_ignore_unused printk.devkmsg=on loglevel=8 firmware_class.path=/lib/firmware rdinit=/init e850.stage1=storage dummy_hcd.num=0 e850.vbus=1 e850.storage=off'
+subprocess.run(['fdtput','-t','s',stage,'/chosen','bootargs',args],check=True)
+data=m['disable_ports'](stage.read_bytes(),219)
+h,r,n,_=parse(data)
+assert h[5:8]==c[0][5:8] and r==c[1] and n==z
+try:m['disable_ports'](data,219)
+except RuntimeError as e:assert 'Unused-port contract differs' in str(e)
+else:raise AssertionError('duplicate')
+with dest.open('xb') as f:f.write(data)
+assert dest.read_bytes()==data
+print(dest.name,len(data),hashlib.sha256(data).hexdigest(),len(n),data==candidate.read_bytes())
+```
