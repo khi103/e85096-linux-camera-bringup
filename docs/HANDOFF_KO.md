@@ -1,6 +1,12 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 14:46:37 KST)
+## 현재 재개 지점 (2026-12-15 14:55 KST)
+
+- **유선 Windows Tailscale 연결 PASS** — 1.106.6 트레이 앱 실행 후 Running·Online, IPv4 1개, health 0, ShieldsUp=true, DNS·서브넷 수용 false. 사용자 PC 재로그인 불필요. 보드에 기존 VPN 프로그램 없음. 다음은 Debian ARM64 설치와 같은 계정의 보드 연결이다. VNC 포트를 직접 노출하지 않는다.
+
+- **Windows 설치 완료** — MSI RC0, 1.106.6, Running, NeedsLogin. 로그인은 본인 Windows 브라우저에만 표시한다. 보드에는 아직 설치하지 않았다. 기존 VNC는 루프백 전용을 유지해야 한다.
+
+- **원격 접속 준비** — 사용자가 양쪽 Tailscale 설치와 등록 진행을 요청했다. GitHub `e1b7e94` 대조 후 기존 GUI 원본 회수 완료를 확인했다. 재설치나 전원 조작 없이 양쪽 설치 조건 확인부터 진행한다. 사용자 본인 인증은 공식 창에서만 한다.
 
 - **GUI 설치 및 실행 실측 성공** — WSL `python3 -I tools/desktop/install-desktop.py --enable` 수정본 18/18 RC0. `e850-desktop-20261215-144637-5d4801274e61.zip` 462 B SHA-256 `d4f081a5b404421e1eaae936c31464a016a3d74d109103b3a015fc32a585120a`. 비루트 Openbox·Tk 창, 15990 루프백 VncAuth, systemd enabled 및 active, 800×600 PNG 저장. 재설치·재시작하지 않는다. 다음은 캡처 회수 후 승인된 통신 경로로 유선 PC 접속 및 SSH/SFTP·GUI 입력, OV5647 컬러 창 확인이다. 독립 POWER 이후 자동 실행은 미실측.
 

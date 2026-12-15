@@ -3582,3 +3582,23 @@ Windows Public `e850-desktop-20261215-143848-ab8ba9684b53.zip` 408 B SHA-256 `ec
 ### 데스크톱 캡처 회수 확인
 
 PowerShell RC0, 2/2 RC0. WSL `~/.local/share/e850-evidence/e850-desktop-20261215-144637.png` 개인 전용 폴더에 원본 4826 B 저장 및 재조회 SHA-256 일치. 800×600 화면의 Openbox 제목 표시줄 E850 Linux와 xterm 프롬프트 확인. 개인 식별자와 암호가 화면에 나타나지 않았다. 원본은 공개 저장소로 올리지 않았다. Library 별도 저장은 확인할 수 없다.
+
+### PC·보드 원격 연결 준비 (2026-12-15 KST)
+
+`e1b7e94` 기준, 운영자의 양쪽 설정 진행 요청 후 Windows PowerShell에서 x64, 관리자 토큰·대화형 세션, COM9/12, OpenSSH, msiexec 및 curl 확인. 기존 Tailscale 서비스와 바이너리가 없다. 공식 stable 1.106.6 Windows x64 MSI 및 Linux ARM64 tgz가 실제 배포 목록에 있다. 설치 전 해시와 서명 대조 예정. WSL은 기존 cold-observe의 14:21 증거 SHA와 동일 boot·HEALTH → exchange → PowerShell QUERY 및 단계 RC·PHASE를 사용한다. 보드 도구·디스크·노출 리스너 수·DHCP DNS/라우터 유무만 확인한다. Bash -n 685/768/816 B. 민감한 주소·계정·인증 URL을 기록하지 않는다.
+
+### Tailscale 설치 입력과 실측 전제 (2026-12-15 14:51 KST)
+
+COM12 조회 3/3 RC0, PowerShell RC0, 동일 boot와 HEALTH 확인. networkd active, systemd-resolved·SSH·ssh.socket inactive, 기본 경로 및 외부 TCP 리스너 0. DHCP 라우터와 DNS 항목 있음. /etc/resolv.conf 일반 파일, 비루프백 nameserver. curl·iptables·nft·Tailscale 없음. root 여유 575652 KiB, /run 여유 747164 KiB. 기존 GUI와 인증 프로필 유지.
+
+[공식 stable](https://pkgs.tailscale.com/stable/)의 1.106.6 MSI 171610112 B SHA-256 `9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b`, ARM64 tgz 38461748 B `76acc25127c51ea02241030e996e986144d8b9e1097140bba84bd37853ed0c28`, 각각 공식 .sha256과 일치. Windows Authenticode Valid, Tailscale Inc. 기존 설치·상태가 없는 PC에서 동일 파일 재검증 후 [MSI 옵션](https://tailscale.com/docs/install/windows/msi)으로 `msiexec.exe /i "<MSI>" /qn /norestart TS_NOLAUNCH=1`. 설치 후 서비스·버전·인증 상태만 조회한다. ARM64는 두 바이너리와 upstream unit 내용·공간 확인, 아직 배치하지 않았다.
+
+### Windows PC 설치 실측 (2026-12-15 14:52 KST)
+
+기록한 MSI 명령 RC0, Get-Service Tailscale Running, tailscale version 1.106.6, BackendState NeedsLogin. 계정이 연결되기 전이다. Windows에서 `tailscale up --accept-routes=false --accept-dns=false --shields-up --hostname=e850-lab-pc --timeout=5m`으로 PC 방향 수신 및 별도 DNS·서브넷 수용을 제한한다. 로그인 URL은 정해진 https://login.tailscale.com/ 도메인에 한해 PC 브라우저에 직접 표시하고 로그에 남기지 않는다. [CLI 옵션](https://tailscale.com/docs/reference/tailscale-cli/up).
+
+### Windows Tailscale 인증 실측과 보드 의존성 선정 (2026-12-15 14:55 KST)
+
+CLI가 Windows 브라우저를 연 뒤에 트레이 클라이언트가 없어 NoState와 client disconnected, context canceled가 관찰됐다. 서명 확인한 tailscale-ipn.exe 실행 후 기존 로그인으로 Running, Online, IPv4 1개, health 0, ShieldsUp=true, CorpDNS=false, RouteAll=false 확인. 인증 URL·기기 주소·개인 계정은 제외했다. PC 측 확인만 완료했다.
+
+보드 r3은 CONFIG_TUN=y, IP_MULTIPLE_TABLES와 IP_NF_IPTABLES, IP6_NF_IPTABLES, v4 NAT 사용 가능, NF_TABLES와 IP6_NF_NAT는 꺼져 있다. [v1.106.6 netstack](https://github.com/tailscale/tailscale/blob/v1.106.6/wgengine/netstack/netstack.go)은 사용자 공간 모드에서 루프백으로 전달할 수 있으므로 VNC의 경계를 보존하는 일반 TUN 방식을 택했다. 방화벽을 끄지 않는다. Ubuntu apt-cache에서 검증한 debian-archive-keyring 2023.4ubuntu1로 Bookworm InRelease 서명 두 개 유효, 세 번째 추가 키 78DBA3BC47EF2265 부재. InRelease SHA-256 `77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa`, main/binary-arm64/Packages.xz SHA-256 `2ddb1737692e8c45c53e8d57c0ce4cd21c78c5703b830c3226b1423566a06c00` 일치. iptables·libip4tc2·libip6tc2·libxtables12 1.8.9-2 ARM64 패키지의 SHA와 readelf NEEDED 및 XTABLES_LIBDIR를 확인했다. 시스템 전체 패키지나 alternatives를 교체하지 않고 서비스 전용으로 압축 해제한다.
