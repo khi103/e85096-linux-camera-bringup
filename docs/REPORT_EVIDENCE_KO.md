@@ -73,3 +73,7 @@
 | 2026-12-15 15:10:27 | e850-remote-input-20261215-151027.png | Windows에서 보내고 보드 Tk에서 수신한 클릭과 녹색 결과 표시 |
 
 두 화면은 이 체크포인트의 Open-E850.ps1 및 install-remote.py로 구성한 연결에서 얻었다. 파일 크기와 SHA는 실험 로그에 있다. 보드 Wi-Fi, PC 유선 Ethernet, Tailscale 1.106.6, OpenSSH 포트 전달 조건이다. 창 내부만 캡처했고 원본은 비공개다. 복구용 케이블이 남아 있었으므로 독립 POWER 입증 사진이나 실시간 카메라 영상으로 쓰지 않는다.
+
+### ITMON 일회 부팅 뒤 원격 조작 2026-12-15 23:29:50 KST
+
+- Windows 전용 폴더 e850-remote-input-20261215-232950.png SHA256 f464284bba3bbea311caddb11a8860ffa6b3395285ab8db203750758ab01e50f. a1d06ae와 e850-itmon-boot-1be8c2af6c. 0×0 보조 창과 800×600 창 분리, SSH로 실행한 Tk 창의 클릭 이벤트 및 색상 변화 확인. PC 재실행 뒤 GUI 입력과 응답 증거다. 새 실행기의 자연 단절 후 복귀 검증은 남아 있다. 원본은 로컬 비공개 보관.

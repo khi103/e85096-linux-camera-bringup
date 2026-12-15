@@ -170,18 +170,33 @@ def restored_records(raw,restored,rc):
             raise RuntimeError('Service failed before kernel archive; inspect private startup log')
         return meta,zz.read('e850-platform-startup.kmsg')
 
-def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False):
+def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False,cached_pair=False,review=False):
     z,promote,ins,x,mf,new,env=ctx;t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
-    restored=f.native(m,a,d,expected,boot);need(restored!=cold.BOOT and json.loads((result/'restored-boot.json').read_text())=={'boot':restored,'args':expected},'Restore native identity differs')
+    if cached_pair:
+        need(result.name=='e850-itmon-boot-1be8c2af6c' and retained is None and not itmon_return,'pair checkpoint')
+        restored=json.loads(checked(result/'restored-boot.json','7144819db5078dba106201d2549ce4f6d38dc0c01739e375fea745de5f4af437',484))['boot']
+        log=checked(result/'session.log','6dc956bc0bb21794d611fe649e30cb895deebfc19654eaf714ccec22a056605a',281418)
+        need(restored!=boot and b'RuntimeError: temperature before handoff' in log and
+             not any((result/p).exists() for p in ('itmon.txt','after-boot1-env.bin')),'handoff already completed or wrong state')
+    else:
+        need(not review,'review requires a cache')
+        restored=f.native(m,a,d,expected,boot)
+    need(restored!=cold.BOOT and json.loads((result/'restored-boot.json').read_text())=={'boot':restored,'args':expected},'Restore native identity differs')
     q=lambda c,t=45:m.query(a,c,t);stage='/run/'+result.name+'-collect';src=''.join(n+'='+repr(v)+'\n' for n,v in {'REL':base.REL,'EXPECTED':expected,'OLD_BOOT':boot,'ORDER':list(required[:-1])}.items())+ins.COLLECT;compile(src,'restored service collector','exec')
-    out=ins.run_code(e,q,r15,stage,src.encode(),timeout=240) if retained is None else retained
-    rows=re.findall(r'(?m)^AUTONOMOUS_ARCHIVE (\d+) ([0-9a-f]{64})\s*$',out);rc=re.findall(r'(?m)^AUTONOMOUS_RC=(\d+)\s*$',out);need(len(rows)==len(rc)==1,'Restored service archive marker absent')
-    local=result/('restored-service.zip' if retained is None else 'restored-service.recovered.zip')
-    raw=promote.read_file(e,q,stage+'/result.zip',local,int(rows[0][0]),rows[0][1])
+    if cached_pair:
+        raw=checked(result/'restored-service.zip','5ebc02c818447bd44ec94b44f44144ed40db5853e00c00005ce28481faa52b79',39384)
+        rc=re.findall(r'(?m)^AUTONOMOUS_ARCHIVE 39384 '+sha(raw)+r'\s+AUTONOMOUS_RC=(\d+)\s*$',log.decode(errors='replace'))
+    else:
+        out=ins.run_code(e,q,r15,stage,src.encode(),timeout=240) if retained is None else retained
+        rows=re.findall(r'(?m)^AUTONOMOUS_ARCHIVE (\d+) ([0-9a-f]{64})\s*$',out);rc=re.findall(r'(?m)^AUTONOMOUS_RC=(\d+)\s*$',out);need(len(rows)==len(rc)==1,'Restored service archive marker absent')
+        local=result/('restored-service.zip' if retained is None else 'restored-service.recovered.zip')
+        raw=promote.read_file(e,q,stage+'/result.zip',local,int(rows[0][0]),rows[0][1])
     meta,startup=restored_records(raw,restored,rc)
     need(meta=={'boot':restored,'rc':0,'service':{'ActiveState':'active','ConditionResult':'yes','ExecMainStatus':'0','Result':'success','SubState':'exited'}} and rc==['0'],'Saved service failed')
-    ctl.samples(m,a,d);ctl.faults(m,a,d)
+    if not review:
+        if cached_pair:need(f.native(m,a,d,expected,boot)==restored,'live pair boot changed')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
     # The old guard's AFTER branch reads fresh startup records and environment.
     # Additionally confirm every separately staged file and authorization absence.
     s=promote.guard_source(base,expected,mf,required,restored,True).decode()
@@ -208,7 +223,12 @@ def collect_restored(f,ctx,result,boot,retained=None,*,itmon_return=False):
         need(result.name.startswith('e850-itmon-boot-') and sha(startup)=='d88bdc514c223618635aaa2849153a4fa833ddf1f057444a5877baf8ec752ff2','trial startup')
         s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",ITMON_DISK+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
         compile(s,'trial return guard','exec')
-    st='/run/'+result.name+'-restored-guard';out=ins.run_code(e,q,r15,st,s.encode(),timeout=120);ins.assert_rc(out,'DEFAULT_GUARD_PASS');rows=re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out);need(rows==[('131072',sha(env))],'Restored saved env marker differs')
+    if review:
+        need(not any(x in s for x in ('systemctl reboot','saveenv','insmod ','poweroff','renameat2')),'readback only')
+        note('PAIR_POST_REVIEW '+sha(s.encode())+' '+str(len(s.encode())))
+        return
+    st='/run/'+result.name+('-handoff' if cached_pair else '-restored-guard')
+    out=ins.run_code(e,q,r15,st,s.encode(),timeout=150);ins.assert_rc(out,'DEFAULT_GUARD_PASS');rows=re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out);need(rows==[('131072',sha(env))],'Restored saved env marker differs')
     if result.name.startswith('e850-itmon-'):
         row,=re.findall(r'(?m)^ITMON_OBSERVED [01] [01] [0-9]+ [0-9]+\s*$',out)
         note(row.strip())
@@ -1178,7 +1198,22 @@ def idle_for_reboot():
         need(not subprocess.check_output(cmd+['--no-legend','--no-pager'],timeout=6).strip(),'pending jobs or inhibitors')
 idle_for_reboot()
 """
-ITMON_POST=r"""
+THERMAL_WAIT=r"""
+def wait_thermal(mon):
+    import time
+    end=time.monotonic()+30
+    while True:
+        state();mon.drain()
+        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage errors')
+        vals=temps()
+        need(len(vals)==3 and all(5000<=t<55000 and t!=10000 for t in vals.values()),'thermal protection '+str(vals))
+        need(time.monotonic()<end,'thermal headroom timeout '+str(vals))
+        if max(vals.values())<=44000:break
+        time.sleep(.5)
+    print('PAIR_TEMPERATURE',vals,flush=True)
+
+"""
+ITMON_POST=THERMAL_WAIT+r"""
 node=P('/proc/device-tree/ITMON@0')
 opt=(node/'samsung,exynos3830-static-itmon').exists()
 dev,=[p for p in P('/sys/bus/platform/devices').iterdir()
@@ -1190,7 +1225,13 @@ lines=[sum(bool(re.search(r'\b'+num+r'\s+Level\s+'+name+r'\s*$',s)) for s in irq
 need(opt==TRIAL,'trial selection')
 print('ITMON_OBSERVED',int(opt),int(bound),*lines,flush=True)
 if not opt:need(not os.path.lexists(dev/'driver') and lines==[0,0],'original driver state')
-need(max(temps().values())<=44000,'temperature before handoff')
+def check_handoff():
+    mon=Monitor()
+    try:
+        wait_thermal(mon)
+    finally:
+        mon.close()
+check_handoff()
 """
 
 ITMON_DISK=r"""
@@ -1277,18 +1318,9 @@ def pair_inventory(d,hashes,mode,dev):
              (s.st_uid,s.st_gid,s.st_nlink,s.st_mode&0o7777)==(0,0,1,0o644) and
              not os.listxattr(p) and hashlib.sha256(p.read_bytes()).hexdigest()==h,'peer identity '+n)
 
+"""+THERMAL_WAIT+r"""
 def pair_guard(mon):
-    import time
-    end=time.monotonic()+30
-    while True:
-        state();mon.drain()
-        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage errors')
-        vals=temps()
-        need(len(vals)==3 and all(5000<=t<55000 and t!=10000 for t in vals.values()),'thermal protection '+str(vals))
-        need(time.monotonic()<end,'thermal headroom timeout '+str(vals))
-        if max(vals.values())<=44000:break
-        time.sleep(.5)
-    print('PAIR_TEMPERATURE',vals,flush=True)
+    wait_thermal(mon)
     need(ident(STAGE/'boot1-env.bin')==[131072,ENV_SHA],'environment differs')
     need(not any(row.split()[4].startswith(('/boot/','/opt/e850-ov-dvfs-test/')) for row in read('/proc/self/mountinfo').splitlines()),'nested boot mount')
 
@@ -1360,7 +1392,7 @@ def pair_check(mon):
     print('PAIR_TRIAL_INPUTS_VERIFIED',flush=True)
 """
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False):
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False):
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1519,6 +1551,17 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         compile(ITMON_HEALTH+ITMON_POST,'ITMON observation','exec')
         combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
         combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
+        if pair_resume:
+            result=private/'e850-itmon-boot-1be8c2af6c'
+            if review:return collect_restored(f,ctx,result,boot,cached_pair=True,review=True)
+            e.CHUNK=4096
+            with (result/'handoff.log').open('xb') as log,(result/'handoff-progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+                a.LOG=log;a.host_guard()
+                collect_restored(f,ctx,result,boot,cached_pair=True)
+                need(f.native(m,a,d,expected,boot)==json.loads((result/'restored-boot.json').read_text())['boot'],'handoff boot changed')
+            need((result/'itmon.txt').read_text().splitlines()==['ITMON_OBSERVED 1 1 1 1'],'pair binding')
+            note('ITMON_PAIR_RUNNING_VOLATILE; saved profile unchanged')
+            return
     if pair_stage:
         src=f.once(src,end,'    pair_write(mon)\n'+end)
         need(src.index('    backup()')<src.index('    pair_write(mon)') and
@@ -1857,6 +1900,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-pair-post'],['--resume-pair-post']):
+        tmu_boot(args==['--review-pair-post'],settled=True,wlan=True,pair_trial=True,pair_resume=True)
+        return 0
     if args in (['--review-pair-trial'],['--approved-pair-trial']):
         tmu_boot(args==['--review-pair-trial'],settled=True,wlan=True,pair_trial=True)
         return 0

@@ -265,3 +265,81 @@ Start-Sleep 10
 "Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
+
+## 동일 부팅에서 후속 검사만 재개
+
+### Windows 실제 창 선택
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$me=[Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash "$d\Open-E850.ps1").Hash -ne "149dbea85dd0ef23678c70d79e4c3982c258e02f20c48f459c621322419073f4"){ throw "launcher"}
+
+$w=@(Get-Process vncviewer -ErrorAction SilentlyContinue| Where-Object {$_.Path -eq "$d\vncviewer.exe"})
+"Count="+$w.Count
+if($w.Count -eq 1){
+"AppTitleMatch="+[bool]($w[0].MainWindowTitle -match ".+ - TigerVNC$")+" Blank="+[string]::IsNullOrWhiteSpace($w[0].MainWindowTitle)+" Popup="+[bool]($w[0].MainWindowTitle -eq 'TigerVNC')
+"Frame="+[bool]($w[0].MainWindowHandle -ne 0)+" Responsive="+$w[0].Responding
+}
+Get-NetTCPConnection -LocalPort 15990 -ErrorAction SilentlyContinue |ForEach-Object {"Tunnel="+$_.State+" Loopback="+[bool]($_.LocalAddress -eq "127.0.0.1")}
+Get-NetTCPConnection -RemotePort 15990 -ErrorAction SilentlyContinue |ForEach-Object {"Viewer="+$_.State+" Loopback="+[bool]($_.RemoteAddress -eq "127.0.0.1")+" Owner="+[bool]($_.OwningProcess -in $w.Id)}
+"Supervisor="+@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'"|Where-Object {$_.CommandLine -match ' -File .*Open-E850.ps1"?$'}).Count
+$s=[IO.File]::ReadAllText("$d\Open-E850.ps1")
+$start=$s.IndexOf("function Test-E850ViewerFrame")
+$end=$s.IndexOf("function Invoke-E850View")
+. ([scriptblock]::Create($s.Substring($start,$end-$start)))
+if($w.Count -ne 1){throw "viewer count"}
+"Unique="+(Test-E850ViewerFrame $w[0].Id)+" Desktop="+(Test-E850Desktop $w[0])
+```
+
+### WSL Ubuntu 동일 부팅 후속 경로 모의 시험
+
+```python
+from pathlib import Path as P
+import runpy,hashlib,os,time
+from unittest.mock import patch
+m=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+need=m['need']
+exec(m['PAIR_STAGE'])
+assert m['THERMAL_WAIT'] in m['ITMON_POST']
+exec("def check_handoff():"+m['ITMON_POST'].split("def check_handoff():")[1].split("\ncheck_handoff()")[0])
+
+clock=[0]
+def read(path):
+ if path.endswith('errors_count'):return err
+ return '0 0 0:0 / / rw'
+def state():pass
+class Watch:
+ def drain(self):pass
+ def close(self):closed.append(1)
+Monitor=Watch
+STAGE=P('/tmp')
+ENV_SHA='a'
+def ident(p):return [131072,ENV_SHA]
+def temps():
+ v=next(seq)
+ return {'G3D':39000,'LITTLE0':v,'LITTLE1':42000}
+def tick(delay):clock[0]+=delay
+with patch.object(time,'monotonic',lambda:clock[0]),patch.object(time,'sleep',tick):
+ for inputs,err,ok in [([45000,44000],'0',True),([38000],'0',True),([45000]*62,'0',False),([55000],'0',False),([10000],'0',False),([4000],'0',False),([38000],'1',False)]:
+  seq=iter(inputs)
+  try:pair_guard(Watch())
+  except RuntimeError:assert not ok
+  else:assert ok
+  seq=iter(inputs);closed=[]
+  try:check_handoff()
+  except RuntimeError:assert not ok
+  else:assert ok
+  assert closed==[1]
+print('THERMAL_BOTH_PASS 14')
+```
+
+### WSL Ubuntu 보존 자료 확인과 실행
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --review-pair-post
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --resume-pair-post
+```

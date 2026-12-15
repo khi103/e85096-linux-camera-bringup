@@ -4170,3 +4170,8 @@ done
 ### 전용 연결 단절 관찰 23:23:40 KST
 
 - e850-session-20261215-232340.txt 0308ef31e6d0549fe69ffe541758c042e6a032f375ccc50faae52bb446ab2f2d. 2초 연결, 5초 단절, 7초 리스너 소멸, 194초 뷰어 없음, 280초 내 복귀 없음. 이전 수동 입력 성공과 구분한다.
+
+## 2026-12-15 23:30 KST — PC 적용 및 동일 부팅 인계 수정
+
+- a1d06ae Windows BACKUP_OK_LAUNCHER_OK, .before-b8fa35f7, 리스너와 뷰어 각 1. AppTitleMatch=False Blank=True였지만 Unique=True Desktop=True. [실제 입력·화면](REPORT_EVIDENCE_KO.md) 확인. 연결을 직접 재개한 결과다.
+- [R101](archive/20261215-itmon-pair-live_KO.md). e850-ov-functional-trial.py 46ec5fd3b9000b2b5d4f2b9779d9f86b28323d5e0cab264c8e7de277567969a2. 보존 자료로 WSL --review-pair-post 23713 B 2b916230b7c34a980e37f1edbd5fcc8dfe786b3296825f5c3e4fe80b17d97e20. 두 경계에서 정상·고온·시간초과·저장소 등 모의 14건 통과. --resume-pair-post는 재부팅 없이 131072 B 재판독까지 수행한다.
