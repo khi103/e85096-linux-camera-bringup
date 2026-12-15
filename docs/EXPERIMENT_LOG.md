@@ -4014,3 +4014,41 @@ Wi-Fi WPA2 Enterprise 자동 인증 34.312766초, DHCP 35.564349초. 기본 ssh�
 같은 시간 028df33의 기존 target-result.zip CRC와 SHA 대조 후 seq2315–2331, 2406–2422를 재분석했다. is-device-csi_v4.c 433–447행에서 DMA 전환의 세 수는 REQUEST/PROCESS/COMPLETE다. 6회 경고 모두 직전 DMA off, PROCESS=0, 다음 DMA on의 F값이 경고의 실제 번호와 일치했다. is-groupmgr.c 2910–2936행 single 분기의 전진 보정과 부합한다. 역순 -EINVAL이나 DMA 미반환으로 단정할 수 없다. REQUEST가 1인 경고도 있어 단순 사용자 버퍼 부족으로 설명되지 않는다. 프레임 공백은 미해결이다. 연속 DMA 강제 및 경고 억제 없이 실제 ISP·DVFS와 구분한다. Windows Public 실험 ZIP 132개와 내부 ZIP 27개(4357028 B)를 확인했으며 해당 명칭의 OV5647 세트파일·DDK·RTA·ITMON 입력 0건. 다른 저장소의 부재를 뜻하지 않는다.
 
 R82 화면의 후속 색과 클릭 수신을 별도로 판정했다. 문서 검사 시 코드의 함수 호출을 링크로 해석한 오탐은 R88로 기록했다. 코드 블록의 Python 구문 검사와 본문 상대 경로 검사를 분리한다.
+
+## 2026-12-15 20:35 KST · Openbox 화면 구성과 데스크톱 패키지 용량 확인
+
+기준 3d01fcd. 같은 부팅에서 WSL Ubuntu → Windows ssh.exe 전용 구성 → 일반 계정으로 조회했다. 실제 e850-desktop 인스턴스 active, Xtigervnc·openbox·xterm 각 1개, openbox.desktop 확인. [기동 코드](../tools/desktop/e850-desktop.py)의 PS1과 45–55행에 대응한다. Tk 사용 가능, PIL 없음. Xfce 바탕화면·패널·세션·Thunar, tint2·lxpanel·PCManFM 미설치. 기존 화면 증거 e850-desktop-20261215-144637.png 재사용. / 여유 459 MiB, MemAvailable 2968844 KiB.
+
+실기기 Debian arm64 기존 APT 색인 모의 계산. 권장 패키지를 제외한 xfdesktop4 4.18.1-1, xfce4-panel 4.18.2-1, thunar 4.18.4-1 조합은 신규 50개, 다운로드 18352476 B, Installed-Size 합계 92414 KiB. tint2 17.0.1-1과 pcmanfm 1.3.2-1은 신규 36개, 19058756 B, 100869 KiB. 양쪽 모두 업그레이드·제거 0. 첫 조합의 설치 용량이 더 작아 기존 Openbox 유지 시 우선 후보로 삼는다. 전체 Xfce 세션, 릴리스 패키지 확정, 다운로드 및 실행 검증은 별도다. 시스템·화면 변경 없음.
+
+보드 Linux 셸의 조회 세 건을 한데 모았다. BOOT_SHA는 조회하려는 부팅 ID에서 줄바꿈을 제거한 값의 SHA-256이다. 실제 부팅 식별자는 제외했다. bash -n 통과, 마지막 개행 제외 SHA-256 44dbe3d40c99623449331b6297a077a56fa3cbc394c3a6447d7ff5e946d78303.
+
+```bash
+set -eu
+test "$(id -u)" -ge 1000
+test "$(tr -d '\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -d' ' -f1)" = $BOOT_SHA
+systemctl is-active e850-desktop@$(id -un).service
+cd /run/e850-desktop-$(id -un)
+export DISPLAY=:90 XAUTHORITY=$PWD/Xauthority
+for n in Xtigervnc openbox xterm xfce4-panel xfdesktop xfwm4 pcmanfm tint2 lxpanel feh xsetroot xrandr xwininfo xprop wmctrl xdotool xclock scrot xwd xmessage lxterminal dbus-run-session;do if command -v $n >/dev/null;then echo $n=$(pgrep -u $(id -u) -xc $n||true);fi; done
+df -BM --output=avail / |tail -1
+grep MemAvailable /proc/meminfo
+python3 -I -c 'import importlib.util as u;print("PIL",bool(u.find_spec("PIL")),"tk",bool(u.find_spec("tkinter")))'
+if command -v xwininfo >/dev/null;then xwininfo -root -tree |grep -oE '("XTerm"|"Openbox"|"xfdesktop"|"Tint2"|"Xfce4-panel") [0-9]+x[0-9]+' || true;fi
+ls -1 /usr/share/xsessions/ 2>/dev/null |grep -E 'openbox|xfce|lxde' || true
+export LC_ALL=C
+dpkg --print-architecture
+du -sh /var/lib/apt/lists /var/cache/apt/archives 2>/dev/null || :
+for n in xfce4-panel xfdesktop4 xfce4-session thunar tint2 lxpanel pcmanfm; do echo "$n $(apt-cache policy $n 2>/dev/null |grep -E 'Candidate:|Installed:' |xargs)";done
+for group in 'xfdesktop4 xfce4-panel thunar' 'tint2 pcmanfm';do
+echo "$group"
+apt-get --simulate --no-install-recommends install $group 2>&1 |grep -E '^(E: Unable to locate package |[0-9]+ upgraded|Remv |E: Package )'|head -7 || :
+done
+for group in 'xfdesktop4 xfce4-panel thunar' 'tint2 pcmanfm';do
+plan=$(apt-get --simulate --no-install-recommends install $group 2>/dev/null)
+echo "$plan"|grep -E '^0 upgraded, [0-9]+ newly installed, 0 to remove'
+packages=$(echo "$plan"|awk '$1=="Inst"{print $2}')
+echo "$group"
+apt-cache show --no-all-versions $packages 2>/dev/null |awk '$1=="Package:"{n++}$1=="Size:"{s+=$2;ns++}$1=="Installed-Size:"{k+=$2;nk++}END{if (ns!=n||nk!=n||!n)exit 2;print n,s,k}'
+done
+```
