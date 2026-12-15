@@ -1,0 +1,54 @@
+--- a/e850-wlan-boot.py
++++ b/e850-wlan-boot.py
+@@ -37,2 +37,29 @@
+ )
++LATENCY = b'dwmmc_exynos 12100000.dwmmc0: Unexpected interrupt latency'
++STORAGE_FAULT = re.compile(
++    rb'I/O error|EXT4-fs (?:error|warning)|JBD2:.*(?:error|abort)|'
++    rb'(?:mmc0:|mmcblk0:|12100000\.dwmmc0:).*(?:timeout|timed out|crc error|error -\d+)', re.I)
++
++
++def root_healthy():
++    mounts = Path('/proc/mounts').read_text().splitlines()
++    return (any(f[:3] == ['/dev/mmcblk0p24', '/', 'ext4'] and 'rw' in f[3].split(',')
++                for f in map(str.split, mounts)) and
++            read('/sys/fs/ext4/mmcblk0p24/errors_count') == '0')
++
++
++def early_storage_event(record, prefix, archive):
++    # The timer saw a pending IRQ. Only classify history preceding a successful
++    # root remount, never a new event during initialization or WLAN activation.
++    body = record.partition(b';')[2]
++    if (not re.fullmatch(rb'4,\d+,\d+,-;', record[:len(record)-len(body)]) or
++            body not in (LATENCY + b'\n', LATENCY + b'\n SUBSYSTEM=platform\n DEVICE=+platform:12100000.dwmmc0\n')):
++        return False
++    return (archive.startswith(prefix + record) and
++            archive.count(b'Unexpected interrupt latency') == 1 and
++            re.search(rb'(?m)^\d+,\d+,\d+,-;EXT4-fs \(mmcblk0p24\): re-mounted\. Opts: ',
++                      archive[len(prefix)+len(record):]) is not None and
++            not STORAGE_FAULT.search(archive) and root_healthy())
++
++
+ ZONES = {'LITTLE0', 'LITTLE1', 'G3D'}
+@@ -95,2 +122,3 @@
+         self.fd = os.open('/dev/kmsg', os.O_RDONLY | os.O_NONBLOCK)
++        self.history = bytearray()
+         self.last = -1
+@@ -117,2 +145,13 @@
+             kind = classify_kernel_record(int(m[1]), data[m.end():], wlbt_starting=self.wlbt_starting)
++            require(not STORAGE_FAULT.search(data[m.end():]), f'storage fault at seq {self.last}')
++            if self.history is not None:
++                if kind == 'FAULT' and data[m.end():].startswith(LATENCY):
++                    path = Path('/run/e850-platform-startup.kmsg')
++                    require(file_mode(path, 0o644) and path.stat().st_size <= 8*1024*1024 and
++                            early_storage_event(data, bytes(self.history), path.read_bytes()),
++                            f'unresolved storage event at seq {self.last}')
++                    print(f'WLAN_KMSG_EARLY_MMC_REVIEW seq={self.last}', file=sys.stderr)
++                    kind = 'REVIEW'
++                self.history.extend(data)
++                require(len(self.history) <= 8*1024*1024, 'startup history limit')
+             require(kind != 'FAULT', f'kernel fault signature at seq {self.last}')
+@@ -191,2 +230,3 @@
+     monitor.drain()
++    monitor.history = None
+     modules = paths(monitor)

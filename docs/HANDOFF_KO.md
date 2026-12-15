@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 16:52 KST)
+## 현재 재개 지점 (2026-12-15 17:18 KST)
 
-- **현재 저장 프로필 복귀 후 e850-platform 실패, 복구 승인 대기**. `028df33`의 --approved-deferred-capture 1회 완료. WSL e850-ov-trial-20261215-163650-b07f47. 2×4 RAW10 촬영·정리 성공. DMA 간격 32–48 ms, 겹침 0건, shot mismatch 6건. 재실행 금지. 기본 Debian 복귀 후 LITTLE1의 snapshot.ko -16으로 후속 서비스 미기동. 온도 37/36/35°C, COM12 정상, SSH·GUI 복구 필요. 기존 서비스 복구·수정본 적용·정상 재부팅에 대한 별도 승인 전에는 호스트 작업 및 읽기만 진행한다. 아래 이전 성공 기록은 현재 상태와 구분한다.
+- **복구 범위 승인 확인, 실행 결과 대기**. [TMU 및 WLAN](archive/20261215-tmu-restore_KO.md) 동일 부팅 복구용 --review-tmu-repair 통과. 실제 적용은 --approved-tmu-repair 1회 한정. 중단 시 원본·실제 교환 상태·서비스·온도·로그를 확인하고 자동 재시도하지 않는다. 기존 028df33의 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건을 반복하지 않는다.
 
 - **복구 준비**. [온도 확인 수정과 시험](archive/20261215-tmu-debug_KO.md). WSL 비공개 ~/.local/share/e850-evidence/e850-tmu-cuE5LLae/{baseline,candidate}. 기존 6개 파일 해시 일치, 온도 후보 18개 심볼과 모의 8+6건 통과. 보드 변경 없음. e850-platform·e850-hdmi-init·e850-remote-dns 실패. 복구 승인 후 COM12에서 현재 boot·온도·taint·미적재·저장소와 /dev/kmsg 연속성을 재확인하고 기존 /run/e850-platform-startup.log 및 .kmsg를 보존해야 한다. 기존 서비스는 kmsg를 xb로 열어 원본이 있으면 시작할 수 없다. 이전 삽입의 일부 영역 로그를 재사용하지 않는다. 검증된 정상 기동 뒤 21개 초기화, Wi-Fi와 GUI, PC 접속, 저장 환경을 확인한다. 강제 조작과 자동 재시도 금지. 이더넷·DVS·NPU는 현재 실험 대상에서 보류한다.
 - **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.

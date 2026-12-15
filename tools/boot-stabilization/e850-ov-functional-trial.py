@@ -574,8 +574,169 @@ def csi_return(review):
         collect_restored(f,ctx,result,fresh,tail)
     note('CSI_TRIAL_SAVED_RESTORE_PASS; retained return archive verified')
 
+TMU_TARGET=r'''
+import ast,ctypes,hashlib,io,os,re,runpy,subprocess
+from pathlib import Path as P
+def need(ok,reason):
+    if not ok:raise RuntimeError(reason)
+def digest(b):return hashlib.sha256(b).hexdigest()
+def verify(path,h,mode=0o644):
+    s=path.lstat()
+    need(path.resolve(strict=True)==path and path.is_file() and
+         (s.st_uid,s.st_gid,s.st_mode&0o7777)==(0,0,mode) and s.st_size<=8388608,'unsafe '+path.name)
+    b=path.read_bytes()
+    need(digest(b)==h,'identity '+path.name)
+    return b
+def bind_hdmi(source,old,new):
+    line,=[x for x in source.splitlines() if x.startswith('MANIFEST=')]
+    need(ast.literal_eval(line.partition('=')[2])==old,'HDMI baseline')
+    out=source.replace(line,'MANIFEST='+repr(new))
+    compile(out,'HDMI startup','exec')
+    return out.encode()
+def ctl(*args):
+    return subprocess.check_output(['systemctl',*args],text=True,timeout=100).strip()
+def put(p,b):
+    with p.open('xb') as f:
+        f.write(b);f.flush();os.fchmod(f.fileno(),0o644);os.fsync(f.fileno())
+    verify(p,digest(b))
+def preflight(ns):
+    ns['state'](True);ns['dt_preflight']();ns['files']()
+    need(all(ns['live'](n) for n in ns['PLAN']['baseline']),'baseline')
+    need(not any((P('/sys/module')/n).exists() for n in order),'partial module start')
+    need(not P('/sys/class/net/wlan0').exists(),'WLAN already present')
+    need(health['root_healthy'](),'root health')
+    cls=ns['Monitor'];mon=cls.__new__(cls)
+    mon.raw=io.BytesIO();mon.text=[];mon.last=None
+    mon.fd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)
+    try:
+        os.lseek(mon.fd,0,0);mon.drain();raw=mon.raw.getvalue()
+        need(raw.startswith(previous) and not health['STORAGE_FAULT'].search(raw),'kernel evidence')
+        need(raw.count(b'Unexpected interrupt latency')==1,'storage event count')
+        event,=re.findall(rb'(?m)^4,\d+,\d+,-;dwmmc_exynos 12100000\.dwmmc0: Unexpected interrupt latency\n(?: .*\n)*',raw)
+        need(health['early_storage_event'](event,raw[:raw.index(event)],previous),'storage history')
+    finally:mon.close()
+def execute():
+    global previous,health
+    need(os.geteuid()==0 and digest(P('/proc/sys/kernel/random/boot_id').read_text().strip().encode())==boot,'boot')
+    root=P('/opt/e850-platform');units=P('/etc/systemd/system')
+    hd=P('/opt/e850-hdmi-init/startup.py');wl=P('/usr/local/libexec/e850-wlan-boot.py')
+    stage=P(__file__).resolve().parent
+    need(stage.parent==P('/run') and re.fullmatch('e850-tmu-restore-[0-9a-f]{10}',stage.name),'stage')
+    backup=P('/opt')/stage.name
+    need(not os.path.lexists(backup) and root.resolve(strict=True)==root and
+         set(p.name for p in root.iterdir())==set(old)-{'e850-platform.service'},'deployment')
+    need(os.statvfs(root).f_bavail*os.statvfs(root).f_frsize>67108864,'space')
+    need(P('/sys/block/mmcblk0boot1/force_ro').read_text().strip()=='1','boot1 RO')
+    with open('/dev/mmcblk0boot1','rb',buffering=0) as f:need(digest(f.read(131072))==envsha,'boot1 identity')
+    gui,=(units/'multi-user.target.wants').glob('e850-desktop@*.service')
+    need(gui.is_symlink() and gui.resolve(strict=True)==units/'e850-desktop@.service','desktop instance')
+    for unit,state in [('e850-platform','failed'),('e850-hdmi-init','failed'),('e850-wifi','inactive'),
+                       ('e850-remote-dns','failed'),('e850-tailscaled','inactive'),('e850-access','inactive'),
+                       ('wpa_supplicant@wlan0','inactive'),(gui.name,'inactive')]:
+        need(ctl('show','-p','ActiveState','--value',unit)==state,'service state')
+    need(not list(P('/run/e850-hdmi-init').iterdir()),'HDMI stage occupied')
+    verify(units/'e850-wifi.service','764c3a412469036d13263a964e660d22107f3089abcf2056fdd2192e5433364c')
+    verify(units/'e850-wifi.service.d/20-verified-init.conf','73d6e2fe50d00d5d2f58aa5286bb1f10f1aad28d28e341e5999e05e8631a0f5c')
+    verify(units/'e850-hdmi-init.service','2cb2dc69c6527c08c1534c3a16da0adc882cc2aa14e208551b0c80f563442ca2')
+    verify(wl,'454de00a5ec426ca2b1627f97cc5293ca016df8df95ad0cf53f1f9f5bbbc47eb')
+    hdbytes=bind_hdmi(verify(hd,'31cbf7d2259c7705d228da36f6bdeba26b163ab49175419b2c99c0b361d90862').decode(),old,new)
+    def check(base,manifest):
+        for n,(size,h) in manifest.items():
+            b=verify((units if n.endswith('.service') else base)/n,h,0o600 if n=='authorized' else 0o644)
+            need(len(b)==size,'length')
+    check(root,old)
+    logs={'e850-platform-startup.kmsg':'261a3741bf109f38f086530a1c405449f0f1a231ce63c9102adaaef77d9dd3f9',
+          'e850-platform-startup.log':'24508ee2486a09b5ff774543a58a7d786216c3cc0074a3aebf478a93655d968a',
+          'e850-hdmi-init.log':'4576ead6568d16b255ad4e0d0d04818d01a4e9da8b45a7bdef30c3fbea7c4b6f'}
+    previous=verify(P('/run/e850-platform-startup.kmsg'),logs['e850-platform-startup.kmsg'])
+    for n,h in logs.items():verify(P('/run')/n,h)
+    health={'__name__':'preflight'}
+    exec(compile(worker,'WLAN','exec'),health)
+    preflight(runpy.run_path(str(root/'startup.py')))
+    exchange=ctypes.CDLL(None,use_errno=True).renameat2
+    need(os.stat(wl).st_dev==os.stat(root).st_dev==os.stat(hd).st_dev,'cross filesystem')
+    backup.mkdir(mode=0o700);alt=backup/'platform';alt.mkdir(mode=0o755);alt.chmod(0o755)
+    for n in ('authorized','fimc-is.ko'):os.link(root/n,alt/n)
+    for n,b in replacements.items():put(alt/n,b)
+    put(backup/'hdmi.py',hdbytes);put(backup/'wifi.py',worker)
+    check(alt,new)
+    preflight(runpy.run_path(str(alt/'startup.py')))
+    for n,h in logs.items():put(backup/n,verify(P('/run')/n,h))
+    os.sync()
+    for a,b in [(hd,backup/'hdmi.py'),(wl,backup/'wifi.py'),(root,alt)]:
+        if exchange(-100,os.fsencode(a),-100,os.fsencode(b),2):raise OSError(ctypes.get_errno(),'exchange '+a.name)
+    os.sync();check(root,new);check(alt,old)
+    verify(hd,digest(hdbytes));verify(wl,digest(worker))
+    print('TMU_FILES_PASS',digest(hdbytes),digest(worker),flush=True)
+    for n,h in logs.items():
+        verify(P('/run')/n,h);os.rename(P('/run')/n,stage/n)
+    ctl('start','e850-platform.service')
+    s=P('/run/e850-platform-startup.log').read_text()
+    need(re.findall(r'(?m)^MODULE_LOAD_PASS (\S+)$',s)==order and 'AUTONOMOUS_DRIVER_INIT_PASS;' in s and
+         ctl('is-active','e850-platform.service')=='active','driver activation')
+    need(P('/run/e850-platform-startup.kmsg').read_bytes().startswith(previous),'lost history')
+    print('TMU_PLATFORM_PASS',len(order),flush=True)
+    ctl('--no-block','start','e850-hdmi-init.service',gui.name,'e850-wifi.service','e850-access.service')
+    print('TMU_DEPENDENTS_REQUESTED',flush=True)
+if __name__=='__main__':execute()
+'''
+
+def tmu_worker():
+    import runpy
+    fa=Path(__file__).resolve().parents[1]/'functional-acceptance'
+    old=runpy.run_path(str(fa/'e850-wifi-boot-fault.py'))['corrected_worker']()
+    patch=checked(fa/'wlan-boot/verified-storage-history.patch','43dce53bcf7314d0478d6741767301226ac3404aff8955769808d6701c44846e',8192)
+    with tempfile.TemporaryDirectory() as temp:
+        src=Path(temp)/'worker.py';src.write_bytes(old)
+        out=subprocess.run(['patch','--fuzz=0','--batch','--silent',str(src)],input=patch,check=True,timeout=5)
+        return checked(src,'a3776ceab86cf3edc89e1c596de7f086020eeb437269b48f2844c8800bbc4b04',32768)
+
+def tmu_repair(review):
+    import gzip
+    os.umask(0o077)
+    private=Path.home()/'.local/share/e850-evidence'
+    root=private/'e850-tmu-cuE5LLae'
+    observed=json.loads(checked(private/'e850-tmu-readiness-02e6f4bc41d5.json','a7299b90bc7fd5c3298099ccbfcf508e06ad2c391859832c543eab4e736b422d',8192))
+    boot=observed['boot_sha256']
+    sums=checked(root/'SHA256SUMS','5c585d5ed6665fe94d8fdad7e299a818b2282f6186e2b120ba1f6c6f3311bef5',2048)
+    files={n:checked(root/n,h,8388608) for h,n in (line.split() for line in sums.decode().splitlines())}
+    worker=tmu_worker()
+    f,ctx=context();z,promote,ins,x,old,_,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    need({n:files['baseline/'+n] for n in old}==deploy,'baseline deployment')
+    replacements={n:files['candidate/'+n] for n in ('snapshot.ko','startup.py','startup-plan.json')}
+    new={**old,**{n:[len(v),sha(v)] for n,v in replacements.items()}}
+    params=dict(boot=boot,old=old,new=new,order=[required[-1],*required[:-1]],envsha=sha(env),worker=worker,replacements=replacements)
+    src=(''.join(k+'='+repr(v)+'\n' for k,v in params.items())+TMU_TARGET).encode()
+    ns={'__name__':'review'};exec(compile(src,'tmu repair','exec'),ns)
+    packed=gzip.compress(src,mtime=0)
+    need(len(packed)<65536,'R15 bound')
+    if review:
+        need(ns['bind_hdmi']('MANIFEST='+repr(old),old,new)==('MANIFEST='+repr(new)).encode(),'HDMI')
+        for invalid in (new,{},dict(old,extra=[])):
+            try:ns['bind_hdmi']('MANIFEST='+repr(invalid),old,new)
+            except RuntimeError:continue
+            raise RuntimeError('manifest mismatch accepted')
+        note('TMU_REVIEW_PASS bytes=%d gzip=%d sha=%s'%(len(src),len(packed),sha(src)))
+        return
+    need(os.geteuid()==0,'WSL FTDI access')
+    result=private/('e850-tmu-restore-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+        need(sha(f.native(m,a,d,expected).encode())==boot,'boot changed')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        q=lambda c,t=45:m.query(a,c,t)
+        out=ins.run_code(e,q,z[5],'/run/'+result.name,src,timeout=180)
+        ins.assert_rc(out,'TMU_DEPENDENTS_REQUESTED')
+    note('TMU_PLATFORM_PASS; dependent services requested, check actual state')
+
+
 def main():
     args=sys.argv[1:]
+    if args in (['--review-tmu-repair'],['--approved-tmu-repair']):
+        tmu_repair(args==['--review-tmu-repair'])
+        return 0
     if args in (['--review-deferred-capture'],['--approved-deferred-capture']):
         csi_cycle(args==['--review-deferred-capture'],defer=True)
         return 0

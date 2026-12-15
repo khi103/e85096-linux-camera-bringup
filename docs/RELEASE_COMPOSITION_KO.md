@@ -4,6 +4,8 @@
 
 ## U-Boot 설치 후 단일 파일로 설치하는 목표
 
+후보를 구성할 때 TMU 모듈과 시작 계획·검사 코드, HDMI 내장 MANIFEST의 길이·해시를 한 묶음으로 검증한다. 무선 기동 코드는 원본에 verified-wlbt-apm-progress.patch, verified-storage-history.patch 순으로 적용한다. [복구 기록](archive/20261215-tmu-restore_KO.md)의 학생 보드별 사전 조건과 시험용 제어기는 최종 이미지에 포함하지 않는다.
+
 16:36 후속 촬영에서 복귀한 기본 부팅이 LITTLE1 상태 확인에 실패했다. 온도 확인 [호스트 수정본](../tools/platform/e850_tmu_init_read.c)과 서비스 파일 2개는 함께 검증해야 하며 단일 설치 후보에 아직 채택하지 않는다. [ITMON·debug-kinfo 수정](../tools/boot-stabilization/exynos-debug-probe-errors.patch)은 호스트 빌드 단계다. ITMON 표의 적법한 공급과 부팅 중 전달, debug-kinfo 예약 메모리 사용 및 실제 장치 바인딩은 미검증이다.
 
 ISP용 입력은 [96Boards Android-Q 빌드 문서](https://production.96boards.org/documentation/consumer/e850-96b/build/)의 기존 보드 소스와 구분한다. Linux r3의 PABLO 구성과 맞는 DDK·RTA 버전, OV5647용 `setfile_ov5647.bin` 및 배포 권한을 확인해야 한다. 검증된 취득 경로는 아직 없다. 새 촬영 코드의 처리 시점 변경은 [실험 기록](EXPERIMENT_LOG.md)의 실측 대기 항목이며 시작 서비스나 정식 배포 입력에는 포함하지 않는다.

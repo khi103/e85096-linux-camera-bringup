@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+기동 중단 원인을 확인할 때는 플랫폼 → HDMI와 무선 드라이버 → 인증 및 DHCP → DNS·VPN·SSH 순서로 확인한다. 데스크톱은 플랫폼에 의존하며 네트워크가 없어도 시작할 수 있다. `cat /sys/fs/ext4/mmcblk0p24/errors_count`는 이 보드의 root에서 확인한 예다. 다른 보드에서는 먼저 `findmnt -n -o SOURCE /`로 실제 장치를 확인한다. [과거 경고와 현재 장애의 구분](archive/20261215-tmu-restore_KO.md)을 참조한다.
+
 원격 화면이 나타나지 않을 때는 복구 콘솔에서 먼저 대상 Linux 셸의 `systemctl --failed --no-pager`, `systemctl status e850-platform.service --no-pager`, `cat /run/e850-platform-startup.log`를 확인한다. 정상 완료 시 `AUTONOMOUS_DRIVER_INIT_PASS`가 남는다. 온도 확인 중 실패했다면 무선 계정을 재등록하지 않는다. `journalctl -b -k --no-pager -g E850_TMU_INIT`에서 마지막 영역과 반환값을 확인하고 부팅별 원본을 보존한다. [이번 -16 사례](archive/20261215-tmu-debug_KO.md)는 자동 재시작하지 않는다. 복구에 앞서 온도 보호·기존 모듈 상태·실패 로그 보존과 승인을 확인한다.
 
 원격 환경 설치 후에는 보드가 Wi-Fi 인증과 IP 할당을 마치고 전용 VPN·SSH·GUI가 준비된 뒤 Windows 바탕화면의 `E850 Linux`를 연다. 처음부터 열어 둔 창이 재부팅으로 끊겼으면 해당 창을 닫고 다시 연다. 검증한 구성에서는 유선 PC로 800×600 Openbox와 `E850 $` 터미널이 보인다. 보드의 기본 `ssh.service`만 보고 실패로 판정하지 않는다. [복귀 실측](REPORT_EVIDENCE_KO.md)은 정상 재부팅 조건이다. USB·UART 없이 DC 전원과 POWER 한 번만 사용하는 최종 검증은 남아 있다.
