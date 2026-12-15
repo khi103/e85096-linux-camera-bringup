@@ -251,6 +251,117 @@ Start-Sleep 10
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
 
+## 무선 절전과 원격 전송 지연 비교 조건
+
+WSL의 공급자 소스에서 cfg80211_ops.c의 slsi_set_power_mgmt 및 mlme.c의 slsi_mlme_powermgt_unlocked 경로를 확인했다. 무선 주파수와 송신 출력을 유지하고 연결된 station의 절전 요청만 60초 동안 변경한다. 기존 모드가 on일 때만 사용하며 보드의 transient 타이머가 먼저 준비돼야 한다. 아래 세 본문은 격리 모의, COM12 한시 설정, 원복 확인 순서다. 신규 보드 설치 절차가 아니다.
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""set -eu; test "$(cat /proc/sys/kernel/tainted)" = 12288; test "$(cat /sys/kernel/debug/exynos-thermal/emul_call)" = 0; test "$(cat /sys/fs/ext4/mmcblk0p24/errors_count)" = 0; systemctl is-active --quiet e850-wifi; test "$(cat /sys/class/net/wlan0/operstate)" = up; test "$(iw dev wlan0 get power_save)" = "Power save: on"; n=0; for z in /sys/class/thermal/thermal_zone*; do test "$(cat $z/mode)" = enabled; t=$(cat $z/temp); test $t -ge 5000 && test $t -lt 50000 && test $t != 10000 || exit 8; n=$((n+1)); done; test "$n" = 3; echo QUALIFIED=1""",r"""set -eu; test "$(cat /sys/class/net/wlan0/operstate)" = up; test "$(iw dev wlan0 get power_save)" = "Power save: on"; systemd-run --quiet --unit=e850-wlan-ps-return --on-active=60s --timer-property=AccuracySec=1s /usr/sbin/iw dev wlan0 set power_save on; systemctl is-active --quiet e850-wlan-ps-return.timer; echo RESTORE=armed; iw dev wlan0 set power_save off; iw dev wlan0 get power_save|awk '{print "PS="$3}'; echo NET=$(cat /sys/class/net/wlan0/operstate)"""]
+for scenario in ['good','hot','ten','link','timer','arm','taint','mode','off']:
+ fake=r"""
+cat(){ case "$1" in
+ */tainted) if test "$caseid" = taint;then echo 12289;else echo 12288;fi;;
+ */mode) if test "$caseid" = mode;then echo disabled;else echo enabled;fi;;
+ */temp) if test "$caseid" = ten;then echo 10000;elif test "$caseid" = hot;then echo 50000;else echo 39000;fi;;
+ */operstate) if test "$caseid" = link;then echo down;else echo up;fi;;
+ *) echo 0;; esac; }
+iw(){ case "$*" in *"get power_save") if test "$caseid" = off;then echo "Power save: off";else echo "Power save: on";fi;; *"set power_save off") echo MUTATION;; *) exit 4;; esac; }
+systemd-run(){ test "$caseid" != arm; }
+systemctl(){ if [[ "$*" == *".timer" ]];then test "$caseid" != timer;else return 0;fi; }
+"""
+ for s in extra:
+  s=s.replace('/sys/class/thermal/thermal_zone*','zone0 zone1 zone2')
+  r=subprocess.run(['bash','-c','caseid='+scenario+'\n'+fake+'\n'+s],capture_output=True)
+  if r.returncode:break
+ assert (b'MUTATION' in r.stdout)==(scenario=='good'),scenario
+print('PS_GUARD_1_PLUS_8')
+```
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""set -eu; test "$(cat /proc/sys/kernel/tainted)" = 12288; test "$(cat /sys/kernel/debug/exynos-thermal/emul_call)" = 0; test "$(cat /sys/fs/ext4/mmcblk0p24/errors_count)" = 0; systemctl is-active --quiet e850-wifi; test "$(cat /sys/class/net/wlan0/operstate)" = up; test "$(iw dev wlan0 get power_save)" = "Power save: on"; n=0; for z in /sys/class/thermal/thermal_zone*; do test "$(cat $z/mode)" = enabled; t=$(cat $z/temp); test $t -ge 5000 && test $t -lt 50000 && test $t != 10000 || exit 8; n=$((n+1)); done; test "$n" = 3; echo QUALIFIED=1""",r"""set -eu; test "$(cat /sys/class/net/wlan0/operstate)" = up; test "$(iw dev wlan0 get power_save)" = "Power save: on"; systemd-run --quiet --unit=e850-wlan-ps-return --on-active=60s --timer-property=AccuracySec=1s /usr/sbin/iw dev wlan0 set power_save on; systemctl is-active --quiet e850-wlan-ps-return.timer; echo RESTORE=armed; iw dev wlan0 set power_save off; iw dev wlan0 get power_save|awk '{print "PS="$3}'; echo NET=$(cat /sys/class/net/wlan0/operstate)"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:QUALIFIED|RESTORE|PS|NET|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""echo TIMER=$(systemctl show --value -p ActiveState e850-wlan-ps-return.timer); echo OUTCOME=$(systemctl show --value -p Result e850-wlan-ps-return.service); for z in /sys/class/thermal/thermal_zone*; do echo TEMP=$(cat $z/type):$(cat $z/temp):$(cat $z/mode);done; echo TAINT=$(cat /proc/sys/kernel/tainted); echo STATE=$(cat /sys/class/net/wlan0/operstate); echo FAILED=$(systemctl list-units --failed --no-legend --plain --no-pager|wc -l)""",r"""for i in 1 2; do ss -ntio state established|awk '/:(2222|15990)[[:space:]]/{print "QUEUE="$1":"$2;getline;for(k=1;k<=NF;k++)if($k~/^(rtt:|rto:|bytes_sent:|bytes_retrans:|bytes_acked:|retrans:|pmtu:|mss:|lastack:|lastsnd:|lastrcv:)/) print "SOCK="$k}';iw dev wlan0 link |awk '/signal:/{print "SIGNAL="$2}'; iw dev wlan0 get power_save|awk '{print "PS="$3}'; sleep 1; done; for n in rx_errors tx_errors rx_dropped tx_dropped; do echo NET=$n:$(cat /sys/class/net/wlan0/statistics/$n);done""",r"""journalctl -b -u e850-tailscaled -u e850-access -u wpa_supplicant@wlan0 --no-pager -o cat|grep -Eio 'CTRL-EVENT-[A-Z-]+|Authentication failed|timed out|link change|magicsock: derp-[0-9]+ connected|Connection reset|no route to host|connection closed|handshake failed|accepted publickey|session opened|session closed|failed to connect|dial tcp|i/o timeout|client not responding|broken pipe|timeout, client not responding'|sort|uniq -c|awk '{$1=$1;gsub(/ /,"_");print "EVENT="$0}';journalctl -b -k -o cat --no-pager|grep -Eio 'scsc.*panic|firmware panic|thermal shutdown|Unexpected interrupt latency|timed out|TX queue timeout|[[:space:]]BUG:|WARNING: CPU:' |wc -l|sed s/^/REVIEW=/"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:TIMER|OUTCOME|QUEUE|SOCK|SIGNAL|PS|NET|REVIEW|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
 ## 동일 부팅 복구와 터널 단절 재확인
 
 앞선 부팅의 초기 중단이 기록된 경우를 보존하고 재생했다. 아래 WSL Python 본문은 순서대로 실제 재생, 복구 결과, TCP·무선 관측이다. d는 WSL 비공개 e850-tmu-boot-e8a176aad6 경로다. 앞선 Windows 실행 코드에서 실행기 해시를 ea76cd1a434dbfdd9dea81b8326fde85945bfe217b7adb8f1854ffe52671f448로 갱신했다. 클릭 시험의 두 번째 관측은 초록 화면 유지 시간을 2300에서 11000 ms로 늘려 전송 지연을 구분한다.
