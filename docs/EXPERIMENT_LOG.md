@@ -4156,3 +4156,8 @@ done
 
 - 580f4c1 e850-pair-stage-ceaef1589c/session.log 31854 B 84d45db09c34b7a8ec56ac16324651c756489a2b5a8e655437f6acb00c220b63. ENV_BACKUP 일치 뒤 241행 pair_guard에서 G3D/LITTLE0/LITTLE1 39/45/42°C로 중단. SSH에서 목적지 둘 다 없음, 전송본 10836141 B 0600, 온도 38/38/37°C enabled 확인. 재전송 없음.
 - R99. e850-ov-functional-trial.py 65c5b41a6bfd3be4f0346a2a16cba209f136761bfa88fc3f61a5fc7f37cc1912. 3c09ac8893515af158c145382b7d39ed66454f8324d85ccb787743699bfa2a4a  docs/archive/20261215-pair-stage_KO.md. 실측 45°C·44°C 경계, 시간 초과, 결측, 고온, 저장소 중단 등 7건 통과. WSL 실제 검토 30708 B 97c8c6286b9cc784e6688f5513ae4b60c570615bdf1b94f9a8cf4f75582fc426. ITMON 후보 별도 부팅 경로 검토 28653 B 5246ac50b874e1c7a90e1d2fae8d2563660f4163d0caad6fd793e54f3325976a. UART 역할은 b298a76 재생 시험을 사용한다. 실제 부팅 전.
+
+## 2026-12-15 23:21 KST — 실제 두 폴더 배치 및 재판독 완료
+
+- 8178c81 WSL --stage-inactive-pair. e850-pair-stage-c53ec76c60/session.log 35357 B 07a07c241c58497928513a735d59185b9a15228e118eef7c30a8e2c9ad5b9294. PAIR_INACTIVE_VERIFIED 20+6, rc=0. 후보와 원본을 구분한 상태다. 기능 적용 전이다. 원본 로그는 비공개 로컬 보관.
+- 다음 WSL 실행은 검토한 5246ac50… 입력으로 `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --approved-pair-trial`. 기존 저장 경로 유지, FTDI 한 번만 선택한다. 정상 전환과 일회 시험에 대한 사용자 지시를 적용한다. Windows는 기존 관찰 코드에서 승인된 런처 해시만 b8fa35f7…로 갱신해 단절과 복귀를 확인한다. 별도 전원 조작이나 강제 복구는 하지 않는다.

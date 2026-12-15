@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 23:19 KST)
+## 현재 재개 지점 (2026-12-15 23:21 KST)
 
-- 580f4c1 첫 배치 전 45°C로 중단. e850-pair-stage-ceaef1589c. 대상 두 폴더 없음, RAM 원본 유지, 38/38/37°C로 복귀 확인. R87 보완 후 --stage-inactive-pair로 배치한다. 새 --review-pair-trial은 저장 프로필을 유지하고 ITMON 재포장본만 일회 선택하는 동작을 검토한다.
+- 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 저장 경로 변경 없이 두 폴더 배치·재판독 완료. 재전송하지 않는다. 다음은 WSL --approved-pair-trial로 별도 ITMON 후보 일회 선택, 실제 결합·IRQ 및 자동 재접속 검증이다. 원본·후보·카메라 해시/온도/사용 상태/복구 경로 불일치 시 재부팅 금지.
 
 - [비활성 배치](archive/20261215-pair-stage_KO.md) 7bff23e 보드 SSH RAM 전송·재판독 통과. 저장 경로 배치 검토 30489 B. /boot/e850-r3-tmu-trial.next-itmon 및 /opt/e850-ov-dvfs-test가 목적지다. 기존 부팅 구성과 별개다.
 
@@ -10,7 +10,7 @@
 
 - [실시간 DT와 DVFS 단독 후보](archive/20261215-ov-dvfs-table_KO.md). 실제 is_dvfs 없음, 센서 219. 유휴 주파수 자료 e850-ov-idle-c_022kdy. WSL e850-ov-dvfs-0cjrhva4에 노드 2개만 추가한 170323 B 후보, 기본 크기 161412 B 초과. 기본 파일 교체 금지. 실제 촬영 중 표 선택·QoS 수명·ISP 영상은 미통과.
 
-- [ITMON 원본·후보 UART 경로](archive/20261215-itmon-recovery_KO.md) 52개 명령 및 두 조합, 반례 19건 호스트 확인. .next-itmon은 교환 전 후보, 교환 후 원본 경로로 유지한다. 실기기에는 아직 없고 이전 일회 승인으로 일반 부팅 변경은 하지 않았다.
+- [ITMON 원본·후보 UART 경로](archive/20261215-itmon-recovery_KO.md) 52개 명령 및 두 조합, 반례 19건 호스트 확인. .next-itmon은 현재 후보이며 원본 부팅 경로는 유지 중이다.
 
 - [SSH 일반 계정과 장치 12개](archive/20261215-camera-access_KO.md) 권한 확인. ISP 실행 전. 실제 부팅 폴더와 Image-r3 해시 확인. ITMON 후보와 현재 원본은 기존 I²C 수정 전의 CRC와 구별해야 한다.
 
