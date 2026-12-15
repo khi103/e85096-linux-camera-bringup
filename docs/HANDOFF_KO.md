@@ -2,7 +2,7 @@
 
 ## 현재 재개 지점 (2026-12-16 01:54 KST)
 
-- ff96b6e [ITMON+ACME+카메라 표와 기존 제어기](archive/20261216-opp-dvfs_KO.md) /tmp/e850-opp-dvfs-gfz3teqo/candidate. 직접 POWER가 필요 없는 작업은 상시 승인 완료. --approved-opp-trial 별도 배치, 정상 재부팅, 측정, 정상 복귀까지 진행. 재개 시 새 로그와 보드 상태부터 확인하고 중복 배치·재시도 금지.
+- e86429b [통합 시험](archive/20261216-opp-dvfs_KO.md) e850-itmon-boot-305950c09b. 후보 전송 후 UART CRC·FDT 통과, 새 커널 진입. 명령 중복 실행 금지. Windows 자동 재접속 sshExit=-1 처리 R108 수정. 실측과 정상 복귀 결과 이어서 확인.
 - cc9a8cc·84c4489·3606a96 [데스크톱 실제 표시](archive/20261216-xfce_KO.md). 49개 설치 후 e850-panel-c2bcd389cf 기존 세션 보존, enabled active, PC 클릭과 Thunar 확인. 재설치 금지. 재부팅 후 자동 실행은 미검증이다. 2158826 [CPU 156개 표본](archive/20261216-cpu-rail_KO.md) CPU0 전환 140회, CPU4 부하 중 정책 4 통계 미반영. 기존 부하 반복 금지.
 
 - **POWER 최종 단계 보류**. a1cd052의 다음 물리 단계 지시는 사용자 지시로 철회했다. 현재 연결과 부팅을 유지한다. CPU 두 정책의 전환과 TMU, GUI 및 재접속, ISP·카메라 DVFS·실시간 컬러와 시험 가능한 잔여 오류를 먼저 처리한다. 기존 종료 경로 실행 금지.

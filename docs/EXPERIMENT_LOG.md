@@ -4262,3 +4262,8 @@ done
 
 - ff96b6e 원격과 일치. 사용자 직접 POWER 조작이 필요 없는 프로젝트 작업은 상시 승인됐다. AGENTS와 HANDOFF에 승인 중복 방지 반영. 독립 전원 검증 순서와 안전 조건은 유지한다.
 - 기존 제어기 SHA256 397d7b09… 및 직전 모의 검증 재사용. SSH에서 현재 부팅 일치, systemd running, 원격 GUI 두 서비스 active, 임시 작업 폴더 추가 파일 및 Desktop 항목 0, 별도 후보·전송 파일 없음, 37/37/36°C, 루트 여유 361078784 B. 기존 복구·저장소·온도 확인을 거쳐 일회 시험으로 진행한다.
+
+## 2026-12-16 01:58 KST — 일회 시험 부팅 진입과 Windows 자동 복귀 중단 원인
+
+- e86429b WSL --approved-opp-trial. e850-itmon-boot-305950c09b SAVED_PROFILE_VERIFIED, ITMON_PEER_CRC_AND_FDT_PASS opp, SAVED_BOOT_NEW_KERNEL. 계측과 정상 복귀 진행 중. Windows E850Remote 연결 기록 35f70761… 16:56:25 UTC sshExit=-1 desktop=True, stopLine=146. 기존 정규식은 음수 누락. 전용 팝업 1개, 기존 터널 없음. Open-E850.ps1 28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89, 구문·ACL, 모의 25건 통과. 실제 자동 재연결 확인 전.
+- 기존 Windows 실험 ZIP 132개와 내부 ZIP 27개 4357028 B 확인. 대상 파일명 0건. 샌드박스 읽기 전용 폴더 저장 오류 후 WSL 비공개 e850-camera-index-tcn5y9u1.json 9714ebc72428268e102ae5c031d1dde7c53aebe9079c506ca29ee3f48f82c5d2 보존.

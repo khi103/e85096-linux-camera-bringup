@@ -143,7 +143,10 @@ function Invoke-E850View {
             if ($window.WaitForExit(1500)) {
                 return (Test-E850TransportLoss $window $tunnel $established)
             }
-            if (!$established -or $tunnel.ExitCode -notin 0,255) { throw "Check disconnected viewer" }
+            # Windows OpenSSH also returned -1 on an orderly board restart.
+            # This branch requires a surviving, verified disconnect dialog.
+            if (!$established -or $null -eq $tunnel.ExitCode -or
+                $tunnel.ExitCode -notin 0,255,-1) { throw "Check disconnected viewer" }
             # Wait only for this viewer to change from its frame to the error dialog.
             # A new listener, a foreign path or a live socket is never safe to close.
             for ($poll=0; $poll -lt 8; $poll++) {
