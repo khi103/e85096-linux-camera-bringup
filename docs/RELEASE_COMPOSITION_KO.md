@@ -2,6 +2,8 @@
 
 2026-12-15 갱신. 기존 성공 산출물을 보존한다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
 
+[ITMON 복귀와 WLAN 변경](archive/20261215-itmon-return_KO.md). PC 실행기 df8fc173… 적용. 시험용 ITMON은 결합과 IRQ 등록 확인 후 기존 구성을 복원했다. 실제 오류 검출 및 일반 부팅 영구 적용은 미검증이다. WLAN 저장소 확인 변경은 다음 부팅 검증이 남았다.
+
 [DVFS 공통 패치 적용 순서](archive/20261215-dvfs-index_KO.md)는 기존 ISP 로더 보호, OV5647에만 CSI 순서 수정, 공통 인덱스 보호 순서다. DVS와 OV5647의 fimc-is.ko는 각각 빌드한다. 실기기 적용 전 후보로 구분하며 ITMON 시험에 포함하지 않는다.
 
 [ITMON 정적 표의 원본·변경·검증 및 카메라 DVFS 후보](archive/20261215-itmon-dvfs_KO.md)는 호스트 시험 구성이다. 현행 initramfs와 DTB를 유지한다. 새 보드용 출하 조건에는 실기기 ITMON 결합, 지원 주파수와 QoS 수명 확인, 실제 ISP 영상이 남아 있다.
