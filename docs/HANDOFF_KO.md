@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 15:25 KST)
+## 현재 재개 지점 (2026-12-15 15:30 KST)
+
+- **[실보드 모듈 76개와 문제 목록](archive/20261215-modules_KO.md)** — 동일 부팅에서 전부 Live, 실패 이력 unit 두 개. 하드웨어 ISP 처리가 필수다. CPU 컬러 변환은 참고 결과다. 기존 촬영 성공·실패 양쪽에서 같은 DVFS 미선택 메시지가 나왔다. CSI 시작 누락과 후보의 시작·종료 동시 수신은 별도 분기다. ISP용 적법한 바이너리 확보, 로더 오류 처리 보완, CSI 시작 시점 및 카메라 DVFS 검증이 남았다.
 
 - **실측과 수정** — `e907523` 이후 COM12로 CPUIdle off와 CPUFreq 두 정책, OV5647 DT의 `setfile_ov5647.bin` 참조를 확인했다. 이전 vendor.img에 is_lib.bin·is_rta.bin은 있으나 OV 세트파일과 r3 호환성은 미확인이다. 복사·적재 없음. I²C8 but_zones 오열거는 [두 DTB 복사본에서 수정](archive/20261215-host-evidence_KO.md)하고 호스트 검증 완료. 원본 및 출력 해시는 실험 로그, 비공개 후보는 WSL `~/.local/share/e850-evidence/i2c-dt-gcqebbtf/`. 설치·재부팅하지 않았다.
 - **다음** — 기존 17:53 CSI 첫 프레임 오류와 수정 후보의 overlap을 큐 처리 및 DVFS 경로와 대조한다. I²C 수정은 다음 승인된 통합 후보에서 확인한다. [단일 설치 패키지](RELEASE_COMPOSITION_KO.md)는 설계 단계다. 현재 보드의 eMMC를 다시 굽지 않는다.
@@ -31,7 +33,8 @@ NPU 활용 검토 (사용자 요청): SPR5801S1(U18)는 단순 불필요 장치�
 | CPUFreq/DVFS | Two schedutil policies actual; software-reported frequency changes; physical voltage/clock not verified | Verify genuine transitions and thermal constraints after temperature validity | PARTIAL RUNTIME PASS |
 | CPU8 Debian/storage | STEP52 systemd CPU0-7, eight affinity checks, p24 temporary 1 MiB R/W PASS | Preserve live trial; final independent POWER default promotion and stability not verified | TRIAL PASS |
 | USB/network | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 실측 | 독립 POWER·재연결 및 USB Host | 부분 확인 |
-| OV5647 | 수정 후보 2×4 RAW 성공, 기본 구성에서 HDMI 유한 컬러, 이후 CSI 첫 프레임 실패 | CSI 시작 타이밍·ISP·연속 capture·GUI | 연속 동작 보류 |
+| OV5647 | 수정 후보 2×4 RAW 성공, 기본 구성에서 HDMI 유한 컬러, 이후 CSI 첫 프레임 실패 | CSI 시작 타이밍·연속 수신·GUI | 연속 동작 보류 |
+| 하드웨어 ISP | fimc_is 적재, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 처리 출력 및 카메라 DVFS 확인 | 필수 미통과 |
 | HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | is_cis_s5krc1s missing from actual graph; reference CN4 overlay exclusive with OV5647 | DVS modules/DT HOST PASS, approved sensor swap/event capture | HOST PASS; runtime HOLD |

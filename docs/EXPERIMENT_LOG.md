@@ -3712,3 +3712,11 @@ WSL Ubuntu의 `~/soc-project/linux510-out-base/r3-wlbt-firmware-3zdk8gm5/vendor.
 - dvs-inactive-ports-candidate-metadata.dtb 160938 B `ff0f00b660cae09bf19cc371a81944b04b52dab3fb77d99cd18ef1cbccfa0356`
 
 최종 배포는 U-Boot 이후 PC에서 단일 파일로 시작하도록 설계한다. 새 보드의 파티션 유무와 용량, 합법적 펌웨어 입력, 복구, 최초 키·계정 등록, 독립 기능 시험은 [구성 문서](RELEASE_COMPOSITION_KO.md)에 반영했다. 설치기 제작·실행 및 신규 보드 검증은 미완료다.
+
+### 2026-12-15 15:30 KST — 적재 모듈 실측과 ISP 필수 합격 조건
+
+기준 `c09b46d`. 기존 e850-wifi-cold-observe.py의 exchange로 동일 boot 해시를 확인하고 COM12에서 uname -r, /proc/modules의 1·3·5열과 실패 unit 이름만 조회했다. Bash -n 383 B, PowerShell RC0, 단계 0 RC0, PHASE=COMPLETE 1회, 중복 없는 76개 전부 Live. 프로필 전용 parse의 status는 WIFI_PREFLIGHT_PASS 표식이 없어 STOP이며 이번 읽기 전용 조회에는 프로필 시험이 없다. [모듈별 실측 목록 및 남은 오류](archive/20261215-modules_KO.md). 두 실패 unit은 이전과 동일하다. 장치 재시작이나 재촬영 없음.
+
+기존 17:53 kernel.kmsg에서 seq2479와 2593에 같은 dvfs table is NOT selected가 있다. 앞선 유한 촬영은 성공했고 다음 시도에서는 seq2607 stream on 출력 후 620 µs 뒤 seq2611 Lost start interrupt, seq2612 LOST_FS_VC, seq2614 F1 VC0 오류, seq2624 DTP가 이어졌다. 이 시간차는 로그 출력 간격이다. 수정 후보의 9개 start/end overlapped는 is-device-csi_v4.c의 is_isr_csi에서 두 상태를 함께 받아 순서대로 처리하는 분기다. 시작을 기다리던 중 종료만 받은 분기와 구분한다. 현 증거로 DVFS를 단일 원인으로 확정할 수 없다. 두 현상 모두 남겨 둔다.
+
+하드웨어 ISP는 필수다. CPU 색 변환으로 대체 합격하지 않는다. 수정 후보 CONFIG_CAMERA_VENDER_DEFAULT=y, CONFIG_PABLO_V8_20_0=y. vendor/default/is-vender.c → is-device-ischain.c의 is_itf_setfile → is_ischain_loadsetf → is-binary.c의 request_binary → 성공 시 is-interface-wrap.c의 is_hardware_load_setfile 경로 확인. 후보 fimc-is.full.ko의 AArch64 역어셈블 결과 request_binary(0x6e1dc) 직후 반환값 분기 없이 memcpy(0x6e1f4)를 호출한다. 실패 시 bin.size 초기값은 0이며 실제 장애의 원인으로 확정하지 않는다. 적재 실패·빈 입력·예약 크기 초과를 복사 전 처리하고 NULL setfile 주소 시 오류를 반환하도록 보완 검토. 적법한 호환 파일, ISP 처리 경로 및 출력 프레임, 카메라 DVFS와 열 상태, 원격 연속 영상 실측이 필요하다.
