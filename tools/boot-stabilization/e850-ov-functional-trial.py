@@ -1668,6 +1668,31 @@ def recovery_faults(ctl,m,a,d):
          and not re.search(r'(?m)^\[\s*\d+\.\d+\].*E850_CORE STOP',out),'unreviewed kernel fault')
     print('WLAN_RECOVERY_ONLY',lines[0],flush=True)
 
+def after_wlan_return(private):
+    live=private/'e850-itmon-boot-dd753d6ee5'
+    boot=json.loads(checked(live/'restored-boot.json','55a3558cefe10a7236b6bf5363e13e35333ac3f394306521f35e06dafd150445',484))['boot']
+    checked(live/'itmon.txt','472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48',23)
+    checked(live/'session.log','bbacd18b83e90867cbeb691a53f0f952addd7c73852c245d053e30f28fab24b8',2000000)
+    status=json.loads(checked(private/'e850-tmu-status-afb395723742.json','ece75de8199bf25687f2fd7138ba99c68d4a43130c5024cd071689c13e4fe45b',16384))
+    prefix=[161362,'8afd9022960c46a795c4cba11b3a0e6519256f4df538ff28897dd71a964213c6']
+    need(status['boot_sha256']==sha(boot.encode()) and status['status']=='WLAN_DHCP_OBSERVED' and
+         status['steps']==[[i,0] for i in range(26)] and
+         {'LIVE=77:77','FAILED=0','EXT4=0','LOGHASH='+prefix[1],'LOGSIZE=161362','LAST=2022',
+          'HDMIPASS=1','BOOTRO=1','NDEFER=0','BOUND=ITMON@0','IERR=0','GUI=loaded:active:running',
+          'OBS=acme_errors:1','OBS=table:237:97042fc6fc08eb64a732340a203f45018c3db47abd2b79843068b1cedf1ff3e8'}<=set(status['details']),'ports baseline')
+    return live,boot,status,prefix,2022
+
+def healthy_wlan_boot(f,s):
+    """Enforce a clean boot and detect even a second timeout after WARN_ONCE."""
+    check="""    link=P('/sys/class/net/wlan0')
+    counters=list((link/'queues').glob('tx-*/tx_timeout'))
+    need(counters and (link/'queues/tx-8/tx_timeout') in counters and
+         all(read(p)=='0' for p in counters) and read(link/'carrier')=='1' and
+         read(link/'operstate')=='up' and read(link/'statistics/tx_errors')=='0',
+         'wireless link or queue fault')
+"""
+    return f.once(s,'def state():\n','def state():\n'+check)
+
 def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False,desktop=False,opp=False,opp_install=False,dm=False,recovery=False):
     need(not recovery or (dm=='ports' and not opp and not pair_install and pair_trial and wlan and not any((measure,desktop,shutdown,itmon,persist,i2c,hdmi,return_only,pair_resume,pair_stage))),'recovery scope')
     need(not dm or opp or recovery,'DM trial requires OPP checks')
@@ -1778,7 +1803,7 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
              {'LIVE=77:77','FAILED=0','EXT4=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
               'LOGSIZE=150803','LAST=1865','HDMIPASS=1','BOOTRO=1','NDEFER=0','BOUND=ITMON@0','IERR=0','GUI=loaded:active:running'}<=set(status['details']),'default evidence')
     if dm:
-        live,boot,status,prefix,last=ports_checkpoint(private) if dm=='ports' else dm_checkpoint(private)
+        live,boot,status,prefix,last=(ports_checkpoint(private) if recovery else after_wlan_return(private)) if dm=='ports' else dm_checkpoint(private)
         need('HDHASH='+hdsha in status['details'],'HDMI after OPP')
     elif opp_install:
         live,boot,status,prefix,last=opp_checkpoint(private)
@@ -1909,6 +1934,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
                 src=recovery_preflight(f,src,boot)
                 combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
             elif opp:
+                if dm=='ports':src=healthy_wlan_boot(f,src)
                 src,blob,tmp,items=opp_stage(f,src,vals['ORIG'],dm=dm)
                 expected_blob='ca19ec2506b95002e086c332ba3dd36852b170236e2fb326253c87932896af3e' if dm else 'ae702b805f647c16b3340e85511662f00734af8d5afa9419e1bbb8a0ad904c9a'
                 if dm=='ports':expected_blob='49a31891b26e5ce28db11a70b38eeb220927ab73dbfe1cbbbf94265b7f524e7a'
@@ -2002,11 +2028,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if recovery:recovery_faults(ctl,m,a,d)
         else:ctl.faults(m,a,d)
         q=lambda c,t=45:m.query(a,c,t)
-        # The previous guard stopped before the first write. Reuse only the
-        # exact tmpfs payload verified again by pair_write on the same boot.
-        if dm=='ports' and not recovery:
-            need(tmp=='/dev/shm/e850-opp-49a31891b26e5ce28db1' and len(blob)==2995762,'retained transfer')
-        elif itmon or opp:csi_transfer(blob,tmp)
+        if itmon or opp:csi_transfer(blob,tmp)
         stage='/run/'+result.name+'-preboot'
         out=ins.run_code(e,q,r15,stage,src,timeout=150)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')

@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 02:41 KST)
+## 현재 재개 지점 (2026-12-16 02:55 KST)
 
-- 8539e50 [무선 송신 시간 초과](archive/20261216-wlan-watchdog_KO.md). --trial-ports는 폴더 생성 전 중단했다. 보드 기본 구성 54794262… 그대로다. 새 부팅에서 정상 조건을 재확인하기 위해 기존 구성으로 --recover-wlan-default 1회. 성공 시 /dev/shm 입력 재전송 필요. WSL e850-retired-dm-lrzaup_n 보존.
+- 6ac284d [무선 복귀](archive/20261216-wlan-watchdog_KO.md) e850-itmon-boot-dd753d6ee5. 26/26, Windows 0198dab5… 설치·연결. 큐 카운터 검증 추가 후 --review-ports 성공. 다음은 --trial-ports 1회. /boot/e850-ports-test가 생기면 재실행하지 않는다. WSL e850-retired-dm-lrzaup_n/candidate 영구 사본 보존.
 
 - c92b93b [검증본 일반 부팅 적용](archive/20261216-opp-live_KO.md). e850-itmon-boot-77cf874798. 활성 /boot/e850-r3-tmu-trial DTB b4367574…, initramfs 10367fc8…, ACME 54794262…. **/boot/e850-opp-test가 직전 ITMON** 2dec5959…, .next-itmon은 최초 6c888940…. 기존 교환·설치·복구 명령 재실행 금지.
 - be46db7 일회 시험 완료. CPU4 전환 168, CPU0 354, 표 밖 0, TMU 최고 42/41/38°C. ITMON 결합과 IRQ, 카메라 표 237개 확인. 부하 시험 반복 금지. 일반 부팅 1087–1089의 초기 정책 참조 오류 원인 추적 중.

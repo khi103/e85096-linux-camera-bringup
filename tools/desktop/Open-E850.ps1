@@ -14,11 +14,35 @@ function Write-E850State([string]$event) {
         catch { Write-Warning "E850 connection log unavailable" }
     }
 }
+function Test-E850SshReady([string]$address) {
+    # Only the enrolled E850 endpoint. Do not send credentials or negotiate
+    # a connection. A VPN ping alone can succeed while sshd is stopping.
+    $socket = [Net.Sockets.TcpClient]::new()
+    try {
+        if (!$socket.ConnectAsync($address,2222).Wait(2200)) { return $false }
+        $stream = $socket.GetStream()
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $line = ""
+        while ($line.Length -lt 255) {
+            $ms = 2200 - [int]$clock.ElapsedMilliseconds
+            if ($ms -lt 1) { return $false }
+            $stream.ReadTimeout = $ms
+            $value = $stream.ReadByte()
+            if ($value -lt 0) { return $false }
+            if ($value -eq 10) { return ($line -cmatch '^SSH-2\.0-OpenSSH_[ -~]+\r?$') }
+            $line += [char]$value
+        }
+        return $false
+    } catch { return $false }
+    finally { $socket.Dispose() }
+}
 function Wait-E850Peer {
     # Only the previously enrolled board. Never retry failed authentication.
     $peer = @(Get-Content -LiteralPath $cfg | ForEach-Object {
         if ($_ -match "^\s*HostName\s+(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+)\s*$") { $Matches[1] }
     })
+    $ports = @(Get-Content -LiteralPath $cfg | Where-Object { $_ -match "^\s*Port\s+" })
+    if ($ports.Count -ne 1 -or $ports[0] -notmatch "^\s*Port\s+2222\s*$") { throw "Check enrolled port" }
     if ($peer.Count -ne 1 -or !([ipaddress]::Parse($peer[0]).ToString() -eq $peer[0])) {
         throw "Check the enrolled peer"
     }
@@ -28,10 +52,10 @@ function Wait-E850Peer {
     $wait = [Diagnostics.Stopwatch]::StartNew()
     while ($wait.Elapsed.TotalSeconds -lt 150) {
         $answer = & $client ping --timeout=4s --c=1 --until-direct=false $peer[0]
-        if ($LASTEXITCODE -eq 0 -and $answer -match "^pong from ") { return }
+        if ($LASTEXITCODE -eq 0 -and $answer -match "^pong from " -and (Test-E850SshReady $peer[0])) { return }
         Start-Sleep -Seconds 3
     }
-    throw "Board VPN unavailable"
+    throw "Board VPN or SSH unavailable"
 }
 function Test-E850TransportLoss($window, $tunnel, $established) {
     # A user closing a healthy viewer must never reopen it. An ambiguous

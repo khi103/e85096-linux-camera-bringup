@@ -4316,3 +4316,8 @@ done
 
 - 8539e50 [분석 및 시험](archive/20261216-wlan-watchdog_KO.md). 후보 작성 전 중단, e850-itmon-boot-099e69b5ca/session.log 2cf3e65fa3972f01832fe5e58fbde9593f192311034e8eef873789784391f0b4. ACM e850-platform-obs-cb5549dbea87 31a30997…, c00edd05ab1b dc1188f2…, 1968fad3fff6 1a7585ec…. 해당 부팅의 과거 무선 송신 실패 2회. 131072 B SSH 재전송 확인. 원본 로그 보존. R112 대역 re 누락 수정 후 과거 호스트 실패, 5개 반례 및 원본 해시·중복·신규 네트워크 장애 반례 4개 확인.
 - e850-ov-functional-trial.py d07c8451debc77c2c84314c9521bcfd6208cbe62a539d4716a0244118853ef5a. --review-wlan-return 40530 B 38b62a522bb71ddaa31a58e4344224b9e1a46d678a1de07eefd9086601946865. 별도 정상 복귀가 필요한 이유는 시험 파일을 변경하기 전에 경고가 없는 새 부팅에서 기존 안전 조건을 만족해야 하기 때문이다.
+
+## 2026-12-16 02:55 KST — 무선 정상 복귀 후 통합 후보 경로 검증
+
+- 6ac284d [기본 부팅 복귀](archive/20261216-wlan-watchdog_KO.md). WLAN_DEFAULT_RECOVERY_PASS, 26단계 성공, taint 12288, 39/39/38°C. Windows 기존 실행기 lookup=timeout 1회. R113 수정본 0198dab5ab1f524efda0cb994b1ced2fc4d2a644eaeb874269762595ac4426af 모의 5+4+25건과 실제 VPN·SSH 서비스, 백업과 설치, Windows 뷰어와 터널 소유권 확인.
+- e850-ov-functional-trial.py 41cf801f22ee602304e095f98eb3bbf53b59a60e9e0937e4698fea6752e1b3de. 현재 실제 부팅 1개에만 연결. 큐 없음·상태/오류 변경 거부와 정상 카운터, 기존 UART 52개 및 반례 11개 재생. --review-ports 전 46885 B 97c865909addf1360298366b15912c9dbb911e049f86635eb14fce927d1a74f2 후 37666 B 03e09253e936267ad1d9f545a0ee49df9d0f383da7adebb70300e3b269aab56c. 재부팅 뒤 tmpfs가 소실되어 검증된 2995762 B만 다시 전송한다.
