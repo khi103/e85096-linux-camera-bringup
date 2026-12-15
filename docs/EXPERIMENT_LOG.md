@@ -3518,3 +3518,9 @@ WSL에서 `python3 -I tools/functional-acceptance/e850-wifi-boot-apply-resume.py
 기존 관측기 `e850-wifi-cold-observe.py` 21847 B SHA-256 `b055715b096b0b7ac21da3a051e80e1769413d5dd859b2ecccc557e561db3c66`, 호출자 `e850-wifi-boot-fault.py` 22965 B SHA-256 `5f3a074f052773dd2acfd3f9ea5388b5fff367c24baf29c8c0e5a5424bf5a86c`. WSL에서 `python3 -I tools/functional-acceptance/e850-wifi-cold-observe.py --probe-tcp e850-wifi-cold-observe-20261215-142130-77f63c3cb86f.zip a517f57fdff9ef8bc82aa5669e61ed446bfbfc0ab820f5174ff223c00a76a8ca`. 이전 정리 결과와 동일 boot·현 IP, Ethernet 선택, 인증을 확인한다. 보드의 wlan0 주소에서 2222/TCP로 최대 7초 한 연결만 수신한다. 지정 PC의 일회성 데이터 일치와 PC의 응답 수신, 임시 /32 경로 제거까지 확인한다. 셸·VNC·계정 접근은 없다. ACM은 실험 제어용이다.
 
 실제 이전 ZIP과 기존 helper 재생, PowerShell 구문 분석, Bash wire 514/779/782 B 및 전송 코드 해시 확인. 로컬 TCP 루프백의 고정 포트 재사용 충돌 이후 빈 포트로 일치/불일치 확인, 누락된 정리·시간 초과·PC 오류 및 정상 parser 4건 PASS. 실기기 TCP는 실행 대기다.
+
+### 실제 유선 PC → 보드 Wi-Fi TCP 시험 (2026-12-15 14:27:53 KST)
+
+`fad8748`의 기존 관측기로 `e850-wifi-cold-observe-20261215-142753-685cd72c5328.zip` 402 B SHA-256 `ba0f356a5a47dfa44060793acc62eb78c624b563d10fe5adaaa6fbac68c2ed8e`, CRC PASS. 현재 boot·동적 WLAN IP 일치, 실제 supplicant COMPLETED, 물리 Ethernet 선택, 회신 경로 부재와 DHCP가 제안한 on-link 라우터 1개 확인. 보드의 한시적 2222/TCP 수신 준비 후 Windows에서 연결을 시도했다. `TCP_PC=TIMEOUT`, `TCP_BOARD=TIMEOUT`, `TCP_ROUTE=REMOVED`. 제어 단계 3/3 RC0, 실제 데이터 경로는 `WIRED_TCP_UNCONFIRMED`. 보드가 임시 경로를 제거하고 기존 상태로 돌아왔다. 같은 실험을 반복하지 않는다. 이 결과로 차단 위치나 다른 TCP 서비스의 연결 여부를 확정할 수 없다. Windows에 ACM COM12·FTDI COM9가 표시되며 이번 측정 때 WSL의 /dev/ttyUSB0는 없었다. 원본은 Windows Public에 보존했다. 별도 Library 저장은 이 환경에서 확인할 수 없었다.
+
+이전 12월 14일 12:53의 POWER/CPU8 Debian/HDMI 실측은 DC를 유지한 정상 종료 상태에서 시작했다. DC를 완전히 분리했다가 다시 공급하는 조건, 이번 수정 후 POWER 자동 인증 및 GUI 재접속은 미검증이다. eMMC에는 계정·부팅 파일·수정 서비스가 남지만 현재 수동으로 시작한 세션과 DHCP 주소의 복귀는 별도 관측 대상이다. 이번 확인에서 실제 전원 조작이나 종료는 수행하지 않았다.
