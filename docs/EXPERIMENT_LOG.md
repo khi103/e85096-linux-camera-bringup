@@ -4125,3 +4125,8 @@ done
 - fa0c839 [실행 명령·결함·입력](archive/20261215-isp-bounds_KO.md) SHA256 3e85c71bc23f206c0d2b1570f0c97e150e508052ddd4994f1d684b5194a5e817. camera-isp-input-bounds.patch 2923 B 2d13567cf1722fbb04a9d85e9b7569364e35890aa7b1c30d68e7c7b1e44ad854. 첫 후보 /tmp/e850-ispbound-VQRFpZL2에서 is-interface-library.c:2528 C99 혼합 선언 경고. 원본의 대입식을 초기화로 수정했다. 패치 세 구간 제외 시 뒤쪽 행 번호도 재계산해야 최초 해시가 일치하며 원본 소스에서 재생성해 대조했다. /tmp/e850-ispbound-WUZKSOfA에서 Clang 14.0.7, 두 변경 파일, 최종 컴파일 진단 0건, 두 프로필 각각 필수 기호 309와 제공 기호 52 CRC 및 기존 .config·Module.symvers·release 동일.
 - OV5647 build.log 68650ff4b56a0fe9bdfa94d2ed9166c81595594165c0c015529ab89b2d63f8b8, fimc-is 전체 b5e6f3ffb7660e4a0cb9bd130696104c8f5dad4859b8f1f6b987141589157afa, 디버그 제거 7086b4b6dbf3ec6d874717e105612beff5ec2b67858865ba7668b8371ae0b893. DVS build.log cc69f7e628e8170b97a33d014c3cc33804a117152eecbbc65ab6a7553b679493, 전체 3d719f2ed9ab443c40a9939021ffb3e44f601e8fd140c56fdfa2e0829a69fd10, 디버그 제거 ebcec6e9a82dd98c473c8c09165675537355aa8da55d6f2532c7df1feaa115d9.
 - 첫 모의시험은 ptrace 하에서 LeakSanitizer 종료 오류. 일반 WSL에서 같은 검사를 유지하고 MOCK_PASS 26. 공식 파일의 길이만 사용했으며 실제 바이너리 미실행. 기존 촬영·온도·모듈 실측과 구분한다.
+
+## 2026-12-15 22:43 KST — 원격 사용자 장치와 복구 전제 확인
+
+- fa389ac [실측 코드와 노드 대응](archive/20261215-camera-access_KO.md) SHA256 54cc49ab21382a74435cc638706ab3c130323f0c36a226abf134315c0b540753. WSL → Windows SSH 일반 사용자 → Linux. 두 번 모두 rc 0 stderr 0. R97 첫 조사에서 등록 오프셋 누락으로 11개 ABSENT. 실제 번호로 수정 후 102·110–112·130–132·160·170–172 및 기존 확인 214 모두 0660 R/W, video 보조 그룹, GUI 실행 폴더 접근 가능. 장치 자체는 열지 않았다. 카메라 기능 미판정.
+- 부팅 폴더의 20개 파일 모드 0644, 디렉터리 포함 일반 계정에 보이는 확장 속성 보유 항목 0, Image-r3 SHA256 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1 일치. 관리 권한에서의 확장 속성과 실제 교환 전 상태는 다시 확인해야 한다. 기존 i2c_loaded는 과거 입력 전용이고 현재 부팅 DTB CRC와 다르므로 재사용 시 구별해야 한다.
