@@ -4339,3 +4339,9 @@ done
 - 8458f9a --install-ports-default 1회, PORTS_DEFAULT_BOOT_AND_ENV_PASS. [실측·경로·해시](archive/20261216-dm-ready_KO.md), e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. boot1 읽기 131072 B 동일. 26/26, 77/77 Live, 실패 서비스 및 지연 0, ITMON 결합·IRQ 확인, EXT4 및 IERR 0, taint 12288. HDMI 초기화 123/123. 온도 42/40/39°C enabled. 초기 CPU·포트 오류 5건은 모두 사라졌다. 도메인별 전환 횟수는 SSH 788·160에서 ACM 2386·219로 증가했다. 카메라 표 237개, sensor1 OV5647 결합 확인. 실시간 ISP·촬영 QoS·컬러 미통과.
 - EAP 35.669초, DHCP 36.874초. WARN=1은 기동 중 seq1248 dwmmc0 인터럽트 지연 1회이며 실제 I/O 오류와 구별한다. [원격 상태](REPORT_EVIDENCE_KO.md) Windows 03:12:37 SSH 255, 03:12:50 복귀. 최초 SSH에서 큐 누적 0. 이후 단절 원인 대조용 기존 ACM 수집기 문법 3개 최대 829 B 확인.
 - WSL 개인 폴더 e850-verified-profiles-p3eagea8에 현재·직전·기존 ITMON·최초 구성 각 20개와 비활성 영상 모듈 두 개를 복사 후 SHA256 재검산했다. 기존 DM 사본 유지. Library는 연결되지 않았다. 별도 배포 이미지나 eMMC 전체 백업이 아니다.
+
+## 2026-12-16 03:15 KST — SSH 255 직후 무선 링크 대조
+
+22500b0, e850-platform-obs-9f87e80a67c2.json 70001322e48704972d582034a35f52dc2981b931bd5b33198a8cc51cdc546d7f. 3/3, 352초 시점 carrier 1, 송수신 오류 0, 71개 큐 시간 초과 0. EAP 성공·연결 각 1회, 무선 DISCONNECTED·재인증·서비스 재시작 0. 33초 뒤 조회한 커널 장애 패턴 없음. 원격 끊김 원인은 무선 큐 정체와 구분한다. SSH 및 VPN 시점 대조를 위해 동일 ACM 수집기 세 문장 최대 713 B 확인. 합성 시각·비공개 꼬리말 제거 검증.
+
+R115 보완. 최초 모의시험의 SSH·커널은 일치했으나 VPN sed 구분자 오류로 해당 출력이 빠졌다. 표적 실행 전 슬래시 이스케이프 수정, pipefail 환경에서 예상 여섯 줄 정확히 일치, 최종 dry COUNT 3 MAX 714 확인. 실제 무선·서비스 변경 없음.

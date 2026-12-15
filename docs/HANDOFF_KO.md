@@ -3,7 +3,7 @@
 ## 현재 재개 지점 (2026-12-16 03:14 KST)
 
 - 8458f9a [일반 부팅 적용 완료](archive/20261216-dm-ready_KO.md). e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. 26/26, 77/77 Live, 42/40/39°C, DHCP 36.874초. 활성 DTB ca0efc62…, initramfs f58a2acd…, ACME b4e6430c…. **교환·설치·부하 재실행 금지**. /boot/e850-ports-test는 직전 OPP, e850-opp-test는 기존 ITMON, .next-itmon은 최초 구성. DM 6개는 부팅 불가. [보존본](RELEASE_COMPOSITION_KO.md)은 개인 WSL e850-verified-profiles-p3eagea8 및 e850-retired-dm-lrzaup_n.
-- [ISP 표 경로](archive/20261216-isp-layout_KO.md) /tmp/e850-isplayout-hex3GETR 호스트 ABI 및 모의 통과. 실기기 미적용. 다음은 03:12:37 SSH 255 복귀 후 기존 ACM으로 무선 장애 유무를 대조한다. [Windows 원격 로그](REPORT_EVIDENCE_KO.md)와 [이전 송신 정체](archive/20261216-wlan-watchdog_KO.md) 구분.
+- [ISP 표 경로](archive/20261216-isp-layout_KO.md) /tmp/e850-isplayout-hex3GETR 호스트 ABI 및 모의 통과. 실기기 미적용. 03:12:37 SSH 255 이후 352초까지 큐 71개 시간 초과 0, EAP 1회. [Windows 원격 로그](REPORT_EVIDENCE_KO.md)와 SSH·VPN 시각 대조 중. [이전 송신 정체](archive/20261216-wlan-watchdog_KO.md)와 구분.
 - cbce4f5 일회 시험과 복귀, 8458f9a 기본 부팅에서 CPU 초기 오류 3건과 포트 -22 두 건 해소 확인. CPU0·4 349·166회, 정책별 12/12, 표 밖 0. 전력 계수 모델 미제공, 초기 장치 준비 전 메시지 및 seq1248 dwmmc 지연 이력 유지.
 - bd1271f Windows 뷰어와 [Xfce](archive/20261216-xfce_KO.md) 실기기 적용 완료. [입력 증거](REPORT_EVIDENCE_KO.md) 보존. 동일 실행기에서 두 차례 정상 재부팅 후 자동 재접속 70.736초와 70.813초.
 - **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구, 열 보호, 원본을 유지한다. 미해결 항목은 카메라 동적 QoS, 하드웨어 ISP와 실시간 컬러, 촬영 중 프레임 번호 차이 등이다.

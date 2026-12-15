@@ -412,3 +412,88 @@ with tempfile.TemporaryDirectory() as root:
   value=p.read_text();p.write_text('99');check(False);p.write_text(value)
 print('CARRIER_AND_TX_COUNTERS_PASS')
 ```
+
+## 22500b0 일반 부팅 원격 복귀 후 실측
+
+### WSL Ubuntu 무선 큐·인증 상태 대조
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;cd /sys/class/net/wlan0;echo OBS=state:$(systemctl is-system-running);echo OBS=link:$(cat operstate):$(cat carrier):$(cat statistics/tx_errors):$(cat statistics/rx_errors);echo OBS=sum:$(awk '{s+=$1} END{print NR \":\" s}' queues/tx-*/tx_timeout);echo OBS=storage:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=taint:$(cat /proc/sys/kernel/tainted);echo OBS=uptime:$(cut -d. -f1 /proc/uptime);echo OBS=errors:$(journalctl -k -b -o cat --no-pager |grep -Eic 'NETDEV WATCHDOG|slsi_net_tx_timeout|WARNING: CPU:|EXT4-fs error|Buffer I/O error|Kernel panic|Oops:|DTP detected|CSIS_ERR_LOST|firmware panic')","set -eu;for u in e850-wifi wpa_supplicant@wlan0 e850-tailscaled e850-access;do echo OBS=$u:$(systemctl show -p ActiveState --value \"$u\"):$(systemctl show -p NRestarts --value \"$u\");done; journalctl -b -u wpa_supplicant@wlan0 -o cat --no-pager | grep -oE 'CTRL-EVENT-(DISCONNECTED|CONNECTED|EAP-SUCCESS|EAP-FAILURE|ASSOC-REJECT|SSID-TEMP-DISABLED)'|sort|uniq -c|awk '{print \"OBS=\" $2 \":\" $1}'","set -eu; journalctl -b -k -o short-monotonic --no-pager |awk '$2+0>33'|grep -Eio 'slsi_net_tx_timeout|NETDEV WATCHDOG|deauthenticat|disassoc|link down|link up|failed to read out thermal zone|is_resource_open is fail|Unexpected interrupt latency|firmware error|firmware trap|firmware panic|I/O error|EXT4-fs error' |tr ' ' _ |sort|uniq -c|awk '{print \"OBS=\" $2 \":\" $1}';echo OBS=journal_complete"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 민감한 식별자와 시간 구간 분리 모의시험
+
+```bash
+set -euo pipefail
+set -eu;printf '%s\n' '[  206.445] host secret Connection reset secret' '[  18.2] secret fatal:' |sed -En 's/^\[ *([0-9]+)\.[0-9]+\].*/\1 &/p' |awk '$1>=45&&$1<=265' |sed -En 's/^([0-9]+) .*(Accepted publickey|Disconnected from|Connection closed|Connection reset|Broken pipe|Timeout, client not responding|Received disconnect|fatal:|error:|Connection timed out|server listening|Corrupted MAC|message authentication code incorrect|ssh_dispatch_run_fatal).*$/OBS=SSH:\1:\2/ip'|tr ' ' _|tail -18;echo OBS=DONE0
+set -eu;printf '%s\n' '[  206.445] host secret i/o timeout secret' '[  18.2] secret fatal:' |sed -En 's/^\[ *([0-9]+)\.[0-9]+\].*/\1 &/p' |awk '$1>=45&&$1<=265' |sed -En 's/^([0-9]+) .*(derphttp.Client.Connect|derphttp.Client.Recv|derphttp.Client.Send|rebind|read error|reconnected|no route to host|i\/o timeout|linkchange|closing connection|unexpected state|context deadline exceeded|network is unreachable|derp connection|TLS handshake timeout|network map update).*$/OBS=VPN:\1:\2/ip'|tr ' ' _|tail -18;echo OBS=DONE1
+set -eu;printf '%s\n' '[  206.445] host secret NETDEV WATCHDOG secret' '[  18.2] secret fatal:' |sed -En 's/^\[ *([0-9]+)\.[0-9]+\].*/\1 &/p' |awk '$1>=45&&$1<=265' |sed -En 's/^([0-9]+) .*(TCP: out of memory|oom-kill|NETDEV WATCHDOG|slsi_net_tx_timeout|thermal.*critical|oom_reaper|tcp.*reset|TCP: request_sock|Out of memory: Killed process).*$/OBS=KERN:\1:\2/ip'|tr ' ' _|tail -18;echo OBS=DONE2
+```
+
+### 해당 부팅의 연결 계층별 대조
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;journalctl -b -u e850-access --no-pager -o short-monotonic |sed -En 's/^\\[ *([0-9]+)\\.[0-9]+\\].*/\\1 &/p' |awk '$1>=45&&$1<=265' |sed -En 's/^([0-9]+) .*(Accepted publickey|Disconnected from|Connection closed|Connection reset|Broken pipe|Timeout, client not responding|Received disconnect|fatal:|error:|Connection timed out|server listening|Corrupted MAC|message authentication code incorrect|ssh_dispatch_run_fatal).*$/OBS=SSH:\\1:\\2/ip'|tr ' ' _|tail -18;echo OBS=DONE0","set -eu;journalctl -b -u e850-tailscaled --no-pager -o short-monotonic |sed -En 's/^\\[ *([0-9]+)\\.[0-9]+\\].*/\\1 &/p' |awk '$1>=45&&$1<=265' |sed -En 's/^([0-9]+) .*(derphttp.Client.Connect|derphttp.Client.Recv|derphttp.Client.Send|rebind|read error|reconnected|no route to host|i\\/o timeout|linkchange|closing connection|unexpected state|context deadline exceeded|network is unreachable|derp connection|TLS handshake timeout|network map update).*$/OBS=VPN:\\1:\\2/ip'|tr ' ' _|tail -18;echo OBS=DONE1","set -eu;journalctl -b -k --no-pager -o short-monotonic |sed -En 's/^\\[ *([0-9]+)\\.[0-9]+\\].*/\\1 &/p' |awk '$1>=45&&$1<=265' |sed -En 's/^([0-9]+) .*(TCP: out of memory|oom-kill|NETDEV WATCHDOG|slsi_net_tx_timeout|thermal.*critical|oom_reaper|tcp.*reset|TCP: request_sock|Out of memory: Killed process).*$/OBS=KERN:\\1:\\2/ip'|tr ' ' _|tail -18;echo OBS=DONE2"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
