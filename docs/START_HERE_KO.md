@@ -12,10 +12,12 @@
 
 ## 1. 시작 전 준비 및 출처
 
+최종 실습의 시작점은 **U-Boot 설치가 완료되어 UART에서 U-Boot 프롬프트를 확인할 수 있는 보드**다. 보드에서 확인한 부트로더 버전, 저장장치 및 부팅 경로를 기록하고 [설치 안전 조건](INSTALLATION_GATE_KO.md)을 적용한다. 아래 초기 U-Boot 설치 이력은 과거 실험과 복구 참조로 보존한다.
+
 - WinLink E850-96, 보드 정격 전원 어댑터, USB 데이터 연결, 1.8 V 호환 UART 및 해당 보드 핀 배치/전압 확인. UART 핀 및 부트 모드 스위치는 해당 보드 매뉴얼과 [이전 U-Boot 프로젝트](https://github.com/khi103/e85096-uboot)를 확인한다. 3.3/5 V UART 임의 연결 금지.
 - Windows 11, WSL2 Ubuntu 24.04. USBIPD, FTDI, Minicom: [설치/실행 안내](../tools/uart-oneclick/README_KO.md), EXP-002~005. USB 장치의 BUSID와 COM 번호는 기기마다 확인한다. 기존 COM12는 특정 PC에서의 관측값이다.
 - Linux vendor source: https://gitlab.com/Linaro/96boards/e850-96/kernel.git, branch android-exynos-5.10-linaro, base commit `3b6b9ca5103485746684be1921bc01c0c04c8420`.
-- 교수님 reference: https://github.com/philipdekim-OnD01/e85096-dvs-bringup, 실제 사용 commit `ff875bb8fa31bfece6f6b1e937374761fea31170`. LK 기반 참고 코드와 학생 U-Boot 경로 구분.
+- 개발 참고 출처는 [RELEASE_COMPOSITION_KO.md](RELEASE_COMPOSITION_KO.md#1-기준-및-별도-빌드-소비자)에 귀속을 기록한다. 최종 실습은 벤더·제조사·업스트림 원본과 학생 저장소에 적법하게 보관한 변경분을 사용한다. 교수님 저장소에만 존재하는 필수 입력은 독립 취득 경로 또는 적법하게 배포된 패치가 확보될 때까지 `BLOCKED`다.
 - U-Boot: [학생 프로젝트](https://github.com/khi103/e85096-uboot), 로컬 소스 HEAD `127a42c7257a6ffbbd1575ed1cbaa8f5408a44b3`, 실제 실행 버전 2026.01-dirty. 정확한 dirty 변경분/빌드 config/설치 복구 경로는 추가 확보 대상이다.
 - Clang r450784e Android build 8508608, 14.0.7, archive commit `5538393cf30cb39da6d53730a9b85f36958230da`. ARM64/ARM32 cross compiler, QEMU, Docker, ARM64 Ubuntu 22.04 container, Debian bookworm package source. 자세한 환경/버전/출처는 [시스템 재현 상세](SYSTEM_REPRODUCTION_KO.md)와 EXP-018~041.
 - 초기 보드인지 기존 Android/U-Boot가 있는 보드인지 확인. 기존 데이터 및 담당자 권한, 복구 수단 확인 전 플래시/환경 쓰기/부트 파티션 변경 금지.
@@ -34,7 +36,7 @@ git rev-parse HEAD
 
 | 순서 | 해야 할 작업 | 따라갈 기록/실행 파일 | 완료 판정 |
 |---|---|---|---|
-| 1 | U-Boot 설치와 UART 연결 | 별도 U-Boot 프로젝트, EXP-002~015, UART 설치 안내 | 실제 U-Boot prompt, version, bdinfo |
+| 1 | 설치된 U-Boot 및 UART 확인 | UART 설치 안내, 과거 설치/복구 이력 EXP-002~015 | 실제 U-Boot prompt, version, bdinfo |
 | 2 | WSL/Docker/QEMU/툴체인 설치 | EXP-018~033 | ARM64 실행 및 Clang 확인 |
 | 3 | Vendor kernel 설정 병합 및 SoC/OV5647/HDMI 변경 | EXP-034~054 | 실제 config/diff, 필요한 Kconfig 및 DT |
 | 4 | Kernel, 모듈, DTB/DTBO 빌드 | EXP-055~064 | Image, Module.symvers, 142+2 모듈 및 vermagic |
@@ -87,9 +89,9 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 | 항목 | 현재 확인 범위 | 완료에 필요한 증거 |
 |---|---|---|
 | 실험 기록 및 최신 실행 코드 | EXP 이력, repo scripts 및 STEP29 7개 SHA256 대조 | 오래된 수동 명령/실패 분기와 전체 첨부 전수 대조는 미완료 |
-| 최초 U-Boot 설치 | 별도 저장소/실제 버전/현재 동작 | 정확한 소스 revision + dirty patch, config, 설치/복구 자료의 권한 확인 및 독립 재현 |
+| 설치된 U-Boot 기준선 | 별도 저장소/실제 버전/현재 동작 | 신규 보드의 호환 버전, 부팅·환경 설정·저장장치 조건과 복구 경로 검증 |
 | Linux 소스 변경분 | base commit, 실험 로그 및 로컬 수집 위치 | 최종 config, tracked patch, untracked 신규 소스, DT/overlay, e850-vbus/e850-cpuhp 원본의 완전한 manifest/승인된 배포 |
-| 외부 소스/펌웨어 | reference commit, LDFW 후보 hash, 도구 버전 | 원본 접근권한/정확한 취득 경로, license, 검증 가능한 checksum. 무단 복제 금지 |
+| 외부 소스/펌웨어 | 벤더 kernel 원본 revision, LDFW 후보 hash, 도구 버전 | 제조사·업스트림 원본 버전과 취득·검증 절차, 라이선스, 합법적 대체 입력 |
 | 호스트 입력 | 기존 경로/이미지/해시/manifest 및 빌드 스크립트 | 재현용 패키지 버전/컨테이너 digest, 전체 입력 확보, 새 환경에서 고정 경로/UUID/hash 의존성 검토 |
 | eMMC | 학생 보드 설치 영역 readback, metadata backup 및 복구 PASS | 전체 backup/복구 경로 미확립. 다른 보드 데이터 삭제 및 안전 조건 별도 |
 | 독립 설치 | 현재 학생 장비에서 실제 PASS | 초기 상태 별도 보드 + 새 PC/WSL에서 문서만 보고 실행, 단계별 로그 대조 |
@@ -98,6 +100,15 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 로컬 `~/soc-project/linux510-out-base/boot-integration-inputs-jrq56oss/local-source`와 review ZIP은 실제 수집했던 위치이다. 현재 GitHub에 전체 변경분이 들어있다고 간주하지 않는다. cleanup 빌드 완료; 기존 소스와 빌드 디렉터리를 유지한다. 변경분/설정/외부 입력의 인벤토리를 우선 확보하고, 공개/공유 가능한 학생 작성 소스만 저장하며 제한 자료는 출처와 취득 절차를 기록한다.
 
 최종 승인 기준: 다른 실습자가 별도 초기 보드와 신규 호스트에서 문서와 허가된 입력만으로 설치 및 단계별 검증을 수행하고, 결과를 기록하여 재현 PASS를 입증해야 한다. 현재는 **실험 이력 보존 및 재현 준비 단계**이며 독립 재현 PASS가 아니다.
+
+## 6. WLAN 및 원격 GUI 재현 상태 (2026-12-15)
+
+- 커널 원본과 WLAN 모듈 보정의 경로·해시·귀속은 [빌드 구성의 WLAN 항목](RELEASE_COMPOSITION_KO.md#6-wlan-원본수정적용-대응-2026-12-15)을 따른다. Debian 12 ARM64에서 이미 검증된 임시 802.1X TTLS/PAP 구성은 시스템 CA와 서버 도메인을 확인하고 IPv4 DHCP를 사용한다. 새 실습의 AP 및 계정은 해당 네트워크 운영자가 승인한 값을 현장에서 입력한다.
+- 실제로 WLAN 펌웨어 초기화와 계정 인증, DHCP 주소 할당이 확인됐다. 별도 Xvnc/Openbox 구동도 확인됐다. 영구 프로필 저장, 모듈 선택, 부팅 시 연결, 승인된 PC에서 SSH/SFTP 및 SSH 터널 경유 GUI와 카메라 확인, 링크 복구 및 최종 통합 프로필의 독립 POWER는 각각 미완료다. 깨끗한 환경에서 실행할 설치·검증 절차와 적법한 펌웨어 취득 경로가 남아 있다.
+- 기존 실패에서 ACM 확인과 복구는 [HANDOFF](HANDOFF_KO.md), 실행 코드와 결과의 대응은 [실험 기록](EXPERIMENT_LOG.md)에서 확인한다. 기존 `/run` 경로와 대상 상태를 사용하는 진단기는 학생 보드의 이력 재개에 사용한다.
+- [보고서 증거 목록](REPORT_EVIDENCE_KO.md)은 재사용하는 실제 자료와 각 통합 검증에서 남길 사진·프레임·측정값을 연결한다.
+
+## 과거 실험과 실패 복구 기록
 
 ### STEP29-7 candidate integration and installation (NOT RUN)
 

@@ -22,7 +22,7 @@
 
 ## 2. 신규 환경에서 재현해야 할 순서
 
-1. 공개 또는 적법하게 접근 가능한 U-Boot/kernel/툴체인/reference 입력의 정확한 revision 및 라이선스 확보. base 소스 전체와 허용된 수정 사항을 별도 작업공간에 준비한다. 새 환경의 DT, eMMC partition map, UART 장치, 전압 및 복구 가능성은 실제 기기에서 확인한다.
+1. 설치된 U-Boot에서 프롬프트 및 부팅·복구 호환성을 확인한다. 커널·펌웨어·툴체인·사용자 공간 패키지는 실제 제조사 또는 업스트림 원본의 정확한 revision, 검증값 및 라이선스를 확보한다. 허용된 교수님 변경과 학생 변경은 귀속을 남겨 벤더 기준 패치 또는 전체 소스로 학생 저장소에 보존한다. 새 환경의 DT, eMMC partition map, UART 장치, 전압 및 복구 가능성은 실제 기기에서 확인한다.
 2. r3 base Image, full modules 및 Module.symvers 빌드. 동일 release/config 및 CRC ABI 계약을 검증한다. 동일 모듈 구성과 빌드 입력을 확보하더라도 바이너리 bit-for-bit 재현은 독립적으로 확인해야 한다.
 3. 각 variant별 source/config와 동일 base ABI를 사용해 별도 준비 및 scoped module build. 자체 export 제거/재생성과 original ABI 일치, 실제 imports/metadata/ELF 확인. DVS의 5개 untracked 소스 및 독립 CIS/DT 구성 포함. 외부 TMU는 원본 GPU cooling 설정 및 8 exports 보존. Ethernet PHY/MAC 모듈은 PHY-first. Bluetooth는 recovery와 IRQ/MIF lifetime 실제 검증 전 적재 금지.
 4. 초기 RAM boot 및 Debian rootfs 구성. 원본 설치에서 사용한 stage1-load/stage1-usb/stage1-storage, 계획/의존성, core.sh 및 체크섬 계약을 보존하되 신규 장치 고유 식별자나 과거 로그 경로에 의존하지 않는 구축기로 일반화한다. rootfs 초기 패키지 목록은 보존됐으나 최종 라이브 패키지/설정 델타와 별개다.
@@ -49,8 +49,8 @@
 
 ## 4. 남은 독립 재현 차단 조건
 
-- 전체 적법한 소스 취득 및 공개 배포 권한 확인: vendor/reference 수정 소스 및 firmware. 원본 사적 ZIP은 최종 배포 의존성이 아니다. 필요한 입력이 별도 제한 자료에만 있다면 BLOCKED로 기록한다.
-- 실제 U-Boot 빌드와 설치 바이너리의 대응 관계, 초기 bootloader/LDFW 설치 및 안전 복구 재현. 기존 U-Boot config/patch는 확보했으나 실제 설치 바이너리 대응 미검증.
+- 벤더 원본 취득 및 검증, 참조 변경 재배포 또는 적법한 대체 구현, 펌웨어 제조사 원본의 입수 및 권리 확인이 필요하다. 교수님 저장소 또는 개인 실험 ZIP으로만 취득 가능한 필수 입력은 `BLOCKED`다.
+- 최종 가이드의 시작점인 설치된 U-Boot에서 버전, 실제 설정과 부팅·복구 호환성을 검증해야 한다. 부트로더 설치 이력·config/patch는 복구 참조로 유지한다. LDFW가 필요한 경로의 독립 취득 및 적용 검증은 남아 있다.
 - initramfs에는 정적 BusyBox 1794520 B (SHA256 0a41864f87a0737804f0f4a68a1cfa1ed22374f4f75a1be3eb376e2659ce1316), regulatory.db/.p7s, 모듈 및 생성된 depmod metadata가 있다. 현재 일부 바이너리는 identity만 있고 정확한 원천 패키지/빌드 recipe/바이트가 독립적으로 확보되지 않았다. CPIO inventory는 복원된 부팅 이미지 자체가 아니다. DTB 생성/수정 절차와 전체 최종 rootfs delta도 실제 clean-host 재현 검증 필요.
 - 신규 기기용 일반화된 구축/설치/복구/검증 코드, 실제 clean-host 및 별도 보드 실행. 기존 로그/개인 PC 경로/기기 식별자에 의존하는 historical resume script는 최종 installer가 아니다.
 
@@ -63,4 +63,22 @@
 - HDMI 실제 화면, GPU 연산, USB host/Ethernet/NPU conditional enumeration, Wi-Fi/Bluetooth 실제 기능은 독립 recovery 및 각 안전 조건 아래 검증한다. USB role 변경으로 유일한 ACM을 상실하지 않는다. Bluetooth host ABI success는 radio/recovery 안전성 PASS가 아니다.
 - 전체 기능, 독립 POWER 및 clean-host/별도 보드 재현까지 모두 실제 확인되어야 최종 합격이다. 이미 PASS인 기능은 의존성 변경 또는 최종 재현 확인에 필요한 경우에만 재시험한다.
 
-증거: [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)의 2026-12-12 17:46 및 18:46 항목, [HANDOFF_KO.md](HANDOFF_KO.md). 원본은 개인 Library와 학생 보존 경로에 있으며 공개 원문/펌웨어 포함 금지.
+## 6. WLAN 원본·수정·적용 대응 (2026-12-15)
+
+| 구분 | 실제 출처 및 적용 근거 | 현재 보드 적용 및 재현 상태 |
+| --- | --- | --- |
+| 벤더 커널 | Linaro 96Boards E850-96 vendor kernel, `android-exynos-5.10-linaro`, `3b6b9ca5103485746684be1921bc01c0c04c8420`. 실제 로컬 checkout의 origin과 HEAD 확인. `drivers/misc/samsung/scsc/`, `drivers/net/wireless/scsc/`가 빌드 기준이다. 기존 regulatory parser와 규칙은 유지했다. | 정확한 원본 URL은 [START_HERE](START_HERE_KO.md#1-시작-전-준비-및-출처). 새 WSL에서의 취득 및 전체 빌드 검증은 남아 있다. |
+| 교수님 참고 변경 | 개발 당시 참조 `ff875bb8fa31bfece6f6b1e937374761fea31170`의 `modules/scsc-wifi/vendor-fixes.patch`, Git blob `b52bac33d4efa9f0ceab3fd9780828876495d80d`. `drivers/misc/samsung/scsc/mxproc.c`에서 펌웨어 panic 제어를 root 전용으로 제한하고, `drivers/net/wireless/scsc/dev.c`에서 WLAN 로그 버퍼·락·포맷을 보정했다. LK 환경의 부팅 명령과 서비스 동작은 이식 근거에 포함되지 않는다. | 기존 [빌드 컨트롤러](../tools/functional-acceptance/e850-reference-integrate.py)의 적용 이력은 12월 14일 22:25의 10개 모듈 export/import ABI 확인과 연결된다. 이 코드는 개발 때 참조 checkout을 사용했다. 최종 재현은 적법하게 보존한 벤더 기준 패치 또는 검증한 대체 구현이 필요하다. |
+| 학생 통합 | 기존 r3 ABI에서 두 모듈만 교체하는 후보를 준비했다. 기존 unit을 보존하고 `/lib/modules/<release>/updates/e850-wifi/`, `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf`, `/etc/systemd/network/20-wlan0.network`를 표준 목적지로 지정했다. [저장 컨트롤러](../tools/functional-acceptance/e850-wifi-provision.py)에 TTLS/PAP·시스템 CA·서버 도메인 제한과 IPv4 DHCP의 기본 라우트/DNS 제외 이유 및 설정값이 연결된다. | 22:40 임시 모듈 적재, 23:30 펌웨어 초기화 및 12월 15일 임시 인증/DHCP는 실보드 증거가 있다. 현재 영구 모듈 선택·프로필 저장 및 자동 활성화와 원격 접속은 미검증이다. 기존 서비스 상태에 영향을 주는 작업은 별도 승인 및 복구 확인 후 검증한다. |
+| WLBT 펌웨어 | 실제 사용한 펌웨어는 학생 보드의 Android `super` 백업에서 필요한 논리 파티션 범위를 확인하여 확보했다. 실보드의 `/vendor/etc/wifi`와 `/lib/etc/wifi` 연결을 사용한다. LK 참고 추출 코드와 실제 취득 경로를 구분한다. | 제조사 원본 배포 이미지의 정확한 버전, 신규 실습자용 적법한 취득 절차 또는 대체 이미지의 검증이 남아 있다. 원본 펌웨어는 비공개로 유지한다. |
+
+12월 14일 22:25 후보의 크기와 SHA-256
+
+| 산출물 | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `scsc_mx.ko` | 442072 | `0a77e3c9fc1374c9be53493fbac85049a714cf06fb70c6b3e641e30f4c8bf966` |
+| `scsc_wlan.ko` | 1913048 | `04109247d72cbf349e008d25db117adf95e1229e32c9087f72348efcd5dd2ea9` |
+
+WSL에 보존된 actual `reference.patch` 2132 B는 위 참조 blob과 일치하며 SHA-256 `2dbfc2ff854c052015d099c4ff48e0fb2852b9ed900cf7d0b820150d1f2dcc79`다. 동일 작업공간의 `build/.config` 206829 B는 `ce14f5e364b6dfc5f4800ed1f29428fb3d725ac1fcef48c8fcfd759153147777`, `build/Module.symvers` 936149 B는 `87ece75e122ad0f3582e8205ace13c86cb03619433e6a3acdb3c4278fcbc4d0d`다. 이 식별자와 개별 모듈 ABI 근거를 보존했다. 신규 실습에서 사용할 해당 입력의 배포 및 취득 절차는 아직 검증 전이다.
+
+단계별 입력·실행·출력과 실패 근거는 [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)의 12월 12일 17:46/18:46, 12월 14일 22:25/22:40/23:30 및 12월 15일 WLAN 항목에 있다. 실제 작업 재개는 [HANDOFF_KO.md](HANDOFF_KO.md), 기능별 시각 증거와 데이터 흐름은 [REPORT_EVIDENCE_KO.md](REPORT_EVIDENCE_KO.md)를 따른다.
