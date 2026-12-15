@@ -185,3 +185,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 ## 2026-12-16 ISP 튜닝 처리 후보
 
 [적용 순서와 명령](archive/20261216-isp-tuning_KO.md). 기존 길이·표 패치 위에 isp-tune-result.patch, isp-mcsc-tuning.patch, isp-cal-status.patch 순이다. WSL 개인 보관 e850-inactive-ispcal-ffs8lr3z의 fimc-is.ko는 OV 7648992 B da1e9560e88027aedcd08ba33b06421176d723d8909851f483adbf716ddaae4a, DVS 7652296 B 8cb42e3e7db6207bee69e551455d527b0d3c3f1e1aa30d80cc3d44129dc4f474이다. 중간본 e850-inactive-mcsc-zzvud057과 구분한다. 별도 CIS와 DTB 변경은 포함하지 않았다. 설치·배포·실기기 승인 전이다.
+
+### ISP 튜닝 도구와 초기 입력의 구분
+
+[2026-12-16 OBTE 대조](archive/20261216-isp-obte_KO.md). 실기기에 is_simmian이 등록돼 있다. 확인한 HAL 예제와 universal3830용 ISV5·ISV7 파일은 설치 대상에 포함하지 않는다. 지원되는 OV5647용 초기 입력 또는 생성 규격, 보정·사용 조건은 미확보다.

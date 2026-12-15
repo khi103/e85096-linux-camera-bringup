@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+ISP 자료를 준비할 때 [적용 대상과 제외한 파일](archive/20261216-isp-obte_KO.md)을 대조한다. 보드 Linux 셸에서 `ls -ld /sys/class/misc/is_simmian /dev/is_simmian`으로 등록과 권한을 확인할 수 있다. 이 진단 장치에 접근하기 위해 권한을 완화할 필요는 없다. 초기 튜닝 파일은 별도로 확보해야 한다.
+
 기존 비루트 원격 GUI 구성 후 [Xfce 설치 입력](archive/20261216-xfce_KO.md)을 확인한다. 보드 Linux 셸에서 `apt-get -s --no-remove --no-install-recommends install dbus-x11 xfdesktop4 xfce4-panel thunar`로 제거·업그레이드 유무를 확인한다. 의존성 수는 기존 설치에 따라 다르다. 기준 장비에서는 49개가 추가됐다. 별도 디스플레이 관리자 없이 e850-desktop@ 인스턴스가 먼저 실행되고 같은 사용자로 e850-xfce@ 인스턴스가 실행된다. 해당 사용자로 `systemctl is-active "e850-xfce@$(id -un).service"`가 active이고 상단 파일 관리자 단추에서 Thunar 창이 열려야 한다. 임시 workspace는 영구 저장 경로가 아니다.
 
 보드 Linux 셸에서 `cat /sys/devices/system/cpu/cpufreq/policy*/stats/time_in_state`로 각 정책의 동작점과 체류 시간을 본다. 이 보드에서는 두 정책에 각각 12개 동작점이 있다. [부하 중 전환과 온도 실측](archive/20261216-opp-live_KO.md)을 참고한다. 보드별 주파수 표와 냉각 조건부터 확인한다. `ls -ld /proc/device-tree/exynos_is@14440000/is_dvfs/table0`으로 부팅 때 적용한 카메라 표를 확인한다. 주소가 다른 보드는 실제 노드 이름을 먼저 확인한다. 표는 촬영 중 실제 시나리오 선택과 QoS 요청을 측정하기 위한 전제다.

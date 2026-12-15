@@ -4376,3 +4376,12 @@ R115 보완. 최초 모의시험의 SSH·커널은 일치했으나 VPN sed 구�
 ref=670581c2f85fed5b4596bc19275748a7b8316579
 curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamera/$ref/src/ipa/rpi/vc4/data/ov5647.json" | python3 -I -c 'import sys,json,hashlib;b=sys.stdin.buffer.read();d=json.loads(b);print(len(b),hashlib.sha256(b).hexdigest(),d.get("version"),d.get("target"),len(d.get("algorithms",[])))'
 ```
+
+## 2026-12-16 08:43 KST — OV5647 튜닝 생성 경로와 추가 배포본
+
+- 7069731a50d98ae4e6681a5ca05950902325cbb5 기준. [공식 소스·입력·명령과 결과](archive/20261216-isp-obte_KO.md). GitLab 그룹에서 universal3830을 추가 확인했다. 6개 튜닝 파일 모두 ISV5/7이고 현재 erd850의 ISV8 표와 다르다. 기존 Android 10 vendor.img의 V2/V3 헤더 후보 두 개는 3L6·4EC로 설명된다. 잘린 표, 비어 있는 헤더는 제외하고 합성 V2와 실물 V3로 대조했다. 도구나 임의 파일 실행 없음.
+- 공식 HAL의 Tuning 19개와 N23 카메라 파일 11개를 실제 Git 객체 ID로 확인했다. N23의 활성 분기 start/updateShot/updateImage는 처리 없이 NO_ERROR를 반환한다. 별도 공통 코드의 SETFILEV3 조회 분기는 로그를 남기고 종료한다. 현재 커널에서 OBTE가 빌드되더라도 초기 setfile 요청은 남는다. R118의 부분 복제 오류를 파일별 조회로 해결했다.
+- 표적 조회 준비. 기존 PowerShell SSH 전송 3의 ACL·실행기 해시·일반 계정·동일 부팅 조건을 보존했다. R108·R116을 적용해 sh -n, 인코딩 왕복과 정상·누락·중복 키·UnexpectedLine·등호 손실·종료 코드 오류 모의시험 통과. 명령 길이 4226자. 미확인 세 노드의 등록과 권한만 조회한다. open·ioctl·권한 변경·부하 시험 없음.
+- R119. 최초 -EncodedCommand 실행은 rc=0이지만 수신 판정 불완전으로 기각했다. 최초 stderr 원문은 보존되지 않아 원인은 확정하지 않는다. 보드 없는 동일 PowerShell 모의 경로에서 정상 다섯 행과 별도로 876 B CP949 CLIXML progress 세 건을 재현했다. XML 바이트 직접 파싱은 실패했다. 동일 모의 입력으로 -Command는 다섯 행 일치, stderr 0 B다. 기존 원격 명령과 권한·표준 오류 조건을 유지하고 전송만 바꾼 모의시험 parser PASS 1614. 보드 상태 변경 없는 누락 증거만 확인한다.
+- 08:45 실기기. SSH_RC=0, stderr 0 B, 순서와 키 전체 일치. is_simmian=1100, is_tuning_json=0000, is_tuning_socket=0000. 시스템 등록·문자 장치·읽기·쓰기 순이다. 동일 부팅 확인. 기존 후보와 실제 등록 상태를 구분했다. [명령과 근거](archive/20261216-isp-obte_KO.md) SHA256 354a5299b66fcd81e544ab8e910341ce62a585832c3f42b7e5287c1bb9cda76c. Bash 7개 블록과 내장 Python 구문 및 내부 링크 검사 통과. 기존 이미지의 3L6·4EC SHA256은 각각 fa0ee16c765dc7b7d1e05dde1ff1c3588bcfc1c9fb84cca77cb3cdf0b3d1f874 및 f0fbe05aad348da22eab7ed8727b77baa5e5c56922fa29a98d0f28465cd91c7f. 별도 Library 도구 미제공. 펌웨어·실험 원본은 공개하지 않았다.
+- GitLab erd850 릴리스 API는 HTTP 403으로 미확인이다. [Linaro](https://www.linaro.org/contact/)에서 호환 파일 및 생성 도구 제공 여부 확인이 필요하다. 초기 setfile을 생성할 수 있는 공식 구현을 이번 경로에서 찾지 못했다. 초기 ISP 기동·카메라 DVFS·실시간 컬러를 실행하지 않았다.

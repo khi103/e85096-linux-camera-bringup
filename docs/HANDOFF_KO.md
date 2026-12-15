@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 08:04 KST)
+## 현재 재개 지점 (2026-12-16 08:46 KST)
+
+- 실제 SSH에서 is_simmian 등록 확인. 일반 계정 읽기·쓰기 불가, is_tuning_json과 is_tuning_socket 미등록. 권한 변경이나 장치 열기 없이 확인했다. [Linaro 문의처](https://www.linaro.org/contact/)와 [공급처 사양](archive/20261216-isp-tuning_KO.md)을 연결했다. 문의 전송은 하지 않았다. erd850 릴리스 API 403은 미확인이다.
+
+- 7069731 이후 [공식 HAL과 추가 배포본](archive/20261216-isp-obte_KO.md). universal3830의 후보 6개와 기존 Android 10 이미지에서 호환 입력을 찾지 못했다. N23의 튜닝 함수가 성공을 반환해도 실제 생성이 이뤄지지 않는다. OBTE 등록과 OV5647용 초기 튜닝 보유를 구분한다.
 
 - 2d0222d 이후 [공개 OV5647 JSON](https://github.com/raspberrypi/libcamera/blob/670581c2f85fed5b4596bc19275748a7b8316579/src/ipa/rpi/vc4/data/ov5647.json)의 target은 bcm2835로 확인했다. Exynos 850용 setfile로 직접 사용할 수 없다. [실험 기록](EXPERIMENT_LOG.md)에 원본 해시와 취득·문의 경로를 남겼다.
 
