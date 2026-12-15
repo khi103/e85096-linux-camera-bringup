@@ -1,0 +1,106 @@
+# CPUFreq와 TMU 동시 측정
+
+부팅 구성을 유지한다. 기존 [수행기](../../tools/boot-stabilization/e850-platform-acceptance.py)의 자식 프로세스만 CPU4, CPU0에 차례로 고정해 각각 8초간 35 ms 계산과 65 ms 대기를 반복한다. 대기·부하·회복 중 정책별 scaling_cur_freq와 cpuinfo_cur_freq, vdd_cpu 설정 전압, LITTLE0·LITTLE1·G3D 온도 및 냉각 장치 상태를 순서대로 읽는다. stats에는 부하 직전과 종료 직후 두 정책의 총 전환과 time_in_state를 보존한다. 비동기 읽기이므로 한 행이 동일 시점의 하드웨어 측정값이라는 가정은 하지 않는다.
+
+r3의 arch/arm64/boot/dts/exynos/board/erd/erd3830-pmic.dtsi에서 vdd_cpu는 BUCK1이다. drivers/regulator/s2mpu12 계열의 s2m_get_voltage_sel_regmap은 선택 레지스터를 읽는다. 실제 단자 전압은 외부 계측으로만 별도 확인한다. drivers/cpufreq/exynos-acme.c의 get_freq는 조건에 따라 domain->old를 반환할 수 있다. 두 정책의 주파수, 체류 시간과 전압 설정값을 별도로 판정한다. 기존 온도 한계와 44°C 준비 조건을 유지하며 열 제한을 유발하거나 설정을 변경하지 않는다.
+
+이 보드의 WSL Ubuntu 재개 이력이다. 개인 자료나 학생 보드 식별자를 새 보드에 복사하지 않는다.
+
+### 네 가지 상태 확인
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='a4c3627165704646fd5bae15648a21044e2d2096ec0d9b245bb0904de21b1cd8'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -e; for p in /sys/devices/system/cpu/cpufreq/policy*;do cd \"$p\";echo OBS=$(basename \"$p\"):$(cat scaling_driver):$(cat scaling_governor):$(cat scaling_min_freq):$(cat scaling_max_freq):$(cat cpuinfo_cur_freq):$(cat scaling_cur_freq):$(cat stats/total_trans);echo OBS=$(cat stats/time_in_state|tr ' ' : |paste -sd,);done;echo OBS=CPU:$(cat /sys/devices/system/cpu/online):$(systemctl is-system-running)","for d in /sys/class/thermal/thermal_zone*;do cd \"$d\";echo OBS=$(cat type):$(cat mode):$(cat temp):$(cat policy):$(cat trip_point_*_temp|paste -sd,):$(ls -d cdev[0-9]* |grep -Ec '^cdev[0-9]+$');done;for d in /sys/class/thermal/cooling_device*;do cd \"$d\";echo OBS=$(cat type):$(cat cur_state):$(cat max_state):$(test -r stats/total_trans && cat stats/total_trans || echo NA);done;echo OBS=FS:$(cat /sys/fs/ext4/mmcblk0p24/errors_count)","for d in /sys/class/regulator/regulator.*;do test -e \"$d/name\"||continue; n=$(cat \"$d/name\");case \"$n\" in *cpu*|*CPU*|*LIT*|*buck*|*BUCK*|*CL[01]*)echo OBS=rail:$n:$(test -r \"$d/microvolts\" && echo available || echo unavailable);;esac;done; echo OBS=rails:$(ls /sys/class/regulator|wc -l);for f in /sys/kernel/debug/{opp,regulator,clk,acpm,ect} /sys/class/hwmon/*;do test -e \"$f\"&&echo OBS=$f;done;true","for n in xterm openbox xfdesktop xfce4-panel thunar pcmanfm xdg-open xrandr dbus-run-session python3;do echo OBS=$n:$(command -v $n||echo N);done;echo OBS=SPACE:$(df -B1 --output=avail /|tail -1|tr -d ' ');echo OBS=SCRIPT:$(sha256sum /usr/local/bin/e850-desktop.py|cut -d' ' -f1);echo OBS=APP:$(sha256sum /usr/local/libexec/e850-wlan-boot.py|cut -d' ' -f1);for n in setfile_ov5647.bin is_lib.bin is_rta.bin;do find /lib/firmware /vendor/firmware -name \"$n\" -printf 'OBS=%f:%s\\n' 2>/dev/null;done;true"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 기존 자료와 모의시험
+
+```python
+import re
+import runpy,sys,hashlib,tempfile,types,subprocess,time,json,zipfile
+from pathlib import Path as P
+from unittest.mock import patch
+m=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+need=m['need']
+with patch.object(sys,'argv',['guard','--operator-present-poweroff']):
+ try:m['main']()
+ except RuntimeError as err:assert 'deferred' in str(err)
+ else:raise AssertionError
+f=P('/mnt/c/Users/Public/e850-platform-runtime-resume-20261214-233042-99f5be.zip')
+assert m['sha'](f.read_bytes())=='9f0dad06c9836f08f7a53525aef25cc0808a1b5d9d148af80c0fb8f76b958c66'
+with zipfile.ZipFile(f) as z:
+ assert not z.testzip()
+ v=json.loads(z.read('dvfs-result.json'))['cpu']
+assert v['policy4']['samples']>0
+exec(m['CPU_RAIL'])
+class Watch:
+ last=1865
+ def drain(self):pass
+class Child:
+ def __init__(self,cmd,**kw):self.cpu=cmd[-1];self.calls=0;self.returncode=None
+ def poll(self):
+  self.calls+=1
+  if self.calls>3:self.returncode=0
+  return self.returncode
+ def communicate(self,timeout):return self.cpu+' 34',None
+ def kill(self):self.returncode=1
+ def wait(self,timeout):return self.returncode
+def read(p):
+ p=str(p)
+ if p.endswith('/name'):return 'vdd_cpu'
+ if p.endswith('/type'):return ('thermal-cpufreq-0','thermal-cpufreq-1','thermal-gpufreq-0')[int(p[-6])]
+ if p.endswith('/microvolts'):return str(u)
+ if p.endswith('/cpuinfo_cur_freq'):return '546000'
+ if p.endswith('/errors_count'):return err
+ return '0'
+def freq():return {'policy0':[546000,2002000,546000],'policy4':[546000,2002000,546000]}
+def temps():return dict(LITTLE0=39000,LITTLE1=37000,G3D=37000)
+def pair_guard(mon):mon.drain()
+def glob(self,s):return [P('rail')] if s.startswith('regulator') else [P(str(i)) for i in range(3)]
+WORKER='mock'
+with patch.object(P,'glob',glob),patch.object(time,'sleep',lambda x:None),patch.object(subprocess,'Popen',Child):
+ for u,err,ok in ((750000,'0',True),(499999,'0',False),(1200001,'0',False),(850000,'1',False)):
+  with tempfile.TemporaryDirectory() as tmp:
+   STAGE=P(tmp)
+   try:observe_cpu(Watch())
+   except RuntimeError:assert not ok
+   else:assert ok and len(json.loads((STAGE/'cpu.json').read_bytes())['rows'])==46
+print('RAIL_FIXTURES 4 POWER_HELD PRIOR_CRC_PASS')
+```
+
+### 현재 부팅 전용 검토 및 실행
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --review-cpu-rail
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --measure-cpu-rail
+```

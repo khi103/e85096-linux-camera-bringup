@@ -1,9 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 23:54 KST)
+## 현재 재개 지점 (2026-12-16 00:01 KST)
 
-- f929e06 Windows 80e5db0a… 적용. 23:52:21 전용 바로가기 연결 후 원격 클릭과 화면 변화 확인. 연결 기록은 로컬 E850Remote 폴더의 connection-*.log에 보존한다. 자연 단절 후 자동 복귀는 미검증이다.
-- **다음 물리 단계**. 보드는 켜져 있고 종료 명령은 보내지 않았다. 운영자가 POWER 조작 가능하다고 확인한 뒤에만 [현재 부팅 전용 정상 종료 경로](archive/20261215-default-remote_KO.md)를 사용한다. COM12와 FTDI를 유지한다. ORDERLY_POWEROFF_OBSERVED 및 종료 증거 4종이 모두 확인된 뒤에만 분리 안내한다. 불일치·상태 불명 시 강제 분리 금지. 독립 DC, POWER 1회, USB·UART·HDMI 없이 자동 인증·GUI·실제 원격 조작을 확인한다. 이때 촬영할 구도는 [증거 목록](REPORT_EVIDENCE_KO.md)을 참조한다.
+- **POWER 최종 단계 보류**. a1cd052의 다음 물리 단계 지시는 사용자 지시로 철회했다. 현재 연결과 부팅을 유지한다. CPU 두 정책의 전환과 TMU, GUI 및 재접속, ISP·카메라 DVFS·실시간 컬러와 시험 가능한 잔여 오류를 먼저 처리한다. 기존 종료 경로 실행 금지.
+- f929e06 Windows 80e5db0a… 적용. 전용 바로가기 입력 확인, 자연 단절 후 복귀 미검증. COM12와 WSL ttyUSB0 인식 확인. 현재 부팅 SHA 접두부 a4c3627165704646.
 
 - 942b73b [ITMON 일반 부팅 적용 완료](archive/20261215-itmon-activation_KO.md). e850-itmon-boot-b4f5248025. ITMON_DEFAULT_BOOT_AND_ENV_PASS, 활성 2dec5959…와 ffdfc0a2…, .next-itmon에 원본 6c888940…와 43f55b3e… 보존. UART 수신만으로 정상 부팅, IRQ 2개와 131072 B 환경 일치. 재교환 및 이전 부팅·복구 인자 실행 금지. Windows 149dbea8… 자동 복귀 실패, VPN·SSH·데스크톱 서비스 정상. 자동 복귀 수정과 카메라 시험을 이어간다.
 - 8178c81 e850-pair-stage-c53ec76c60. PAIR_INACTIVE_VERIFIED 20+6. 재전송 금지. 카메라 시험본은 비활성이다.

@@ -1448,7 +1448,9 @@ def pair_check(mon):
     print('PAIR_TRIAL_INPUTS_VERIFIED',flush=True)
 """
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False):
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=False,return_only=False,wlan=False,pair_stage=False,pair_trial=False,pair_resume=False,pair_install=False,shutdown=False,measure=False):
+    need(not (shutdown and measure),'distinct transactions')
+    current=shutdown or measure
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -1541,8 +1543,8 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         need(status['boot_sha256']==sha(boot.encode()) and
              {'LIVE=77:77','FAILED=0','EXT4=0','HDHASH='+hdsha,'LOGHASH='+prefix[1],
               'LOGSIZE=146692','LAST=1827'}<=set(status['details']),'pair evidence')
-    if shutdown:
-        need(pair_trial and not pair_resume and not pair_install,'poweroff mode')
+    if current:
+        need(pair_trial and not pair_resume and not pair_install,'current profile')
         live=private/'e850-itmon-boot-b4f5248025'
         boot=json.loads(checked(live/'restored-boot.json','64e80b7a3b7e25845248e664f1ebe676d853ca22c38395a6e76983943c429ec1',484))['boot']
         checked(live/'itmon.txt','472bbb3984a86d6f9ce48c67a545751371cea3a00d36dbbfd7179c4364a5ff48',23)
@@ -1567,7 +1569,7 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
     root=private/'e850-tmu-cuE5LLae'
-    if pair_install or shutdown:
+    if pair_install or current:
         need(checked(live/'after-boot1-env.bin',sha(env),131072)==env and
              promote.env_check(env,saved,new)==[(0,5),(65536,4)],'live saved slots')
     sums=checked(root/'SHA256SUMS','5c585d5ed6665fe94d8fdad7e299a818b2282f6186e2b120ba1f6c6f3311bef5',2048)
@@ -1596,7 +1598,7 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False,itmon=Fal
         need(checked(prev/('after-boot1-env.complete.bin' if pair_stage or pair_trial else 'after-boot1-env.bin'),sha(env),131072)==env,'recovery env')
         need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and 'zcheck' not in new,'profile')
     r.AUTH=CSI_DIR+'/authorized'
-    if shutdown:
+    if current:
         active=Path(I2C_DTB).parent
         for folder,role in ((active,'candidate'),(Path(PAIR_DIR),'current')):
             local=Path('/tmp/e850-itmon-pair-7bnqyoow')/role
@@ -1636,7 +1638,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         if pair_install:
             body=PAIR_STAGE.split('def pair_write(mon):')[0]+'TRIAL=True\n'+ITMON_POST.removeprefix(THERMAL_WAIT)
             body+="need(opt and bound and lines==[1,1],'live ITMON binding')\n"+PAIR_ACTIVATE
-        if shutdown:
+        if current:
             vals.update(ORIG=dest,DEST=orig)
             body=PAIR_STAGE.split('def pair_write(mon):')[0]+'TRIAL=True\n'+ITMON_POST.removeprefix(THERMAL_WAIT)
             body+="need(opt and bound and lines==[1,1],'live ITMON binding')\n"+f.once(PAIR_CHECK,
@@ -1650,8 +1652,9 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(new['e850_dtb']=='ext4load mmc 0:18 8c000000 '+I2C_DTB+' && test "${filesize}" = 27684' and
              new['e850_initrd']=='ext4load mmc 0:18 8c300000 /boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz && test "${filesize}" = 2a2f38','default profile changed')
         compile(ITMON_HEALTH+ITMON_POST,'ITMON observation','exec')
-        if shutdown:
-            need(sha(boot.encode())==status['boot_sha256'] and checked(live/'after-boot1-env.bin',sha(env),131072)==env,'poweroff checkpoint')
+        if current:
+            need(sha(boot.encode())==status['boot_sha256'] and checked(live/'after-boot1-env.bin',sha(env),131072)==env,'current checkpoint')
+            if measure:return cpu_rail(review,f,ctx,private,boot,src)
             return pair_poweroff(review,f,ctx,private,boot,src)
         combined.update({PAIR_DIR+'/'+n:f.ident(b) for n,b in parts.items()})
         combined.update({PAIR_CAM+'/'+n:f.ident(b) for n,b in camera.items()})
@@ -1766,6 +1769,87 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         return
     note('PLATFORM_BOOT_AND_ENV_PASS' if persist or wlan else 'I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
 
+
+CPU_RAIL=r"""
+def observe_cpu(mon):
+    import json
+    paths=[p for p in P('/sys/class/regulator').glob('regulator.*') if read(p/'name')=='vdd_cpu']
+    need(len(paths)==1,'CPU rail identity')
+    uv=paths[0]/'microvolts'
+    policies=[P('/sys/devices/system/cpu/cpufreq')/('policy'+str(cpu)) for cpu in (0,4)]
+    cooling={read(p/'type'):p for p in P('/sys/class/thermal').glob('cooling_device*')}
+    names=['thermal-cpufreq-0','thermal-cpufreq-1','thermal-gpufreq-0']
+    need(set(names)<=set(cooling),'cooling devices missing')
+    def snapshot():
+        return [dict(total=int(read(p/'stats/total_trans')),ticks=read(p/'stats/time_in_state')) for p in policies]
+    def sample(phase):
+        mon.drain()
+        t=temps()
+        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage')
+        v=freq()
+        hz=[int(read(p/'cpuinfo_cur_freq')) for p in policies]
+        need(all(0<x<=2002000 for x in hz),'cpuinfo bounds')
+        u=int(read(uv))
+        need(500000<=u<=1200000,'CPU selector out of bounds')
+        c=[int(read(cooling[n]/'cur_state')) for n in names]
+        need(all(0<=x<=hi for x,hi in zip(c,(11,11,5))),'cooling state')
+        mon.drain()
+        return [phase,round(time.monotonic()-start,4),v['policy0'][2],v['policy4'][2],*hz,u,t['LITTLE0'],t['LITTLE1'],t['G3D'],*c]
+    start=time.monotonic()
+    rows=[]
+    stats={}
+    for cpu in (4,0):
+        pair_guard(mon)
+        for i in range(8):rows.append(sample('idle'));time.sleep(.15)
+        initial=snapshot()
+        phase='cpu'+str(cpu)
+        child=subprocess.Popen(['/usr/bin/python3','-I','-c',WORKER,str(cpu)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        try:
+            limit=time.monotonic()+12
+            while child.poll() is None:
+                need(time.monotonic()<limit,'workload timeout')
+                rows.append(sample(phase))
+                time.sleep(.13)
+            out=child.communicate(timeout=2)[0].strip()
+            need(child.returncode==0 and re.fullmatch(str(cpu)+r' [1-9]\d*',out),'workload exit')
+        finally:
+            if child.poll() is None:child.kill();child.wait(timeout=2)
+        stats[phase]=[initial,snapshot(),int(out.split()[1])]
+        for i in range(12):rows.append(sample('rest'));time.sleep(.15)
+    pair_guard(mon)
+    data=json.dumps(dict(rows=rows,stats=stats,last=mon.last),separators=(',',':')).encode()
+    with (STAGE/'cpu.json').open('xb') as stream:stream.write(data)
+    print('CPU_REPORT',len(data),hashlib.sha256(data).hexdigest(),flush=True)
+"""
+
+def cpu_rail(review,f,ctx,private,boot,src):
+    z,promote,ins,x,mf,new,env=ctx
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    worker=base.TARGET.split('WORKER="""')[1].split('"""')[0]
+    need('sched_setaffinity' in worker and 'monotonic()+8' in worker and 'time.sleep(.065)' in worker,'verified duty cycle')
+    compile(worker,'bounded load','exec')
+    src=f.once(src,'state();mon=Monitor()\n','WORKER='+repr(worker)+'\n'+CPU_RAIL+'state();mon=Monitor()\n')
+    src=f.once(src,'    pair_check(mon)\n','    pair_check(mon)\n    observe_cpu(mon)\n')
+    need(not any(k in src for k in ('poweroff','reboot`r','saveenv','renameat2','insmod ','pair_write')),'observation only')
+    compile(src,'CPU rail','exec')
+    note('CPU_PROGRAM '+sha(src.encode())+' '+str(len(src.encode())))
+    if review:return
+    result=private/('e850-cpu-rail-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+        need(f.native(m,a,d,expected)==boot,'boot changed')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        stage='/run/'+result.name
+        q=lambda c,t=45:m.query(a,c,t)
+        out=ins.run_code(e,q,z[5],stage,src.encode(),timeout=180)
+        ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+        need(all(out.splitlines().count(v)==1 for v in ('ITMON_OBSERVED 1 1 1 1','PAIR_TRIAL_INPUTS_VERIFIED','ENV_BACKUP 131072 '+sha(env))),'identity evidence')
+        (size,h),=re.findall(r'(?m)^CPU_REPORT (\d+) ([a-f0-9]{64})\s*$',out)
+        e.CHUNK=4096
+        raw=promote.read_file(e,q,stage+'/cpu.json',result/'cpu.json',int(size),h)
+        need(f.native(m,a,d,expected)==boot,'boot changed after measurement')
+    note('CPU_MEASURED '+sha(raw)+' '+str(len(json.loads(raw)['rows'])))
 
 def pair_poweroff(review,f,ctx,private,boot,src):
     z,promote,ins,x,mf,new,env=ctx
@@ -2045,7 +2129,12 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
-    if args in (['--review-default-poweroff'],['--operator-present-poweroff']):
+    if args in (['--review-cpu-rail'],['--measure-cpu-rail']):
+        tmu_boot(args==['--review-cpu-rail'],settled=True,wlan=True,pair_trial=True,measure=True)
+        return 0
+    if args==['--operator-present-poweroff']:
+        raise RuntimeError('POWER deferred by operator until functional acceptance')
+    if args==['--review-default-poweroff']:
         tmu_boot(args==['--review-default-poweroff'],settled=True,wlan=True,pair_trial=True,shutdown=True)
         return 0
     if args in (['--review-pair-activation'],['--approved-pair-activation']):

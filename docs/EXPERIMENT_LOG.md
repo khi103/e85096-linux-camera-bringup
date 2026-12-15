@@ -4208,3 +4208,12 @@ done
 
 - f929e06 Windows 전용 실행기 80e5db0a… 적용 및 원본 .before-149dbea8 보존. connection-35f70761b754400ead6a2de4eb443f65.log 14:51:45 UTC 시작, 14:51:53 session=0 desktop=True. Unique=True, Desktop=True. [실제 입력 화면](REPORT_EVIDENCE_KO.md) PS 0, ssh 0, mapped True, click True, stderr 0. 일반 부팅에서 수동으로 PC 연결을 재개했다. 자연 단절 이후 복귀는 미검증이다.
 - [실행 경로](archive/20261215-default-remote_KO.md) e850-ov-functional-trial.py 9ed63a13313cd3a09db4238213e33b791e2abe921b93541d140510e9e5a39d6b. 기존 종료기는 이전 부팅과 Wi-Fi 비활성 상태에 묶여 있어 현재 정상 부팅 제어기의 동일한 복구·유휴·온도·저장소 검사와 교환 후 파일 방향을 사용한다. WSL --review-default-poweroff 생성 34463 B d566133f8dae95b9b5d29539483dfbc6fd1096b8236fb56bc38046b86022e09b. 13:50 UART 원본 CRC·해시, 종료 증거 4개와 각 누락 반례 4건, 종료·재부팅 구분 4건 통과. 실제 종료와 독립 POWER 시험은 NOT RUN. 현장 POWER 조작 가능 여부 확인 전에는 현재 연결을 보존한다. 개인 Library 원본 별도 저장은 도구 부재로 미확인.
+
+## 2026-12-16 00:01 KST — 독립 전원 시험 순서 변경 및 CPU 측정 재개
+
+- a1cd052 기준 사용자가 미해결 기능 검증 전 POWER 시험을 금지했다. 기존 종료 절차는 사용하지 않는다. Windows COM12 및 WSL 관리자 환경 ttyUSB0 인식. 이전 12월 14일 23:30 자료에서 LITTLE1의 상위 동작점 체류 증가가 없었다. 현재 두 정책의 체류·온도·냉각·전압 관측 가능 여부와 GUI 구성 확인을 기존 cold-observe의 exchange와 preflight.parse로 묶었다. boot SHA로 제한한 읽기 4개, 최대 716 B, bash -n 통과. 실제 결과와 마커 개수를 별도 대조한다.
+
+## 2026-12-16 00:04 KST — 두 정책의 상위 체류와 vdd_cpu 확인
+
+- a1cd052 [CPU 측정 경로](archive/20261216-cpu-rail_KO.md). e850-platform-obs-2bb59e09ce77.json fadcbb0c873046c5cd0aab55435ed6e268bc128d9897d5d077dcd8926814106b. COM12 4/4. policy0/4 546000~2002000 kHz schedutil, 전환 1587/28, 상위 체류 5875/3382, vdd_cpu 노출. 온도 39/37/37°C, 3개 enabled와 각 8개 연결. 냉각 0/11, 0/11, 0/5. 실제 과열을 유도하지 않는다. Openbox·xterm 설치, xfdesktop·패널·Thunar 없음.
+- e850-ov-functional-trial.py 5c3d7daaf18eee87c6d2817d9e9a35d47364d4bd584c42882162e23ad254d0d1. POWER 진입 차단, 이전 ZIP CRC 확인, 모의 전압·저장소 4건. 첫 모의 실행의 re 누락은 대역 환경에서 보완했다. 실제 TARGET에는 이미 import가 있다. WSL --review-cpu-rail 37333 B fbe438d15d738f481509a5a14b9b375bbed05956ed98a9c9f2606e3b8d3e85f9. 기존 35% 부하와 현재 부팅용 감시를 결합했다.
