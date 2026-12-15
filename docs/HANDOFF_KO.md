@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 14:38 KST)
+## 현재 재개 지점 (2026-12-15 14:38:48 KST)
 
-- **GUI 다음 명령 (WSL, 실행 전)** — `python3 -I tools/desktop/install-desktop.py --runtime`. 같은 boot와 기존 안전 검사 통과 시 전용 systemd 인스턴스를 /run에서만 최대 45초 실행한다. `RUNTIME_DESKTOP_PASS`는 루프백 전용 VncAuth·비루트 WM 창·정리까지다. HOLD면 현재 상태와 원인부터 확인한다. 자동 enable, 전원 조작, 원격 접속은 포함하지 않는다.
+- **실보드 systemd GUI 시험 PASS** — `6e52e0d`에서 `python3 -I tools/desktop/install-desktop.py --runtime` 실행. 16/16 RC0, 비루트 Openbox/Tk 창·루프백 VncAuth·정리 완료. `e850-desktop-20261215-143848-ab8ba9684b53.zip` 408 B SHA-256 `ecf748731e325e2d3c75ac6655c67a474ce3ec5d01253035476abb5ffbedd165`. 반복하지 않는다. 다음은 기존 파일을 덮어쓰지 않는 자동 시작 설정과 실제 접속 경로 확보다. 유선 PC 원격 입력, 재부팅 자동 시작은 미검증이다.
 
 - **실제 COM12 조회** — 동일 boot·열 상태·e850-platform·/run tmpfs 확인. systemd 252, Xtigervnc·Openbox·xterm·xauth·tigervncpasswd·sshd, TUN 장치와 CONFIG_TUN=y 확인. 일반 UID 후보 1명, TCP 15990 미사용, 기본 IPv4 경로 0개. 다음은 임시 패키지 시험을 반복하지 않고 비루트 systemd 세션을 /run에서 제한 시간 동안 기동하고 정상 시 영구 설정을 검토하는 단계다.
 

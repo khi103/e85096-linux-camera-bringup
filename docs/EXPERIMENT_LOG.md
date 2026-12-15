@@ -3544,3 +3544,9 @@ PowerShell RC0, 4/4 RC0, PHASE=COMPLETE. `preflight.parse`의 프로필 전용 s
 학생 구현 `tools/desktop/`의 `e850-desktop.py` 3178 B SHA-256 `c778eb336053ccc6dad3c9cbc1b7dde790b75da3921f45565ab6202736d6a50f`, `e850-desktop@.service` 417 B `68d9199cf9371eff15fc5ede42d979846bd3c3c94d460bf358ed09485cbd982d`, `install-desktop.py` 9279 B `d8f1f5de44a6051ad1fd158423da97533d16863fadbd4435f3c568c94da66295`. 영구 설치 전 WSL `python3 -I tools/desktop/install-desktop.py --runtime`으로 같은 boot에서만 실행. 기존 e850-wifi-boot-fault.context → cold.load → preflight.plan의 전송부와 invoke → PowerShell → /run 전용 설치 경로다. 과거 프로필 check와 WLAN 변경 코드를 실행하지 않는다. R49 idle, 현재 worker의 temperature·커널 연속성·R72, gui-functional의 루프백 및 RFB·Tk/EWMH 검사를 그대로 가져왔다. 실행 서비스에는 실험용 검사기를 넣지 않는다.
 
 WSL에서 실제 이전 ZIP과 코드 해시 확인, 생성 16줄 최대 727 B, Bash -n 및 임시 디렉터리 전송 복원 SHA, uid 0 거부, wildcard 거부, VncAuth 수락·None 거부, 모의 PowerShell invoke 최종 제한 45초 확인. WSL에 e850-platform이 없어 systemd-analyze verify는 의존성을 모의로 둔 검사만 PASS. 샌드박스 socketpair 제한 후 WSL 내부 소켓으로 실행. 보드 실행은 대기.
+
+### 비루트 systemd 데스크톱 실측 PASS (2026-12-15 14:38:48 KST)
+
+`6e52e0d`의 WSL `python3 -I tools/desktop/install-desktop.py --runtime`. 실제 COM12, PowerShell RC0, 16/16 RC0, payload SHA-256 `015a35be2f7e3a99113b8be8e25d73b4ce4ac47fc8e13b988d02f1170404604b`. `DESKTOP=KMSG 470 2384 75`, `DESKTOP=LOCAL_VNCAUTH RFB 003.008`, `DESKTOP=NONROOT_WM_WINDOW`, `DESKTOP=CLEAN 2384`. 이름을 노출하지 않고 기존 일반 사용자의 systemd 인스턴스에서 X와 Openbox의 EWMH 속성·Tk 창을 확인했다. 시험 인스턴스와 포트 및 사용자 런타임 디렉터리를 정리했다. 셸 전송용 /run stage는 유지한다. 서비스 부팅 활성화·VNC 암호 인증 완료·PC 조작은 미검증이다.
+
+Windows Public `e850-desktop-20261215-143848-ab8ba9684b53.zip` 408 B SHA-256 `ecf748731e325e2d3c75ac6655c67a474ce3ec5d01253035476abb5ffbedd165`, CRC와 별도 SHA 재확인. 요약만 있으며 스크린샷은 미포함이다. 다음 실제 데스크톱 기동에서 자동 저장할 대상이다. Library 접근은 확인되지 않았다.
