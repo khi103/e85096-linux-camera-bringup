@@ -732,8 +732,80 @@ def tmu_repair(review):
     note('TMU_PLATFORM_PASS; dependent services requested, check actual state')
 
 
+def tmu_boot(review):
+    """One orderly saved-profile boot. Never enter U-Boot or enable a trial."""
+    need(os.geteuid()==0,'WSL FTDI access')
+    os.umask(0o077)
+    private=Path.home()/'.local/share/e850-evidence'
+    prev=private/'e850-ov-trial-20261215-163650-b07f47'
+    raw=checked(prev/'restored-service.zip','860cb8f2a169124097715b018c23165a7aaba1ff37eeefa7cf28280bca575680',27047)
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        need(archive.testzip() is None,'Restored archive CRC')
+        boot=json.loads(archive.read('result.json'))['boot']
+    status=json.loads(checked(private/'e850-tmu-readiness-69bdc7d55c2f.json','254c365b7a0b4661ab2e93604fd324943ecd8dcb152c9ddade4f98efe2e6dfcf',4096))
+    need(status['boot_sha256']==sha(boot.encode()) and status['status']=='COLLECTED','Restored boot')
+    f,ctx=context();z,promote,ins,x,mf,new,env=ctx
+    t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    root=private/'e850-tmu-cuE5LLae'
+    sums=checked(root/'SHA256SUMS','5c585d5ed6665fe94d8fdad7e299a818b2282f6186e2b120ba1f6c6f3311bef5',2048)
+    mf=mf.copy()
+    for h,n in (line.split() for line in sums.decode().splitlines()):
+        if n.startswith('candidate/'):mf[Path(n).name]=f.ident(checked(root/n,h,32768))
+    _,_,combined=csi_files(f,plan,manifest)
+    combined['/usr/local/libexec/e850-wlan-boot.py']=f.ident(tmu_worker())
+    # Check HDMI before reboot. Postboot observation also checks HDMI.
+    r.AUTH=CSI_DIR+'/authorized'
+    ctx=((t,r,cold,prep,integration,r15,prof,plan,combined,packet,k),promote,ins,x,mf,new,env)
+    src=csi_guard(f,ctx,boot,combined,prefix=[148907,'bdecdebcd83da4a81c9e2e3b4ef14b943459203fb23e85ec546561d410c31269'],last=1842)
+    check="""need(ident('/opt/e850-hdmi-init/startup.py')[1]=='7e00d152f12a8b8a882f1666ad12f1a73fc5121889d3801d55889e81d7297104','HDMI startup changed')
+need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','Storage errors')
+need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=6).strip()=='running','system state')
+need(not subprocess.check_output(['systemctl','list-jobs','--no-legend','--no-pager'],timeout=6).strip(),'pending jobs')
+need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no-pager'],timeout=6).strip(),'check inhibitors')
+"""
+    src=f.once(src,'state();mon=Monitor()\n',check+'state();mon=Monitor()\n')
+    src=src.encode();compile(src,'saved preboot','exec')
+    ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
+    need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')
+    if review:
+        need(not any(x in ps for x in ['saveenv','poweroff','--force']),'unsafe command')
+        need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
+        note('TMU_BOOT_REVIEW_PASS '+sha(src)+' '+str(len(src)))
+        return
+    result=private/('e850-tmu-boot-'+os.urandom(5).hex());result.mkdir(mode=0o700)
+    note('PRIVATE '+result.name)
+    console=sys.stdout
+    with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+        a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+        need(f.native(m,a,d,expected)==boot,'boot changed')
+        ctl.samples(m,a,d);ctl.faults(m,a,d)
+        q=lambda c,t=45:m.query(a,c,t)
+        stage='/run/'+result.name+'-preboot'
+        out=ins.run_code(e,q,r15,stage,src,timeout=150)
+        ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+        need(out.splitlines().count('OV_SAVED_PREBOOT_GUARD_PASS')==1 and
+             re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out)==[('131072',sha(env))],'backup')
+        # Read-back identity is bound to the existing private 128 KiB recovery
+        # copy. No change to either slot and no upload to the public folder.
+        need(checked(prev/'before-boot1-env.bin',sha(env),131072)==env and
+             promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
+        ctl.uart_guard(a,as_root=True)
+        print('SAVED_PROFILE_VERIFIED',file=console,flush=True)
+        with f.serial(a) as fd:passive_restore(a,ps,cold,expected,fd)
+        fresh=f.native(m,a,d,expected,boot)
+        f.jwrite(result/'restored-boot.json',{'boot':fresh,'args':expected})
+        print('SAVED_BOOT_NEW_KERNEL',file=console,flush=True)
+        e.CHUNK=4096
+        collect_restored(f,ctx,result,boot)
+    note('TMU_BOOT_AND_ENV_PASS')
+
+
 def main():
     args=sys.argv[1:]
+    if args in (['--review-tmu-boot'],['--approved-tmu-boot']):
+        tmu_boot(args==['--review-tmu-boot'])
+        return 0
     if args in (['--review-tmu-repair'],['--approved-tmu-repair']):
         tmu_repair(args==['--review-tmu-repair'])
         return 0

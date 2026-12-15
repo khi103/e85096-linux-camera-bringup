@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 17:26 KST)
+## 현재 재개 지점 (2026-12-15 17:30 KST)
 
-- **f86f626 실제 복구 성공**. [TMU 및 WLAN](archive/20261215-tmu-restore_KO.md) 기존 부팅에서 적용 완료. --approved-tmu-repair 재실행 금지. 원본 /opt/e850-tmu-restore-4d74745e0c, WSL 비공개 동명 디렉터리. TMU+21, HDMI 초기화, Wi-Fi 인증·DHCP, VPN·전용 SSH와 GUI 서비스 정상. 76/76 Live, 실패 서비스 0. Windows 터널 단절 사례로 실행기 수정, 실제 재연결과 입력 확인 필요. 새 파일 구성으로 정상 재부팅은 미검증이다.
+- **f86f626 동일 부팅 복구, 83da6e1 Windows 설치와 GUI 실입력 성공**. [복구 상세](archive/20261215-tmu-restore_KO.md). 원본 /opt/e850-tmu-restore-4d74745e0c 및 WSL 동명 폴더. 76/76 Live, Wi-Fi 인증과 DHCP, 실패 서비스 0. --approved-tmu-repair 재실행 금지. 변경된 서비스의 자동 기동을 검증하는 --approved-tmu-boot 1회 진행. 실행 여부와 새 boot ID 확인 전 반복 금지.
 
 - **주의**. 과거 시험은 이전 서비스 해시를 고정한다. 새 부팅 시험을 하려면 TMU·HDMI·Wi-Fi 설치 바이트와 새 로그 경계를 대조한다. 028df33 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건은 재실행 금지. ITMON 표와 debug-kinfo 공급자, I²C DT, ISP·DVFS는 미해결. 이더넷·DVS·NPU는 사용자 지시에 따라 현 실험에서 보류한다.
 - **직전 성공 이력**. `be6345c` 촬영과 복귀, `108bd8c` 결과 기록. WSL 비공개 `~/.local/share/e850-evidence/e850-ov-trial-20261215-155945-08f310/`. 당시 boot1 앞 131072 B는 전후 동일. --approved-csi-cycle과 --collect-csi-return은 재실행하지 않는다.

@@ -251,6 +251,100 @@ Start-Sleep 10
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
 
+## 저장 프로필 자동 기동 전 확인
+
+WSL Ubuntu에서 `wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --review-tmu-boot`로 검토했다. 같은 실행 경로에서 --approved-tmu-boot는 위 복구 직후의 부팅에만 사용한다. 준비한 19개 파일과 CSI 5개, 실설치 Wi-Fi와 HDMI, 온도 서비스 6개 항목, 복구 파일·저장 부팅 환경·현재 장치 유휴 상태를 확인한다. 보드의 systemctl reboot 한 번 외 U-Boot 입력은 없다. 직후의 새 부팅 ID 및 서비스 원본과 boot1 앞 128 KiB를 검증한다. 이전 복구 디렉터리와 이번 로그는 비공개 보존한다. 아래는 부팅 경계와 차단 요인을 확인한 읽기 전용 명령이다.
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""cd /run || exit 1; for f in e850-platform-startup.kmsg e850-hdmi-init/kernel.kmsg; do echo SIZE=$(stat -c %s "$f"); echo END=$(grep -aE '^[0-9]+,[0-9]+,' "$f"|tail -1|cut -d, -f2); echo HASH=$(sha256sum "$f"|cut -d" " -f1);done; echo EARLIEST=$(python3 -I -c 'import os; f=os.open("/dev/kmsg",os.O_RDONLY|os.O_NONBLOCK);os.lseek(f,0,0);print(os.read(f,65536).split(b",")[1].decode())');echo BLOCK=$(systemd-inhibit --list --no-pager --no-legend 2>/dev/null|grep -c block); echo JOBS=$(systemctl list-jobs --no-legend --no-pager|wc -l)""",r"""for x in /opt/e850-hdmi-init/startup.py /usr/local/libexec/e850-wlan-boot.py /opt/e850-platform/startup.py /opt/e850-platform/snapshot.ko /opt/e850-platform/startup-plan.json;do echo FILE=${x##*/}:$(sha256sum "$x"|cut -d" " -f1);done; echo FAILUNIT=$(systemctl list-units --failed --plain --no-legend --no-pager|wc -l);echo TEMP=$(cat /sys/class/thermal/thermal_zone*/temp|sort -nr|head -1); echo RO=$(cat /sys/block/mmcblk0boot1/force_ro);echo TAINT=$(cat /proc/sys/kernel/tainted);echo SESSION=$(who|wc -l)"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:SIZE|END|HASH|BLOCK|JOBS|RO|SESSION|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
+```python
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot=sys.argv[1]
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+lines,marks=m['commands'](helper,port,token)
+lines,marks=lines[:1],marks[:1]
+extra=[r"""r=$(systemd-inhibit --list --no-legend --no-pager 2>/dev/null); echo INHIBITRC=$?;echo LENGTH=${#r}; echo CURRENT=$(systemctl is-system-running); echo HDMI=$(stat -c%s /opt/e850-hdmi-init/startup.py); echo ACTIVE=$(who|awk '$2!~/ttyGS|ttyACM/{n++}END{print n+0}'); echo GUIAPP=$(ps -eo comm= |grep -Ec '^(mousepad|nano|vi|vim|emacs|gedit|code|firefox|chromium|libreoffice|make|apt|dpkg|rsync|scp|sftp-server)$'); echo EXT4=$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo JOBS=$(systemctl list-jobs --no-legend --no-pager|wc -l); echo EARLIEST=$(python3 -I -c 'import os; f=os.open("/dev/kmsg",os.O_RDONLY|os.O_NONBLOCK);os.lseek(f,0,0);print(os.read(f,65536).split(b",")[1].decode())')"""]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'(?:INHIBITRC|LENGTH|CURRENT|HDMI|ACTIVE|GUIAPP|EXT4|JOBS|COUNT|MODE|ERRORS|ENTRY|FILE|FAILUNIT|EARLIEST|DEVS|KERNEL|STATE|TDRIVER|COOL|GFX|TEMP|EMUL|MOD|INIT|DAEMON|SNAP|LOG|SERVICE|GUI|FAILED|LIVE|TAINT|BOUND|UNBOUND|DEFER|KINFO|KINFO_MODULE|ITMON_MODULE|EVENT|JOURNAL)=[A-Za-z0-9@_.:=/-]{1,128}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,m['LABELS']+'|'+labels)
+res=preflight.parse(rc,stdout,count)
+got=re.findall(rb'(?m)^ID=([0-9a-f-]{36})\s*$',stdout)
+assert len(got)==1
+res={'steps':res['steps'],'boot_sha256':hashlib.sha256(got[0]).hexdigest(),'status':'COLLECTED' if rc==0 and stdout.count(b'PHASE=COMPLETE')==1 else 'INCOMPLETE'}
+assert res.get('boot_sha256')==boot
+res.pop('ipv4',None)
+res['details']=[s for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+p=Path.home()/'.local/share/e850-evidence'/('e850-tmu-readiness-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(res['status'],res['steps'],res['details'])
+```
+
+ITMON의 표를 확인하기 위해 WSL에 보존한 부팅 입력에서 형식 단서를 아래처럼 찾았다. 원본은 배포하지 않는다.
+
+```bash
+cd ~/soc-project
+sed -n '27,36p' linux510-vendor/arch/arm64/boot/dts/exynos/s5e3830-rmem.dtsi
+sed -n '115,133p' linux510-vendor/arch/arm64/boot/dts/exynos/s5e3830-debug.dtsi
+grep -A14 -E '^struct itmon_(keepdata|nodegroup|rpathinfo|masterinfo) ' linux510-vendor/drivers/soc/samsung/debug/exynos-itmon-local.h
+python3 -I - <<'PY'
+import pathlib,hashlib,re
+for f in [*pathlib.Path('e850-96-dltool/images').glob('*.bin'),pathlib.Path('u-boot-original.bin')]:
+ if not f.is_file() or f.stat().st_size>64000000:continue
+ b=f.read_bytes();idx=[m.start() for m in re.finditer(bytes.fromhex('efbeefbe'),b)]
+ if idx or b'itmon' in b.lower() or f.name=='lk.bin':print(f.name,len(b),hashlib.sha256(b).hexdigest(),len(idx),idx[:4],len(re.findall(b'itmon',b,re.I)))
+PY
+```
+
 ### 표시 지연 시 화면 4점과 수신을 확인하는 입력 시험
 
 ```python

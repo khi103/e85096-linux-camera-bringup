@@ -4,6 +4,8 @@
 
 ## 현재 재사용할 증거
 
+- 83da6e1, 17:28:06 KST Windows 전용 폴더의 e850-remote-input-20261215-172806.png. 800×600 Openbox, 전용 VNC·SSH 경로, 파랑에서 녹색으로 바뀐 시험 창과 보드 입력 확인용이다. 사진과 주소는 공개하지 않는다. [적용 및 입력 시험](archive/20261215-tmu-restore_KO.md) 참조.
+
 - f86f626 동일 부팅 복구 후 e850-tmu-status-b709d7dd875c.json으로 22개 초기화와 EAP·DHCP·원격 서비스 실행을 확인했다. 아래의 16:36 복귀 직후 상태와 구분한다. 첫 VNC 터널이 끊겼으므로 입력 증거는 별도로 관리한다.
 
 - 2026-12-15 16:36:50 KST 시작, `028df33`. WSL `e850-ov-trial-20261215-163650-b07f47/target-result.zip`의 cycle0/1 JSON, RAW 두 표본과 kernel.kmsg로 파일 출력 지연 변경 전후의 DMA 간격을 비교한다. 촬영 성공과 복귀 시 온도 확인 실패를 별도 판정한다. 같은 폴더의 restored-service.zip 및 [분석 코드](archive/20261215-tmu-debug_KO.md)를 사용한다. 이번 부팅의 원격 GUI는 작동하지 않았다. 16:11 화면은 이전 부팅의 증거로만 사용한다.
