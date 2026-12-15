@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 21:56 KST)
+## 현재 재개 지점 (2026-12-15 22:37 KST)
+
+- **ISP 원본**. [공식 Linaro Android 13 두 라이브러리](archive/20261215-isp-source_KO.md) b15a82a9… 형식 대조, 5.10 카메라 원본 트리 일치. 기존 백업은 Android 10이다. 실기기 미적재. OV5647 ISP 튜닝 파일 미확보. 실제 학생 수정본의 경로와 메모리 초기화를 점검한다. 상태 보고 뒤에도 독립적인 구현을 이어간다.
 
 - **복귀 완료**. c9c1e6a [ITMON 일회 시험](archive/20261215-itmon-live_KO.md) 및 [기존 부팅 복귀](archive/20261215-itmon-return_KO.md). WSL e850-itmon-boot-26b625d472/e850-itmon-return-f08c318fd6. 실제 ITMON 결합 및 두 IRQ 등록 확인 후 정상 재부팅으로 원복했다. 두 단계 모두 저장 환경 일치. 현재 ITMON은 원래의 미결합 상태다. 기존 --approved-itmon-boot 및 --approved-itmon-return 재실행 금지.
 - **일반 재부팅 후 자동 접속 확인**. ccd6fa2 [실측·복구](archive/20261215-wlan-live_KO.md). e850-platform-boot-4c1dbfce19 및 e850-tmu-status-acea5d10c6c1.json. worker 374038a9…, DHCP 36.076초, DNS·VPN·SSH·GUI 서비스 정상. 수집 도중 종료 143, 같은 부팅에서 누락분만 읽어 환경 전체 일치 확인. 재부팅 반복 금지.

@@ -2,6 +2,8 @@
 
 2026-12-15 갱신. 기존 성공 산출물을 보존한다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다.
 
+[공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. 두 파일의 버전 필드와 기준 카메라 소스를 확인했다. OV5647용 튜닝 입력과 실제 하드웨어 영상은 미검증이다. 기존 Android 10 파일과 혼용하지 않는다.
+
 [ITMON 후보](archive/20261215-itmon-fit_KO.md)의 DTB, initramfs와 두 JSON을 포함한 [전체 구성](archive/20261215-itmon-pair_KO.md)은 WSL에서만 교환·복귀했다. 현행 배포에 포함하지 않았다. 기존 boot-identity.json과 trial-boot-plan.json은 I²C 수정 전 자료이므로 현재 적용본으로 인용하지 않는다.
 
 [ITMON 복귀와 WLAN 변경](archive/20261215-itmon-return_KO.md) 후 [정상 재부팅](archive/20261215-wlan-live_KO.md)에서 기동 프로그램 374038a9…로 자동 인증과 DHCP를 확인했다. Windows [실행기](../tools/desktop/Open-E850.ps1) b8fa35f7…의 새 세션에서 PC 입력과 보드 반응을 확인했다. 전용 터널과 개별 인증이 필요하다. 독립 전원 기동·자동 재접속은 미검증이다. 시험용 ITMON은 결합과 IRQ 등록 확인 후 기존 구성을 복원했다. 실제 오류 검출 및 일반 부팅 영구 적용은 미검증이다.

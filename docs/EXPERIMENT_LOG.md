@@ -4113,3 +4113,9 @@ done
 - 7f17df8 [전체 실행 코드](archive/20261215-itmon-pair_KO.md) 문서 SHA256 5e6cb60cd00331dfa1fe6292248a45aca0ffd2ea116477a3787b0fbec7dc4ee9. WSL 관리 환경 e850-platform-boot-4c1dbfce19/dir-read.log d07b7e6d8db32a50a829c104cdde7318c29d5aef92eca9645f919162b8616c1d. 기존 COM12 동일 부팅 확인, 예비 경로 두 곳 비어 있음. Windows SSH 일반 계정 rc 0 stderr 0. 부팅 폴더 20개 파일을 경로순 sha256sum 출력으로 만들어 다시 SHA256 계산. 40351bd58eae8ce5d8560406e07842cc29d463f0a05278ae0be05405dcdfc2ac가 실제 보드 및 기존 묶음+I²C 변경 재구성과 일치.
 - 실보드 boot-identity.json 0e1f3d5dfcd26feb5989f6d6080cd11cf875e7ae5d7c92c4207e919559a665c1, trial-boot-plan.json e811b36939f3941a5c42bd52d6a286af37409e4bb8f57d3c95c4a7466e246567은 I²C 수정 전 백업 DTB의 해시다. 후보 JSON을 각각 613 B 127e06c3aa93e5d7f65efd980c4b8b45945fb4b3d76ad6e02a1c40418a3b8c59, 1039 B eef376102e9562264f9c305633d852cdbc3a47f107099f47501aceb5a9897838로 수정. 이전·신규 혼합 2건 거부, WSL_METADATA_SWAP_RETURN_OK.
 - /tmp/e850-itmon-pair-7bnqyoow/current 및 candidate. 전체 파일 20개 중 4개 변경. 후보 1e33d2332a9a5896cea450b4bbd13323ca8af126bb22356f912ca0927a78b57f. WSL_PAIR_FULL_ROUNDTRIP_OK. 보드 파일 변경·재부팅 없음. 실기기 전환과 UART 복구는 미실행. 개인 원본은 로컬에 보존하고 Library 복사 미확인.
+
+## 2026-12-15 22:37 KST — 공식 Android 13 ISP 입력 출처 확인
+
+- 기준 66e79a2. [비교 명령·해시·취득 절차](archive/20261215-isp-source_KO.md) SHA256 ee97bc9366a302392595b631211a8c369394c1004ed5d92f98a174cadc04a5c1. 원격 교수님 저장소 main API 404, Git 조회 실패. 로컬 ff875bb와 사용자 포크 e514a95의 RAW 우회, 센서 헤더 생성 및 소프트웨어 컬러 변환 확인. 참조 파일의 이름을 실제 ISP 튜닝 파일로 오인하지 않는다.
+- Linaro 매니페스트에서 연결된 erd850, erd850-prebuilts, platform/vendor/samsung, platform/vendor/samsung_slsi, platform/hardware/samsung_slsi의 해당 Android 10·13 브랜치 파일명 대조. Android 13 erd850 b15a82a9…의 두 라이브러리는 572바이트 위치 버전과 일치, 현재 원본과 카메라 트리 동일. Android 10은 백업과 같은 해시. OV5647 전용 ISP 튜닝 파일은 조사 범위에서 찾지 못함. 외부 모든 경로의 부재를 의미하지 않는다. 설치·실행 없음. 임시 WSL 참고 경로 /tmp/e850-reference-3vsi871c. 공개 저장소에는 바이너리를 올리지 않았다.
+- 사용자 지시에 따라 상태 보고와 작업 종료를 구분했다. 승인된 후속 작업을 이어가고 실제 제약이 있는 경로만 보류하도록 AGENTS.md 보완.
