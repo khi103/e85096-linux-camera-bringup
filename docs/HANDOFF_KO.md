@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-15 22:50 KST)
+## 현재 재개 지점 (2026-12-15 23:14 KST)
+
+- [통합 후보 준비](archive/20261215-integration_KO.md). 689ae83 이후 동일 부팅, systemd running, 기본 DTB 6c888940…, ITMON·카메라 DVFS 미적용 확인. 두 후보는 각각 분리하며 현재 묶음은 비활성 전송용이다.
 
 - [실시간 DT와 DVFS 단독 후보](archive/20261215-ov-dvfs-table_KO.md). 실제 is_dvfs 없음, 센서 219. 유휴 주파수 자료 e850-ov-idle-c_022kdy. WSL e850-ov-dvfs-0cjrhva4에 노드 2개만 추가한 170323 B 후보, 기본 크기 161412 B 초과. 기본 파일 교체 금지. 실제 촬영 중 표 선택·QoS 수명·ISP 영상은 미통과.
 

@@ -934,6 +934,27 @@ def itmon_pair_files(folder,role):
     need(len(rows)==20 and digest==PAIR_HASH[role],'mixed ITMON directory')
     return rows
 
+def integration_files(f,plan,manifest):
+    """Keep the new boot pair and the camera test independent."""
+    root=Path('/tmp/e850-itmon-pair-7bnqyoow')
+    src=itmon_pair_files(root/'current','current')
+    dst=itmon_pair_files(root/'candidate','candidate')
+    changed=['ov5647.dtb','trial-initramfs.cpio.gz','boot-identity.json','trial-boot-plan.json']
+    need(src.keys()==dst.keys() and sorted(changed)==sorted(k for k in dst if dst[k]!=src[k]),'boot pair changes')
+    parts={n:checked(root/'candidate'/n,dst[n],3000000) for n in changed}
+    camera,choice,_=csi_files(f,plan,manifest)
+    ko=checked(Path('/tmp/e850-ispbound-WUZKSOfA/ov5647-xchoe938/fimc-is.ko'),
+               '7086b4b6dbf3ec6d874717e105612beff5ec2b67858865ba7668b8371ae0b893',7648168)
+    entry,=[v for v in choice['modules'] if v['name']=='fimc_is']
+    need(entry['local'] and entry['path']=='fimc-is.ko' and entry['sha256']==CSI_FILES['fimc-is.ko'][1],'camera plan')
+    entry.update(bytes=len(ko),sha256=sha(ko))
+    camera['fimc-is.ko']=ko
+    camera['startup-plan.json']=(json.dumps(choice,sort_keys=True,indent=2)+'\n').encode()
+    camera['ov5647-dvfs.dtb']=checked(Path.home()/'.local/share/e850-evidence/e850-ov-dvfs-0cjrhva4/ov5647-dvfs.dtb',
+                                      '0106f1599dd2eae4cc2fb1bc7563bf8431eeff1792b8e1e4f3c75cab9ead9a22',170323)
+    need(not set(parts)&set(camera) and len(camera)==6,'camera inventory')
+    return parts,camera,src,dst
+
 def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None):
     need(pair is None or (not itmon and pair in PAIR_CRC),'ambiguous ITMON load')
     need(saved['e850_fdt']==resume.FDT_ENV and saved['bootargs']==resume.ARGS and

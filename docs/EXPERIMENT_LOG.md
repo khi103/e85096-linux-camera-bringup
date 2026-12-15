@@ -4140,3 +4140,9 @@ done
 
 - 기준 b298a76. [실행·해석](archive/20261215-ov-dvfs-table_KO.md) 문서 SHA256 22fd4e4c8241920762b703f6385686b32e8adc05951aeb465b9b2b4839619d2b. SSH 두 명령 rc 0 stderr 0. 실제 TABLE=ABSENT, front_sensor_id 219, scenario 0, fimc_is 존재. e850-ov-idle-c_022kdy/devfreq.json 848 B f52a34029e0eaa5e24fe33f279df0dda807ac0354298d3c0a8a6970c0d134b08. 200 ms 간격 6회 CAM 650000, INT 100000, MIF 1539000에서 676000까지 변화. 실제 촬영 중의 DVFS 실측은 아니다.
 - 첫 결과 디렉터리 생성이 샌드박스 읽기 전용으로 실패, WSL 비공개 경로 e850-ov-dvfs-0cjrhva4에서 성공. camera-dvfs.dtso 8584 B 8e5f3df5e4603e932e113c40a698adb4565a0f22c6ec793d98e687615b5315c8, camera-dvfs.dtbo 9073 B 1b95c0c9c31222c974bb967ccbd1242c1165e97d492e2a839a55c2f8f5696c14, ov5647-dvfs.dtb 170323 B 0106f1599dd2eae4cc2fb1bc7563bf8431eeff1792b8e1e4f3c75cab9ead9a22 CRC c3e49a9d. ONLY_TABLE 1035 1037 NEGATIVE_PASS 4. 기존 포트·ITMON·예약 메모리 보존. 같은 표 중복, 미지원 CAM·INT·MIF 거부. 현재 부팅에 전송·적용하지 않았다. Library 저장 미확인.
+
+## 2026-12-15 23:14 KST — 보드 상태 재대조 및 통합 전송 준비
+
+- 기준 689ae83. [실행 코드](archive/20261215-integration_KO.md). GitHub HEAD 일치. Windows SSH rc 0, state running, 기본 DTB 6c888940…, 같은 부팅, ITMON 정적 속성 및 카메라 표 없음, 여유 477720576 B. 컨트롤러의 context 및 csi_files 실제 바인딩으로 보존된 두 환경 슬롯, 현재 20개 및 후보 20개, 원본 대비 변경 4개, 카메라 6개와 startup-plan의 로컬 경로 및 SHA256 확인. DDK·RTA 미포함. 10836141 B ee7679345e5df787b073897c1c7409679b069659d3ded576e582372988d0a0d9. 전송 전 상태다.
+- 6ba90b7235a238493daadf031b96443fff47c8930fbb57265fb4a72c935651c8  tools/boot-stabilization/e850-ov-functional-trial.py
+- 648bd26a9283504e7bd4f02756594452b689d5dfd587a1c35c8123e303db053d  docs/archive/20261215-integration_KO.md
