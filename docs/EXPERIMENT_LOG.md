@@ -3978,3 +3978,13 @@ HDMI 33.924–50.276초. 준비 15개, 마지막 검사 45°C 이후 41°C로 �
 - kernel.kmsg 180917 00fc6a070c8cfc1e09e879068e6424ab0f55a81b9eaa4621b6f06254e108479b
 - log 76473 f86e27257f7dad3d9483c3c44683466b3d907566afb2a15ebce3374525e59253
 - result.json 2215 b2ab6639e1463c0e1392562b3fd7df40a3c9fa8341f782f275457faa5df29039
+
+## 2026-12-15 20:19 KST · f543e59 이후 I²C·debug-kinfo 상시 적용 준비
+
+사용자가 승인한 두 변경과 정상 재부팅 1회 범위. COM12 e850-tmu-readiness-73950a81a92c.json 35aa0b01ffc8c40b21c636b22dcd8706d08088942604d7228d1def0d30b448cb. 같은 부팅으로 확인, 76개, debug-kinfo 지연, 온도 41/41/39°C enabled, ext4 0, 작업·금지 요청 0, UART 확인. 원본 DTB e5a9f318317398874a2c8ea85f7c1283171578e7d78ffdac37b545ffa145ff41, 새 서비스와 백업 경로 미점유. WSL 비공개 원본 유지, Library 미제공.
+
+저장된 e850_dtb는 0x27684 바이트를 요구한다. [RAM 시험 입력](archive/20261215-i2c-ram_KO.md)의 161424 B에서 참조 없는 support-cmdq 이름 13 B를 빼고 후속 이름 오프셋과 길이를 보정한 뒤 끝을 1 B 채웠다. 161412 B 6c88894030561c85d9e414daba4aab4d248ff3b022fe34f679fc4729251392d1 CRC32 2f08224f. 1035 노드 전체와 예약 영역 동일, dtc -s 변환 두 출력 SHA256 dfd59154464260e8412d6b3df8b5be916f440cbaa28efd98a69490548a12488b. WSL U-Boot 127a42c7257a6ffbbd1575ed1cbaa8f5408a44b3 libfdt로 167936 B 확장과 bootargs 1024 B 설정 성공. 커널·initramfs·환경 변경 없음.
+
+- tools/boot-stabilization/e850-ov-functional-trial.py bb4c2fa3d1e6b93fe9b3823a6724234b44698e61cf72a67efa94fac82f395a73. 기존 tmu_boot → csi_guard → platform_install → stage_runner → install_platform → passive_restore → collect_restored 경로. WSL root --review-platform-install은 복구 자료 및 실제 입력·환경 두 슬롯 확인, 42448 B 대상 코드 689a1a0873cbbc6ac673aea5ceda118dd96ddba454caa9418d803210504efc95 생성. 전송용 차분은 공개하지 않고 로컬에서만 산출.
+- tools/platform/e850-debug-kinfo.py 7717b8a93a16684f2c37273c4ec662bca5a509f236cffe074bb55de6e00720d8, e850-debug-kinfo.service 5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61. 플랫폼 기동 검사와 커널 감시기를 재사용하며 1회 요청과 두 장치 결합을 구분한다. R85 온도 한계와 R86 부팅·경로 대조 적용.
+- 호스트 한정. 임시 플랫폼 unit으로 systemd-analyze verify, 모의 적재 성공 및 사전 조건·온도·저장 건강·해시·사후·적재 예외 시 재요청 없음. DT 단축·변조·재적용 거부. 임시 디렉터리에서 실제 차분 복원 및 renameat2 양쪽 일치, 원본 손상·경로 충돌·55°C·중복 거부. 소유자와 장치·커널·서비스는 모의 조건. COM12 후속 관측 22개 셸 구문 정상, 최대 836 B. 보드 적용 및 자동 결합은 아직 미검증.

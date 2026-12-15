@@ -174,9 +174,13 @@ def collect_restored(f,ctx,result,boot,retained=None):
     # The old guard's AFTER branch reads fresh startup records and environment.
     # Additionally confirm every separately staged file and authorization absence.
     s=promote.guard_source(base,expected,mf,required,restored,True).decode()
-    if result.name.startswith('e850-i2c-boot-'):
+    if result.name.startswith(('e850-i2c-boot-','e850-platform-boot-')):
         need(b'modalias failure on /acpm_mfd_bus@11A50000/but_zones' not in startup,'I2C error persists')
-        s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",I2C_POST+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
+        post=I2C_POST
+        if result.name.startswith('e850-platform-boot-'):
+            post=f.once(post,"need(not P('/sys/module/debug_snapshot_debug_kinfo').exists(),'unexpected provider reload')",
+                        "need(P('/etc/systemd/system/multi-user.target.wants/e850-debug-kinfo.service').resolve(strict=True)==P('/etc/systemd/system/e850-debug-kinfo.service'),'provider enable link')")
+        s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)",post+"backup();print('DEFAULT_GUARD_PASS',flush=True)")
     if r.AUTH==CSI_DIR+'/authorized':
         s=csi_monitor(f,s)
     s=f.once(s,"backup();print('DEFAULT_GUARD_PASS',flush=True)","for p,v in STAGED.items():need(P(p).resolve(strict=True)==P(p) and ident(p)==v,'Staged identity changed '+p)\nfor p in ABSENT:need(not os.path.lexists(p),'Unexpected authorization/unit '+p)\nbackup();print('DEFAULT_GUARD_PASS',flush=True)")
@@ -919,7 +923,125 @@ def i2c_review(resume):
         else:raise RuntimeError('negative FDT marker accepted')
     note('I2C_MARKERS_PASS '+str(len(lines))+' max='+str(max(map(len,lines))))
 
-def tmu_boot(review,*,settled=False,hdmi=False,i2c=False):
+def compact_metadata(raw):
+    """Remove only an unused string. Keep the saved ext4load byte contract."""
+    import struct
+    need(len(raw)==161424 and sha(raw)=='0f76502f028cadf41c737f678894895ad123e07070b121c463befca068ca0882','DT input')
+    b=bytearray(raw)
+    _,total,start,strings,_,_,_,_,ns,nt=struct.unpack_from('>10I',b)
+    key=b'support-cmdq\0'
+    need(strings+ns==total and b[strings:].count(key)==1,'string block')
+    cut=b.index(key,strings)-strings
+    need(not cut or b[strings+cut-1]==0,'string boundary')
+    i=start
+    while i<start+nt:
+        token,=struct.unpack_from('>I',b,i)
+        i+=4
+        if token==1:i=(b.index(0,i)+4)&~3
+        elif token==3:
+            length,off=struct.unpack_from('>II',b,i)
+            need(off<ns and not cut<=off<cut+len(key),'referenced name')
+            if off>cut:struct.pack_into('>I',b,i+4,off-len(key))
+            i+=8+((length+3)&~3)
+        else:need(token in (2,4,9),'structure')
+    need(token==9 and i==start+nt,'end token')
+    del b[strings+cut:strings+cut+len(key)]
+    struct.pack_into('>I',b,32,ns-len(key))
+    b.append(0)
+    struct.pack_into('>I',b,4,len(b))
+    return bytes(b)
+
+PLATFORM_UPDATE=r"""
+def install_platform(mon):
+    import ctypes,runpy,zlib,shutil
+    dt,back,worker,unit,link=map(P,PATHS)
+    exchange=ctypes.CDLL(None,use_errno=True).renameat2
+    dev=P('/').stat().st_dev
+    for d in {dt.parent,worker.parent,unit.parent,link.parent}:
+        s=d.stat()
+        need(d.resolve(strict=True)==d and s.st_dev==dev and s.st_uid==0 and not s.st_mode&0o022,'unsafe directory')
+    need(shutil.disk_usage(dt.parent).free>128*1024*1024,'space')
+    need(not any(os.path.lexists(p) for p in (back,worker,unit,link)),'occupied deployment path')
+    need(subprocess.check_output(['systemctl','show','--value','-p','LoadState',unit.name],text=True,timeout=6).strip()=='not-found','unit exists')
+    for root in ('/etc','/run','/usr/lib','/usr/local/lib'):
+        need(not os.path.lexists(P(root)/'systemd/system'/(unit.name+'.d')),'unit overrides')
+    def verify(p,v):
+        s=p.lstat()
+        need(p.resolve(strict=True)==p and p.is_file() and s.st_dev==dev and
+             (s.st_uid,s.st_gid,s.st_nlink,s.st_mode&0o7777)==(0,0,1,0o644) and ident(p)==v,'identity '+p.name)
+    verify(dt,BEFORE)
+    old=dt.read_bytes()
+    data=[]
+    for i,c in enumerate(DELTA):
+        j=i*8192
+        z=zlib.decompressobj(zdict=old[max(0,j-4096):j+12288])
+        data.append(z.decompress(base64.b64decode(c),8193))
+        need(z.eof and not z.unused_data and len(data[-1])<=8192,'DT delta')
+    image=b''.join(data)
+    need([len(image),hashlib.sha256(image).hexdigest()]==AFTER,'DT candidate')
+    ns={'__name__':'preflight'}
+    exec(compile(WORKER,str(worker),'exec'),ns)
+    ns['preflight']()
+    def gate():
+        state();mon.drain()
+        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and max(temps().values())<=44000,'storage/thermal')
+        need(ident(STAGE/'boot1-env.bin')==ENV_ID,'environment changed')
+    gate()
+    for p,b,v in [(back,image,AFTER),(worker,WORKER,WID),(unit,UNIT,UID)]:
+        with p.open('xb') as handle:
+            handle.write(b);handle.flush();os.fchmod(handle.fileno(),0o644);os.fsync(handle.fileno())
+        verify(p,v)
+    link.symlink_to('../'+unit.name)
+    os.sync()
+    need(link.is_symlink() and link.resolve(strict=True)==unit,'enable link')
+    verify(dt,BEFORE);verify(back,AFTER);verify(worker,WID);verify(unit,UID)
+    gate()
+    need(exchange(-100,os.fsencode(dt),-100,os.fsencode(back),2)==0,'DT exchange')
+    os.sync()
+    verify(back,BEFORE);verify(dt,AFTER);verify(worker,WID);verify(unit,UID)
+    gate()
+    print('PLATFORM_FILES_UPDATED',flush=True)
+"""
+
+def platform_install(f,private,src,combined,env,new):
+    import runpy,zlib,gzip
+    need(new['e850_dtb']=='ext4load mmc 0:18 8c000000 '+I2C_DTB+' && test "${filesize}" = 27684','saved DT loader')
+    root=Path(__file__).resolve().parent
+    path=root/'e850-residual-stabilization.py'
+    checked(path,'f9ee03b653f3d2856dd7ff5e8d3fd90d0d2f6c4f9d36edfc9b2adfc5d5593353',524288)
+    m=runpy.run_path(str(path))
+    pkg=m['members'](m['checked'](m['P']/m['AUTO'],m['AUTO_SHA']),'AUTONOMOUS_PLATFORM_CANDIDATE_NOT_INSTALLED',29)
+    old=pkg[m['DTBS']['ov5647'][0]]
+    need(f.ident(old)==I2C_BASE,'base DT')
+    trial=(private/'e850-ov-i2c-only-8354f6xn/ov5647-metadata-only.dtb').read_bytes()
+    image=compact_metadata(trial)
+    need(f.ident(image)==[161412,'6c88894030561c85d9e414daba4aab4d248ff3b022fe34f679fc4729251392d1'] and
+         m['parse_fdt'](trial)[1:3]==m['parse_fdt'](image)[1:3],'DT equivalence')
+    delta=[]
+    for i in range(0,len(image),8192):
+        d=old[max(0,i-4096):i+12288]
+        z=zlib.compressobj(9,zdict=d)
+        b=z.compress(image[i:i+8192])+z.flush()
+        need(zlib.decompressobj(zdict=d).decompress(b)==image[i:i+8192],'DT transfer')
+        delta.append(base64.b64encode(b).decode())
+    worker=checked(root.parent/'platform/e850-debug-kinfo.py','7717b8a93a16684f2c37273c4ec662bca5a509f236cffe074bb55de6e00720d8',8192)
+    unit=checked(root.parent/'platform/e850-debug-kinfo.service','5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61',1024)
+    compile(worker,'provider','exec')
+    paths=[I2C_DTB,I2C_DTB.replace('.dtb','.before-i2c.dtb'),'/usr/local/libexec/e850-debug-kinfo.py',
+           '/etc/systemd/system/e850-debug-kinfo.service','/etc/systemd/system/multi-user.target.wants/e850-debug-kinfo.service']
+    info=dict(PATHS=paths,BEFORE=I2C_BASE,AFTER=f.ident(image),WORKER=worker,UNIT=unit,
+              DELTA=delta,WID=f.ident(worker),UID=f.ident(unit),ENV_ID=f.ident(env))
+    combined.update(zip(paths,[info['AFTER'],I2C_BASE,info['WID'],info['UID']]))
+    end="    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)"
+    code='import base64\n'+''.join(n+'='+repr(v)+'\n' for n,v in info.items())+PLATFORM_UPDATE+I2C_POST
+    src=f.once(src,'state();mon=Monitor()\n',code+'state();mon=Monitor()\n')
+    src=f.once(src,end,'    install_platform(mon)\n'+end)
+    need(src.index('    backup()')<src.index('    install_platform(mon)'),'backup order')
+    need(len(gzip.compress(src.encode()))<65536,'stage size')
+    return src
+
+
+def tmu_boot(review,*,settled=False,hdmi=False,i2c=False,persist=False):
     """Orderly saved-profile boot. Only the explicit I2C mode edits a RAM FDT."""
     need(os.geteuid()==0,'WSL FTDI access')
     os.umask(0o077)
@@ -965,6 +1087,17 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False):
         need(status['boot_sha256']==obs['boot_sha256']==sha(boot.encode()) and obs['status']=='COLLECTED' and
              {'FILE=161412:'+I2C_BASE[1],'COUNT=77','BOUND=debug-kinfo','ACTIVE=0','GUIAPP=0','EXT4=0'}<=set(obs['details'])
              and {'HDHASH='+hdsha,'FAILED=0','LOGHASH='+prefix[1],'HDMIPASS=1'}<=set(status['details']),'I2C evidence')
+    if persist:
+        need(settled and not i2c and not hdmi,'platform mode')
+        boot=json.loads(checked(private/'e850-i2c-boot-6fd9bb172a/restored-boot.json','2d1a31804ff64559f612737fcbc7cfd8178e9ec3464390518383de795eecd242',484))['boot']
+        status=json.loads(checked(private/'e850-tmu-status-e8445c073111.json','68f18e5a65e2eeabb702eeb1cd49e4d02e1d762b058e89c3b00f780dc6bd00b9',8192))
+        obs=json.loads(checked(private/'e850-tmu-readiness-73950a81a92c.json','35aa0b01ffc8c40b21c636b22dcd8706d08088942604d7228d1def0d30b448cb',4096))
+        prefix=[146561,'7097e16218ce290d17fa2bff39ad03d5416fe9ac0dc97e82576b090936b7a77e']
+        last=1826
+        hdsha='e6f8d1a1998bdded43bb710c24890d716e8c1b091d8b8be7d7dd389fd0120aa8'
+        need(status['boot_sha256']==obs['boot_sha256']==sha(boot.encode()) and obs['status']=='COLLECTED' and
+             {'FILE=161412:'+I2C_BASE[1],'COUNT=76','DEFER=debug-kinfo','ACTIVE=0','GUIAPP=0','EXT4=0'}<=set(obs['details'])
+             and {'HDHASH='+hdsha,'FAILED=0','LOGHASH='+prefix[1],'HDMIPASS=1','NEW=yes','ORIGIN=no'}<=set(status['details']),'platform evidence')
     f,ctx=context();z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
@@ -979,7 +1112,7 @@ def tmu_boot(review,*,settled=False,hdmi=False,i2c=False):
     _,_,combined=csi_files(f,plan,manifest)
     combined['/usr/local/libexec/e850-wlan-boot.py']=f.ident(tmu_worker())
     # Check HDMI before reboot. Postboot observation also checks HDMI.
-    if i2c:
+    if i2c or persist:
         combined['/opt/e850-hdmi-init/startup.py']=[26185,hdsha]
         combined['/etc/systemd/system/e850-hdmi-init.service']=[666,'eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760']
         combined[I2C_DTB]=I2C_BASE
@@ -994,6 +1127,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
 """
     src=f.once(src,'state();mon=Monitor()\n',check+'state();mon=Monitor()\n')
     if hdmi:src=hdmi_recovery(f,private,src,combined,hdsha)
+    if persist:src=platform_install(f,private,src,combined,env,new)
     src=src.encode();compile(src,'saved preboot','exec')
     ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
     need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000,'reboot request')
@@ -1006,7 +1140,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         note('TMU_BOOT_REVIEW_PASS '+sha(src)+' '+str(len(src)))
         return
-    result=private/(('e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
+    result=private/(('e850-platform-boot-' if persist else 'e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
     note('PRIVATE '+result.name)
     console=sys.stdout
     with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
@@ -1018,6 +1152,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         out=ins.run_code(e,q,r15,stage,src,timeout=150)
         ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
         if hdmi:need(out.splitlines().count('HDMI_FILES_UPDATED')==1,'HDMI update readback')
+        if persist:need(out.splitlines().count('PLATFORM_FILES_UPDATED')==1,'platform readback')
         need(out.splitlines().count('OV_SAVED_PREBOOT_GUARD_PASS')==1 and
              re.findall(r'(?m)^ENV_BACKUP (\d+) ([0-9a-f]{64})\s*$',out)==[('131072',sha(env))],'backup')
         # Read-back identity is bound to the existing private 128 KiB recovery
@@ -1036,7 +1171,7 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         print('SAVED_BOOT_NEW_KERNEL',file=console,flush=True)
         e.CHUNK=4096
         collect_restored(f,ctx,result,boot)
-    note('I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
+    note('PLATFORM_BOOT_AND_ENV_PASS' if persist else 'I2C_RAM_BOOT_AND_ENV_PASS' if i2c else 'TMU_BOOT_AND_ENV_PASS')
 
 
 def stable_startup(source):
@@ -1238,6 +1373,9 @@ def kinfo_trial(review):
 
 def main():
     args=sys.argv[1:]
+    if args in (['--review-platform-install'],['--approved-platform-install']):
+        tmu_boot(args==['--review-platform-install'],settled=True,persist=True)
+        return 0
     if args in (['--review-i2c-boot'],['--approved-i2c-boot']):
         tmu_boot(args==['--review-i2c-boot'],settled=True,i2c=True)
         return 0

@@ -1,0 +1,19 @@
+[Unit]
+Description=E850 debug snapshot kernel metadata provider
+Requires=e850-platform.service
+After=e850-platform.service e850-wifi.service e850-hdmi-init.service
+ConditionKernelCommandLine=maxcpus=8
+ConditionKernelCommandLine=e850.core_test=1
+ConditionKernelCommandLine=!e850.residual_trial
+ConditionPathExists=/proc/device-tree/acpm_mfd_bus@11A50000/aud3004x@07/but_zones
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/e850-debug-kinfo.py
+TimeoutStartSec=75
+Restart=no
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
