@@ -103,9 +103,40 @@ function Invoke-E850View {
             } catch { Write-Warning "E850 connection log unavailable" }
         }
         if (Get-E850Listener) { throw "Port 15990 is already in use. Check the existing viewer." }
-        $encoded = & $ssh -T -F $cfg e850 'base64 -w0 /run/e850-desktop-$(id -un)/vncpasswd'
-        if ($LASTEXITCODE -ne 0 -or $encoded -cnotmatch "^[A-Za-z0-9+/]{11}=$") {
-            throw "Check Tailscale, SSH and the desktop service."
+        # A dead VPN socket can remain Bound long after the last desktop.
+        # Keep this exact process handle and never retry an authentication error.
+        $lookup = [Diagnostics.Process]::new()
+        $lookupStarted = $false
+        try {
+            $opts = $lookup.StartInfo
+            $opts.FileName = $ssh
+            $opts.UseShellExecute = $false
+            $opts.CreateNoWindow = $true
+            $opts.RedirectStandardOutput = $true
+            $opts.RedirectStandardError = $true
+            $opts.Arguments = '-T -F "' + $cfg + '" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ConnectionAttempts=1 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 e850 "base64 -w0 /run/e850-desktop-$(id -un)/vncpasswd"'
+            if (!$lookup.Start()) { throw "SSH lookup failed to start" }
+            $lookupStarted = $true
+            $outputTask = $lookup.StandardOutput.ReadToEndAsync()
+            $errorTask = $lookup.StandardError.ReadToEndAsync()
+            if (!$lookup.WaitForExit(25000)) {
+                Write-E850State "lookup=timeout"
+                throw "Desktop service did not answer"
+            }
+            if (!$outputTask.Wait(1000) -or !$errorTask.Wait(1000)) { throw "Incomplete SSH response" }
+            $encoded = $outputTask.Result.TrimEnd([char[]]"`r`n")
+            if ($lookup.ExitCode -ne 0 -or $encoded -cnotmatch "^[A-Za-z0-9+/]{11}=$") {
+                Write-E850State "lookupExit=$($lookup.ExitCode)"
+                throw "Check Tailscale, SSH and the desktop service."
+            }
+        } finally {
+            if ($lookup.StartInfo.FileName -and $lookupStarted -and !$lookup.HasExited) {
+                $lookup.Kill()
+                [void]$lookup.WaitForExit(3000)
+            }
+            $lookup.Dispose()
+            $outputTask = $null
+            $errorTask = $null
         }
         $bytes = [Convert]::FromBase64String($encoded)
         if ($bytes.Length -ne 8) { throw "Invalid VNC credential length" }

@@ -614,3 +614,328 @@ Start-Sleep 10
 "Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
 "Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
 ```
+
+## 포트 통합 시험 준비와 Windows 조회 시간 제한
+
+복귀한 부팅에서 e850-tmu-status-d4c619e6dcca.json c16be29c1cf3ea36bc79f65c27962cb2cc42638fbc7830f856248ecbdaa7271d. 26개 단계와 실제 서비스 확인. 이전 조회 코드에서 비공개 부팅 식별자의 단방향 해시만 d526d317…로 교체했다. HDMI 123, 모듈 77, 저장 오류 0, 초기 MMC 지연 1회. 현재 일반 부팅의 초기 ACME 참조 오류 1회도 예상과 일치한다. 이 검증본은 /boot/e850-ports-test만 새로 만든다. /boot/e850-dm-test는 이전 DM 시험본이다.
+
+Windows 시험에서는 __B64__ 부분에 같은 커밋의 tools/desktop/Open-E850.ps1 원본을 Base64로 넣었다. 암호나 보드의 설정 파일은 포함하지 않는다. PC에 설치한 이전 실행기 해시와 ACL을 확인한다. 원격 조회가 종료 코드나 형식 오류로 실패하면 재인증하지 않는다. 이전 108행 실패의 구체적인 연결 원인은 당시 로그만으로 확정할 수 없다.
+
+### WSL Ubuntu 임시 폴더 및 복귀 대역
+
+```python
+import runpy,types,tempfile,os,hashlib,shutil
+from pathlib import Path as P
+c=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+need=c['need']
+def once(s,a,b):
+ assert s.count(a)==1
+ return s.replace(a,b)
+def ident(b):return [len(b),hashlib.sha256(b).hexdigest()]
+f=types.SimpleNamespace(once=once,ident=ident)
+base=P('/tmp/e850-opp-dvfs-gfz3teqo/candidate')
+ORIG=c['itmon_pair_files'](base,'opp')
+seed=c['PAIR_STAGE'].split('def pair_write(mon):')[0]+'state();mon=Monitor()\ntry:\n    backup()\n    pair_check(mon)\nfinally:mon.close()\n'
+src,blob,tmp,items=c['opp_stage'](f,seed,ORIG,dm='ports')
+script=src.split('state();mon=Monitor()')[0]
+assert script.count('==(0,0,')==2
+script=script.replace('==(0,0,','==(os.getuid(),os.getgid(),').replace('s.st_uid==0','s.st_uid==os.getuid()').replace("dev=P('/').stat().st_dev","dev=old.stat().st_dev")
+script=once(script,"tmp.parent==P('/dev/shm')","tmp.parent==root")
+script=once(script,"any(x[1:3]==['/dev/shm','tmpfs'] for x in map(str.split,open('/proc/mounts')))","tmp.parent==root")
+exec(script)
+class Mon:
+ def drain(self):pass
+def pair_guard(mon):mon.drain()
+with tempfile.TemporaryDirectory() as td:
+ root=P(td)
+ ACTIVE=root/'default'
+ OPP=root/'new'
+ TMP=root/'incoming'
+ CAM=root/'camera'
+ CAM.mkdir()
+ shutil.copytree(base,ACTIVE)
+ for p in [ACTIVE,*ACTIVE.rglob('*')]:p.chmod(0o755 if p.is_dir() else 0o644)
+ def bad():
+  try:pair_write(Mon())
+  except RuntimeError as err:print('rejected',err)
+  else:raise AssertionError
+ TMP.write_bytes(blob[:-1]);TMP.chmod(0o600);bad()
+ TMP.write_bytes(blob[:-1]+bytes([blob[-1]^1]));bad()
+ TMP.write_bytes(blob);TMP.chmod(0o644);bad();TMP.chmod(0o600)
+ pair_write(Mon());bad()
+ assert c['itmon_pair_files'](OPP,'ports')==items and c['itmon_pair_files'](ACTIVE,'opp')==ORIG
+ assert not list(CAM.iterdir())
+print('MOCK_STAGE_20_PASS',ident(blob))
+
+import runpy,tempfile,contextlib,types
+from pathlib import Path as P
+from unittest.mock import patch
+c=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')
+fn=c['itmon_restore']
+T=types.SimpleNamespace
+for mode in ('ok','changed','wrong_irq','wrong_tree','bad_recovery'):
+ calls=[]
+ def uart(*a,**k):
+  calls.append('uart')
+  if mode=='bad_recovery':raise RuntimeError('no independent recovery')
+ def native(*a):
+  return ('changed' if mode=='changed' else 'trial') if len(a)==4 else 'restored'
+ def collect(f,ctx,restored,fresh):
+  (restored/'itmon.txt').write_text('ITMON_OBSERVED 1 1 1 '+('0' if mode=='wrong_irq' else '1')+'\n')
+ def send(a,code,cold,expected,fd,**kw):
+  assert code=='normal' and fd=='passive' and not kw
+  calls.append('reboot')
+ x=[None]*17;x[4]=T(uart_guard=uart);x[7]=T(query=lambda a,cmd,t:'RETURN_TABLE_PRESENT\n' if mode!='wrong_tree' else '')
+ f=T(native=native,serial=lambda a:contextlib.nullcontext('passive'),reboot_code=lambda *a:'normal',jwrite=lambda p,b:None)
+ with tempfile.TemporaryDirectory() as tmp,patch.dict(fn.__globals__,{'collect_restored':collect,'passive_restore':send}):
+  try:fn(f,([None]*11,None,None,x,None,None,None),P(tmp),'old','trial',opp=True,dm='ports')
+  except RuntimeError as e:assert mode!='ok';print(mode,e)
+  else:assert mode=='ok'
+  assert calls==(['uart'] if mode in ('bad_recovery','changed') else ['uart','reboot'])
+print('PASS 5')
+```
+
+### WSL Ubuntu UART 재생
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'PY'
+from pathlib import Path
+import sys,runpy,inspect,re
+ns=runpy.run_path(sys.argv[1])
+f,ctx=ns['context']()
+z,promote,ins,x,mf,new,env=ctx
+t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+root=Path('/tmp/e850-itmon-pair-7bnqyoow')
+folders={k:ns['itmon_pair_files'](root/k,k) for k in ('candidate','current')}
+assert {k for k in folders['current'] if folders['current'][k]!=folders['candidate'][k]}=={'ov5647.dtb','trial-initramfs.cpio.gz','boot-identity.json','trial-boot-plan.json'}
+def reject(call):
+ try:call()
+ except (RuntimeError,ValueError):return
+ raise AssertionError('accepted mismatch')
+for k in folders:
+ reject(lambda:ns['itmon_pair_files'](root/k,'current' if k=='candidate' else 'candidate'))
+p=Path.home()/'.local/share/e850-evidence/e850-itmon-boot-26b625d472/session.log'
+raw=ns['checked'](p,'ac69f646847a424914c99af006d9b72b96c1a90a49d30e2105f0e2a51a63ed63',97216).decode(errors='replace').replace('\r','')
+text=raw[raw.index('[HOST] U-Boot: ext4load'):raw.index('[HOST] ITMON_RAM_CRC_AND_FDT_PASS')]
+entries=[s.split('\n',1) for s in text.split('[HOST] U-Boot: ')[1:]]
+assert len(entries)>40
+print(integration.configure_extended_args.__code__.co_names)
+class Mock:
+ read_env_value=staticmethod(a.read_env_value)
+ check_crc=staticmethod(a.check_crc)
+ verify_header=staticmethod(a.verify_header)
+ note=staticmethod(lambda *args:None)
+ def __init__(self,role,bad):
+  self.role=role;self.index=0;self.bad=bad
+ def command(self,fd,cmd,*args,**kwargs):
+  i=self.index;self.index+=1
+  old,resp=entries[i]
+  if self.role and i in (2,3,4,5):
+   j=int(i>=4)
+   addr=(0x8c000000,0x8c300000)[j]
+   n=(161412,2764600)[j]
+   if i%2:
+    assert cmd=='crc32 %x %x'%(addr,n)
+    crc={'ports':('2572fbf2','aab39030'),'candidate':('b94ad730','ca7e75b9'),'current':('2f08224f','1eb20199')}[self.role][j]
+    if i==self.bad:crc='65522f5b' if not j else '00000000'
+    return 'CRC32 for %x ... %x ==> %s\n'%(addr,addr+n-1,crc)
+   assert cmd=='ext4load mmc 0:18 %x /boot/e850-ports-test/%s'%(addr,('ov5647.dtb','trial-initramfs.cpio.gz')[j])
+   return '%d bytes read in 10 ms\n'%(n-(i==self.bad))
+  if cmd!=old:
+   m1=re.search(r'setenv (r[0-9a-f]{4})0 ',cmd) if i==6 else None
+   if m1:self.token=m1.group(1)
+   if hasattr(self,'token'):
+    old=old.replace('r08da',self.token);resp=resp.replace('r08da',self.token)
+  if cmd!=old:raise ValueError('command mismatch '+str(i)+' '+cmd[:16])
+  return resp.split('[HOST]')[0] if i!=self.bad else ''
+def run(role,bad=None):
+ obj=Mock(role,bad)
+ cmd=ns['i2c_loaded'](obj,None,resume,integration,plan,new,itmon=role is None,pair=role)
+ assert obj.index==len(entries) and cmd=='booti 0x80000000 0x8c300000:'+('0x2a2f38' if role else '0x2a38cf')+' 0x8c000000'
+
+for role in ['ports']:
+ run(role)
+ for bad in (0,1,2,3,4,5,len(entries)-2,len(entries)-1):
+  reject(lambda:run(role,bad))
+reject(lambda:ns['i2c_loaded'](None,None,resume,integration,plan,new,itmon=True,pair='current'))
+print('PAIR_HOST_PASS',len(entries),'PORTS REPLAY / 8 LOAD NEGATIVES + 3 MIXED')
+
+sys.argv=['controller','--review-ports']
+ns['main']()
+PY
+```
+
+### Windows PowerShell 실행기 모의 검증
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$cfg="$d\ssh_config"
+$f="$d\Open-E850.ps1"
+$raw=[Convert]::FromBase64String("__B64__")
+$hash=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($raw)).Replace("-","")
+if($hash -ne "50ff3c08a21295c058ffeb300711fbc749feae76f3d1c1231d8d1df261268812"){throw "source hash"}
+$s=[Text.Encoding]::ASCII.GetString($raw)
+$e=$null;$t=$null
+$ast=[Management.Automation.Language.Parser]::ParseInput($s,[ref]$t,[ref]$e)
+if($e.Count){throw "syntax"}
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne [Security.Principal.WindowsIdentity]::GetCurrent().User -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash $f).Hash -ne "28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89" -or ((Get-Item $f).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "old hash"}
+
+"PARSE_ACL_PASS"
+function Write-E850State([string]$event) { $script:event=$event }
+$x=$s.IndexOf('        $lookup = [Diagnostics.Process]::new()')
+$y=$s.IndexOf('        $bytes = [Convert]',$x)
+$test=$s.Substring($x,$y-$x)
+$ssh="$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
+foreach($mode in 'valid','malformed','failed','delayed'){
+ $argsLine=switch($mode){
+ 'valid'{'-NoProfile -NonInteractive -Command "Write-Output AAAAAAAAAAA="'}
+ 'malformed'{'-NoProfile -NonInteractive -Command "Write-Output bad"'}
+ 'failed'{'-NoProfile -NonInteractive -Command "exit 9"'}
+ 'delayed'{'-NoProfile -NonInteractive -Command "Start-Sleep 6"'}
+ }
+ $body=$test -replace '(?m)^ +\$opts.Arguments = .*$',('            $opts.Arguments = ' + [char]39 + $argsLine + [char]39)
+ if($body.Contains('base64 -w0')){throw 'test isolation'}
+ if($mode -eq 'delayed'){$body=$body.Replace('WaitForExit(25000)','WaitForExit(250)')}
+ $script:event='';$ok=$false
+ try{. ([scriptblock]::Create($body));$ok=$true}catch{if($_.Exception.Message -notmatch 'Check Tailscale|did not answer'){throw}}
+ if($ok -ne ($mode -eq 'valid')){throw $mode}
+ if($mode -eq 'delayed' -and $script:event -ne 'lookup=timeout'){throw $mode}
+ if($mode -eq 'failed' -and $script:event -ne 'lookupExit=9'){throw $mode}
+}
+"LOOKUP_MOCK_PASS_4"
+$start=$s.IndexOf("function Write-E850State")
+$end=$s.IndexOf("function Invoke-E850View")
+. ([scriptblock]::Create($s.Substring($start,$end-$start)))
+
+$start=$s.IndexOf('        while (!$window.WaitForExit')
+$end=$s.IndexOf('    } finally {',$start)
+$mock=[scriptblock]::Create($s.Substring($start,$end-$start))
+function Get-E850Listener {return $listener}
+function Get-NetTCPConnection {return $socket}
+$viewer="own";$established=$true
+foreach($case in "close","lost","wrong","socket","listener","refuse","live"){
+ $script:ticks=0;$script:closed=0;$listener=$case -eq "listener";$socket=$case -eq "socket"
+ $tunnel=[pscustomobject]@{HasExited=$case -ne "live";ExitCode=255;ExitTime=[datetime]"2026-12-01"}
+ $window=[pscustomobject]@{Path="own";MainWindowTitle="TigerVNC";Id=1;ExitTime=[datetime]"2026-11-30"}
+ if($case -eq "wrong"){$window.Path="foreign"}
+ $window|Add-Member ScriptMethod WaitForExit {param($ms); $script:ticks++;return ($case -eq "close" -or $ms -eq 4000 -or $script:ticks -gt 3)}
+ $window|Add-Member ScriptMethod Refresh {}
+ $window|Add-Member ScriptMethod CloseMainWindow {$script:closed++;return ($case -ne "refuse")}
+ try{$out=& $mock}catch{if($_.Exception.Message -notmatch "viewer"){throw};$out="STOP"}
+ if($case -eq "lost"){if($out -ne $true -or $script:closed -ne 1){throw "lost test"}}
+ elseif($case -in "close","live"){if($out -ne $false -or $script:closed){throw "live test"}}
+ elseif($out -ne "STOP" -or ($case -ne "refuse" -and $script:closed)){throw "test"}
+}
+
+$listener=$false
+foreach($case in "ordered","simultaneous","manual","startup","replaced","alive","status","interval"){
+ $established=$case -ne "startup"
+ $listener=$case -eq "replaced"
+ $tunnel=[pscustomobject]@{HasExited=$case -ne "alive";ExitCode=255;ExitTime=[datetime]"2026-12-01"}
+ if($case -eq "status"){$tunnel.ExitCode=0}
+ $window=[pscustomobject]@{ExitTime=$tunnel.ExitTime.AddMilliseconds(20)}
+ if($case -eq "simultaneous"){$window.ExitTime=$tunnel.ExitTime}
+ if($case -eq "manual"){$window.ExitTime=$tunnel.ExitTime.AddMilliseconds(-20)}
+ $window|Add-Member ScriptMethod WaitForExit {param($ms); return ($case -ne "interval" -or $ms -eq 1500)}
+ $out=& $mock
+ if($out -ne ($case -in "ordered","interval")){throw "order test $case"}
+}
+"MOCK_PASS_15"
+if(Test-E850ViewerFrame 0){throw "invalid PID"}
+function Test-E850ViewerFrame($idNumber){return ($case -eq "secondary" -and $idNumber -eq 1 -and $script:ticks -eq 2)}
+foreach($case in "delayed","secondary","late","orderly","never","other","negative","absent","unknown","unverified"){
+ $script:closed=0;$script:ticks=0;$viewer="own";$established=$false;$listener=$false;$socket=$false
+ $tunnel=[pscustomobject]@{HasExited=$false;ExitCode=255;ExitTime=[datetime]"2026-12-01"}
+ if($case -eq "orderly"){$tunnel.ExitCode=0}
+ if($case -in "negative","unverified"){$tunnel.ExitCode=-1}
+ if($case -eq "absent"){$tunnel.ExitCode=$null}
+ if($case -eq "unknown"){$tunnel.ExitCode=-2}
+ if($case -eq "other"){$tunnel.ExitCode=1}
+ $window=[pscustomobject]@{Path="own";MainWindowTitle="loading";Id=1;HasExited=$false}
+ $window|Add-Member ScriptMethod WaitForExit {param($ms)
+   if($ms -eq 500 -and $case -eq "delayed"){$this.MainWindowTitle="TigerVNC"};if($ms -eq 4000){return $true}
+   if($ms -eq 1000){
+    $script:ticks++
+    if($script:ticks -eq 2 -and $case -notin "never","secondary","unverified"){$this.MainWindowTitle="Test - TigerVNC"}
+    if($script:ticks -eq 3){if($case -ne "delayed"){$this.MainWindowTitle="TigerVNC"};$tunnel.HasExited=$true}
+    if($script:ticks -gt 4){throw "loop"}
+   }
+   return $false
+ }
+ $window|Add-Member ScriptMethod Refresh {}
+ $window|Add-Member ScriptMethod CloseMainWindow {$script:closed++;return $true}
+ function Get-NetTCPConnection {if($script:ticks -eq 2 -and ($window.MainWindowTitle -eq "Test - TigerVNC" -or $case -eq "secondary")){return 1}}
+ try{$out=& $mock}catch{if($_.Exception.Message -notmatch "viewer"){throw};$out="STOP"}
+ if($case -in 'delayed','secondary','late','orderly','negative'){if($out -ne $true -or $script:closed -ne 1){throw "bad $case"}}
+ elseif($out -ne 'STOP' -or $script:closed){throw "unsafe $case"}
+}
+"MOCK_PASS_25"
+```
+
+### Windows PowerShell 원본 보관 및 교체
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$cfg="$d\ssh_config"
+$f="$d\Open-E850.ps1"
+$raw=[Convert]::FromBase64String("__B64__")
+$hash=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($raw)).Replace("-","")
+if($hash -ne "50ff3c08a21295c058ffeb300711fbc749feae76f3d1c1231d8d1df261268812"){throw "source hash"}
+$s=[Text.Encoding]::ASCII.GetString($raw)
+$e=$null;$t=$null
+$ast=[Management.Automation.Language.Parser]::ParseInput($s,[ref]$t,[ref]$e)
+if($e.Count){throw "syntax"}
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne [Security.Principal.WindowsIdentity]::GetCurrent().User -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash $f).Hash -ne "28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89" -or ((Get-Item $f).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "old hash"}
+
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){"ACTIVE_LISTENER_KEEP";exit 0}
+if(@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count){"ACTIVE_VIEWER_KEEP";exit 0}
+$bak=$f+".before-28a80162"
+$tmp=$f+".next-50ff3c08"
+if((Test-Path $bak) -or (Test-Path $tmp)){throw "check prior backup"}
+$stream=[IO.File]::Open($tmp,"CreateNew","Write","None")
+try{$stream.Write($raw,0,$raw.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+if((Get-FileHash $tmp).Hash -ne $hash){throw "temp hash"}
+[IO.File]::Replace($tmp,$f,$bak,$false)
+if((Get-FileHash $f).Hash -ne $hash -or (Get-FileHash $bak).Hash -ne "28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89"){throw "final hash"}
+"BACKUP_OK_LAUNCHER_OK"
+
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$me=[Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl=Get-Acl $d
+if(!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "ACL"}
+if((Get-FileHash "$d\Open-E850.ps1").Hash -ne "50ff3c08a21295c058ffeb300711fbc749feae76f3d1c1231d8d1df261268812"){ throw "launcher"}
+
+$cli="ssh.exe"
+$r=& $cli -T -o ConnectTimeout=7 -o BatchMode=yes -F "$d\ssh_config" e850  "test `$(id -u) -ge 1000 && test `$(tr -d '\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -d' ' -f1) = d526d317dfdb2f1fe93b1a365a777a77dfebd26552426ee245108fe82c7eda70 && systemctl is-active --quiet e850-desktop@`$(id -un).service && test -r /run/e850-desktop-`$(id -un)/vncpasswd && echo E850_SSH_DESKTOP" 2>&1
+"SSH_RC="+$LASTEXITCODE
+"SSH_DESKTOP="+($r -contains "E850_SSH_DESKTOP")
+if($LASTEXITCODE -ne 0 -or !($r -contains "E850_SSH_DESKTOP")){exit 3}
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$path="$d\Open-E850.ps1"
+if((Get-FileHash $path).Hash -ne "50ff3c08a21295c058ffeb300711fbc749feae76f3d1c1231d8d1df261268812"){throw "launcher"}
+$lnk=Join-Path ([Environment]::GetFolderPath("Desktop")) "E850 Linux.lnk"
+$s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if($s.TargetPath -ne "$PSHOME\powershell.exe" -or $s.Arguments -ne ("-NoProfile -NonInteractive -WindowStyle Hidden -File "+[char]34+$path+[char]34)){throw "shortcut"}
+if(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue){"ExistingListener";exit 0}
+if(@(Get-Process vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count){"ExistingViewer";exit 0}
+if(@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'"|Where-Object {$_.ProcessId -ne $PID -and $_.CommandLine -match ' -File .*Open-E850.ps1"?$'}).Count){throw "existing supervisor"}
+Start-Process -FilePath $lnk
+Start-Sleep 10
+"Connected="+[bool](Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 15990 -State Established -ErrorAction SilentlyContinue)
+"Viewers="+@(Get-Process vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+```
+
+### WSL Ubuntu 현재 보드용 명령
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" --trial-ports
+```

@@ -4297,3 +4297,8 @@ done
 
 - befa0c0 [시험과 보완](archive/20261216-dm-ready_KO.md). DM_MEASURED_DEFAULT_RESTORED, dm_scaler 0회, CPU0 +356, CPU4 +153, 표 밖 0건, 43/42/39°C. 직전 일반 부팅으로 복귀했다. 잔여 도메인 초기값 및 포트 0·2 변경은 별도 미적용 후보다. exynos-acme-domain-init.patch 3dc75f26366c49795cb2288aab86b1c7676def77b049f53a90ff77c9fe77c223. DTB ca0efc62d1850f6a51edc82bdaa49778d5615fc28c793c778acf0fe0794d6feb, initramfs f58a2acdd16b3ae77880ceb083e8f8eba4bcdd84f11427d087ce6824bb25a855. 모듈 b4e6430ca4f21d8c44f2d966e20eb3b80e5bb4405d5cc4a5283d2cbc99a25f44. 기존 110개 심벌, 의존 8개 확인.
 - Windows 세 번째 세션 단절 후 지정 한도에 도달해 실행기 종료. 별도 과거 SSH 자식은 6시간 이상 Bound 상태만 확인해 조회 자식만 정리했다. 새 실행기 connection-061ca571…의 21초 후 stopLine=108. 동일 부팅의 SSH 서비스 사전 질의는 성공했다. 복귀 상태 재조회는 기존 26단계 입력의 부팅 해시만 변경해 bash -n 최대 891 B 확인.
+
+## 2026-12-16 02:31 KST — 복귀한 Windows 전용 뷰어와 통합 시험 검토
+
+- 53c271e [포트 시험과 PC 실측](archive/20261216-dm-ready_KO.md). Windows Open-E850.ps1 50ff3c08a21295c058ffeb300711fbc749feae76f3d1c1231d8d1df261268812. R110 모의 4+25건, 백업과 설치 확인. 실제 SSH_RC=0, SSH_DESKTOP=True, Connected=True, Viewers=1. 직전 세션 한도 도달 뒤 관리자가 실행기를 다시 열었다.
+- e850-ov-functional-trial.py 38136e0925e5769eb3356831155289b53ff13249af79a3e4089e2611805d4499. 복귀 상태 26/26. 20개 파일 모의, 입력 반례 4개, 복귀 5개, UART 52개 및 반례 11개 통과. --review-ports 전 44209 B 49a630149634c104f366b0281e41ced4d915c73435c5aa0aa720031a9c521f37 후 39289 B e115cd7c8643718c3ae634cecaeff8d567d89df39fc152f532fa78166212ed7a. 검증한 6개 변경 입력 2995762 B 49a31891b26e5ce28db11a70b38eeb220927ab73dbfe1cbbbf94265b7f524e7a. 이 시점 실보드 통합 부팅 전.
