@@ -4180,3 +4180,9 @@ done
 
 - d93bffc handoff.log 28594 B 32fffb4222c15081d3a273960997042a2b1bcd7ca6e531596f4acd909dcd22b4. ITMON_OBSERVED 1 1 1 1, 39/43/41°C 통과. 두 번째 Monitor가 kernel.kmsg를 다시 xb로 열어 FileExistsError. 기존 모의시험이 다음 감시기 생성까지 포함하지 못했다.
 - R102. e850-ov-functional-trial.py ab4c9088b5d96499bb95ed7ba1e03d83f24884446d61d0c3e95893474adbb41b. 실제 WSL 최종 생성 23600 B d9833fd28c57cb7cf3b31f98dba020a8c9ff2828fde0d805dc20970e9d8dff3f. 최종 감시 구간 생성·종료 1회 및 오류 중단 7건 통과. 같은 부팅 상태 확인 23개 명령 최대 836 B bash -n 통과. ECT 메시지 두 건은 과거 DT 계수 0x7d와 냉각 장치 등록 실측에 대응한다. 시작 시 MMC 지연 한 건은 기존 dw_mci_cto_timer 경로이며 부팅 이후 오류와 구분한다.
+
+## 2026-12-15 23:37 KST — 동일 부팅 검증 완료 및 일반 부팅 준비
+
+- 52e1bb2 e850-itmon-boot-1be8c2af6c/handoff-shared.log 247419 B 92d3c794f2b4d1747cd820401af30de4f80f59fcaedc746989039828b94ae73e. 온도 39/43/40°C, ITMON_OBSERVED 1 1 1 1, DEFAULT_GUARD_PASS, after-boot1-env.bin 131072 B 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e, 두 슬롯 일치, ITMON_PAIR_RUNNING_VOLATILE. 재부팅 추가 없음.
+- e850-tmu-status-05277113cb7b.json 803cbe7d22e4f2941aefb4eedce7ac3f0e580dbc0f64a3744727dfb13238a6d4. 23개 모두 rc=0. EAP 34.753345초, DHCP 35.937079초, 7개 서비스 active:success, GUI active:running, HDMI 초기화 123/123, 77/77 Live, deferred·실패·ext4·IERR 0, 39/39/38°C enabled. 초기 MMC 지연 1건, cpuidle.off=1 유지, TAINT=12288. 기능적 영향과 별개로 이력을 남긴다.
+- [일반 부팅 준비](archive/20261215-itmon-activation_KO.md). e850-ov-functional-trial.py 537ad4b7f60d12b8413a825713d93d169b7e9913fef30c4a1ebf555dec751007. 임시 디렉터리 정·역교환 및 오염·사용 중·경로 반례 8건 통과. WSL 실제 입력 검토 30563 B b20796478b4baa6600aca22d8687c68c386f34280dccaa8e4751e9e0376e89a4. 검증한 일반 파일만 대상으로 기존 원본과 저장 환경을 보존한다. 교환이 확인되면 이전 시험용 실행 인자를 반복하지 않는다.
