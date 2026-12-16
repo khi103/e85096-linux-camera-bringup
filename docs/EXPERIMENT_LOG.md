@@ -4593,3 +4593,9 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - R136. e850-ov-functional-trial.py c5e63e5d67bb5f99cae61c35a6e878322a84dff5804ebb1318de7e7bc26ef000. WSL 검증 본문 41838 B ebfd5af0027c956e18723b3fe7d11624ae14a550e9eb00fdd067f86d5071e6bb. 이전 코드 09d0ecc6…. 실제 실패 5개와 추가 실패·변조·역할 쓰기·다른 Wi-Fi 원인 반례, 온도·로그·모듈 회귀 통과. 기존 복구 키트는 전체 eMMC 이미지를 포함하지 않는다. 정상 재부팅 한 번, UART RAM 변경, 현재 저장 프로필 보존. 독립 POWER 시험 아님.
 
 - a855022의 문서 추출 때 닫는 표시 한 글자가 남아 Bash 구문 검사가 실패했다. 대상 실행 전 종결 행 기준으로 수정하고 해시를 다시 계산했다. R137. 재부팅 준비 코드는 [수정본](archive/20261216-wlan-thermal_KO.md) 기준이다.
+
+- 2d6d8ac e850-lan-thermal-e89266aeb3. 재부팅 전 대기 중 40~41°C, 상태 검사 직후 G3D/LITTLE0/LITTLE1 42/46/43°C. 44°C 조건 미충족으로 중단, 재부팅 미실행. 같은 명령 자동 반복 금지. 기존 상태 검사 호출 비용을 확인한다.
+- session.log 39758 B 2297b100d7f73bde048cbac74f9e2482183d42ff99e813b4221c173c24ed9853, progress.log 39550 B d150c88c60eb5bec581ccd2e96e9964ac0ff3be95eb55a3762b719f054fcef5a. 역할·프로필 변경 없음.
+
+- e850-platform-obs-e6b23140152f.json 0770877fc278460ea7083ee9256156ecbf9aa1a74138e9985cc35ce259ecd23d. 실제 state → installed → temps 호출 순서. [R138](archive/20261216-wlan-thermal_KO.md) 전체 검사와 조용한 표본을 분리, 44°C 및 55°C 유지. 실측 전.
+- WSL e850-ov-functional-trial.py 4cdc026b79d8a92f32570732374817d5d4a627657b5d120b9760af9fc6d2bbb7. 본문 42047 B 7434540ec711c37935121958af34b1f3eabbf73caae181f87aece33e7561dd46, 이전 09d0ecc6… 유지. 46→44°C·45 지속·55·10·저장 오류·실패 범위·로그 손실·모듈·state 호출 횟수 시험 통과. 과거 33.801초 49°C 표본과 HDMI 55°C 중단은 동일 시점의 온도 상승 폭을 보장하지 않는다. [보드 사양](https://www.96boards.org/product/e850-96b/)에서 재부팅 60°C 보장 근거를 확인하지 못했다.

@@ -1151,6 +1151,20 @@ def lan_guard(f,ctx,boot,hdsha,*,thermal=False):
     src=f.once(src,'    mon.drain();need(ident(log)','    start_lan_cursor(mon);mon.drain();need(ident(log)')
     end="    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)"
     src=f.once(src,end,"    idle_for_reboot();wait_thermal(mon);idle_for_reboot();need(max(temps().values())<=44000,'temperature')\n"+end)
+    if thermal:
+        # Full inventory checks read and hash the installed files. Keep them
+        # before the quiet samples, not between every pair of temperature reads.
+        src=f.once(src,"        state();mon.drain()\n        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage errors')\n        vals=temps()",
+                   "        mon.drain()\n        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage errors')\n        vals=temps()")
+        src=f.once(src,"    idle_for_reboot();wait_thermal(mon);idle_for_reboot();need(max(temps().values())<=44000,'temperature')\n"+end,
+                   """    idle_for_reboot();state();mon.drain()
+    wait_thermal(mon)
+    idle_for_reboot();mon.drain()
+    need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage errors')
+    final=temps()
+    print('LAN_FINAL',final,flush=True)
+    need(len(final)==3 and all(5000<=v<=44000 and v!=10000 for v in final.values()),'temperature')
+    mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)""")
     need(not any(x in src for x in ('systemctl reboot','saveenv','poweroff','insmod ','renameat2','KMSG_ARCHIVE_BRIDGE')),'read-only preflight')
     compile(src,'lan preflight','exec')
     return src.encode()
