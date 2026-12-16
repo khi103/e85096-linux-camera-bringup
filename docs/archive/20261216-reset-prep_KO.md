@@ -27,7 +27,7 @@ WSL의 ~/.local/share/e850-evidence 아래 비공개 자료다. Library 저장�
 
 1. 기존 SSH·GUI를 유지하고 작업 내용을 저장한다. 정상 재부팅이 불가능한 현재 부팅에서 새 이미지를 실행하려면 현장 개입이 필요하다. [WinLink 매뉴얼 11쪽](https://www.96boards.org/documentation/consumer/e850-96b/hardware-docs/files/e850-96b-hardware-user-manual.pdf#page=11), [REV2.0 회로도 7쪽](https://www.96boards.org/documentation/consumer/e850-96b/hardware-docs/files/e850-96b-schematics.pdf#page=7)과 [사용자 보드 사진](../REPORT_EVIDENCE_KO.md)의 실크를 대조했다. 매뉴얼 6쪽 표기와 11쪽 본문이 달라 실물 RESET SW3를 기준으로 한다.
 2. 두 방법 모두 정상 종료를 건너뛰며 [ext4 저널](https://www.kernel.org/doc/html/latest/filesystems/ext4/journal.html)이 저장하지 않은 데이터를 보장하지 않는다. RESET은 외부 DC를 유지해 실제 공급 차단과 재투입, USB 쪽 잔류 전원 변수를 줄인다. 내부 전원 유지나 eMMC 무손상을 보장할 수 없다. DC 분리와 POWER 장기 누름은 이번 절차에서 제외한다. RESET도 일반 POWER 합격 시험과 별개의 강제 복구이며 사용자 명시 승인 전에는 하지 않는다.
-3. DC, J1 Micro USB 데이터 케이블, 별도 FTDI UART 배선을 유지한다. Minicom과 다른 직렬 프로그램은 열지 않는다. 사용자 명령은 없다. 승인 후 제어 담당자가 같은 부팅의 SSH와 냉각·저장·서비스·작업 상태, UART 점유를 확인하고 최종 동기화 및 유휴 확인을 한다. 최고 46°C가 관측돼 이 표본으로는 44°C 이하 기준을 충족하지 못한다. 오류나 발열, 쓰기 지속 등 이상 상태에서는 진행하지 않는다.
+3. DC, J1 Micro USB 데이터 케이블, 별도 FTDI UART 배선을 유지한다. Minicom과 다른 직렬 프로그램은 열지 않는다. 사용자 명령은 없다. 승인 후 제어 담당자가 같은 부팅의 SSH와 냉각·저장·서비스·작업 상태, UART 점유를 확인하고 최종 동기화 및 유휴 확인을 한다. 현재 온도 판정은 아래 현장 복구 온도 기준 정정을 따른다. 오류나 발열, 쓰기 지속 등 이상 상태에서는 진행하지 않는다.
 4. 실제 WSL 제어기의 acm_external_start는 기본값이 receive_only=True이다. 아래 준비 코드는 송신 호출까지 차단한다. 승인 및 안전 확인을 마친 별도 실행에서만 receive_only=False로 호출한다. 담당자가 ACM_UART_LISTENING_90S를 실시간 확인하고 사용자에게 신호를 보낸 뒤에만 사진 기준 microSD 슬롯 오른쪽, CN7 왼쪽의 단독 RESET SW3를 한 번 짧게 눌렀다 놓는다. POWER SW2·VOL·SW1은 건드리지 않는다. 90초가 지나면 조작하지 않는다. 네트워크와 GUI는 재시작 중 일시 중단된다.
 5. 새 배너와 카운트다운이 확인되면 기존 제어기가 공백 한 번과 새 프롬프트를 확인하고 검증한 저장 파일을 RAM으로 읽는다. 수정본은 YMODEM으로 RAM에만 보낸다. 부팅 후 COM12 root, 부팅 ID, 커널·ext4·온도·Wi-Fi·SSH·GUI를 확인한다. [관리자 준비](../START_HERE_KO.md)로 로컬 USB 콘솔을 유지한 채 일반 계정의 보드 전용 암호를 설정하고 SSH sudo를 검증한다. Wi-Fi 없이 쓸 수 있는 경로는 실제 검증된 로컬 ACM과 부팅 시 FTDI다. Linux에서 별도 FTDI 로그인이 필요하면 드라이버·핀·콘솔 충돌과 인증을 먼저 검토하고 실측한 뒤에만 채택한다.
 6. 자동 부팅 구간을 놓치면 송신 없이 저장 부팅 진행을 관찰한다. 전송 중단이나 CRC 불일치 시 booti를 보내지 않고 추가 RESET도 하지 않는다. U-Boot가 명령 모드인지부터 확인한다. 정상 프롬프트와 환경·저장소·주소를 다시 검증한 후 기존 파일 세 개를 다시 로드해 원본 CRC 세 개와 원본 길이 0x2a2f38을 확인하는 경로로 복귀한다. 부분 전송된 RAM을 부팅하지 않는다. 부팅 후 네트워크가 없으면 UART와 ACM 증거를 먼저 보존한다. 저장소 오류나 프롬프트 소실 시 자동 재시도·강제 복구를 하지 않는다.
@@ -444,5 +444,151 @@ $d=Join-Path $env:LOCALAPPDATA E850Remote
 '''.replace('__FILE__',file)
 assert len(ps)<4000
 s.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],check=True,timeout=22)
+PY
+```
+
+## 현장 복구 온도 기준 정정
+
+[이전 실험](20261216-wlan-thermal_KO.md)에서 44°C는 저장 파일 교체 또는 정상 시험 부팅 전 여유를 본 값이다. 이번 FTDI 수신과 외부 RESET 준비에서는 44°C를 중단 조건으로 사용하지 않는다. 46°C 단일 표본으로 복구 준비를 막은 해석을 정정한다. 다른 실험의 이전 결과는 보존한다.
+
+- 실제 보드 e850-recovery-thermal-4l91da_y.txt SHA256 e3194a5e9cd15dc345a65619484df456cfd5e865686327cfa43a62c40a20f16f. 8초 동안 5회, LITTLE0/LITTLE1/G3D 최고값 45/43/41°C에서 마지막 41/41/41°C. 세 구역 enabled, ext4 오류 0.
+- e850-trip-recovery-1y1r06rr.txt SHA256 b6826e9e377c0dcd5fe3608e7152f3afa2790cef8cfb2eee194f264fc0879347. 별도 표본 46/43/41°C. 세 영역 모두 step_wise, active 20·76·81·86·91·96·101°C 및 hot 115°C. 연결된 냉각 장치 현재 단계 0/11, 0/11, 0/5. [Linux thermal sysfs](https://docs.kernel.org/driver-api/thermal/sysfs-api.html) 속성을 읽었다. 표시 온도까지의 안정 동작 또는 냉각 제어 발동을 실증하지 않았다. 두 자료는 WSL 비공개이며 Library 미확인이다.
+- [보드 Wi-Fi 기동 코드](../../tools/functional-acceptance/wlan-boot/e850-wlan-boot.py)의 temperature는 55000 m°C 이상에서 기동을 중단한다. 보드에 배치된 이 조건을 이번에 바꾸지 않았다. 이 상태에서 호스트만 더 높은 온도로 재시작시키면 Wi-Fi가 복귀하지 않을 수 있다.
+- 사용자의 완화 요청에 따라 55°C 이상 표본 하나로 전체 작업을 종료하지 않는다. FTDI 수신·자료 보존은 독립 수행하며 정상 센서에서 일시적으로 기준을 넘으면 재시작만 보류하고 냉각 후 직전 표본으로 판정한다. 보호 해제, 센서 비정상, 지속 상승 또는 실제 결함은 별도 중단 사유다. 고온 부하 시험이나 특수 전원 전환은 하지 않았다.
+
+### SSH로 유휴 온도와 활성 상태 확인
+
+WSL Ubuntu · SHA256 `d547a6478de930e3db652d0cf9071c9ffe2de53fe60062bfb7f64fb7f650b14e`
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+echo LOG=udc_$(tr ' ' _ </sys/class/udc/13600000.dwc3/state)
+echo LOG=speed_$(cat /sys/class/udc/13600000.dwc3/current_speed)
+echo LOG=usb_service_$(systemctl is-active serial-getty@ttyGS0.service || true)
+python3 -I - <<'END' 2>&1
+from pathlib import Path as P
+import subprocess as s,os,re
+def report(key,val):print("LOG="+key+"_"+str(val))
+import time
+zones=sorted(P('/sys/class/thermal').glob('thermal_zone*'))
+assert len(zones)==3 and { (q/'type').read_text().strip() for q in zones }=={'G3D','LITTLE0','LITTLE1'}
+for i in range(5):
+ for zone in zones:
+  name=(zone/'type').read_text().strip()
+  temp=int((zone/'temp').read_text())
+  mode=(zone/'mode').read_text().strip()
+  report(str(i)+'_'+name,str(temp)+'_'+mode)
+  assert mode=='enabled' and 5000<=temp<55000 and temp!=10000
+ assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+ if i<4:time.sleep(2)
+END
+echo COMPLETE=yes
+'''
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+"LOG=com12_"+[int]([System.IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+"LOG=pc_viewer_"+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"LOG=pc_link_"+@(Get-NetTCPConnection -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+compile(target.split("<<'END' 2>&1\n")[1].split('\nEND')[0],'tty','exec')
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+if sys.argv[2]=='live':
+ u=Path('/sys/class/tty/ttyUSB0/device').resolve()
+ usb=next((t for t in u.parents if (t/'idVendor').exists()),None)
+ assert usb and (usb/'idVendor').read_text().strip()=='0403' and (usb/'idProduct').read_text().strip()=='6001' and Path('/dev/ttyUSB0').is_char_device()
+ print('FTDI_0403_6001_WSL_ttyUSB0')
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[1:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-recovery-thermal-',suffix='.txt',delete=False) as f:
+  f.write(p.stdout)
+  print(Path(f.name).name,hashlib.sha256(p.stdout).hexdigest())
+PY
+```
+
+### 현재 커널의 trip 및 냉각 장치 설정 조회
+
+WSL Ubuntu · SHA256 `d15a5f9e2cf910f39a8527e5f8942b0ea98f5606f1991707e2cc7d7bac683164`
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+echo LOG=udc_$(tr ' ' _ </sys/class/udc/13600000.dwc3/state)
+echo LOG=speed_$(cat /sys/class/udc/13600000.dwc3/current_speed)
+echo LOG=usb_service_$(systemctl is-active serial-getty@ttyGS0.service || true)
+python3 -I - <<'END' 2>&1
+from pathlib import Path as P
+import subprocess as s,os,re
+def report(key,val):print("LOG="+key+"_"+str(val))
+import time
+zones=sorted(P('/sys/class/thermal').glob('thermal_zone*'))
+assert len(zones)==3 and { (q/'type').read_text().strip() for q in zones }=={'G3D','LITTLE0','LITTLE1'}
+for zone in zones:
+ name=(zone/'type').read_text().strip()
+ def field(p):return p.read_text().strip() if os.access(p,os.R_OK) else 'na'
+ report(name+'_state',','.join(field(zone/x) for x in ('mode','policy','temp')))
+ points=sorted(zone.glob('trip_point_*_temp'),key=lambda p:int(p.name.split('_')[2]))
+ report(name+'_trips',','.join(field(p.with_name(p.name[:-4]+'type'))+':'+field(p) for p in points))
+ links=sorted([c for c in zone.glob('cdev*') if c.is_symlink()])
+ report(name+'_cooling',','.join(sorted(set(field(c/'type')+':'+field(c/'cur_state')+':'+field(c/'max_state') for c in links))))
+END
+echo COMPLETE=yes
+'''
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+"LOG=com12_"+[int]([System.IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+"LOG=pc_viewer_"+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"LOG=pc_link_"+@(Get-NetTCPConnection -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+compile(target.split("<<'END' 2>&1\n")[1].split('\nEND')[0],'tty','exec')
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+if sys.argv[2]=='live':
+ u=Path('/sys/class/tty/ttyUSB0/device').resolve()
+ usb=next((t for t in u.parents if (t/'idVendor').exists()),None)
+ assert usb and (usb/'idVendor').read_text().strip()=='0403' and (usb/'idProduct').read_text().strip()=='6001' and Path('/dev/ttyUSB0').is_char_device()
+ print('FTDI_0403_6001_WSL_ttyUSB0')
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[1:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-trip-recovery-',suffix='.txt',delete=False) as f:
+  f.write(p.stdout)
+  print(Path(f.name).name,hashlib.sha256(p.stdout).hexdigest())
 PY
 ```

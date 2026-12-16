@@ -4667,3 +4667,5 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 ### 2026-12-16 15:35 KST — SSH 보존 및 FTDI 실제 수신 준비
 
 c820bf2 이후 [원본 해시·코드·실행 결과와 현장 복구 절차](archive/20261216-reset-prep_KO.md). e850-pre-recovery-ai2ce9e8.zip 34개와 e850-pre-config-ugmzoyzk.zip 14개 검증. 부팅 파일 3개 WSL과 동일, e850-recovery-reference-m8ahp9a6.zip 추가. 비공개 WSL, Library 미확인. R150 개방 단편과 실제 대기 분리, 11건 회귀와 실제 수신 전용 제어기 확인 후 해제. SSH 관리자 확인은 모의 7+4건. Windows 기존 뷰어와 터널 유지. RESET SW3 실물 대조. 일반 종료 불가, 직전 최고 46°C, 강제 복구 승인과 최종 안전 확인 전에는 버튼 조작 금지. 실제 RESET·전송·ACM 복구·관리자 설정 미실행.
+
+- 15:39 KST 5701220 이후 [FTDI 복구 기준 정정 및 실제 trip](archive/20261216-reset-prep_KO.md). SSH RC0 2건. 5회 표본과 별도 46/43/41°C, 세 영역 enabled, 냉각 단계 0. FTDI 복구에 예전 44°C 여유 기준을 적용하지 않는다. 55°C 일시 초과 시 재시작만 보류한다. 설치 Wi-Fi 조건 및 TMU 불변. 실제 RESET 승인 전, 포트 해제 상태.
