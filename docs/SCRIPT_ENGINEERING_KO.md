@@ -820,3 +820,7 @@ R187 추가. DT 심벌 gpa2가 최종본에서 사라져도 실제 컨트롤러 
 ### PABLO 메타데이터 비교 입력
 
 [실제 사례](archive/20261216-isp-resume_KO.md). is-video.o는 LLVM bitcode라 ELF 판독에 실패했고 pyelftools는 모듈의 재배치 유형 0을 처리하지 못했다. 배포본은 디버그 정보가 제거됐다. 빌드 디렉터리의 strip 전 fimc-is.ko와 AArch64로 만든 비교 객체에 pahole을 사용한다. 빈 결과를 일치로 처리하지 않는다. 구조체 개수와 크기, 필드별 위치·길이, magic 위치와 값을 함께 비교한다. exynos3830과 다른 exynos850을 음성 사례로 유지한다.
+
+### 카메라 노드와 할당기 식별
+
+[SSH 노드 비교](archive/20261216-isp-resume_KO.md)에서 일반적인 video101과 system 힙을 추가 조회했지만 현재 SS1과 할당기 입증에는 사용할 수 없다. is-video.h의 열거 시작값과 실제 capture_session의 Queue 번호·힙 경로·실행 계정을 먼저 대조한다. 미사용 장치의 부재와 사용 중인 장치 오류를 구분한다.

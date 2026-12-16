@@ -257,3 +257,55 @@ if sys.argv[1]=='send':
 else:print('DRY_OK')
 PY
 ```
+
+### 23:30 KST · 실기기 조회 결과
+
+1c247ce, SSH 정상 완료. 보드 부팅 해시 31208d08…에서 일반 계정으로 video120(31S), 122(31P), 130(I0S), 160(M0S), 170(M0P), 214(VC0) 노드 존재와 파일 읽기·쓰기 권한을 확인했다. open·QBUF·STREAMON은 실행하지 않았다. WSL 비공개 e850-isp-nodes-wcm9ygam.txt 304 B SHA256 2929982649ca92743690bd21e4ed3b5108f33480bfd1358e2eae822ca807cd2a. Library 연결 없음.
+
+조회에서 video101이 없고 system, linux,cma, ion은 미사용 또는 권한 없음으로 나왔다. 이 항목을 보드 결함으로 판정하면 안 된다. is-video.h에서 SS0의 vid가 1이므로 **SS1은 video102**다. 기존 [카메라 서비스](../../tools/desktop/e850-camera.py)의 capture_session은 video102와 video214 및 **/dev/dma_heap/system-uncached**를 사용했다. 그 근거를 재사용한다. 이번 조회는 해당 할당기의 일반 계정 권한을 측정하지 않았다. 별도 권한 완화 없이 기존 서비스의 버퍼 할당 방식을 유지한다.
+
+## 23:34 KST · 공식 제품이 선택하는 HAL 확인
+
+[제품 설정](https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/blob/b15a82a94da414496f2ff2d283e368f9d4c008bd/full_erd3830_t.mk) → TARGET_SOC=s5e3830 → [N23 최상위 분기](https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/blob/11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb/exynos/camera/N23/hal3/Android.mk) → exynos3830/Android.mk → USE_CAMERA_EXYNOS3830_META. 앞서 비교한 exynos850 폴더는 이 제품에서 선택되지 않는다. 공식 제품 빌드의 결함으로 해석하지 않는다. 선택된 exynos3830 설정도 SS1, 31S, OTF → M2M → OTF, 3AP의 SBGGR8은 같다. [BoardConfig.mk](https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/blob/b15a82a94da414496f2ff2d283e368f9d4c008bd/BoardConfig.mk#L166-172)는 전면 S5K4H5YC, 후면 S5KGM1SP와 비활성 보조 S5K5E9다. 파일이 같은 후면 두 예시를 OV5647용 공통 기본값으로 쓸 근거가 없다.
+
+SS1이 리더이고 31S는 OTF 자식이다. SS1의 촬영 메타데이터가 is_devicemgr_shot_callback에서 자식으로 전달된다. 31S 자체에 별도 원본 영상을 DMA로 주입하지 않는다. I0S는 31P 영상과 완료된 원본 메타데이터를 가져간다. 커널 is_video_buffer_queue에서 같은 인덱스의 주소 변경을 거부할 수 있어 매핑을 고정한다. ISP는 STREAMON 뒤에 QBUF를 받는다. Linux 기본 캡처 예제 순서를 그대로 적용하지 않는다.
+
+### 보드 설정과 N23 프로필 비교
+
+WSL Ubuntu · SHA256 `b48f266469e00dfd91cf4043d5c6fdb2d396d68cbdfa670e841f4ef388e67adc`
+
+```bash
+set -eu
+cd /tmp/e850-reference-3vsi871c
+d=/tmp/e850-ov-abi-cBTys0Tg
+for f in BoardConfig.mk device.mk; do
+ git -C device_samsung_erd850 show b15a82a94da414496f2ff2d283e368f9d4c008bd:"$f" > "$d/$f"
+ grep -nEi 'TARGET_(SOC|BOARD_PLATFORM)|CAMERA|SETFILE' "$d/$f" |head -25
+done
+for f in Android.mk ExynosCameraConfig.h; do
+ git -C platform_vendor_samsung_slsi show 11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb:exynos/camera/N23/hal3/exynos3830/"$f" > "$d/3830-$f"
+done
+cd "$d"
+grep -nE 'EXYNOS3830_META|TARGET_(SOC|BOARD_PLATFORM)' 3830-Android.mk|head -10
+grep -E '^#define (FRONT_CAMERA_(SINGLE_.*OTF|3AA_NUM|FLITE_NUM)|CAMERA_3AP_BAYER_FORMAT|CAMERA_FLITE_BAYER_FORMAT |USE_PAF|FRONT_0_CAMERA_FLITE_NUM|CAMERA_PACKED_BAYER_ENABLE)' 3830-ExynosCameraConfig.h|head -21
+sha256sum 3830-* BoardConfig.mk device.mk
+```
+
+### 선택되는 HAL 및 사용자 영역의 평면 구성 확인
+
+WSL Ubuntu · SHA256 `b5cb2b2db70f0400b04fe3dfcc3ef8aad0ae658201255814a93916cb61863868`
+
+```bash
+set -eu
+cd /tmp/e850-reference-3vsi871c
+d=/tmp/e850-ov-abi-cBTys0Tg
+for f in BootConfig.mk full_erd3830_t.mk; do
+ git -C device_samsung_erd850 show b15a82a94da414496f2ff2d283e368f9d4c008bd:"$f" > "$d/$f"
+done
+for f in hal3/Android.mk core/src/common_v2/ExynosCameraNode.cpp; do
+ git -C platform_vendor_samsung_slsi show 11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb:exynos/camera/N23/"$f" > "$d/top-${f##*/}"
+done
+cd "$d"
+grep -E '(TARGET_SOC|TARGET_BOARD_PLATFORM|3830|850|include.*mk)' top-Android.mk BootConfig.mk full_erd3830_t.mk |head -25
+grep -nE 'QBUF|bytesused|planes\[i\].length|m_v4l2Buffer' top-ExynosCameraNode.cpp |head -12
+```
