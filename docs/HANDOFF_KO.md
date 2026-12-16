@@ -1,41 +1,14 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 13:36 KST)
+## 현재 재개 지점 (2026-12-16 13:38 KST)
 
-- e850-platform-obs-bd4b77e3d40a.json 1916ab2c63ed33d56e13ac97c2f4a54dab392b5962aaf0ff7ee420099949fa6a. 세 행 모두 역슬래시 복원 일치. [R135 재개](archive/20261216-usb-window_KO.md) 전. 역할 변경 없음.
+- **11efaf7 기반 USB Host 실측 통과**. [RAM 시험과 실행 기록](archive/20261216-usb-window_KO.md) f364a46ae03d. J1 분리 후 b_idle과 not attached를 확인하고 8초간 Host에서 0424:9514와 0424:ec00을 확인했다. Device로 복귀하고 J1 재연결, Windows COM12·보드 ACM·Wi-Fi·원격 서비스 확인. e850-usb-read-c5224kat.txt 및 e850-platform-obs-6a2bc95d50c8.json. 재실행·신호 재사용 금지.
+- 300c:5801은 나타나지 않았다. LDO30은 별도 전원이며 5801_RSTn 순서 불명이다. NPU 실장·고장 여부를 단정하지 않는다. Ethernet 통신과 외부 USB 포트는 미검증이다.
+- 현재 케이블 유지. 저장 DT는 ca0efc62…다. 31347f05…와 580035fc…는 미설치다. 이번 부팅에서 e850-wifi는 failed, wpa_supplicant@wlan0와 e850-access는 active다. 모듈 재적재 없이 온도 중단 당시 자료와 부팅 경로를 대조한다.
 
-- e850-platform-obs-be0c079ba5da.json 5378e79a8a01257f0589839b849589b9c48c6eb17fb58b99b68382edfdd9e058. 남은 세 행은 systemd[1] 헤더 뒤 3자 차이. kmsg 역슬래시 표기 가설 대조. WSL dry 1/756.
-
-- e850-platform-obs-0dd3c0a50b6d.json 811b461b20e49e20a988242f1381c25cc39f386efef2f7c306f030b9cd6cedc7. 저널 분리 필드 결합 후 1218·1219·1222만 차이. 발신 헤더 길이와 일치 여부 확인. WSL dry 1/793.
-
-- e850-platform-obs-bfb1d9a3e2b9.json ea4da164055f0df6f0710eb365d6cac0b30a11023882b817be07576f13579115. 차이가 주로 12자. SYSLOG_IDENTIFIER와 SYSLOG_PID 재결합 가설 확인 전. WSL dry 1/955.
-
-- e850-platform-obs-8f042f1b589f.json 9adac4b097218a5abe56858d25665d3da9eebec700a52099c804cde323df5c20. 실제 442→812→1166, 끝 2823. 1150을 넘어선 이력의 본문 차이를 문자 코드로만 집계한다. WSL dry 1/932.
-
-- 19646a7. e850-platform-obs-be5b98f4562f.json 4bc141f194f38fb9b472588853055dfc0a5ecddf7ebece5489ec1641b1412cd8. 이전 만료 확인. 새 준비 25/26 window_boundary. 신호 전 단계. 기존 읽기 전용 관측으로 실제 경계를 확인한다.
-
-- e850-platform-obs-61e2dae0fa08.json. COM12 복귀, On → Suspend → addressed On → configured On 실측. [장치 종료 후 별도 신호 경로](archive/20261216-usb-window_KO.md) 모의 9건 통과. 998bbea16f4e 만료 전 신호 전달 금지. 새 작업도 실제 분리 확인과 not attached 전에는 Host 전환 금지.
-
-- de0fdbf. 작업자 J1 분리 후 e850-usb-read-dxhabnuf.txt의 실제 링크 configured On → configured Suspend. 호스트 신호 전송·역할 쓰기 0. 재연결 안내함. 같은 분리 시험을 반복하지 않는다.
-
-- 1fe5035 [작업 998bbea16f4e](archive/20261216-usb-window_KO.md) 24/24. e850-usb-read-y3uhvkb7.txt에서 443~811 및 813~1067 대조, 40/40/40°C, SSH와 configured On, 변경 0회. 새로운 분리 요청. 전환 신호 미전달. 유효한 600초 안에 새 분리 확인과 실제 상태가 모두 일치해야 한다.
-
-- ca51801 이후 [연결 감시 재개](archive/20261216-usb-window_KO.md). e850-platform-obs-662b356df5dd.json에서 442~1150의 709행 일치. 해당 부팅의 R133 검증 후에만 재개한다. 이전 물리 확인과 신호 재사용 금지.
-
-- e850-platform-obs-c94ac9e7378a.json. COM12와 configured On 복귀. 과거 EPIPE 두 구간. 단일 보충을 반복하지 않고 보존 원본과 독립 저널 대조 중.
-
-- 사용자 J1 분리 확인 시 기존 작업 3768a1692ab1은 600초 경과, 신호 없음. SSH에서 USB 역할 파일 0440 root 전용 확인. 재연결 확인 수신. 역할 변경 0, 새 분리 확인 필요.
-
-- c046931. [작업 3768a1692ab1](archive/20261216-lan-wlan_KO.md) 24/24 old_expired armed_wait. e850-usb-read-hat15h8a.txt에서 SSH, UDC configured On, 전달 파일 없음과 역할 쓰기 0회 확인. 사용자에게 이번 작업의 J1만 분리 요청. 만료·상태 변화 시 신호 전달 금지.
-
-- 851c64b. 이전 대기 작업 만료 확인. e850-platform-obs-24b25780a70d.json에서 BrokenPipeError. 17328ad6b8fa에서 442→464 확인. 두 작업 모두 미전환. [부팅 원본 내부 R75](archive/20261216-lan-wlan_KO.md)를 적용한 경우에만 다음 준비 가능.
-
-- e05501e. [링크 관측 명령](archive/20261216-lan-wlan_KO.md)에서 이전 임시 작업의 만료와 미전달을 확인한 뒤에만 새 준비가 가능하다. 현재 저장된 부팅 프로필은 변경하지 않았다.
-
-- [J1 재연결 및 원인 대조](archive/20261216-lan-wlan_KO.md). 작업자 분리 후 Windows COM12 부재, UDC configured 유지. 426038198e05 신호 파일 없음, 역할 변경 0회, 이 작업에는 전달 금지. e850-platform-obs-1c964012b562.json으로 COM12와 원격 접근 복귀 확인. 04b23e78027e에서 high-speed configured On. 다음 작업은 대기 중 링크와 UDC를 동시 관측한다. 역할 변경 전 새 물리 확인이 필요하다. WLAN 온도 기록 패치는 호스트 21건만 통과했다.
 - c7ddc6f [RAM 시험](archive/20261216-lan9514_KO.md) e850-lan-boot-072dc99768에서 LDO24 vdd_lan enabled 3300000 µV, dwmmc2 소비자 없음. 저장 DT와 환경은 그대로다. R127~R129의 부팅 전 중단은 해소됐다. 이전 부팅 명령을 재사용하지 않는다.
 - 새 부팅에서 e850-wifi의 LITTLE0 열 검사 중단. 당시 수치 미기록. [인증 및 복귀 실측](archive/20261216-lan-wlan_KO.md) 51882d1 e850-platform-obs-637f3760a987.json, c4e589442e5e.json. 센서·로그·PHY 재검사 후 기존 모듈로 인증 재개, IPv4, DNS, Tailscale과 PC SSH 명령 성공. 이번 부팅은 자동 연결 합격이 아니다. 기존 실패 기록 유지. R130/R131 참조.
-- 첫 [USB Host 실측](archive/20261216-usb-trial_KO.md)은 xHCI, USB2 포트 하나, COM12 복귀 성공, 루트 외 0개. [사진](REPORT_EVIDENCE_KO.md)으로 GH877A REV2.0 U16 실장 확인. USB2 하위 허브와 NPU 인식은 미확인. LDO30·GPG1[6]은 변경하지 않았다.
+- [첫 Host 시험](archive/20261216-usb-trial_KO.md)은 루트만 열거했다. [사진](REPORT_EVIDENCE_KO.md)으로 GH877A REV2.0 U16 실장 확인 후 LDO24를 분리하자 하위 허브를 인식했다.
 
 - [J1 실측](archive/20261216-usb-route_KO.md). 분리·복귀 시 configured/default/configured, b_peripheral과 DAT=0 유지. e850-platform-obs-153a2d770af5.json. SW1 변경 금지. default 단독으로 Host 전환 금지. 독립 SSH·FTDI와 물리 분리 및 Windows 미연결 확인을 함께 사용한다.
 - [OV5647 통합 후보](archive/20261216-ov-pair_KO.md) e850-inactive-ov-pair-lbx9kuo2. 활성 DT의 DVFS·ITMON 유지, 새 CIS에서 FIMC-IS 직접 심벌 5개와 커널 13개 일치. 보드 미설치. 호환 튜닝 및 DDK·RTA 제약 유지.

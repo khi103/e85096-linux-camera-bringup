@@ -982,3 +982,280 @@ print(rc,res['steps'],*res['details'],sep='\n')
 if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
 PY
 ```
+
+## f364a46ae03d 실측 절차
+
+기록 보존용이다. 11efaf7에서 생성한 작업자 25756 B SHA256 `2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12`로 한 번만 진행했다. 연결 상태에서는 두 신호를 dry로 파싱한 뒤 SSH로 상태를 읽었다. 사용자 J1 분리 확인 뒤에만 장치 종료, 5초 대기, Host 승인, 16초 대기, 상태 확인을 순서대로 실행했다. 실패 시 재전송하지 않는다. 임시 신호는 게시하지 않는다. 복귀 확인과 PC 재인식 이후에만 COM12로 원본을 대조한다.
+
+### SSH 현황
+
+WSL Ubuntu · SHA256 `abcb9e235d494a0737d52c055408058fbb9cc8157c3d820294ef672288f88f41`
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+unit=e850-usb-f364a46ae03d
+f=/run/$unit.status
+test -r "$f"
+if test -e /dev/shm/$unit;then token_status=present;else token_status=absent;fi
+echo UDC=$(tr ' ' _ </sys/class/udc/13600000.dwc3/state)
+echo ROLE=$(systemctl show -p ActiveState --value "$unit")
+echo USB=$(grep -cx USB_READY "$f" || true):$(grep -cx USB_RESTORED "$f" || true)
+echo IDS=$(grep -c '^ROLE_WRITE ' "$f" || true)
+echo LOG=ticket_$token_status
+for i in 1 2 3; do echo LOG=udc_$(tr ' ' _ </sys/class/udc/13600000.dwc3/state);sleep 1;done
+for d in /sys/bus/usb/devices/*;do
+ test -r "$d/idVendor" || continue
+ echo DEV=$(basename "$d"):$(cat "$d/idVendor"):$(cat "$d/idProduct")
+done
+for t in /sys/class/thermal/thermal_zone*/temp;do test ! -r "$t" || echo TEMP=$(cat "$t");done
+grep -E '^(USB_DEVICE |USB_DEVICE_IDLE|USB_RESTORED|USB_ARCHIVE_WINDOW |USB_LINK |ROLE_WRITE |USB_CURSOR |COMMAND_RC=|HOLD:|USB_ENUM )' "$f"|cut -c1-75|tr -c 'a-zA-Z0-9.=:,_\n-' '_'|sed 's/^/LOG=/'
+echo COMPLETE=yes
+'''
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+if sys.argv[2]=='live':
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(p,v) for p,v in zip(('UDC=[a-z_]+','ROLE=[a-z]+','USB=[01]:[01]','IDS=[0-4]'),out[1:5]))
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[5:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-usb-read-',suffix='.txt',delete=False) as log:
+  log.write(p.stdout)
+  print(Path(log.name).name,hashlib.sha256(p.stdout).hexdigest())
+PY
+```
+
+### 장치 종료 신호
+
+WSL Ubuntu · SHA256 `4bad00071f2d91970f99b5bbbb53ea120a0e77a5dea57b3b6c83f8bc7b42c08b`
+
+```bash
+python3 -I - pair detached <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+unit=e850-usb-f364a46ae03d
+f=/run/$unit.status
+test "$(grep -cx USB_READY "$f")" = 1
+test "$(grep -c '^ROLE_WRITE ' "$f" || true)" = 0
+systemctl is-active -q "$unit"
+test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured
+test "$(grep '^USB_LINK ' "$f"|tail -1)" = "USB_LINK configured Suspend"
+test ! -e "/dev/shm/$unit-host"
+test "$(id -u)" -ge 1000
+umask 077
+cd /dev/shm
+test ! -e "$unit"
+p=$(mktemp .e850-XXXXXXXX)
+printf %s '<SIGNAL>' >"$p"
+test "$(stat -c %s:%a "$p")" = 64:600
+mv -Tn "$p" "$unit"
+test ! -e "$p"
+echo COMPLETE=yes
+'''
+assert sys.argv[1:] in (['pair','dry'],['pair','detached'])
+live=sys.argv[2]=='detached'
+secret='a'*64
+if live:
+ import os,stat,hashlib
+ assert stat.S_ISCHR(os.stat('/dev/ttyUSB0').st_mode)
+ info=set(subprocess.check_output(['udevadm','info','--query=property','--name=/dev/ttyUSB0'],text=True).splitlines())
+ assert {'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=info
+ busy=subprocess.run(['fuser','/dev/ttyUSB0'],capture_output=True)
+ assert busy.returncode==1 and not busy.stdout and not busy.stderr
+ d=Path.home()/'.local/share/e850-evidence'/'e850-usb-f364a46ae03d'
+ secret=(d/'key').read_text()
+ src=(d/'worker.py').read_bytes()
+ assert hashlib.sha256(src).hexdigest()=='2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12'
+ assert hashlib.sha256(secret.encode()).hexdigest().encode() in src
+assert re.fullmatch('[0-9a-f]{64}',secret) and target.count('<SIGNAL>')==1
+target=target.replace('<SIGNAL>',secret)
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+guard=r'''
+$payload=[Console]::ReadLine()
+if($payload -cnotmatch '^[A-Za-z0-9+/=]{100,3000}$'){throw "payload"}
+foreach($i in 1,2){
+ $all=@(Get-PnpDevice -PresentOnly -ErrorAction Stop)
+ if($all.Count -lt 5){throw "pnp"}
+ if(@($all|Where-Object {$_.InstanceId -match 'VID_1D6B&PID_0104' -or $_.FriendlyName -match '\(COM12\)'}).Count -ne 0 -or [IO.Ports.SerialPort]::GetPortNames() -contains 'COM12'){throw "ACM still present"}
+ Start-Sleep -Milliseconds 450
+}
+'''
+script='\n'.join(ps).replace('$cli="ssh.exe"',guard+'$cli="ssh.exe"').replace('<BASE64>','$payload')+r'''
+"SSH_RC="+$rc
+if($rc -ne 0 -or @($r).Count -ne 1 -or [string]$r -cne "COMPLETE=yes"){exit 3}
+"COMPLETE=yes"
+'''
+assert script.count('ssh.exe')==1 and script.count('Get-PnpDevice')==1 and script.count('$payload')==3
+assert payload not in script and secret not in script
+raw=script
+if not live:script='$ErrorActionPreference="Stop"; [void][scriptblock]::Create([Console]::In.ReadToEnd());"PARSED"'
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+print('length',len(' '.join(args)),len(payload),flush=True)
+if live:
+ p=subprocess.run(args,input=(payload+'\n').encode(),capture_output=True,timeout=48)
+ print('remote_rcs',re.findall(r'(?m)^SSH_RC=(\d+)\s*$',p.stdout.decode('ascii','replace')))
+ print('rc',p.returncode,'err_bytes',len(p.stderr),'accepted',p.stdout.splitlines()==[b'SSH_RC=0',b'COMPLETE=yes'])
+ assert not p.returncode and not p.stderr and p.stdout.splitlines()==[b'SSH_RC=0',b'COMPLETE=yes']
+else:
+ p=subprocess.run(args,input=raw.encode(),capture_output=True,timeout=12)
+ assert p.returncode==0 and not p.stderr and p.stdout.strip()==b'PARSED'
+ print('PS parse ok')
+PY
+```
+
+### Host 신호
+
+WSL Ubuntu · SHA256 `abe1380c80ff889cf9f07876d2a74f10c056a5b2960b1f60505422ba1a6ebf05`
+
+```bash
+python3 -I - pair detached <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+unit=e850-usb-f364a46ae03d
+f=/run/$unit.status
+test "$(grep -cx USB_READY "$f")" = 1
+test "$(grep -c '^ROLE_WRITE ' "$f" || true)" = 1
+systemctl is-active -q "$unit"
+test "$(cat /sys/class/udc/13600000.dwc3/state)" = "not attached"
+test "$(grep -cx USB_DEVICE_IDLE "$f")" = 1
+test "$(grep -cx 'ROLE_WRITE b_sess=0' "$f")" = 1
+test -f "/dev/shm/$unit"
+unit=$unit-host
+test "$(id -u)" -ge 1000
+umask 077
+cd /dev/shm
+test ! -e "$unit"
+p=$(mktemp .e850-XXXXXXXX)
+printf %s '<SIGNAL>' >"$p"
+test "$(stat -c %s:%a "$p")" = 64:600
+mv -Tn "$p" "$unit"
+test ! -e "$p"
+echo COMPLETE=yes
+'''
+assert sys.argv[1:] in (['pair','dry'],['pair','detached'])
+live=sys.argv[2]=='detached'
+secret='a'*64
+if live:
+ import os,stat,hashlib
+ assert stat.S_ISCHR(os.stat('/dev/ttyUSB0').st_mode)
+ info=set(subprocess.check_output(['udevadm','info','--query=property','--name=/dev/ttyUSB0'],text=True).splitlines())
+ assert {'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=info
+ busy=subprocess.run(['fuser','/dev/ttyUSB0'],capture_output=True)
+ assert busy.returncode==1 and not busy.stdout and not busy.stderr
+ d=Path.home()/'.local/share/e850-evidence'/'e850-usb-f364a46ae03d'
+ secret=(d/'host').read_text()
+ src=(d/'worker.py').read_bytes()
+ assert hashlib.sha256(src).hexdigest()=='2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12'
+ assert hashlib.sha256(secret.encode()).hexdigest().encode() in src
+assert re.fullmatch('[0-9a-f]{64}',secret) and target.count('<SIGNAL>')==1
+target=target.replace('<SIGNAL>',secret)
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+guard=r'''
+$payload=[Console]::ReadLine()
+if($payload -cnotmatch '^[A-Za-z0-9+/=]{100,3000}$'){throw "payload"}
+foreach($i in 1,2){
+ $all=@(Get-PnpDevice -PresentOnly -ErrorAction Stop)
+ if($all.Count -lt 5){throw "pnp"}
+ if(@($all|Where-Object {$_.InstanceId -match 'VID_1D6B&PID_0104' -or $_.FriendlyName -match '\(COM12\)'}).Count -ne 0 -or [IO.Ports.SerialPort]::GetPortNames() -contains 'COM12'){throw "ACM still present"}
+ Start-Sleep -Milliseconds 450
+}
+'''
+script='\n'.join(ps).replace('$cli="ssh.exe"',guard+'$cli="ssh.exe"').replace('<BASE64>','$payload')+r'''
+"SSH_RC="+$rc
+if($rc -ne 0 -or @($r).Count -ne 1 -or [string]$r -cne "COMPLETE=yes"){exit 3}
+"COMPLETE=yes"
+'''
+assert script.count('ssh.exe')==1 and script.count('Get-PnpDevice')==1 and script.count('$payload')==3
+assert payload not in script and secret not in script
+raw=script
+if not live:script='$ErrorActionPreference="Stop"; [void][scriptblock]::Create([Console]::In.ReadToEnd());"PARSED"'
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+print('length',len(' '.join(args)),len(payload),flush=True)
+if live:
+ p=subprocess.run(args,input=(payload+'\n').encode(),capture_output=True,timeout=48)
+ print('remote_rcs',re.findall(r'(?m)^SSH_RC=(\d+)\s*$',p.stdout.decode('ascii','replace')))
+ print('rc',p.returncode,'err_bytes',len(p.stderr),'accepted',p.stdout.splitlines()==[b'SSH_RC=0',b'COMPLETE=yes'])
+ assert not p.returncode and not p.stderr and p.stdout.splitlines()==[b'SSH_RC=0',b'COMPLETE=yes']
+else:
+ p=subprocess.run(args,input=raw.encode(),capture_output=True,timeout=12)
+ assert p.returncode==0 and not p.stderr and p.stdout.strip()==b'PARSED'
+ print('PS parse ok')
+PY
+```
+
+### ACM 복귀 대조
+
+WSL Ubuntu · SHA256 `0f6d312039fe1f9eb3c3ff1ca06a34307674b0233f23d25983eea7255f722320`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;u=e850-usb-f364a46ae03d;echo OBS=role:$(cat /sys/bus/platform/devices/13600000.usb/state):$(cat /sys/class/udc/13600000.dwc3/state):$(grep -c ^ROLE_WRITE /run/$u.status || true);echo OBS=wifi:$(cat /sys/class/net/wlan0/carrier):$(systemctl is-active e850-access);echo OBS=driver:$(cat /sys/class/udc/13600000.dwc3/function|tr ' ' _); for p in /sys/kernel/config/usb_gadget/*;do test -f \"$p/UDC\" || continue;echo OBS=gadget:$(basename \"$p\"):$(cat \"$p/UDC\"):$(ls \"$p/functions\"|tr '\\n' ,);done;echo OBS=getty:$(systemctl is-active serial-getty@ttyGS0);grep '^USB_LINK ' /run/$u.status |tail -4|sed 's/^/OBS=/;s/ /_/g';echo OBS=done","set -eu; d=/run/e850-usb-f364a46ae03d; test ! -s \"$d/error\";grep -qx USB_RESTORED \"$d.status\"; sha256sum \"$d/host.json\" \"$d.status\" \"$d/worker.py\"|cut -c1-64|sed s/^/OBS=hash:/; grep \"^USB_DEVICE \" \"$d.status\"|tr \" \" _|sed s/^/OBS=/; echo OBS=temps:$(cat /sys/class/thermal/thermal_zone*/temp|tr \"\\n\" ,);echo OBS=services:$(systemctl is-active e850-wifi e850-access wpa_supplicant@wlan0|tr \"\\n\" ,); echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```

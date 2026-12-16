@@ -4569,3 +4569,14 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-bd4b77e3d40a.json 1916ab2c63ed33d56e13ac97c2f4a54dab392b5962aaf0ff7ee420099949fa6a. 세 행 모두 역슬래시 복원 일치. [R135 재개](archive/20261216-usb-window_KO.md) 전. 역할 변경 없음.
 - e850-network-functional.py e4e50e146c11533e37c3aa68c3b1df5407f0536d1558d1fe2def0087872a6c11. 5개 정상 경계와 11개 거부, 2단계 9건 통과. 모의 시험 추출 때 Bash 첫 행 포함으로 WSL SyntaxError 후 본문만 추출해 재검증. 준비 25756 B 26행 최대 863. 이력 대조 실패 시 역할 변경 금지.
+
+- 11efaf7. e850-platform-obs-f364a46ae03d.json 5a46e91e00aace564b20fb88650abb592f5e4212078c09125dcfeb18b4278936. 26/26 armed_wait. 이전 신호 없음. 새 작업은 별도 분리 확인 전 전환 금지.
+
+- f364a46ae03d e850-usb-read-hl2qn6u6.txt 3b8b2a2d17ce699476598412c3b5c523a735fc83f24bbae001f4a26d35821934. 443~811, 813~1187 실제 대조. configured On, 40/40/40°C. PowerShell parse 1100/1144 B. Windows SSH 정상. 새 J1 분리 대기. 600초 만료 시 전환 금지.
+
+- f364a46ae03d 새 관측 요청 후 사용자가 J1 분리를 확인했다. 신호는 PnP 및 실제 상태 조건을 각각 통과할 때만 전달한다.
+
+- **USB Host 허브 및 내장 Ethernet USB 기능 열거, Device 복귀 실측 통과**. 11efaf7, 작업 f364a46ae03d. J1 재연결 후 COM12 및 host.json 확인. RAM 시험 DT, 영구 적용 전. Ethernet 통신과 NPU는 미검증.
+- e850-usb-read-c5224kat.txt 2bdc700bba37cd6e0ad1bc86c317836f9bbade8cb035ac6e40f5507d60f4c932. 사용자가 J1 분리한 뒤 두 번의 독립 확인과 SSH 전달 성공. configured Suspend → b_sess=0 → USB_DEVICE_IDLE → id=0 → 8초 후 1-1 0424:9514, 1-1.1 0424:ec00, usb1 1d6b:0002, usb2 1d6b:0003. id=1 → b_sess=1 → USB_RESTORED. 세 온도 40°C, 신호 전송 재시도 없음. 300c:5801은 관측되지 않았다. 직후 J1 재연결 안내.
+
+- 사용자 J1 재연결 확인. e850-platform-obs-6a2bc95d50c8.json 627138a52dd1e2d398124a962d55976d676bb1172114c5a42ac5054d533f31e0. Windows ACM_READY, 실제 COM12 2/2, b_peripheral configured, e850stage1 acm.usb0, getty active, WLAN carrier 1 및 e850-access active. 41/41/40°C. host.json f2894a640915da733551b45fa6f51b241a88d9b3a56e24be86e3a7bbd2c7ca16, 상태 f6aa814ab77e36d6d5f744e0b1a7924a6877a2cabd2133ce9075fab0f0aa3a4f, 작업자 2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12. [실행 자료](archive/20261216-usb-window_KO.md). Library 미연결. 이전 부팅 주체 소유의 비공개 UART 원본은 일반 사용자 읽기 불가.
