@@ -569,3 +569,289 @@ with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') 
  print('LAN_NATIVE',sha(fresh.encode()),file=console,flush=True)
 PY
 ```
+
+## 새 부팅의 유선 PC와 보드 원격 연결
+
+### 초기 조회
+
+WSL Ubuntu · SHA256 `3764280e81a0c96eb7fe898ae3d582f538915881ef5b711cba5fe8e58ec07444`
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+echo LOG=boot_$(tr -d '\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)
+echo LOG=wifi_$(systemctl is-active e850-wifi)
+echo LOG=access_$(systemctl is-active e850-access)
+echo LOG=xfce_$(pgrep -cx xfce4-panel || true)
+echo LOG=vnc_$(pgrep -cx Xtigervnc || true)
+echo LOG=desktop_$(pgrep -cx xfdesktop || true)
+echo LOG=gui_socket_$(ss -Htn state established | grep -c ':15990 ' || true)
+echo LOG=auth_file_$(test -r "/run/e850-desktop-$(id -un)/Xauthority" && echo present || echo absent)
+echo LOG=control_$(id -u | awk '{print ($1>=1000?"user":"invalid")}')
+echo COMPLETE=yes
+'''
+target=target.replace(')" = ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0',')" != ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')
+assert '!= ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0' in target
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+"LOG=pc_viewer_"+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"LOG=pc_link_"+@(Get-NetTCPConnection -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+parse=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command','$ErrorActionPreference="Stop";[void][scriptblock]::Create([Console]::In.ReadToEnd());"PARSED"'],input=script.encode(),capture_output=True,timeout=10)
+assert parse.returncode==0 and not parse.stderr and parse.stdout.strip()==b'PARSED'
+assert 'xfce4-panel' in target and '15990' in target and 'e850-access' in target
+print('PS_PARSE_PASS')
+if sys.argv[2]=='live':
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[1:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-wlan-gui-',suffix='.txt',delete=False) as log:
+  log.write(p.stdout)
+  print(Path(log.name).name,hashlib.sha256(p.stdout).hexdigest())
+PY
+```
+
+### 온라인 후 조회
+
+WSL Ubuntu · SHA256 `234071495292989feeae39c9e115fbddd0458b914d057cba9095f2f6b8dfeeb1`
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+echo LOG=boot_$(tr -d '\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)
+echo LOG=wifi_$(systemctl is-active e850-wifi)
+echo LOG=access_$(systemctl is-active e850-access)
+echo LOG=xfce_$(pgrep -cx xfce4-panel || true)
+echo LOG=vnc_$(pgrep -cx Xtigervnc || true)
+echo LOG=desktop_$(pgrep -cx xfdesktop || true)
+echo LOG=gui_socket_$(ss -Htn state established | grep -c ':15990 ' || true)
+echo LOG=auth_file_$(test -r "/run/e850-desktop-$(id -un)/Xauthority" && echo present || echo absent)
+echo LOG=control_$(id -u | awk '{print ($1>=1000?"user":"invalid")}')
+echo COMPLETE=yes
+'''
+target=target.replace(')" = ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0',')" != ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')
+assert '!= ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0' in target
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+"LOG=pc_viewer_"+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"LOG=pc_link_"+@(Get-NetTCPConnection -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+parse=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command','$ErrorActionPreference="Stop";[void][scriptblock]::Create([Console]::In.ReadToEnd());"PARSED"'],input=script.encode(),capture_output=True,timeout=10)
+assert parse.returncode==0 and not parse.stderr and parse.stdout.strip()==b'PARSED'
+assert 'xfce4-panel' in target and '15990' in target and 'e850-access' in target
+print('PS_PARSE_PASS')
+if sys.argv[2]=='live':
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ print('reason',re.findall(rb'(?i)connection timed out|connection refused|no route|host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED|permission denied|closed|could not resolve|timed out|Get-NetTCPConnection|The term|launcher|timeout|commandnotfound|tty|Exception|ssh.exe|ssh:|kex_exchange_identification|reset by peer|ssh_config|denied|Connection reset',p.stderr)[:10])
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[1:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-wlan-gui-',suffix='.txt',delete=False) as log:
+  log.write(p.stdout)
+  print(Path(log.name).name,hashlib.sha256(p.stdout).hexdigest())
+PY
+```
+
+### 뷰어 경로 대조
+
+WSL Ubuntu · SHA256 `89e9d63129bd7a3359006597f14a0ec21fb0a6404779b52608b8a9934d27dde2`
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+echo LOG=udc_$(tr ' ' _ </sys/class/udc/13600000.dwc3/state)
+echo LOG=role_$(systemctl is-active serial-getty@ttyGS0)
+echo LOG=unit_$(systemctl show -p Result --value e850-wifi)
+echo LOG=times_$(systemctl show -p ExecMainStartTimestampMonotonic --value e850-wifi)_$(systemctl show -p ExecMainExitTimestampMonotonic --value e850-wifi)
+echo LOG=failed_$(systemctl list-units --failed --plain --no-legend --no-pager|wc -l)
+echo LOG=tx_$(cat /sys/class/net/wlan0/statistics/tx_errors)
+echo LOG=ipv4_$(ip -o -4 addr show dev wlan0 scope global dynamic|wc -l)
+echo LOG=live_$(grep -c ' Live ' /proc/modules)
+journalctl -b -u e850-wifi -o cat --no-pager 2>/dev/null|grep '^WLAN_THERMAL '|sed -E 's/[^a-zA-Z0-9_.:=-]/_/g;s/^/LOG=/'
+echo LOG=wifi_$(systemctl is-active e850-wifi)
+echo LOG=access_$(systemctl is-active e850-access)
+echo LOG=xfce_$(pgrep -cx xfce4-panel || true)
+echo LOG=vnc_$(pgrep -cx Xtigervnc || true)
+echo LOG=desktop_$(pgrep -cx xfdesktop || true)
+echo LOG=gui_socket_$(ss -Htn state established | grep -c ':15990 ' || true)
+echo LOG=auth_file_$(test -r "/run/e850-desktop-$(id -un)/Xauthority" && echo present || echo absent)
+echo LOG=control_$(id -u | awk '{print ($1>=1000?"user":"invalid")}')
+echo COMPLETE=yes
+'''
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+"LOG=pc_viewer_"+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq "$d\vncviewer.exe"}).Count
+"LOG=pc_link_"+@(Get-NetTCPConnection -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+if sys.argv[2]=='live':
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[1:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-wlan-gui-',suffix='.txt',delete=False) as log:
+  log.write(p.stdout)
+  print(Path(log.name).name,hashlib.sha256(p.stdout).hexdigest())
+PY
+```
+
+### 보드 전용 Xfce 화면 보존
+
+WSL Ubuntu · SHA256 `667f838dd4c742522c032383f5c19d07ca03af37b9a972454552a3ec07998281`
+
+```bash
+python3 -I - pair live <<'PY'
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[2]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+import os,time,shlex,tempfile
+src=Path('tools/desktop/e850-xfce.py').read_bytes()
+assert hashlib.sha256(src).hexdigest()=='3000561dd8d3bb061e040d27c6bfac69ba264b3d3fe38c99470fa8d0a819cad9'
+compile(src,'xfce','exec')
+capture=runpy.run_path('tools/desktop/install-desktop.py')['CAPTURE']
+compile(capture,'capture','exec')
+os.umask(0o077)
+cmd="set -eu\ntest \"$(id -u)\" -ge 1000\ntest \"$(tr -d \"\\n\" </proc/sys/kernel/random/boot_id|sha256sum|cut -d\" \" -f1)\" = c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86\nu=$(id -un)\ncd /run/e850-desktop-$u\ntest \"$(stat -c %u .)\" = \"$(id -u)\"\ntest \"$(stat -c %a .)\" = 700\nexport DISPLAY=:90 XAUTHORITY=$PWD/Xauthority XDG_RUNTIME_DIR=$PWD HOME=$PWD/workspace\nsystemctl is-active -q \"e850-desktop@$u.service\"\nfor t in /sys/class/thermal/thermal_zone*/temp;do n=$(cat \"$t\");test \"$n\" -gt 10000 && test \"$n\" -le 44000 || exit 2;done\nfor app in xfdesktop xfce4-panel;do if pgrep -xu \"$(id -u)\" \"$app\" >/dev/null;then exit 3;fi;done\nmkdir -m 700 -p \"$HOME\"\nexec timeout -k 8s 42s dbus-run-session -- python3 -I -\n"
+subprocess.run(['bash','-n','-c',cmd],check=True)
+def ssh(cmd):return ['ssh.exe','-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=7','-F',cfg,'e850',cmd]
+def shot():
+ poll=cmd.split('for app in')[0]+"""for app in xfdesktop xfce4-panel; do test "$(pgrep -xu "$(id -u)" "$app"|wc -l)" = 1;done
+exec python3 -I -
+"""
+ r=subprocess.run(ssh(poll),input=capture.encode(),capture_output=True,timeout=16)
+ print('SHOT',r.returncode,len(r.stdout),len(r.stderr))
+ if r.returncode==0 and r.stdout.startswith(b'\x89PNG\r\n\x1a\n'):
+  d=Path.home()/'.local/share/e850-evidence'
+  with tempfile.NamedTemporaryFile(dir=d,prefix='e850-wlan-xfce-',suffix='.png',delete=False) as f:
+   f.write(r.stdout);print(Path(f.name).name,hashlib.sha256(r.stdout).hexdigest(),flush=True)
+ else:raise RuntimeError('desktop image absent')
+if sys.argv[2]=='dry':
+ print(len(cmd),len(src),len(capture));sys.exit()
+
+shot()
+PY
+```
+
+### 인증된 실행기로 연결
+
+WSL Ubuntu에서 호출한 Windows PowerShell
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$p=Join-Path $d Open-E850.ps1
+if((Get-FileHash $p).Hash -ne "0198dab5ab1f524efda0cb994b1ced2fc4d2a644eaeb874269762595ac4426af"){ throw "launcher" }
+Get-ChildItem $d -Filter "connection-*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1 |ForEach-Object {Get-Content $_.FullName -Tail 6|ForEach-Object {if($_ -match " (viewer=[a-z]+|stopLine=[0-9]+|start)$"){$Matches[1]}}}
+$x=@(Get-CimInstance Win32_Process -Filter "Name=`"powershell.exe`""|Where-Object {$_.CommandLine -match " -File .*Open-E850.ps1`"?$"})
+"supervisor="+$x.Count
+if($x.Count -eq 0 -and !(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue) -and !(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)){
+ $q=Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Minimized -PassThru -ArgumentList @("-NoProfile","-File",("`""+$p+"`""))
+ Start-Sleep -Seconds 8
+ "exited="+$q.HasExited
+}
+"view="+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe" -and $_.MainWindowHandle -ne 0}).Count
+"links="+@(Get-NetTCPConnection -RemoteAddress 127.0.0.1 -RemotePort 15990 -State Established -ErrorAction SilentlyContinue).Count
+```
+
+## COM12 재등장 조건에서만 허용한 조회
+
+### Windows에서 정상 포트를 확인하지 못해 실행하지 않은 본문
+
+WSL Ubuntu · SHA256 `97dad682b90e1b3cd41aa383d6de610f00656cc621af77e3df954e13a59efad0`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu; for u in e850-platform e850-hdmi-init e850-wifi wpa_supplicant@wlan0 systemd-networkd e850-remote-dns e850-tailscaled e850-access; do echo OBS=unit:$u:$(systemctl is-active \"$u\"):$(systemctl show --value -p Result \"$u\"):$(systemctl show --value -p ExecMainStartTimestampMonotonic \"$u\");done;echo OBS=failed:$(systemctl list-units --failed --no-pager --no-legend|wc -l);echo OBS=boot:$(cut -d. -f1 /proc/uptime);echo OBS=temps:$(cat /sys/class/thermal/thermal_zone*/temp|tr '\\n' ,)","set -eu; journalctl -b -u e850-wifi -o cat --no-pager|grep -E '^WLAN_(THERMAL|DRIVER_READY|BOOT_STOP|KMSG|MMC_)'|sed -E 's/[^a-zA-Z0-9_.:=-]/_/g;s/^/OBS=/'; echo OBS=install:$(sha256sum /usr/local/libexec/e850-wlan-boot.py|cut -c1-64);echo OBS=ext4:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=live:$(grep -c ' Live ' /proc/modules);echo OBS=kmsg:$(stat -c %s /run/e850-platform-startup.kmsg):$(sha256sum /run/e850-platform-startup.kmsg|cut -c1-64);echo OBS=done","set -eu;echo OBS=wlan:$(cat /sys/class/net/wlan0/carrier):$(cat /sys/class/net/wlan0/operstate):$(ip -o -4 addr show dev wlan0 scope global dynamic|wc -l);echo OBS=tx:$(cat /sys/class/net/wlan0/statistics/tx_errors):$(cat /sys/class/net/wlan0/queues/tx-*/tx_timeout|sort -u|tr '\\n' ,);echo OBS=eap:$(journalctl -b -u wpa_supplicant@wlan0 -o cat --no-pager|grep -c EAP-SUCCESS); for r in /sys/class/regulator/regulator.*;do if test \"$(cat \"$r/name\")\" = vdd_lan;then echo OBS=lan:$(cat \"$r/state\"):$(cat \"$r/microvolts\"):$(cat \"$r/num_users\");fi;done;echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+직전 PowerShell에서 VID_1D6B&PID_0104, COM12, Status OK 일치가 1개이며 SerialPort.GetPortNames()에 COM12가 있어야만 위 명령을 호출한다. 실제 ACM_NOT_READY 반환 4로 이 본문에는 진입하지 않았다. SSH에서 확인한 단계별 상태는 [EP0 기록](20261216-acm-ep0_KO.md)에 이어진다.

@@ -1,0 +1,39 @@
+--- a/bin/stage1-usb
++++ b/bin/stage1-usb
+@@ -91,5 +91,36 @@
+ GS="/dev/ttyGS$PORT"
+
++# The UDC is registered before the Exynos OTG state machine is ready.
++# Wait for the initial peripheral idle state, never for a PC to connect.
++case " $($BB cat /proc/cmdline) " in
++    *" e850.vbus=1 "*)
++        [ "$UDC" = 13600000.dwc3 ] || fail "Unexpected Exynos UDC"
++        OTG=/sys/bus/platform/devices/13600000.usb
++        i=0
++        while true
++        do
++            if [ -r "$OTG/state" ]; then
++                state=$($BB cat "$OTG/state") || fail "Cannot read OTG state"
++                case "$state" in
++                    b_idle)
++                        [ "$($BB cat "$OTG/id")" = 1 ] &&
++                        [ "$($BB cat "$OTG/b_sess")" = 0 ] &&
++                        [ "$($BB cat "$OTG/state")" = b_idle ] ||
++                            fail "OTG role changed before ACM"
++                        log "OTG peripheral idle before ACM"
++                        break
++                        ;;
++                    "(null)"|UNDEFINED) ;;
++                    *) fail "Unexpected OTG state before ACM" ;;
++                esac
++            fi
++            i=$((i + 1))
++            [ "$i" -lt 6 ] || fail "Exynos OTG readiness timeout"
++            $BB sleep 1
++        done
++        ;;
++esac
++
+ put "$G/UDC" "$UDC"
+
+ log "ACM gadget bound: $GS"

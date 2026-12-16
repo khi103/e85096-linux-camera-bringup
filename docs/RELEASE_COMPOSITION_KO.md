@@ -1,8 +1,12 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[최초 USB Host 실측](archive/20261216-usb-trial_KO.md)은 루트만 확인했다. [LDO24 수정](archive/20261216-lan9514_KO.md)을 저장 DT ca0efc62…에 RAM에서만 적용한 뒤 [USB Host 실측](archive/20261216-usb-window_KO.md)에서 DWC3 → xhci_exynos → USB2 → LAN9514 → 내장 Ethernet USB 기능을 확인했다. ACM 복귀까지 통과했다. 31347f05…와 580035fc…는 미설치다. [시험 부팅](archive/20261216-lan-wlan_KO.md) 당시 무선 인증 재개 후 SSH로 접속했다. 자동 연결은 열 검사 중단 원인을 해결한 뒤 재검증한다.
+[최초 USB Host 실측](archive/20261216-usb-trial_KO.md)은 루트만 확인했다. [LDO24 수정](archive/20261216-lan9514_KO.md)을 저장 DT ca0efc62…에 RAM에서만 적용한 뒤 [USB Host 실측](archive/20261216-usb-window_KO.md)에서 DWC3 → xhci_exynos → USB2 → LAN9514 → 내장 Ethernet USB 기능을 확인했다. ACM 복귀까지 통과했다. 31347f05…와 580035fc…는 미설치다. [시험 부팅](archive/20261216-lan-wlan_KO.md) 당시 무선 인증 재개 후 SSH로 접속했다. [다음 RAM 시험](archive/20261216-wlan-thermal_KO.md)에서 자동 연결을 확인했다. 첫 중단 시점의 실제 온도는 미상이다.
 
-[현재 카메라 후보](archive/20261216-ov-pair_KO.md)는 3AA와 CIS, 모드 DT를 함께 보관한다. [USB](archive/20261216-usb-route_KO.md)는 DWC3 dual-role과 xhci_exynos 모듈을 사용한다. 직접 의존 모듈은 dwc3_exynos_usb, phy_exynos_usbdrd_super, exynos_cpupm이다. J1의 ACM이 동작하는 동안 내부 허브 기능은 미검증이다.
+[무선 기동 코드](archive/20261216-wlan-thermal_KO.md)는 verified-wlbt-apm-progress → verified-storage-history → verified-storage-progress → thermal-evidence 순서로 패치를 적용한다. 설치본 14450 B ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0, 백업 14252 B 374038a9…. 재부팅 전 44°C와 기동 중 55°C는 별개의 검사다.
+
+[ACM 순서 수정](archive/20261216-acm-ep0_KO.md)은 기존 f58a2acd…에서 bin/stage1-usb만 변경한다. 2767616 B, 0x2a3b00, CRC32 eaf927fa, SHA256 1c6834b90bb7bace8beca6cce618a870cc8e51b482af44863642d46a67d8335a. 새 initramfs는 부팅 미검증이며 현재 저장 경로는 2764600 B로 유지한다. 호스트 후보의 고정 길이를 이전 부팅 명령에 대입하지 않는다.
+
+[현재 카메라 후보](archive/20261216-ov-pair_KO.md)는 3AA와 CIS, 모드 DT를 함께 보관한다. [USB](archive/20261216-usb-route_KO.md)는 DWC3 dual-role과 xhci_exynos 모듈을 사용한다. 직접 의존 모듈은 dwc3_exynos_usb, phy_exynos_usbdrd_super, exynos_cpupm이다. J1의 ACM과 내부 허브는 같은 경로를 사용하므로 동시 구동하지 않는다.
 
 2026-12-16 갱신. [일반 부팅 및 복구 기록](archive/20261216-dm-ready_KO.md) 기준이다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다. [1296×972 모드 보정](archive/20261216-ov5647-mode1_KO.md)의 DTB e925b82c…와 CIS 737f4e00…는 비활성 후보로 별도 보존했다. 아래 기본 부팅 파일에는 포함하지 않았다.
 

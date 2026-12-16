@@ -1,33 +1,16 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 13:52 KST)
+## 현재 재개 지점 (2026-12-16 14:12 KST)
 
-- e850-platform-obs-e6b23140152f.json 0770877fc278460ea7083ee9256156ecbf9aa1a74138e9985cc35ce259ecd23d. 실제 state → installed → temps 호출 순서. [R138](archive/20261216-wlan-thermal_KO.md) 전체 검사와 조용한 표본을 분리, 44°C 및 55°C 유지. 실측 전.
+- **현재 작동**. 9628a85의 [정상 재부팅과 RAM vdd_lan](archive/20261216-wlan-thermal_KO.md) e850-lan-thermal-1a2495799e. 부팅 당시 41/42/42°C, 77 Live, 실패 서비스 0. e850-wifi 31.401523~34.973996초 성공, DHCP, 유선 PC SSH와 Xfce·VNC 세션 연결. 뷰어는 기존 실행기로 다시 열었다. e850-wlan-gui-pzlxujih.txt, [화면 증거](REPORT_EVIDENCE_KO.md). 부팅 당시 Wi-Fi 검사별 정확한 온도는 관리자 저널 미확보다.
+- **현재 막힌 작업**. [COM12 제어 통신](archive/20261216-acm-ep0_KO.md). e850-otg-startup-yka9da75.kmsg의 EP0 OUT 오류 945·1678번. UDC not attached. J1 5초 재연결 후에도 없음. 다시 분리하거나 Windows의 다른 포트 오류를 조작하지 않는다. FTDI는 UART 부팅 로그 경로이며 Linux ttySAC0 getty는 inactive다.
+- **관리 경로**. 보드 로그인 계정은 키 기반이고 암호 상태 L이다. sudo -n 불가, logind CanReboot 거부. 보드용 별도 관리 수단이 확인되기 전에는 일반 사용자 연결 유지. WSL root와 구별한다. 새 부팅은 UART와 SSH로 확인했으나 기존 COM12의 전체 저장 장치 맵과 환경 재검증은 남았다. DC 차단·강제 재설정·POWER 시험 금지.
+- **현재 후보**. e850-inactive-acm-mam79tc8/acm-initramfs.cpio.gz, 1c6834b9…, 0x2a3b00, CRC eaf927fa. b_idle 확인 뒤 ACM을 연결한다. ARM64 BusyBox 모의 13건, 131개 중 단일 파일 변경. /dev/shm/e850-acm-f90b919464f0에 비활성 복사 후 2767616 B 전체 대조 통과. 설치하지 않았다. 다음은 관리 콘솔 확보 후 동일 부팅 해시·원본과 후보·열 보호·저장소·UART·복구본을 검증하고 별도 시험 경로로 적용하는 것이다. 임시 파일은 재부팅 시 사라진다.
+- **기준 보존**. 저장 DT ca0efc62…, initramfs f58a2acd…, U-Boot 환경 불변. 31347f05… 및 580035fc… DT는 미설치, RAM에서만 LDO24를 3.3 V vdd_lan으로 사용했다. WLAN 기동 파일은 ae18863c…로 변경, .before-thermal-6ce75c188649 원본 보존. 과거 부팅 식별자·고정 해시가 있는 명령을 새 부팅에 재실행하지 않는다.
+- **USB Host 실측**. 11efaf7 기반 [f364a46ae03d](archive/20261216-usb-window_KO.md)에서 LAN9514 0424:9514와 내장 Ethernet USB 기능 0424:ec00 열거, Device와 COM12 복귀 통과. e850-usb-read-c5224kat.txt, e850-platform-obs-6a2bc95d50c8.json. 그때의 [LDO24 변경](archive/20261216-lan9514_KO.md) 이전에는 루트만 확인했다. Ethernet 통신·외부 포트 미검증. 300c:5801 미관측, LDO30과 5801_RSTn 변경 없음.
+- 실측 원본은 WSL 비공개 보관, ChatGPT Library 미연결. [실험 기록](EXPERIMENT_LOG.md)에서 각 실행별 해시와 중단 과정 확인. 기존 PASS를 반복하지 않는다. 독립 POWER는 마지막이다.
 
-- 2d6d8ac e850-lan-thermal-e89266aeb3. 재부팅 전 대기 중 40~41°C, 상태 검사 직후 G3D/LITTLE0/LITTLE1 42/46/43°C. 44°C 조건 미충족으로 중단, 재부팅 미실행. 같은 명령 자동 반복 금지. 기존 상태 검사 호출 비용을 확인한다.
-
-- a855022의 문서 추출 때 닫는 표시 한 글자가 남아 Bash 구문 검사가 실패했다. 대상 실행 전 종결 행 기준으로 수정하고 해시를 다시 계산했다. R137. 재부팅 준비 코드는 [수정본](archive/20261216-wlan-thermal_KO.md) 기준이다.
-
-- e850-platform-obs-1c324cced365.json daccecc7423445c184a97acab4124df67679df59b53cd321134111d12e03e057. 설치본과 복구본 해시, 78개 모듈, TX 오류와 시간 초과 0, deferred 0. [현재 부팅 한정 RAM 재검증](archive/20261216-wlan-thermal_KO.md) WSL 준비 완료. 새 부팅 결과 전까지 이력 재실행 금지.
-
-- 22ce9eb. e850-wlan-worker-6ce75c188649.json 480b552f572fb1475f060b0b342c7feb5a414ac59fd13096842d3fd1a9011227. COM12 21/21, WLAN_REPAIR=UPDATED. 기동 코드 ae18863c…, 백업 .before-thermal-6ce75c188649 374038a9…. 재시작 없음. 다음은 기존 RAM 설정에서 자동 기동 및 실제 온도 확인.
-
-- e850-platform-obs-752c4c9a95c2.json e936bf434644f60534183f8d01fd466e7cb1e361943cbea01260cad632458857. host.json 490 B 원본 일치, 비공개 WSL 보관. Wi-Fi 31.474130~35.241481초 실패, 센서 11.131823초 41°C. [온도 근거 적용](archive/20261216-wlan-thermal_KO.md) 준비, 실제 교체 전.
-
-- a182b8a. WSL의 종전 부팅 UART 원본을 기존 WSL 실행 경로로 읽고 SHA256 일치를 확인했다. TMU 초기화와 임계값 표를 PHY 이후 센서 값으로 해석하지 않는다. 원본 열거 자료 보존과 부팅 시간·열 기록 대조 dry 3행 최대 770.
-
-- **11efaf7 기반 USB Host 실측 통과**. [RAM 시험과 실행 기록](archive/20261216-usb-window_KO.md) f364a46ae03d. J1 분리 후 b_idle과 not attached를 확인하고 8초간 Host에서 0424:9514와 0424:ec00을 확인했다. Device로 복귀하고 J1 재연결, Windows COM12·보드 ACM·Wi-Fi·원격 서비스 확인. e850-usb-read-c5224kat.txt 및 e850-platform-obs-6a2bc95d50c8.json. 재실행·신호 재사용 금지.
-- 300c:5801은 나타나지 않았다. LDO30은 별도 전원이며 5801_RSTn 순서 불명이다. NPU 실장·고장 여부를 단정하지 않는다. Ethernet 통신과 외부 USB 포트는 미검증이다.
-- 현재 케이블 유지. 저장 DT는 ca0efc62…다. 31347f05…와 580035fc…는 미설치다. 이번 부팅에서 e850-wifi는 failed, wpa_supplicant@wlan0와 e850-access는 active다. 모듈 재적재 없이 온도 중단 당시 자료와 부팅 경로를 대조한다.
-
-- c7ddc6f [RAM 시험](archive/20261216-lan9514_KO.md) e850-lan-boot-072dc99768에서 LDO24 vdd_lan enabled 3300000 µV, dwmmc2 소비자 없음. 저장 DT와 환경은 그대로다. R127~R129의 부팅 전 중단은 해소됐다. 이전 부팅 명령을 재사용하지 않는다.
-- 새 부팅에서 e850-wifi의 LITTLE0 열 검사 중단. 당시 수치 미기록. [인증 및 복귀 실측](archive/20261216-lan-wlan_KO.md) 51882d1 e850-platform-obs-637f3760a987.json, c4e589442e5e.json. 센서·로그·PHY 재검사 후 기존 모듈로 인증 재개, IPv4, DNS, Tailscale과 PC SSH 명령 성공. 이번 부팅은 자동 연결 합격이 아니다. 기존 실패 기록 유지. R130/R131 참조.
-- [첫 Host 시험](archive/20261216-usb-trial_KO.md)은 루트만 열거했다. [사진](REPORT_EVIDENCE_KO.md)으로 GH877A REV2.0 U16 실장 확인 후 LDO24를 분리하자 하위 허브를 인식했다.
-
-- [J1 실측](archive/20261216-usb-route_KO.md). 분리·복귀 시 configured/default/configured, b_peripheral과 DAT=0 유지. e850-platform-obs-153a2d770af5.json. SW1 변경 금지. default 단독으로 Host 전환 금지. 독립 SSH·FTDI와 물리 분리 및 Windows 미연결 확인을 함께 사용한다.
 - [OV5647 통합 후보](archive/20261216-ov-pair_KO.md) e850-inactive-ov-pair-lbx9kuo2. 활성 DT의 DVFS·ITMON 유지, 새 CIS에서 FIMC-IS 직접 심벌 5개와 커널 13개 일치. 보드 미설치. 호환 튜닝 및 DDK·RTA 제약 유지.
-
-- 5c35e8f 이후 [USB 상태 실측](archive/20261216-usb-role_KO.md). UDC configured, USB 루트 허브 0개, Linux USB 장치 0개. NPU는 현재 보이지 않는다. 실장 여부는 USB Host 통합 시험에서 LAN9514 하위 장치와 함께 확인한다. 역할·전원 변경 없음. ISP 우선순위 유지.
 
 - f5d09de 이후 [ISP 항목 비교와 3AA 입력 수정](archive/20261216-isp-input_KO.md). OV5647의 OTF 입력 BGGR 및 DMA 높이 수정본 호스트 48건과 두 프로필 빌드·ABI 통과. WSL e850-inactive-3aa-v6gcmjce, OV fbe1f8d7…, DVS a35aaf0d… 미설치. 밝기 두 필드만으로 OV5647용 내부 데이터 생성은 불가하다. 호환 입력 확보 후 색 표적·실제 순번과 QoS를 확인한다. 현재 부팅 26466초에 TX 시간 초과·송신 오류 0, 드롭 3건, 실패 서비스 0. 기존 단절 원인은 미확정이다.
 

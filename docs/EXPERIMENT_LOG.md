@@ -4599,3 +4599,26 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-e6b23140152f.json 0770877fc278460ea7083ee9256156ecbf9aa1a74138e9985cc35ce259ecd23d. 실제 state → installed → temps 호출 순서. [R138](archive/20261216-wlan-thermal_KO.md) 전체 검사와 조용한 표본을 분리, 44°C 및 55°C 유지. 실측 전.
 - WSL e850-ov-functional-trial.py 4cdc026b79d8a92f32570732374817d5d4a627657b5d120b9760af9fc6d2bbb7. 본문 42047 B 7434540ec711c37935121958af34b1f3eabbf73caae181f87aece33e7561dd46, 이전 09d0ecc6… 유지. 46→44°C·45 지속·55·10·저장 오류·실패 범위·로그 손실·모듈·state 호출 횟수 시험 통과. 과거 33.801초 49°C 표본과 HDMI 55°C 중단은 동일 시점의 온도 상승 폭을 보장하지 않는다. [보드 사양](https://www.96boards.org/product/e850-96b/)에서 재부팅 60°C 보장 근거를 확인하지 못했다.
+
+- 9628a85 e850-lan-thermal-1a2495799e. 유휴 41/41/41°C, 최종 41/42/42°C. PREBOOT_PASS, LAN9514_RAM_FDT_READBACK_PASS 및 UART 커널 구간 통과 후 첫 ACM 조회 실패. 재부팅 재실행 금지. 독립 SSH와 Windows PnP 대조.
+- session.log 190877 B 6c7ad9fbb83634acbdaed747d7498c0e80deb0865b2207d0bfcc18619a2f8864 및 progress.log 47677 B 5b4240e197f3cea453f3e54d24e0747517d6bd8ca1bae3efd208edac91a60ede. Windows 구문 검증은 WSL 상호운용이 가능한 실제 경로에서만 수행.
+
+- e850-wlan-gui-lnpg7lew.txt 5575526b5918f54aaf7b04137d0d1e5fbbe079b78105559396b2b9d0d0cd5386. 새 부팅에서 COM12 부재 중 Wi-Fi와 원격 서비스 active, 유선 PC 비루트 SSH 명령 성공. Xfce·Xtigervnc 실행, 뷰어 0. 기존 실행기로 연결한다. USB descriptor 실패 1개, 이전 COM12와 포트 일치 미확인.
+- UART systemd 252.39 진입 뒤 ACM_STOP. Windows Tailscale은 PATH에 없어 Program Files의 기존 파일로 확인, 보드 peer online. 첫 SSH rc1 후 실제 online 확인 시 rc0. 비공개 부팅 해시 c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86.
+
+- e850-wlan-gui-pzlxujih.txt cab93c6649ede442c9f9b38ee0b697c9a9a08d6942cd6e449a5a17ec54a88780. 31.401523~34.973996초 Wi-Fi 서비스 성공, DHCP 1개, 77 Live, 실패 0, TX 오류 0. 기존 뷰어 로그 disconnected → closed라 실행기 0198dab5…를 다시 열었다. Windows viewer·loopback·원격 GUI 소켓 각각 1개 확인. UDC not attached와 getty active. COM12 복구를 위한 J1 재연결 요청.
+
+- 사용자 J1 PC 쪽 분리 후 약 5초 뒤 재연결 확인. WSL에서 동일 부팅 전용 3행·최대 778 B와 Bash 문법 검증 후 Windows PnP가 정상일 때만 COM12 조회.
+
+- J1 재연결 뒤에도 COM12 없음. e850-wlan-gui-c91prv6_.txt be2fb4ffd38cf08f15181e91240016f4497a987ec7c8f11c20189776271c5b08. UDC not attached, e850stage1, 속도 UNKNOWN, 전원 active, Host 0. Windows HS01의 기존 오류는 12월 11일 발생해 HS11의 COM12와 무관하다. 새 부팅 SSH와 GUI 연결 중.
+- WSL e850-wlan-xfce-y1r2c35z.png 19333 B 69b6c6830eff26dbe81b51e48e5e9fd3331001906e26bf08da6bc0730b2f5edc. 800×600 PNG CRC 확인, 원본 미공개. WSL 화면 추출 첫 dry의 import 누락은 원문 시작 행 복원 후 통과. R137. SSH 3169자 읽기 전용 셸 검사.
+
+- UART에서 ACM 바인딩 이후 EP0 OUT 활성화 실패. e850-wlan-gui-6bpkztzc.txt 53b73d17214e1569ca6818f35c217b59b650db02d7b44277f1a89902f10dc9ed. 제어기·PHY·e850_vbus Live, SSH 계정은 역할 접근과 sudo -n -l 불가. 다른 PC 포트 없음. WSL e850-inactive-acm-mam79tc8 후보만 보관했다. 보드 설치 전.
+- usb-wait-otg.patch b805dee5ab2aab63d1516c8db0bfb3cb7d08bfe913f36dfc4abb28e6604a5d7f, ARM64 BusyBox 13건 모의. acm-initramfs.cpio.gz 2767616 B 0x2a3b00 1c6834b90bb7bace8beca6cce618a870cc8e51b482af44863642d46a67d8335a CRC eaf927fa. UDC 연결 전 b_idle과 ID=1, b_sess=0 요구. 대상 설치·활성화 전. UART 순서 대조와 현재 계정의 허용 명령만 조회한다.
+
+- [EP0 시간 순서와 수정](archive/20261216-acm-ep0_KO.md). e850-otg-startup-yka9da75.kmsg 161719 B f7e09da8d43b111ff05b9d0d54142fce1506d85e3fed9ff263d25e5663b6feb2. 0~2044 연속, 945와 1678에서 EP0 실패. 관리자 권한이 필요한 보드 교체 보류. tmpfs 후보 전송 전.
+- SSH e850-wlan-gui-wawt4cze.txt c09cfebb1ea6aef0c331107906df35b681f8d73702050da6c243595cc039fd7c, e850-wlan-gui-u0vou7c6.txt aa7187c2e84e91054edb165286e92329e31a2cd09d4be0377d528a107c053679, e850-wlan-gui-9c9pxkrj.txt bdfe1acb71be12f42f9524c9356064b2debbc78de35247ba2bf12f478301d23d. 로그인 계정 L, 비대화식 sudo 불가, CanReboot 접근 거부, ttySAC0 inactive, tty1 active. WSL tmpfs 경로 dry 598/388, 전용 SSH 임시 복사 및 전체 읽기 대조만 허용. 기존 GUI 연결 유지. 원본은 비공개 보관, Library 미연결.
+
+- e850-acm-f90b919464f0 보드 tmpfs로 전송, 대상 SHA 확인. 전체 역방향 읽기 45초 만료. R139에서 재전송 없이 해당 파일만 읽는다. 부팅 파일 변경 없음.
+
+- 14:12 KST [보드 RAM 대조](archive/20261216-acm-ep0_KO.md) e850-acm-f90b919464f0.json 750df8d07d2148afb6cf92aaa29587b4e10b90341708f8ccf4d05e09c806fd61. 동일 부팅, 모드 0600, /dev/shm/e850-acm-f90b919464f0 전체 2767616 B를 SSH로 다시 읽어 WSL 후보와 바이트 일치. 첫 역방향 제한 시간 만료 뒤 재송신 없이 완료했다. eMMC 설치와 보드 수정본 실행은 미실시. ttyGS0 관리자 연결 불가, 별도 보드 관리 수단 확인 대기. 21개 문서 블록 SHA256·셸·Python 문법, 링크 확인. 사용자에게 PC의 다른 USB 포트가 없으므로 반복 요청하지 않는다.

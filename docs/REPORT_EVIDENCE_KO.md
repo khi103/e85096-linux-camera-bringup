@@ -127,3 +127,7 @@ bd1271f [실측 구간과 코드](archive/20261216-opp-live_KO.md). Windows 유�
 |---|---|---|
 | e850-j1.jpg | 3980259 / 922cf10a55262d1f29aa68b32ed685e46712db6b5683a0d51825a219513c9223 | REV2.0, 보드 쪽 J1, UART 배선·USB-A·U16 LAN9514, 전원과 부팅 스위치 위치. PC 쪽 케이블 상태와 U18 실장은 이 사진으로 확인하지 않는다. |
 | e850-uart.jpg | 3505196 / b3a4486f65b731660bf4b1bd80adc25fefb51c227220659984dc677ccd77a86b | USB UART 변환기와 점퍼·신호선 구분. 사진만으로 I/O 전압을 보증하지 않는다. |
+
+## 2026-12-16 13시 59분 KST — RAM DT와 Wi-Fi 자동 기동
+
+9628a85에서 정상 재부팅한 뒤 USB가 인식되지 않는 상태로 유선 PC의 전용 SSH를 이용했다. [원격 측정](archive/20261216-wlan-thermal_KO.md) e850-wlan-gui-lnpg7lew.txt와 e850-wlan-gui-pzlxujih.txt가 뷰어 실행 전후, e850-wlan-xfce-y1r2c35z.png가 보드의 800×600 Xfce 가상 화면이다. WSL 원본 SHA256 69b6c6830eff26dbe81b51e48e5e9fd3331001906e26bf08da6bc0730b2f5edc, 19333 B, PNG CRC 확인. PC 뷰어는 다시 실행했다. 이 증거는 독립 POWER·뷰어 자동 복귀·카메라 화면의 합격 증거로 쓰지 않는다. 원본은 비공개다.
