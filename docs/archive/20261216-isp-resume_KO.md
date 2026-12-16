@@ -543,3 +543,23 @@ if sys.argv[1]=='send':
 else:print('DRY_OK',len(target))
 PY
 ```
+
+### 23:39 KST · 첫 실행 중단 원인
+
+9951e18에서 SSH 종료 1, stderr 324 B, 대상 21행의 base.stat()에서 FileNotFoundError. boot, TMU, 저장소, ISP suspended 및 video102 존재 확인 후 /run/user/UID가 없었다. 라이브러리를 저장하거나 할당기를 열기 전이다. [기존 Xfce](../../tools/desktop/e850-xfce.py)와 실제 NV12 시험에서 사용한 systemd 전용 경로로 수정한다. 현재 계정 0700과 심볼릭 링크가 아닌 디렉터리임을 확인한다. 수정된 전체 명령 SHA256 7ae66bb6ef6abf46b29cb31dacae125bca88ead2119d007d11b23ad6af65b114.
+
+### 기존 Xfce 런타임으로 임시 경로 수정
+
+WSL Ubuntu · SHA256 `56f772be7e1fdfc94650f4459edaeb1feeb8a2f9d4cba775f39d6c1e7fea200c`
+
+```bash
+python3 -I - <<'PY'
+import hashlib,pathlib
+t=pathlib.Path('docs/archive/20261216-isp-resume_KO.md').read_text().split('### 보드 일반 계정의 AArch64 라이브러리와 메타데이터 할당 시험\n')[1].split('```bash\n',1)[1].split('\n```',1)[0]
+assert hashlib.sha256((t+'\n').encode()).hexdigest()=='54d931d57194c07a0c03643c3e2f6cf5c155ea21ff9ce10536e9743ce9009cf7'
+t=t.replace("base=P('/run/user')/str(os.getuid())\nst=base.stat()","import pwd\nbase=P('/run/e850-desktop-'+pwd.getpwuid(os.getuid()).pw_name)\nst=base.lstat()").replace('st.st_mode&0o077==0','stat.S_IMODE(st.st_mode)==0o700')
+assert hashlib.sha256((t+'\n').encode()).hexdigest()=='7ae66bb6ef6abf46b29cb31dacae125bca88ead2119d007d11b23ad6af65b114'
+import subprocess
+subprocess.run(['bash','-eu'],input=t+'\n',text=True,check=True)
+PY
+```

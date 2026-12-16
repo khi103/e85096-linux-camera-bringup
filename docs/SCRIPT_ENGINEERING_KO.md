@@ -828,3 +828,7 @@ R187 추가. DT 심벌 gpa2가 최종본에서 사라져도 실제 컨트롤러 
 ### 링커 대역의 관찰 상태와 실제 캡처 길이
 
 [DMA-BUF 대역 시험](archive/20261216-isp-resume_KO.md)에서 --wrap=ioctl로만 바뀌는 정적 카운터의 관찰이 최적화 수준에 따라 달라졌다. 대역의 관찰 상태만 volatile로 두고 -O0/1/2에서 비교한다. 실제 큐 동기화 수단으로 사용하지 않는다. 고정 영상 크기와 CAPTURE bytesused는 구분하며 장치·형식별로 실제 producer를 확인한다. 다른 장치로 0 허용을 확장하지 않는다.
+
+### Xfce의 systemd 런타임
+
+[실제 실패](archive/20261216-isp-resume_KO.md). 비대화형 SSH에 /run/user/UID를 가정하지 않는다. e850-desktop@의 RuntimeDirectory와 e850-xfce.py의 계정 조회·lstat·0700 검사를 그대로 사용한다. 없을 때 임의 생성하거나 다른 계정 디렉터리로 우회하지 않는다.
