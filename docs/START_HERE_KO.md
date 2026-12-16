@@ -2,6 +2,24 @@
 
 ## 새 보드에서 시작하기
 
+### 영상 표시 부분만 재현하기
+
+[원격 표시 시험](archive/20261216-nv12-view_KO.md)은 카메라 구동과 분리했다. WSL Ubuntu에서 gcc-aarch64-linux-gnu와 libc6-dev-arm64-cross를 설치한 뒤 저장소 루트에서 아래와 같이 빌드한다.
+
+```bash
+aarch64-linux-gnu-gcc -std=c11 -Wall -Wextra -Werror -O2 -fPIC -shared -Wl,-z,relro,-z,now -o e850-nv12.so tools/desktop/e850-nv12.c
+```
+
+인증한 SFTP로 e850-nv12.so와 tools/desktop/e850-preview.py를 보드의 같은 개인 디렉터리에 둔다. Python 3과 python3-tk가 있는 보드의 원격 데스크톱 터미널에서 해당 폴더로 이동한다. 다음 명령은 BT.601 제한 범위의 640×480 NV12 원시 영상 파일을 준비한 경우의 입력 예다. 파일은 행 패딩과 메타데이터가 없어야 한다. 첫 실행 실측은 같은 표시 함수에 파이프로 시험 프레임을 공급했다. 파일 입력 예시는 미실행이다.
+
+```bash
+python3 -I e850-preview.py --range narrow < input-640x480.nv12
+```
+
+파일에 기록된 프레임을 읽고 입력이 끝나면 창이 닫힌다. 실시간으로 관찰하려면 생산자가 프레임 간격을 조절해야 한다. 실제 센서가 전체 범위를 출력한다고 확인한 경우에만 `--range full`을 선택한다.
+
+### 센서와 관리자 준비
+
 OV5647 하드웨어 ISP를 사용할 때는 [튜닝 입력과 실제 출력 검증](archive/20261216-isp-mcsc-frame_KO.md)을 먼저 확인한다. DISABLE_SETFILE은 기본 색 보정값을 생성하는 설정으로 확인되지 않았다. 다른 센서의 튜닝을 이름만 바꾸어 적용하지 않는다.
 
 설치할 때 [관리 콘솔과 원격 계정](archive/20261216-acm-ep0_KO.md)의 역할을 구분한다. SSH로 로그인한 보드에서 `id`, `passwd -S`, `test -r /dev/dma_heap/system-uncached && test -w /dev/dma_heap/system-uncached && echo DMA_ACCESS`로 실행 주체와 메모리 접근을 확인한다. 비밀번호 상태 L인 계정은 빈 암호로 sudo를 사용할 수 없다. 원격 관리 수단을 따로 검증하기 전에는 USB 복구 경로를 보존한다.
