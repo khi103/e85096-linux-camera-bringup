@@ -347,6 +347,59 @@ def link_sample():
     need(re.fullmatch('[A-Za-z ]{1,32}',status), 'link_state_format')
     return udc, status
 
+def ticket(path, proof):
+    meta = path.lstat()
+    need(stat.S_ISREG(meta.st_mode) and meta.st_uid >= 1000 and meta.st_nlink == 1
+         and stat.S_IMODE(meta.st_mode) == 0o600 and meta.st_size == 64, 'ticket')
+    fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, 'rb') as f:
+        need(os.path.samestat(meta, os.fstat(fd)), 'ticket_changed')
+        need(hashlib.sha256(f.read(65)).hexdigest() == proof, 'proof')
+    need(0 <= time.time()-meta.st_mtime < 10, 'ticket_age')
+    return meta
+
+def verify_idle(mon):
+    for _ in range(6):
+        need(roles()==dict(state='b_idle',id='1',b_sess='0',retry_disable='0') and
+             not bound() and not enum() and read(UDC)=='not attached', 'device_not_idle')
+        pause(mon,.25)
+
+def release_session(mon, first, deadline, sample):
+    # Only end the peripheral session. This ticket cannot enable the host.
+    second = TICKET.with_name(TICKET.name+'-host')
+    need(not os.path.lexists(second), 'premature_host')
+    need(sample==('configured','Suspend'), 'missing_suspend')
+    for _ in range(6):
+        initial()
+        need(link_sample()==sample and not live('xhci_exynos'), 'resume_or_driver')
+        pause(mon,.25)
+    guard(mon)
+    need(time.monotonic()<deadline and 0<=time.time()-first.st_mtime<15 and
+         read('/sys/class/net/wlan0/carrier')=='1' and link_sample()==sample, 'release_stale')
+    r=role_write(mon,'b_sess','0')
+    need(r['id']=='1' and r['state']=='b_idle','device_stop')
+    verify_idle(mon)
+    need(not os.path.lexists(second), 'premature_host')
+    print('USB_DEVICE_IDLE',flush=True)
+    end=min(deadline,time.monotonic()+90)
+    while not os.path.lexists(second) and time.monotonic()<end:
+        pause(mon,.25)
+    if time.monotonic()>=end:
+        verify_idle(mon)
+        role_write(mon,'b_sess','1')
+        pause(mon,3)
+        initial()
+        print('USB_RESTORED_NO_HOST',flush=True)
+        return False
+    host=ticket(second,HOST_PROOF)
+    linked()
+    verify_idle(mon)
+    loadone(mon,'xhci_exynos')
+    verify_idle(mon)
+    need(time.monotonic()<end and 0<=time.time()-host.st_mtime<15 and
+         read('/sys/class/net/wlan0/carrier')=='1','host_stale')
+    return True
+
 def cycle(mon):
     linked()
     initial()
@@ -367,29 +420,28 @@ def cycle(mon):
             print('USB_LINK', *current, flush=True)
             sample = current
     need(time.monotonic() < deadline, 'expired')
-    meta = TICKET.lstat()
-    need(stat.S_ISREG(meta.st_mode) and meta.st_uid >= 1000 and meta.st_nlink == 1
-         and stat.S_IMODE(meta.st_mode) == 0o600 and meta.st_size == 64, 'ticket')
-    fd = os.open(TICKET, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK | os.O_NOFOLLOW)
-    with os.fdopen(fd, 'rb') as f:
-        need(os.path.samestat(meta, os.fstat(fd)), 'ticket_changed')
-        need(hashlib.sha256(f.read(65)).hexdigest() == PROOF, 'proof')
-    need(0 <= time.time()-meta.st_mtime < 10, 'ticket_age')
+    meta = ticket(TICKET,PROOF)
     linked()
-    udc = read(UDC)
-    detached(mon, udc)
-    loadone(mon, 'xhci_exynos')
-    detached(mon, udc)
-    need(0 <= time.time()-meta.st_mtime < 15, 'stale')
-    need(read('/sys/class/net/wlan0/carrier') == '1', 'lost_link')
-    r = role_write(mon, 'b_sess', '0')
-    need(r['state']=='b_idle' and r['id']=='1' and not bound(), 'gadget_stop')
+    if HOST_PROOF is not None:
+        if not release_session(mon,meta,deadline,sample):return
+        need(read(UDC)=='not attached' and roles()==dict(state='b_idle',id='1',b_sess='0',retry_disable='0'),'host_interlock')
+    else:
+        udc = read(UDC)
+        detached(mon, udc)
+        loadone(mon, 'xhci_exynos')
+        detached(mon, udc)
+        need(0 <= time.time()-meta.st_mtime < 15, 'stale')
+        need(read('/sys/class/net/wlan0/carrier') == '1', 'lost_link')
+        r = role_write(mon, 'b_sess', '0')
+        need(r['state']=='b_idle' and r['id']=='1' and not bound(), 'gadget_stop')
     r = role_write(mon, 'id', '0')
     need(r['state']=='a_host' and r['b_sess']=='0', 'host')
     pause(mon, 8)
     drivers = bound()
     rows = enum()
     filejson('host.json', dict(devices=rows, drivers=drivers, role=roles()))
+    for row in rows:
+        print('USB_DEVICE',row['path'],row['id'],row['class'],flush=True)
     result = topology(rows)
     print('USB_ENUM', len(drivers), json.dumps(result, sort_keys=True), flush=True)
     no_usb_mounts()
@@ -590,7 +642,7 @@ def resume_auth():
         mon.close()
 '''
 
-def usb_trial(boot_sha, token, proof, *, auth_only=False):
+def usb_trial(boot_sha, token, proof, *, auth_only=False, host_proof=None):
     """Assemble the reviewed one-boot worker. No device I/O on the host."""
     need(all(re.fullmatch('[a-f0-9]{64}', s) for s in (boot_sha, proof))
          and re.fullmatch('[a-f0-9]{12}', token), 'Invalid trial parameters')
@@ -598,7 +650,10 @@ def usb_trial(boot_sha, token, proof, *, auth_only=False):
     safety = checked(path, 'cb142503bc665c18335f066397b3384eb43bdb9734eef52265cf745c6ae380a7', 65536).decode()
     # Transfer the shared safety functions only. No installed service changes.
     safety = safety[:safety.index('def firmware():')]
-    params = dict(REL=REL, BOOT_SHA=boot_sha, PROOF=proof, TOKEN=token,
+    if host_proof is not None:
+        need(not auth_only and re.fullmatch('[a-f0-9]{64}',host_proof) and host_proof!=proof
+             and boot_sha=='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0','two-stage scope')
+    params = dict(REL=REL, BOOT_SHA=boot_sha, PROOF=proof, TOKEN=token, HOST_PROOF=host_proof,
                   ENV_SHA='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e',
                   MODS={'xhci_exynos':dict(path='kernel/drivers/usb/host/xhci-exynos.ko',
                         bytes=521464, sha256='2e68c2fca0f55b056032e9d9b2bcbad062a5dd37c0426896344298e21f8dffbb',

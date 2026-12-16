@@ -4549,3 +4549,10 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - 1fe5035 e850-platform-obs-998bbea16f4e.json c26068be6753c7d635cab83d8c77a8d7186b9d6923d312d24e1899f4c9efcbf9 24/24 old_expired armed_wait. 요약은 이전 작업과 동일하지만 실제 임시 작업은 998bbea16f4e, 22915 B 5a956f4887083e523591d8173d4986e66c7c747fa6b5db22acb1fd852a4df54a. 독립 SSH 조회 전용. 신호는 dry만 확인한다.
 
 - e850-usb-read-y3uhvkb7.txt bfd63b84c2bb61ee3bcdc76a5914c434254ee4db40adc7bbbd988ee516439098. 실제 443~811, 813~1067 보존 원본 검증 통과. 40/40/40°C, SSH rc0 UDC configured·On, ROLE active, READY 1, 변경 0회, ticket_absent. 전달 dry PowerShell 구문 및 1004 B, SSH 읽기 2464/2156 확인. 사용자에게 새 분리 요청.
+
+- 13:26 KST 작업자 J1 재분리 확인 수신. de0fdbf의 998bbea16f4e에서 독립 Windows와 SSH 상태를 먼저 조회한다. 유효 시간, USB_READY, 역할 변경 0, 신호 없음, 기존 UDC 조건이 맞아야만 전환 가능.
+
+- Windows ACM_ABSENT. SSH e850-usb-read-dxhabnuf.txt 376f93077f2784e3b5ca608b367e3d244601af0770ac008be3b617adf9eeeb7f. UDC configured 4회, USB_LINK configured On → configured Suspend, active 1:0, ticket_absent IDS=0. 39/40/40°C. 시간 내 실제 관찰 성공. 전환 조건은 미충족. 사용자에게 재연결 가능 안내. Windows PnP 일치 시 COM12에서 gadget 종류와 복귀 표식 읽기 COUNT 1 MAX 853 bash -n 통과.
+
+- e850-platform-obs-61e2dae0fa08.json 6c4ab7d8ba7bb3fd71307bb14b07d9544dbc95c8fcba7c8bca3a9fd89a42678e. COM12 1/1. e850stage1 acm.usb0, getty active. 실제 On → Suspend → addressed On → configured On. Wi-Fi와 e850-access 유지. [장치 세션 종료와 Host 전환 분리](archive/20261216-usb-window_KO.md). 기존 전환은 configured 거부를 유지하고 새 경로에서는 독립된 세션 종료 뒤 실제 not attached를 요구한다. R134.
+- e850-network-functional.py e72be1fe416347d717d66e0e945a28fab3d0e6f21879a18a6c22a83fdfd02636. 실제 이전 상태와 신규 흐름 모의 9개(정상, On, 도중 복귀, 잘못된 첫 신호, 이른 두 번째 신호, 재사용, 만료, 설정 유지, 신호 미수신 복귀), 과거 링크·신호·인증 회귀 통과. 새 준비 25110 B COUNT 26 MAX 863, PowerShell 두 경로 scriptblock·SSH payload 1100/1144 B, 상태 조회 2520자 확인. 실측 전.

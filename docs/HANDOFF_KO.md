@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 13:22 KST)
+## 현재 재개 지점 (2026-12-16 13:31 KST)
+
+- e850-platform-obs-61e2dae0fa08.json. COM12 복귀, On → Suspend → addressed On → configured On 실측. [장치 종료 후 별도 신호 경로](archive/20261216-usb-window_KO.md) 모의 9건 통과. 998bbea16f4e 만료 전 신호 전달 금지. 새 작업도 실제 분리 확인과 not attached 전에는 Host 전환 금지.
+
+- de0fdbf. 작업자 J1 분리 후 e850-usb-read-dxhabnuf.txt의 실제 링크 configured On → configured Suspend. 호스트 신호 전송·역할 쓰기 0. 재연결 안내함. 같은 분리 시험을 반복하지 않는다.
 
 - 1fe5035 [작업 998bbea16f4e](archive/20261216-usb-window_KO.md) 24/24. e850-usb-read-y3uhvkb7.txt에서 443~811 및 813~1067 대조, 40/40/40°C, SSH와 configured On, 변경 0회. 새로운 분리 요청. 전환 신호 미전달. 유효한 600초 안에 새 분리 확인과 실제 상태가 모두 일치해야 한다.
 
