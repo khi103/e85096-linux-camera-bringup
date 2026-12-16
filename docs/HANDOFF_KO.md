@@ -1,7 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 20:36 KST)
+## 현재 재개 지점 (2026-12-16 21:17 KST)
 
+- 774636e 이후 [USB2 PHY·열 관리·무선·HDMI](archive/20261216-phy-cooling_KO.md). 보드 31208d08…에서 ECT GEN 9/9 확인, 전력계수 표 없음. 냉각 장치 24개 연결, 메모리 송신 32 MiB 최대 1 MiB/s 일치. R38은 대역 수정 패치다. 현장 사용자 부재 중 전원 전환 금지.
+- WSL e850-phy-ov-5bsi87eb의 20개 파일은 온도 변경과 USB PHY 9a4e5f1f…를 포함한다. initramfs 41a7ed22… CRC f78f9e8d. 보드에 먼저 배치한 b6609ba6…는 온도 변경만 포함한다. 두 버전의 CRC와 명세를 혼용하지 않는다.
 - f6d624e 이후 [부팅 후보 실기기 배치](archive/20261216-ov-reserve_KO.md). 31208d08…에서 SSH와 COM12 사용. 과거 비활성 OV 모듈 2개를 XZ로 보존했다. WSL e850-early-pair-ct54k0_e에 대응하는 /boot/e850-early-b6609ba6에 20개를 저장하고 검증했다. 후보는 비활성이다. 256 MiB 제외 3244032 B. 기본과 복구본은 유지한다. 배치 재실행 금지.
 
 - 다음은 사용자가 현장에서 복구 가능한 때 FTDI와 COM12, 유휴·열·저장·복구 상태를 확인한 뒤 일회 재부팅이다. [65개 명령 대역](archive/20261216-ov-reserve_KO.md)처럼 활성 커널과 새 별도 경로 DTB a9438ca7·initramfs 8a763079를 RAM으로 읽는다. YMODEM 불필요. 같은 크기인 기존 f004e89e 응답을 거부했다. 실제 기동과 초기 G3D 표본은 미검증이다. 저장 환경 변경·강제 RESET 금지.
@@ -97,11 +99,11 @@
 | TMU | LITTLE0·1·G3D 온도, step_wise 각 8개 연결 | 전력 모델과 임계 온도 보호 동작 미실측 | 온도 실측 통과 |
 | CPUFreq/DVFS | schedutil 정책 2개·각 12개 OPP, PMIC 설정 변화 | 물리 전압은 미계측 | 제한 부하 전환 실측 통과 |
 | CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
-| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 단절 원인 규명, 대용량 송신, 마지막 독립 POWER | 부분 확인 |
+| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 32 MiB 속도 제한 송신 통과. 무제한 단절 원인, 독립 POWER | 부분 확인 |
 | OV5647 | 일반 부팅에서 137 DMA, Xfce 132회, 종료 및 대기 확인 | 독립 기동과 장기 안정성 | 실시간 소프트웨어 컬러 통과 |
 | 카메라 DVFS | 650000 → 670000 → 650000 kHz, 35개 프리뷰 표본 | 주파수 보고값과 물리 계측 구분 | CAM 요청 및 복귀 실측 통과 |
 | 하드웨어 ISP | [개발 결과와 제외 근거](archive/20261216-isp-decision_KO.md) | 기존 출처와 패치 보존, 추가 파일 검색 중지 | 사용자 결정으로 제외 |
-| HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
+| HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | HPD 불일치 미해결, R38은 대역 수정 완료. 패턴 재실행 금지 | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |
 

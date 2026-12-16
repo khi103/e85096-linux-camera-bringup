@@ -1,0 +1,28 @@
+--- a/tools/functional-acceptance/e850-hdmi-output.py
++++ b/tools/functional-acceptance/e850-hdmi-output.py
+@@ -66,2 +66,4 @@
+-        mm[off:off+n]=original;need(mm[off:off+n]==original,'Original framebuffer restoration failed')
+-    return {'original_sha256':hashlib.sha256(original).hexdigest(),'pattern_sha256':hashlib.sha256(pattern).hexdigest(),'restored_sha256':hashlib.sha256(mm[off:off+n]).hexdigest(),'memory_readback':'PASS','hold_seconds':hold}
++        mm[off:off+n]=original
++        restored=bytes(mm[off:off+n])
++        need(restored==original,'Original framebuffer restoration failed')
++    return {'original_sha256':hashlib.sha256(original).hexdigest(),'pattern_sha256':hashlib.sha256(pattern).hexdigest(),'restored_sha256':hashlib.sha256(restored).hexdigest(),'memory_readback':'PASS','hold_seconds':hold}
+--- a/tools/functional-acceptance/e850-hdmi-offline.py
++++ b/tools/functional-acceptance/e850-hdmi-offline.py
+@@ -22,0 +23,5 @@
++    # Verify the archived source before adapting only the readback.
++    old=b"        mm[off:off+n]=original;need(mm[off:off+n]==original,'Original framebuffer restoration failed')\n    return {'original_sha256':hashlib.sha256(original).hexdigest(),'pattern_sha256':hashlib.sha256(pattern).hexdigest(),'restored_sha256':hashlib.sha256(mm[off:off+n]).hexdigest(),'memory_readback':'PASS','hold_seconds':hold}\n"
++    need(b.count(old)==1,'Framebuffer source changed')
++    b=b.replace(old,b"        mm[off:off+n]=original\n        restored=bytes(mm[off:off+n])\n        need(restored==original,'Original framebuffer restoration failed')\n    return {'original_sha256':hashlib.sha256(original).hexdigest(),'pattern_sha256':hashlib.sha256(pattern).hexdigest(),'restored_sha256':hashlib.sha256(restored).hexdigest(),'memory_readback':'PASS','hold_seconds':hold}\n")
++    need(sha(b)=='38ca8b4085c8cc09bf682486c78fcf1ea1ab02e228cb78555f7ba9547b4ec811','Adapted HDMI source differs')
+--- a/tools/functional-acceptance/e850-hdmi-bridge.py
++++ b/tools/functional-acceptance/e850-hdmi-bridge.py
+@@ -10 +10 @@
+-OFF='e850-hdmi-offline.py'; OFF_SHA='1054b5dce09918921f5c2cc3cc4ef9bfa288164cb673b63eae80ddaa88bff94a'
++OFF='e850-hdmi-offline.py'; OFF_SHA='9bd398cc185e7547e1b4638da2576409a264c4480ee1ce6c097293e5a9692847'
+@@ -137 +137 @@
+-    need(len(raw)==17568 and sha(raw)==OFF_SHA,'Previous controller differs');s=raw.decode('utf-8')
++    need(len(raw)==18543 and sha(raw)==OFF_SHA,'Previous controller differs');s=raw.decode('utf-8')
+@@ -150 +150 @@
+-    need(sys.argv[1:]==['--run'],'Use --run only');raw=checked(P/OFF,OFF_SHA,17568);ops=parse_reference(checked(P/REF,REF_SHA,3538));return adapted(raw,ops).main()
++    need(sys.argv[1:]==['--run'],'Use --run only');raw=checked(P/OFF,OFF_SHA,18543);ops=parse_reference(checked(P/REF,REF_SHA,3538));return adapted(raw,ops).main()

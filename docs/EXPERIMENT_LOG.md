@@ -4961,3 +4961,17 @@ f6d624e 이후 SSH 이전 프로그램을 재사용해 [부팅 파일과 여유]
 20:36 KST 기존 FTDI의 별도 경로 65개 명령 재생 276ae5e03a6c9c2de1a751bfc88cd4b794e2fca3b72ae8cd3a7f4d59183a569f. 실제 이전 UART 자료에 새 경로와 후보 CRC를 대입한 대역 통과. 같은 길이의 기존 initramfs 응답과 파일별 CRC 오류 3건 거부. 실제 재부팅, FTDI 송신, 기본 파일 교환과 전원 조작 미실시.
 
 R176 시작 펜스 개수 판정 보완 후 보관 14개 명령의 SHA256, bash 구문, Python 컴파일과 문서 참조를 확인했다. 보드 실행과 분리한 검사다.
+
+## 2026-12-16 21:07 KST — USB PHY 오류 처리와 부팅 후 상태 대조
+
+774636e 이후 [PHY 자원 분석과 별도 빌드](archive/20261216-phy-cooling_KO.md). 학생 패치 1e0b53d7715fa625366d38869438b4a53e30b700696f0815dc01b40b03dc2df6. WSL cfaad12a9b3151b8466fff93727590616c44c43ac0bd3568c3c53b7480163467. /tmp/e850-phy-BKSfRp65의 phy-exynos-usbdrd-super.ko 207656 B 9a4e5f1f00e0c971e207ac4f564563436b0529a789511ccd5f1f89a48bd1f758. 수출 심벌 12개 일치, 추가 참조 3개. 보드 미적용. 기존 cold-observe → ACM → Debian 조회 5개 명령 최대 876 B, bash 구문·표식 검사 통과.
+
+21:08 KST ACM 77528d3228506ba7e3f67465f51eb051040b4f23f90105db0144ebeaf5755fd3, e850-platform-obs-b6cfe64e03b5.json 2f0761503b8438231d48f4415ede83c7f3b8ba262f40f5e2665506abd77e96e5. 4418초 USB high-speed, IRQ 2, 시스템 running, 41/40/39°C. 누적 71개 큐 시간 초과 0, tx_errors 0, tx_dropped 1. 냉각 링크 0개 출력은 find가 sysfs 시작 심벌 링크를 따라가지 않아 확인 보류. 메모리 송신 시험의 단방향 32 MiB 기대 해시 17c98d65…, 기존 SSH와 대상 Python 컴파일 확인. 원시 저장소 탐색·대용량 디스크 접근 없음.
+
+인증 SSH 송신 f460079d72fa60bc94ddd82d2a18541e4b813ec6ea8c32f8e7a5c65324856440, e850-wlan-paced-vfuzsiua f21ce8618cf46d4a8f85ce0ba82a9db26358f025cdbbc86f20264363293cbdc1. 32 MiB 전량 SHA256 일치, 보드 34.215초, PC 포함 37.159초. 상한 1 MiB/s, 43°C, 타임아웃 0, 드롭 1→1, rc0. 무제한 속도와 구분한다. sysfs 교정 조회 명령 3개 최대 736 B 사전 검사 완료.
+
+21:10 KST ACM 8786a149dc53aa884ebfdfb65b3a7c08ee9efd83f373123261e83857e964a5b5, e850-platform-obs-cc291abcb660.json e634d6d1ea956de0788c40046bedc4cd038d0a3719288279005d0287b490848e. 세 영역 step_wise 각각 8개 연결, 드롭 1·8번 큐 시간 초과 0. WSL e11a883bd83578d1400ac881ac90df6eb57faf509f82c115f4ea1d598e7530de, 추가 심벌 포함 70/70 CRC 일치, initramfs 41a7ed22… 2764600 B CRC f78f9e8d. WSL e850-phy-ov-5bsi87eb, target.json 1de61689fe82ce6aa218377d7bcf959ae97906ca70a01cf0fafe3aba3b8df5c1. 실물에 미적용.
+
+21:15 KST 온도 조회 e0bfcd61c12a4fb35c0dd9298b966be9ad261fbb6aa197218eafcb3390d8a108, e850-platform-obs-a9593df6e262.json b05a499ed9828bf3d4d884efc83fb134f2674efc33cb689a6ac4a22ef2abe996. NO_GEN_NODE, 24개 임계점과 장치 확인. ECT 초기 debugfs 생성 순서와 GEN 내용은 구분한다. HDMI [복원 시점 일치 패치](../tools/functional-acceptance/hdmi-framebuffer-snapshot.patch) 76272378b4345bee9275f9e899a7d8196cc7a421692480491ad3eb6a16816049. WSL 3d55d22591f571358a72480302e2219e82debcc8851a429cdddb004dce1dc4fa, 변경한 실제 대역 작업 코드 aea12c765e850bbe71114c658ed4762065c3693cb55dc4eed848fcdd9e833fe8. 과거 원본과 동시 쓰기 재현, 즉시 복원 실패 거부, 기존 통신 반례 6개·증거 4개·시작 5개 통과. 기존 /mnt/data 입력 탐색 StopIteration은 실제 동일 DTS 해시 0048d078…의 로컬 ZIP 지정으로 해소. HDMI 실물 재시험 없음.
+
+21:17 KST 실제 ECT 조회 6d773285c58f00fb0775a14e6236262a595c1452cfb553fe26839a65edcb9ae4, e850-platform-obs-592c1d43b6e4.json 7ed22764665e9a0187dee186d506ac10fa9f34c2d2ba3dd01e95ddd8b1d9687a. 000e 15584 B 7블록, GEN 9/9, DTM_PWR_Coeff 없음, 43/41/40°C. [결과와 근거](archive/20261216-phy-cooling_KO.md). USB C 대역 23baf0a39b527144dcb84c467b287c395a4d69f282248e09bb251fc09fe7096f, 함수·대역 1cc97892… UBSan 통과. 새 기동 파일 41a7ed228c80adcc7263918d0b5ce82e15f63e8337f7b0478023c8549e946bde, 실물 부팅 전. 현장 사용자 부재 확인, 전원·케이블·기본 부팅 경로 불변. 원본은 비공개 WSL 보존, Library 연동 없음.

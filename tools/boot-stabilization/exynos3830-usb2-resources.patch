@@ -1,0 +1,104 @@
+--- a/drivers/phy/samsung/phy-exynos-usbdrd.c
++++ b/drivers/phy/samsung/phy-exynos-usbdrd.c
+@@ -1564,0 +1565,3 @@
++	if (phy_drd->usb3_irq_wakeup < 0)
++		return -EOPNOTSUPP;
++
+@@ -2175,0 +2179,36 @@
++/* Exynos3830 provides USB2 wake/connect only on this PHY. */
++static bool exynos3830_usb2_resources(struct device_node *np)
++{
++	u32 version, combo;
++
++	return of_machine_is_compatible("samsung,exynos3830") &&
++	       !of_property_read_u32(np, "phy_version", &version) &&
++	       version == 0x301 &&
++	       !of_property_read_u32(np, "has_combo_phy", &combo) && !combo &&
++	       !of_property_read_bool(np, "interrupts-extended") &&
++	       of_property_count_u32_elems(np, "interrupts") == 6;
++}
++
++static int exynos_usbdrd_tcxobuf(struct device_node *np, u32 *offset, u32 *mask)
++{
++	u32 bit, reg;
++
++	*offset = 0;
++	*mask = 0;
++	if (exynos3830_usb2_resources(np) &&
++	    !of_property_read_bool(np, "pmu_offset_tcxobuf") &&
++	    !of_property_read_bool(np, "pmu_mask_tcxobuf"))
++		return 0;
++
++	if (of_property_count_u32_elems(np, "pmu_offset_tcxobuf") != 1 ||
++	    of_property_count_u32_elems(np, "pmu_mask_tcxobuf") != 1 ||
++	    of_property_read_u32(np, "pmu_offset_tcxobuf", &reg) ||
++	    of_property_read_u32(np, "pmu_mask_tcxobuf", &bit) ||
++	    bit >= 32 || (reg & 3))
++		return -EINVAL;
++
++	*offset = reg;
++	*mask = BIT(bit);
++	return 0;
++}
++
+@@ -2187,0 +2227,7 @@
++	ret = exynos_usbdrd_tcxobuf(dev->of_node, &pmu_offset_tcxo,
++				    &pmu_mask_tcxo);
++	if (ret) {
++		dev_err(dev, "invalid TCXO buffer offset/bit pair\n");
++		return ret;
++	}
++
+@@ -2221,0 +2268,2 @@
++	if (phy_drd->irq_wakeup < 0)
++		return phy_drd->irq_wakeup;
+@@ -2232,0 +2281,2 @@
++	if (phy_drd->irq_conn < 0)
++		return phy_drd->irq_conn;
+@@ -2243,12 +2293,18 @@
+-	phy_drd->usb3_irq_wakeup = platform_get_irq(pdev, 2);
+-	irq_set_status_flags(phy_drd->usb3_irq_wakeup, IRQ_NOAUTOEN);
+-	ret = devm_request_irq(dev, phy_drd->usb3_irq_wakeup,
+-					exynos_usbdrd_usb3_phy_wakeup_interrupt,
+-					0, "usb3-phydrd-wakeup", phy_drd);
+-	if (ret) {
+-		dev_err(dev, "failed to request irq #%d --> %d (For SS ReWA)\n",
+-				phy_drd->usb3_irq_wakeup, ret);
+-		/* Don't return probe failure for compatibility */
+-		dev_err(dev, "Don't return probe failure for compatibility.\n");
+-	} else {
+-		irq_set_irq_wake(phy_drd->usb3_irq_wakeup, 1);
++	if (exynos3830_usb2_resources(dev->of_node)) {
++		phy_drd->usb3_irq_wakeup = -ENXIO;
++		dev_info(dev, "USB2 PHY: wakeup and connect IRQs only\n");
++	} else {
++		int irq = platform_get_irq(pdev, 2);
++
++		if (irq < 0)
++			return irq;
++		irq_set_status_flags(irq, IRQ_NOAUTOEN);
++		ret = devm_request_irq(dev, irq,
++				       exynos_usbdrd_usb3_phy_wakeup_interrupt,
++				       0, "usb3-phydrd-wakeup", phy_drd);
++		if (ret) {
++			dev_err(dev, "SS ReWA IRQ %d request failed: %d\n", irq, ret);
++			return ret;
++		}
++		phy_drd->usb3_irq_wakeup = irq;
++		irq_set_irq_wake(irq, 1);
+@@ -2327,15 +2382,0 @@
+-	ret = of_property_read_u32(dev->of_node,
+-		"pmu_offset_tcxobuf", &pmu_offset_tcxo);
+-	if (ret < 0) {
+-		dev_err(dev, "couldn't read pmu_offset_tcxo on %s node, error = %d\n",
+-						dev->of_node->name, ret);
+-	}
+-	ret = of_property_read_u32(dev->of_node,
+-		"pmu_mask_tcxobuf", &pmu_mask_tcxo);
+-	if (ret < 0) {
+-		dev_err(dev, "couldn't read pmu_mask_tcxo on %s node, error = %d\n",
+-						dev->of_node->name, ret);
+-		pmu_mask_tcxo = 0;
+-	} else
+-		pmu_mask_tcxo = (u32)BIT(pmu_mask_tcxo);
+-

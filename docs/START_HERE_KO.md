@@ -6,6 +6,8 @@
 
 Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](../tools/desktop/Open-E850.ps1)가 필요하다. [시작프로그램 등록 원리](archive/20261216-live-desktop_KO.md)에서 사용한 파일의 새 버전은 [146c1d5a…](archive/20261216-cam-request_KO.md)이다. 등록된 바로가기는 Open-E850-Auto.ps1을 -AutoConnect로 호출한다. 이전 버전의 해시가 고정된 실험 명령을 새 버전에 그대로 실행하지 않는다. 창을 직접 닫으면 같은 온라인 상태에서 즉시 다시 열지 않는다. 자동 대기는 이미 설정한 인증과 보드의 온라인 상태를 전제로 한다.
 
+[무선 송신 검증](archive/20261216-phy-cooling_KO.md)에서 보드에서 PC 방향 32 MiB를 최대 1 MiB/s 조건으로 확인했다. 장시간 무제한 전송은 미검증이다. HDMI의 실물 표시와 HPD 검사는 별도로 판단한다.
+
 ### 기본 부팅 확인 순서
 
 [초기 RAM 모듈 목록](../initramfs/ov5647/early-modules.tsv)의 order 열은 이 보드에서 실제로 적재한 순서이며 depends 열은 먼저 필요한 모듈이다. 신규 빌드에서는 WSL Ubuntu에서 해당 모듈 파일에 `modinfo -F vermagic 파일명.ko`와 `modinfo -F depends 파일명.ko`를 실행해 부팅 커널과의 일치 및 선행 의존성을 확인한다. [초기 USB 구성과 온도 검사](archive/20261216-early-ov_KO.md)에서 실기기 저장본과 후보를 구분한다. [76°C 초기 검사 후보](archive/20261216-ov-reserve_KO.md)는 보드에 별도로 저장한 실험용이다. 실제 기동 전에는 기본 설치에서 제외한다. 기존 실험 폴더의 XZ 보관 작업은 이 보드의 공간을 확보한 이력으로, 새 보드에 필요하지 않다.
