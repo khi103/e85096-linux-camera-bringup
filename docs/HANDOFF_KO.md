@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 23:45 KST)
+## 현재 재개 지점 (2026-12-16 23:49 KST)
 
-- [ISP 개발 재개와 실행 기록](archive/20261216-isp-resume_KO.md). e1913d3 → 384ace7 제품 HAL·ABI 대조, 9951e18 I0S 큐 구현, 55aa01b 보드 ARM64 일반 메모리 실행, 9a088b2 세 DMA-BUF 할당·CPU 접근·회수 실측. 실제 ISP 영상·큐 미검증.
+- [ISP 개발 재개와 실행 기록](archive/20261216-isp-resume_KO.md). e1913d3 → 384ace7 제품 HAL·ABI 대조, 9951e18 I0S 큐 구현, 55aa01b 보드 ARM64 일반 메모리 실행, 9a088b2 세 DMA-BUF 할당·CPU 접근·회수 실측. 9bb8ebe 이후 M0P 전체 범위 처리 bac28447…는 WSL 시험과 교차 빌드. 실제 ISP 영상·큐 미검증.
 - WSL Ubuntu에서 `python3 -I tools/boot-stabilization/e850-mcsc.py output.mcsc`로 972 B d4b27e5f… 출력 블록을 생성했다. 설치 금지. 다음 입력은 OV5647 센서·렌즈·VGA에 맞는 3AA/ISP 보정과 시나리오 매핑 또는 [공급처 생성 절차](archive/20261216-isp-tuning_KO.md)다. 미확보 상태에서 펌웨어 활성화 금지. 현장 부재, 기존 아이콘과 연결 유지.
 
 - HDMI의 GPA2[4] 내부 풀다운 확인, 원인은 미확정. 변경 DT b37780f6…는 임시 비교용으로 보류한다. [EMS 표](archive/20261216-ems-opp.csv) 두 정책 24/24 OPP 대응. DTM 보정표가 없으므로 계수 이식 금지. 현장 복구 가능 전에는 기존 연결 유지.
@@ -112,7 +112,7 @@
 | USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 송신 큐 패치 대역 통과. 실제 단절 개선, 독립 POWER 미검증 | 부분 확인 |
 | OV5647 | 일반 부팅에서 137 DMA, Xfce 132회, 종료 및 대기 확인 | 독립 기동과 장기 안정성 | 실시간 소프트웨어 컬러 통과 |
 | 카메라 DVFS | 650000 → 670000 → 650000 kHz, 35개 프리뷰 표본 | 주파수 보고값과 물리 계측 구분 | CAM 요청 및 복귀 실측 통과 |
-| 하드웨어 ISP | [개발 재개](archive/20261216-isp-resume_KO.md) | OV5647 튜닝과 프레임 처리 필요 | 실기기 미검증 |
+| 하드웨어 ISP | [개발 재개](archive/20261216-isp-resume_KO.md) | 메모리 할당 실측, MCSC 생성. OV5647 3AA·ISP 튜닝과 전체 기동 제어 필요 | 실영상 미검증 |
 | HDMI | 브리지 115회 쓰기, 실물 RGB와 tty1 표시 | HPD 불일치 원인 미확정. GPA2[4] 풀다운 변경 후보는 실물 미적용 | 실물 출력 통과, 감지 미해결 |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |

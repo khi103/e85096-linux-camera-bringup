@@ -15,7 +15,7 @@
 
 typedef struct camera2_shot_ext Shot;
 typedef struct camera2_stream Stream;
-enum { V31S = 20, V31P = 22, I0S = 30, M0P = 70 };
+enum { V31S = 20 };
 _Static_assert(SHOT_MAGIC_NUMBER == 0x92345678, "PABLO shot version");
 _Static_assert(sizeof(Shot) == 51160 && sizeof(Stream) == 84, "PABLO sizes");
 _Static_assert(offsetof(Shot, node_group) == 88 && offsetof(Shot, shot) == 2872,
@@ -48,6 +48,84 @@ static bool plane(const void *p, size_t size)
     return p && size >= E850_META && (uintptr_t)p % _Alignof(Shot) == 0;
 }
 
+int e850_set_format(int fd, enum e850_role role)
+{
+    if (fd < 0 || (role != E850_31P && role != E850_I0S && role != E850_M0P))
+        return -EINVAL;
+    const bool yuv = role == E850_M0P;
+    const uint32_t fmt = yuv ? V4L2_PIX_FMT_NV12 : V4L2_PIX_FMT_SBGGR8;
+    const uint32_t type = role == E850_I0S ? V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE
+                                           : V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
+    struct v4l2_format f = {.type = type};
+    struct v4l2_pix_format_mplane *p = &f.fmt.pix_mp;
+    p->width = E850_WIDTH;
+    p->height = E850_HEIGHT;
+    p->field = V4L2_FIELD_NONE;
+    p->pixelformat = fmt;
+    p->num_planes = 2; /* Single image plane plus PABLO metadata. */
+    p->plane_fmt[0].bytesperline = E850_WIDTH;
+    p->plane_fmt[0].sizeimage = yuv ? E850_NV12 : E850_BA81;
+    p->plane_fmt[1].sizeimage = E850_META;
+    if (yuv) {
+        /* MCSC maps DEFAULT to narrow. Match e850-preview.py --range full. */
+        p->colorspace = V4L2_COLORSPACE_SMPTE170M;
+        p->ycbcr_enc = V4L2_YCBCR_ENC_601;
+        p->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+    }
+    if (ioctl(fd, VIDIOC_S_FMT, &f) < 0)
+        return -errno;
+    if (f.type != type || p->width != E850_WIDTH || p->height != E850_HEIGHT ||
+        p->pixelformat != fmt || p->num_planes != 2 || p->field != V4L2_FIELD_NONE ||
+        p->plane_fmt[0].bytesperline != E850_WIDTH ||
+        p->plane_fmt[0].sizeimage != (yuv ? E850_NV12 : E850_BA81) ||
+        p->plane_fmt[1].sizeimage != E850_META ||
+        (yuv && (p->quantization != V4L2_QUANTIZATION_FULL_RANGE ||
+                 p->colorspace != V4L2_COLORSPACE_SMPTE170M ||
+                 p->ycbcr_enc != V4L2_YCBCR_ENC_601)))
+        return -EPROTO;
+    return 0;
+}
+
+int e850_capture_info(enum e850_role role, const struct v4l2_buffer *b,
+                      const struct e850_pair *pairs, unsigned count,
+                      struct e850_capture *capture)
+{
+    if (!capture)
+        return -EINVAL;
+    *capture = (struct e850_capture){0};
+    if (!b || !pairs || count > VIDEO_MAX_FRAME || b->index >= count ||
+        (role != E850_31P && role != E850_M0P) ||
+        b->type != V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE ||
+        b->memory != V4L2_MEMORY_DMABUF || b->length != 2 || !b->m.planes)
+        return -EINVAL;
+    if (b->flags & V4L2_BUF_FLAG_ERROR)
+        return -EIO;
+    const struct e850_pair *pair = &pairs[b->index];
+    const struct v4l2_plane *p = b->m.planes;
+    const uint32_t bytes = role == E850_31P ? E850_BA81 : E850_NV12;
+    if (!pair->image || pair->image_capacity < bytes ||
+        !plane(pair->meta, pair->meta_capacity) || pair->image_fd < 0 ||
+        pair->meta_fd < 0 || pair->image_fd == pair->meta_fd ||
+        p[0].m.fd != pair->image_fd || p[1].m.fd != pair->meta_fd ||
+        p[0].length != bytes || p[1].length != E850_META ||
+        p[0].data_offset || p[1].data_offset ||
+        (p[0].bytesused && p[0].bytesused != bytes) ||
+        (p[1].bytesused && (p[1].bytesused < sizeof(Stream) ||
+                            p[1].bytesused > E850_META)))
+        return -EPROTO;
+    const Stream *m = pair->meta;
+    if (m->fvalid != 1 || !m->fcount || !m->rcount ||
+        memcmp(m->output_crop_region, vga, sizeof(vga)))
+        return -EBADMSG;
+    *capture = (struct e850_capture) {
+        .meta = m, .meta_size = E850_META, .image = pair->image, .used = bytes,
+        .format = role == E850_31P ? V4L2_PIX_FMT_SBGGR8 : V4L2_PIX_FMT_NV12,
+        .stride = E850_WIDTH, .leader_index = m->findex,
+        .flags = b->flags, .bytesused = p[0].bytesused
+    };
+    return 0;
+}
+
 int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
 {
     if (!plane(shot, size) || !request ||
@@ -66,7 +144,7 @@ int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
     s->fd_bypass = 1;
     s->shot.uctl.scalerUd.mcsc_sub_blk_port[INTERFACE_TYPE_DS] = MCSC_PORT_NONE;
     s->shot.uctl.scalerUd.mcsc_sub_blk_port[INTERFACE_TYPE_YSUM] = MCSC_PORT_NONE;
-    group(s, V31S, leader_format, V31P, V4L2_PIX_FMT_SBGGR8);
+    group(s, V31S, leader_format, E850_31P, V4L2_PIX_FMT_SBGGR8);
     return 0;
 }
 
@@ -101,12 +179,12 @@ int e850_i0s(void *shot, size_t size, const struct e850_capture *p31,
         return -EINVAL;
     Shot *s = shot;
     int rc = completed(s, p31, request, s->shot.dm.request.frameCount,
-                       leader_flags, V31S, V31P, V4L2_PIX_FMT_SBGGR8, E850_BA81);
+                       leader_flags, V31S, E850_31P, V4L2_PIX_FMT_SBGGR8, E850_BA81);
     if (rc)
         return rc;
     /* Reuse returned 3AA controls and dynamic metadata with the same 31P
      * image as I0S input. The SS1 queue must not reclaim this shot yet. */
-    group(s, I0S, V4L2_PIX_FMT_SBGGR8, M0P, V4L2_PIX_FMT_NV12);
+    group(s, E850_I0S, V4L2_PIX_FMT_SBGGR8, E850_M0P, V4L2_PIX_FMT_NV12);
     return 0;
 }
 
@@ -169,7 +247,7 @@ int e850_m0p(const void *shot, size_t size, const struct e850_capture *out,
     *nv12 = NULL;
     if (!plane(shot, size))
         return -EINVAL;
-    int rc = completed(shot, out, request, frame, leader_flags, I0S, M0P,
+    int rc = completed(shot, out, request, frame, leader_flags, E850_I0S, E850_M0P,
                        V4L2_PIX_FMT_NV12, E850_NV12);
     if (!rc)
         *nv12 = out->image; /* Borrowed until the caller requeues M0P. */

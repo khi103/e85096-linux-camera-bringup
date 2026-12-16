@@ -777,3 +777,91 @@ for name in ('4h5yc','5e9','gm1sp'):
  print(name,[(key,sum(x!=y for x,y in zip(d[a:z],block[a:z]))) for key,a,z in [('full',4,28),('narrow',28,52),('clamp',600,632),('coef',632,660),('unused1',52,600),('unused2',660,972)]])
 PY
 ```
+
+## 23:49 KST · 큐의 출력 범위와 표시기 연결
+
+9bb8ebe 이후 e850_set_format은 S_INPUT이 완료된 31P·I0S·M0P의 S_FMT를 담당한다. BA81 640×480 입력, NV12 640×480 출력, 별도 51200 B 메타데이터 한 평면이다. V4L2_QUANTIZATION_FULL_RANGE와 YCBCR_ENC_601을 명시한다. is_video_set_format_mplane → is_queue_set_format_mplane → is-subdev-mcsp.c의 범위 분기에서 기본값이 제한 범위로 해석되는 것을 피한다. 실제 출력이 요청대로인지 보려면 색상표 촬영이 필요하다.
+
+1. 상위 프로그램에서 노드·제어값·튜닝을 확인하고 S_INPUT, e850_set_format, REQBUFS, QUERYBUF 순서로 준비한다. 장치별로 인덱스와 메모리 매핑을 고정한다. 전체 스트림 시작과 중단 제어는 아직 연결하지 않았다.
+2. 31P를 회수하면 e850_capture_info로 등록한 버퍼와 대조한다. fcount·rcount·findex와 crop은 메타데이터에서 읽는다. e850_submit_isp가 SS1에서 넘어온 촬영 메타데이터와 31P 영상을 I0S에 제출한다. M0P도 e850_capture_info를 거쳐 e850_finish_isp로 짝을 맞춘다. EAGAIN은 대기 한도 내에서만 처리한다. 실제 오류에서 버퍼 소유권을 임의 해제하지 않는다.
+3. 표시기는 기존 e850-preview.py --range full로 460800 B 단위의 영상만 받는다. WSL 시험은 convert_frame의 실제 e850-nv12.so 호출까지 확인했고 창을 띄우지 않았다. M0P 재등록 후에 수신자가 그 포인터를 보유하지 않도록 한다. 서비스와 앱은 여전히 RAW 소프트웨어 경로다.
+
+모의 시험은 잘못된 범위, 줄 간격, 권한과 구분되는 EBUSY, 지원하지 않는 역할, 잘못된 캡처 인덱스·오류 플래그·오프셋·fd·길이·crop·fvalid를 거부했다. 전체 범위의 무채색 0·16·235·255가 프리뷰의 RGB 값으로 보존됐다. SHA256 C 3272e85d5b45fa45cae4edaa0625728240cc31b7bc413fa8470f3f0ca7f0dbe8, 헤더 1749896e3f12cccee201831f11279d7f900666d956e22abbc76da04a2f522255, AArch64 라이브러리 bac28447412776b147d890dfa3f0080c01a24f60b891e04b91354701597fca52. 이 버전은 호스트 시험과 교차 빌드만 했다. 앞의 보드 실측은 1d861968… 버전이다.
+
+### V4L2 형식 및 기존 앱의 전체 범위 변환 시험
+
+WSL Ubuntu · SHA256 `02edb9774308425632ce7b4b6198decfefda8385069a67d188ed104051f5109d`
+
+```bash
+set -eu
+d=/tmp/e850-ov-abi-cBTys0Tg
+cd tools/desktop
+echo "4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b  $d/fimc-is-metadata_exynos3830.h" | sha256sum -c -
+cat > "$d/format.c" <<'EOF'
+#include <assert.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include "e850-isp-frame.c"
+static _Alignas(8) unsigned char meta[E850_META];
+static uint8_t image[E850_NV12];
+int __wrap_ioctl(int fd, unsigned long op, ...) {
+    va_list args;
+    va_start(args,op);
+    struct v4l2_format *f=va_arg(args,struct v4l2_format *);
+    va_end(args);
+    assert(op==VIDIOC_S_FMT);
+    assert(f->type==(fd==30?10:9));
+    struct v4l2_pix_format_mplane *p=&f->fmt.pix_mp;
+    assert(p->width==640 && p->height==480 && p->num_planes==2);
+    assert(p->plane_fmt[0].bytesperline==640 && p->plane_fmt[1].sizeimage==51200);
+    if(fd>=70){
+        assert(p->pixelformat==V4L2_PIX_FMT_NV12 && p->plane_fmt[0].sizeimage==460800);
+        assert(p->quantization==V4L2_QUANTIZATION_FULL_RANGE && p->ycbcr_enc==V4L2_YCBCR_ENC_601);
+        if(fd==71)p->quantization=V4L2_QUANTIZATION_DEFAULT;
+        if(fd==72)p->plane_fmt[0].bytesperline=672;
+        if(fd==73){errno=EBUSY;return -1;}
+    }else assert(p->pixelformat==V4L2_PIX_FMT_SBGGR8 && p->plane_fmt[0].sizeimage==307200);
+    return 0;
+}
+int main(void){
+    assert(!e850_set_format(22,E850_31P) && !e850_set_format(30,E850_I0S));
+    assert(!e850_set_format(70,E850_M0P));
+    assert(e850_set_format(71,E850_M0P)==-EPROTO);
+    assert(e850_set_format(72,E850_M0P)==-EPROTO);
+    assert(e850_set_format(73,E850_M0P)==-EBUSY);
+    assert(e850_set_format(60,60)==-EINVAL);
+    struct e850_pair p={4,5,image,meta,sizeof image,sizeof meta};
+    struct e850_capture cap;
+    Stream *m=(void *)meta;
+    m->fvalid=1;m->rcount=2;m->fcount=8;m->findex=3;
+    memcpy(m->output_crop_region,vga,16);
+    struct v4l2_plane planes[2]={{.length=E850_NV12,.m.fd=4},{.length=E850_META,.m.fd=5}};
+    struct v4l2_buffer b={.length=2,.type=9,.memory=4,.m.planes=planes};
+#define GET() e850_capture_info(E850_M0P,&b,&p,1,&cap)
+    assert(!GET() && cap.leader_index==3 && cap.image==image && cap.used==460800);
+#define BAD(f,x,e) do{__typeof__(f) v=f; f=x; assert(GET()==-(e) && !cap.image); f=v;}while(0)
+    BAD(b.index,1,EINVAL); BAD(b.flags,V4L2_BUF_FLAG_ERROR,EIO);
+    BAD(planes[0].data_offset,1,EPROTO); BAD(planes[1].m.fd,7,EPROTO);
+    BAD(planes[1].bytesused,83,EPROTO); BAD(planes[0].bytesused,460799,EPROTO);
+    BAD(p.image_capacity,460799,EPROTO); BAD(m->fvalid,0,EBADMSG);
+    BAD(m->output_crop_region[3],478,EBADMSG);
+    planes[0].length=planes[0].bytesused=307200;
+    assert(!e850_capture_info(E850_31P,&b,&p,1,&cap) && cap.used==307200);
+    puts("HOST_FORMAT_OK");
+}
+EOF
+gcc -I. -I"$d" -std=gnu11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -Wl,--wrap=ioctl "$d/format.c" -o "$d/format"
+"$d/format"
+gcc -I"$d" -std=gnu11 -Wall -Wextra -Werror -O2 -fPIC -shared -Wl,-z,defs e850-isp-frame.c e850-nv12.c -o "$d/e850-nv12.so"
+python3 -I - "$d" <<'PY'
+import sys,runpy
+from pathlib import Path
+render=runpy.run_path('e850-preview.py')['convert_frame'](Path(sys.argv[1]),False)
+raw=bytes([0,16,235,255])*(640*480//4)+bytes([128])*(640*480//2)
+ppm=render(raw)
+assert ppm==b'P6\n640 480\n255\n'+bytes([0]*3+[16]*3+[235]*3+[255]*3)*(640*480//4)
+print('FULL_RANGE_RENDER_OK')
+PY
+aarch64-linux-gnu-gcc -I"$d" -std=gnu11 -Wall -Wextra -Werror -O2 -fPIC -shared -Wl,-z,defs,-z,relro,-z,now e850-isp-frame.c e850-nv12.c -o "$d/libe850-isp-full.so"
+sha256sum e850-isp-frame.[ch] "$d/libe850-isp-full.so"
+```

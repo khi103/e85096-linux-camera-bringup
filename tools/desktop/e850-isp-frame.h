@@ -12,6 +12,21 @@ enum {
     E850_META = 50 * 1024
 };
 
+/* Configure only these three negotiated queue roles after S_INPUT. The
+ * caller must identify the device and handle cleanup on any failure. */
+enum e850_role { E850_31P = 22, E850_I0S = 30, E850_M0P = 70 };
+int e850_set_format(int fd, enum e850_role role);
+
+/* Feed the result of DQBUF together with the original mapped CAPTURE pair.
+ * The capture index and the paired leader index need not be identical. */
+struct v4l2_buffer;
+struct e850_pair {
+    int image_fd, meta_fd;
+    const uint8_t *image;
+    const void *meta;
+    size_t image_capacity, meta_capacity;
+};
+
 /* One descriptor per dequeued capture buffer. leader_index is the actual
  * paired OUTPUT queue index, not the index of this CAPTURE buffer.
  * used is the negotiated image extent within the mapping. This driver
@@ -24,6 +39,9 @@ struct e850_capture {
     uint32_t format, stride, leader_index, flags;
     uint32_t bytesused;
 };
+int e850_capture_info(enum e850_role role, const struct v4l2_buffer *buffer,
+                      const struct e850_pair *pairs, unsigned count,
+                      struct e850_capture *capture);
 
 /* The caller owns the negotiated queues, control template and buffer lifetime.
  * SS1 passes its fresh shot to the OTF 31S child for each request. */
