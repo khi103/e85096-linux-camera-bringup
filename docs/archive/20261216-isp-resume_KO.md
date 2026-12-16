@@ -309,3 +309,237 @@ cd "$d"
 grep -E '(TARGET_SOC|TARGET_BOARD_PLATFORM|3830|850|include.*mk)' top-Android.mk BootConfig.mk full_erd3830_t.mk |head -25
 grep -nE 'QBUF|bytesused|planes\[i\].length|m_v4l2Buffer' top-ExynosCameraNode.cpp |head -12
 ```
+
+## 23:39 KST · DMA-BUF와 I0S의 소유권
+
+d424f58 이후 [전달부](../../tools/desktop/e850-isp-frame.c)의 e850_submit_isp는 31P 영상과 SS1 원본 제어 메타데이터를 같은 I0S 인덱스에 고정한다. 큐에는 307200 B와 51200 B의 두 DMA-BUF를 제출한다. QBUF 오류는 소유권을 풀지 않고 그대로 반환한다. e850_finish_isp는 먼저 돌아온 다른 인덱스를 보존하고 일치하는 M0P를 찾은 뒤에만 NV12 포인터를 빌려준다. 호출자는 nonblocking fd, 시간 제한, 종료 정리와 열 보호를 담당한다. 현재 운용 서비스에는 연결하지 않았다.
+
+- 커널 videobuf2-v4l2.c는 OUTPUT과 CAPTURE의 bytesused 처리가 다르다. 해당 PABLO 소스에 vb2_set_plane_payload 호출이 없어 CAPTURE의 0을 곧바로 실패로 처리하지 않는다. 호출자는 QUERYBUF로 확인한 유효 영상 길이와 실제 매핑 범위를 보장해야 한다. 0 외의 충돌하는 길이, 프레임 상태·범위·번호 오류는 계속 거부한다.
+- WSL에서 합성 슬롯 두 개와 ioctl 대역으로 역순 반환, QBUF 오류와 재제출 거부, EAGAIN 보존, V4L2_BUF_FLAG_ERROR, fd 불일치, 범위 밖 인덱스, 중복 fd, 잘못된 요청 번호를 시험했다. 첫 모의 실행에서는 정적 카운터의 외부 변경을 컴파일러가 보지 못해 실패했다. 대역의 관찰값만 volatile로 바꾼 뒤 UBSan -O0/1/2와 ASan+UBSan -O1 통과. 실제 ioctl 시험은 미수행이다.
+- SHA256 C ef72f1ed11a4886aac317ccb16838bc5b6b1ce8e0374aa4c9c8829eb1370a6ca, 헤더 f574b2a6c877a3d4ed26ffb1e9d962a7312683cec6ba4f682947846a2770b779, 70120 B AArch64 라이브러리 1d8619688305a8a515846aab1fc3cd24af9c3be5ab2244d5daf4bad2382ffc3e. 앞 절의 첫 버전 모의 시험은 1c247ce 소스에 해당한다.
+- GitLab 공개 API에서 LinaroLtd/e850-96 프로젝트 4개 중 카메라·펌웨어 후보 이름 0개, erd850과 vendor/samsung_slsi의 공개 포크 각각 0개. 비공개 배포 여부는 미상.
+
+### 다른 공개 그룹과 포크 경로
+
+WSL Ubuntu · SHA256 `92691959ef6a21ca3c919009e103ba1a13c7b84ef36b88212b417ca97db845d0`
+
+```bash
+python3 -I - <<'PY'
+import urllib.parse, urllib.request,json
+def query(kind,p,s):
+ u='https://gitlab.com/api/v4/'+kind+'/'+urllib.parse.quote(p,safe='')+'/'+s
+ try:
+  with urllib.request.urlopen(u,timeout=15) as f:
+   data=json.load(f)
+   print(p,len(data),'next',f.getheader('x-next-page',''))
+   if kind=='groups':
+    print([x['path'] for x in data if any(w in x['path'] for w in ('erd','cam','kernel','3830','firmware','slsi'))])
+   else:
+    print('public',sum(x['visibility']=='public' for x in data))
+    for i,x in enumerate(data):
+     if x['visibility']!='public':continue
+     path='firmware/camera' if p.endswith('erd850') else 'exynos/camera/N23/hal3'
+     t='https://gitlab.com/api/v4/projects/'+str(x['id'])+'/repository/tree?per_page=100&path='+path
+     try:
+      with urllib.request.urlopen(t,timeout=12) as fp:
+       print(i,[item['name'] for item in json.load(fp) if '5647' in item['name'].lower() or 'tuning' in item['name'].lower() or 'setfile' in item['name'].lower()])
+     except OSError as e:print(i,type(e).__name__,getattr(e,'code',None))
+ except OSError as e:print(p,type(e).__name__,getattr(e,'code',None))
+query('groups','LinaroLtd/e850-96','projects?include_subgroups=true&per_page=100')
+for r in ('device/samsung/erd850','platform/vendor/samsung_slsi'):
+ query('projects','Linaro/96boards/e850-96/'+r,'forks?per_page=100')
+PY
+```
+
+### DMA-BUF 큐 모의와 교차 빌드
+
+WSL Ubuntu · SHA256 `7a62c6bd2ac177dc53407a199de3527c1fb928a2ff0707cfb8d45abc2d36694a`
+
+```bash
+set -eu
+d=/tmp/e850-ov-abi-cBTys0Tg
+cd tools/desktop
+echo "4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b  $d/fimc-is-metadata_exynos3830.h" | sha256sum -c -
+cat > "$d/dma.c" <<'EOF'
+#include <assert.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include "e850-isp-frame.c"
+#include "e850-nv12.c"
+static struct e850_isp_slot slots[2];
+static struct e850_capture cap[2];
+static _Alignas(8) unsigned char shot[2][E850_META], meta[2][E850_META];
+static uint8_t image[2][E850_NV12],rgb[E850_BA81*3];
+static volatile unsigned returned, queued, fault;
+int __wrap_ioctl(int fd, unsigned long op, ...) {
+    va_list args;
+    va_start(args,op);
+    struct v4l2_buffer *b=va_arg(args,struct v4l2_buffer *);
+    va_end(args);
+    assert(fd==55 && b->length==2 && b->memory==V4L2_MEMORY_DMABUF);
+    assert(b->type==V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
+    struct v4l2_plane *p=b->m.planes;
+    if (op==VIDIOC_QBUF) {
+        assert(b->index==queued && queued<2);
+        assert(p[0].m.fd==slots[queued].image_fd && p[1].m.fd==slots[queued].shot_fd);
+        assert(p[0].length==307200 && p[1].length==51200);
+        assert(p[0].bytesused==307200 && p[1].bytesused==51200);
+        assert(!p[0].data_offset && !p[1].data_offset);
+        if (fault==1) {errno=EIO;return -1;}
+        queued++;
+        return 0;
+    }
+    assert(op==VIDIOC_DQBUF && returned<2);
+    if (fault==2) {errno=EAGAIN;return -1;}
+    unsigned i=1-returned++;
+    b->index=i;
+    p[0].m.fd=slots[i].image_fd; p[1].m.fd=slots[i].shot_fd;
+    if (fault==3)b->flags=V4L2_BUF_FLAG_ERROR;
+    if (fault==4)p[1].m.fd++;
+    if (fault==5)b->index=2;
+    return 0;
+}
+static void init(unsigned i) {
+    memset(shot[i],0,E850_META);
+    slots[i]=(struct e850_isp_slot){10+2*i,11+2*i,image[i],shot[i],E850_META,0,0,0};
+    cap[i]=(struct e850_capture){meta[i],E850_META,image[i],E850_BA81,V4L2_PIX_FMT_SBGGR8,640,i,0,0};
+    Shot *s=(void *)shot[i];
+    s->setfile=3;
+    assert(!e850_31s(s,E850_META,i+10,V4L2_PIX_FMT_SBGGR12));
+    s->shot.dm.request.frameCount=i+100;
+    Stream *m=(void *)meta[i];
+    m->fvalid=1; m->fcount=i+100; m->rcount=i+10; m->findex=i;
+    memcpy(m->output_crop_region,vga,sizeof(vga));
+}
+#define SUB(i) e850_submit_isp(55,slots,2,i,&cap[i],10+i,0)
+#define END(i) e850_finish_isp(55,slots,2,&cap[i],&p)
+int main(void) {
+    const uint8_t *p=NULL;
+    for (unsigned test=0;test<8;test++) {
+        queued=returned=0; fault=test;
+        init(0);init(1);
+        if(test==1){assert(SUB(0)==-EIO && SUB(0)==-EBUSY && !queued);continue;}
+        if(test==6){slots[1].shot_fd=slots[0].image_fd;assert(SUB(0)==-EINVAL && !queued);continue;}
+        for(unsigned i=0;i<2;i++) {
+            cap[i].bytesused=307199;
+            assert(SUB(i)==-EINVAL);
+            cap[i].bytesused=i?307200:0;
+            assert(!SUB(i) && SUB(i)==-EBUSY);
+            Shot *s=(void *)shot[i];
+            assert(s->node_group.capture[0].vid==70 && s->setfile==3);
+            cap[i].format=V4L2_PIX_FMT_NV12;
+            cap[i].used=E850_NV12;
+            cap[i].bytesused=i?E850_NV12:0;
+        }
+        if(test==2){assert(END(0)==-EAGAIN && !p && !returned);fault=0;}
+        if(test==3){assert(END(0)==-EIO && !p);continue;}
+        if(test==4 || test==5){assert(END(0)==-EPROTO && !p);continue;}
+        if(test==7){((Stream *)(void *)meta[0])->rcount++;assert(END(0)==-EBADMSG && !p);continue;}
+        for(unsigned i=0;i<2;i++) {
+            assert(!END(i) && p==image[i] && returned==2);
+            assert(!e850_nv12_rgb(p,E850_NV12,rgb,sizeof rgb,640,480,0));
+            assert(END(i)==-EPROTO && !p);
+        }
+    }
+    puts("HOST_MOCK_DMABUF_OK 8");
+}
+EOF
+gcc -I. -I"$d" -std=gnu11 -Wall -Wextra -Werror -O1 -fsanitize=address,undefined -no-pie -Wl,--wrap=ioctl "$d/dma.c" -o "$d/dma"
+"$d/dma"
+aarch64-linux-gnu-gcc -I"$d" -std=gnu11 -Wall -Wextra -Werror -O2 -fPIC -shared -Wl,-z,defs,-z,relro,-z,now e850-isp-frame.c e850-nv12.c -o "$d/libe850-isp-dma.so"
+aarch64-linux-gnu-nm -D "$d/libe850-isp-dma.so" |grep ' e850_'
+sha256sum e850-isp-frame.[ch] "$d/libe850-isp-dma.so"
+```
+
+### 보드 일반 계정의 AArch64 라이브러리와 메타데이터 할당 시험
+
+WSL Ubuntu · SHA256 `54d931d57194c07a0c03643c3e2f6cf5c155ea21ff9ce10536e9743ce9009cf7`
+
+```bash
+python3 -I - send <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:
+  import re
+  print('SSH_STOP',r.returncode,len(r.stderr),re.findall(rb'line (\d+),',r.stderr),re.findall(rb'([A-Za-z]+Error):',r.stderr))
+  raise RuntimeError('target stop')
+ return r.stdout
+import sys,shlex
+lib=P('/tmp/e850-ov-abi-cBTys0Tg/libe850-isp-dma.so').read_bytes()
+digest='1d8619688305a8a515846aab1fc3cd24af9c3be5ab2244d5daf4bad2382ffc3e'
+assert len(lib)==70120 and hashlib.sha256(lib).hexdigest()==digest
+target=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()=='31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819'
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+assert P('/sys/bus/platform/devices/14430000.exynos_is/power/runtime_status').read_text().strip()=='suspended'
+assert P('/dev/video102').is_char_device()
+base=P('/run/user')/str(os.getuid())
+st=base.stat()
+assert st.st_uid==os.getuid() and stat.S_ISDIR(st.st_mode) and st.st_mode&0o077==0
+assert os.statvfs(base).f_bavail*os.statvfs(base).f_frsize>8388608
+blob=sys.stdin.buffer.read(70121)
+assert len(blob)==70120 and hashlib.sha256(blob).hexdigest()=='LIB_SHA'
+heap=P('/dev/dma_heap/system-uncached')
+assert heap.is_char_device()
+rw=os.access(heap,os.R_OK|os.W_OK)
+with tempfile.TemporaryDirectory(dir=base) as tmp,ExitStack() as stack:
+ path=P(tmp)/'frame.so'
+ with path.open('xb') as fh:assert fh.write(blob)==len(blob)
+ assert hashlib.sha256(path.read_bytes()).hexdigest()=='LIB_SHA'
+ a=c.CDLL(str(path))
+ if rw:
+  hf=os.open(heap,os.O_CLOEXEC|os.O_RDWR|os.O_NOFOLLOW)
+  stack.callback(os.close,hf)
+ def buf(size):
+  fd=-1
+  if rw:
+   req=bytearray(struct.pack('<QIIQ',(size+4095)&~4095,0,os.O_CLOEXEC|os.O_RDWR,0))
+   fcntl.ioctl(hf,0xc0184800,req)
+   fd=struct.unpack_from('<I',req,8)[0]
+   stack.callback(os.close,fd)
+  return stack.enter_context(mmap.mmap(fd,size))
+ def addr(b):return c.addressof(c.c_char.from_buffer(b))
+ ctrl=buf(51200)
+ ctrl[:]=bytes(51200)
+ u,p,n=c.c_uint32,c.c_void_p,c.c_size_t
+ a.e850_31s.argtypes=[p,n,u,u]
+ assert a.e850_31s(addr(ctrl),51200,9,int.from_bytes(b'BG12','little'))==0
+ def word(pos):return struct.unpack_from('<I',ctrl,pos)[0]
+ assert [word(j) for j in (88,136,3588,51152)]==[20,22,9,0x92345678]
+ assert a.e850_31s(addr(ctrl),51199,10,int.from_bytes(b'BG12','little'))==-22
+ assert thermal()<76000
+assert not P(tmp).exists()
+assert P('/sys/bus/platform/devices/14430000.exynos_is/power/runtime_status').read_text().strip()=='suspended'
+print(json.dumps(dict(abi='AArch64',ss1=True,heap_rw=rw,backing='DMA_BUF' if rw else 'anonymous',before=start,after=thermal(),cleanup=True)))'''.replace('LIB_SHA',digest)
+compile(target,'arm','exec')
+if sys.argv[1]=='send':
+ result=ssh('python3 -I -c '+shlex.quote(target),lib)
+ fd,path=tempfile.mkstemp(prefix='e850-isp-arm-',dir=P.home()/'.local/share/e850-evidence',suffix='.json')
+ with os.fdopen(fd,'wb') as f:f.write(result)
+ data=json.loads(result)
+ assert data['abi']=='AArch64' and data['cleanup'] and data['ss1'] and data['backing']==('DMA_BUF' if data['heap_rw'] else 'anonymous')
+ print(P(path).name,len(result),hashlib.sha256(result).hexdigest(),data)
+else:print('DRY_OK',len(target))
+PY
+```
