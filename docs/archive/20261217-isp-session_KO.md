@@ -562,3 +562,96 @@ WSL 개인 증거 폴더 `~/.local/share/e850-evidence`에 아래 두 원본을 
 |---|---|
 | e850-platform-obs-739fa801b03c.json | `ab9158c23d105260951d613faa0484f214549dc4a7f22e2b138ee01fb5f0a42c` |
 | e850-isp-planes-droiwe3c.json | `98a39dfeae6926015c5a4a5c759615d4d7f8fdbda52fed8eaf9c9aabf0b21973` |
+
+### 후보 커널의 입력 마스크와 평면 크기 계산 대조
+
+WSL Ubuntu · SHA256 `89396ff5650479a109970681fa26be003bd0e68fc6bf0e5275841f728424e59c`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path as P
+import hashlib,re,tempfile,subprocess
+root=P('/tmp/e850-frame-ctrl-FAWo1iTb/ov5647-xchoe938/drivers/media/platform/exynos/camera')
+def read(path,sha):
+ b=path.read_bytes()
+ assert hashlib.sha256(b).hexdigest()==sha
+ return b.decode()
+src=read(root/'is-video.c','a51d73cb7ebc8b3773d7aba514f7a85b6f81cfb5fddad5e2cd2c3a35b6d1f49f')
+vh=read(root/'is-video.h','1c1b621156dc28b3042203ca76fcdec6391d3ea4a6272e149fe2c28af9d8ebf8')
+fixture=read(P('/tmp/e850-isp-session-ZKgQXf27/session.c'),'dce79c25abb39ffb06bc711ba0516f697533efda561c9ed0c28f6f27898fadf7')
+cfg=(root/'ischain/is-v8_20_0/is-config.h').read_text()
+assert '#define META_ITF_VER_20192003' in cfg and 'META_ITF_VER_20192002' not in cfg
+def extract(text,start):
+ i=text.index(start)
+ return text[i:text.index('\n}',i)+2]+'\n'
+code=r'''
+typedef uint32_t u32;
+#define SZ_32K 32768
+#define SZ_16K 16384
+#define SZ_2K 2048
+#define BITS_PER_BYTE 8u
+#define IS_MAX_PLANES 8
+#define ALIGN(a,b) (((a)+(b)-1)&~((b)-1))
+#define max(a,b) ((a)>(b)?(a):(b))
+#define dbg(...)
+#define err(...) assert(0)
+struct is_fmt {int num_planes; u32 bitsperpixel[8];};
+struct is_frame_cfg {struct is_fmt *format; u32 width,height,bytesperline[8];};
+'''
+code+=src[src.index('#define NUM_OF_META_PLANE'):src.index('#endif',src.index('#define NUM_OF_META_PLANE'))+6]+'\n'
+code+='\n'.join(x for x in vh.splitlines() if x.startswith('#define INPUT_'))+'\n'
+code+=extract(vh,'enum is_video_dev_num {').strip()+';\n'
+code+=extract(src,'static void setup_plane_widths(')
+code+=next(x for x in src.splitlines() if x.startswith('#define ALIGN_SBGGR10('))+'\n'
+for fn in ('sbggr10x_sps','default_sps','widths01_420_sps'):
+ code+=extract(src,'static void '+fn+'(')
+code+='static unsigned checked[256][2];\nstatic void calc(int fd,struct v4l2_pix_format_mplane *p){struct is_fmt fmt={0};struct is_frame_cfg fc={&fmt,p->width,p->height,{p->plane_fmt[0].bytesperline,p->plane_fmt[1].bytesperline}};switch(p->pixelformat){\n'
+for fmt in ['SBGGR8','SBGGR10','NV12']:
+ row=re.search(r'\.pixelformat\s*= V4L2_PIX_FMT_'+fmt+r',([^}]+\}[^}]+)\}',src)[1]
+ assert re.search(r'\.num_planes\s*= 1 \+ NUM_OF_META_PLANE',row)
+ bits=re.search(r'\.bitsperpixel\s*= (\{[^}]+\})',row)[1]
+ fn=re.search(r'\.setup_plane_sz\s*= (\w+)',row)[1]
+ code+='case V4L2_PIX_FMT_'+fmt+':fmt=(struct is_fmt){1+NUM_OF_META_PLANE,'+bits+'};'+fn+'(&fc,checked[fd]);break;\n'
+code+='default:assert(0);}}\n'
+code+=r'''
+static int routed;
+static void route(int fd,unsigned v){
+ const int upstream[]={IS_VIDEO_SS1_NUM,IS_VIDEO_SS1_NUM,IS_VIDEO_31S_NUM,IS_VIDEO_SS1VC0_NUM,IS_VIDEO_31P_NUM,IS_VIDEO_M0S_NUM,IS_VIDEO_I0S_NUM};
+ const int dest[]={IS_VIDEO_SS1_NUM,IS_VIDEO_SS1VC0_NUM,IS_VIDEO_31P_NUM,IS_VIDEO_31S_NUM,IS_VIDEO_I0S_NUM,IS_VIDEO_M0P_NUM,IS_VIDEO_M0S_NUM};
+ assert(routed<7 && fd==100+dest[routed] && (v>>24)==0);
+ assert(((v&INPUT_POSITION_MASK)>>INPUT_POSITION_SHIFT)==1);
+ assert((int)((v&INPUT_VINDEX_MASK)>>INPUT_VINDEX_SHIFT)==upstream[routed]);
+ assert(((v&INPUT_INTYPE_MASK)>>INPUT_INTYPE_SHIFT)==(fd==120||fd==122||fd==160||fd==170));
+ assert(((v&INPUT_LEADER_MASK)>>INPUT_LEADER_SHIFT)==(fd==102));
+ ++routed;
+}
+'''
+fixture=fixture.replace('static const int dev[]',code+'static const int dev[]').replace('if(op==VIDIOC_S_INPUT){','if(op==VIDIOC_S_INPUT){route(fd,*(unsigned*)arg);')
+fixture=fixture.replace('if(bad==1)f->fmt.pix_mp.width++;','calc(fd,&f->fmt.pix_mp);')
+fixture=fixture.replace('p[0].length=bytes;p[1].length=51200;','p[0].length=checked[fd][0];p[1].length=checked[fd][1];')
+fixture=fixture.split('int main(void){')[0]+r'''
+int main(void){
+ assert(run(0,6,0)==0 && routed==7);
+ for(int i=0;i<7;i++)if(checked[dev[i]][0])printf("%d %u %u\n",dev[i],checked[dev[i]][0],checked[dev[i]][1]);
+ return 0;
+}'''
+with tempfile.TemporaryDirectory() as d:
+ exe=d+'/size'
+ subprocess.run(['gcc','-std=gnu11','-O2','-Wall','-Wextra','-Werror','-Itools/desktop','-I/tmp/e850-ov-abi-cBTys0Tg','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie','-Wl,--wrap=ioctl,--wrap=fstat,--wrap=stat,--wrap=fcntl','-x','c','-','tools/desktop/e850-isp-session.c','-o',exe],input=fixture.encode(),check=True)
+ subprocess.run([exe],check=True)
+PY
+```
+
+## 352381e 이후 커널 소스 대조
+
+WSL Ubuntu에서 is-video.h의 열거형·입력 마스크와 is-video.c의 실제 형식 표, setup_plane_widths, sbggr10x_sps, default_sps, widths01_420_sps를 추출했다. 위 session.c의 고정 QUERYBUF 응답을 S_FMT에서 얻은 크기의 계산 결과로 교체했다. 실제 세션 함수가 지정한 7개 노드의 전면 위치·연결 방식·리더와 입력 인덱스가 일치했다. ASan·UBSan 검사를 유지한 호스트 실행 결과는 아래와 같다.
+
+| 노드 | 영상 B | 메타데이터 B |
+|---|---:|---:|
+| SS1 · VC0 | 384000 | 51200 |
+| 31P · I0S | 307200 | 51200 |
+| M0P | 460800 | 51200 |
+
+- ischain/is-v8_20_0/is-config.h는 META_ITF_VER_20192003과 MSB_OF_3AA_DMA_OUT=7을 선택한다. is-video-isp.c의 추가 평면 제어는 사용하지 않는다. is-subdev-3ap.c와 is-subdev-isp.c에서 메모리 경로가 큐의 형식과 비트 폭을 입력받는다. is-param.h의 DMA_OUTPUT_FORMAT_BAYER와 DMA_INPUT_FORMAT_BAYER 값은 모두 0, 폭은 8이고 MSB는 양쪽 모두 7이다. SS1 입력 BG10, 3AA OTF의 10비트 BGGR와 출력 BA81의 단계 차이를 유지한다. 이 대조만으로 색상 위상과 렌즈 보정이 검증되지는 않는다.
+- is-groupmgr.c에서 frame->rcount와 fcount는 각각 ctl.request.frameCount와 dm.request.frameCount에서 받는다. is-device-sensor_v2.c의 is_sensor_dm_tag가 실제 센서 fcount를 기록하고 is-device-ischain.c가 리더 인덱스를 기록한다. hardware/is-hw-control.c의 완료 통지와 interface/is-interface-ischain.c의 sub_frame 완료 경로가 rcount 및 fcount를 전달한다. 실제 완료 순서와 오류 동작은 실기기 증거가 필요하다.
+- [교차 조합 6쌍](20261217-ov5647-color_KO.md)은 센서 전용 블록의 내용을 DDK가 수락하는지 확인하지 않는다. 미해결 입력은 [공급처 요구 사양](20261216-isp-tuning_KO.md#공급처에-확인할-사양과-기능-승인-조건)의 호환 초기 튜닝 또는 생성 규격, 보정 사용 조건이다. 해당 입력과 현장 복구 수단이 준비된 뒤에만 비활성 후보와 실제 장치 제어를 결합한다. 일반 설치본에 대역이나 타 센서 튜닝을 포함하지 않는다.
