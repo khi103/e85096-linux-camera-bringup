@@ -1282,6 +1282,11 @@ def acm_uart_order(text):
     need('failed to enable ep0' not in text,'ACM EP0 failure')
     positions=[text.find(s) for s in markers]
     need(min(positions)>=0 and positions==sorted(positions),'ACM startup order')
+    # dwc3_otg_start can reach B_IDLE before otg_set_peripheral runs.
+    # Require independent registration evidence before the first UDC bind.
+    before=text[:positions[1]]
+    need(before.count('Binding gadget dwc3-gadget')==1 and
+         'Unbinding gadget' not in before,'ACM before peripheral registration')
 
 def acm_ram_trial(m,a,fd,new,resume,integration,plan,candidate):
     """Fresh U-Boot prompt from the guarded wait_reboot caller only.
