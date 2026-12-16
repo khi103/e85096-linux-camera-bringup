@@ -1,5 +1,5 @@
 # Windows PowerShell 5.1. Connect using the enrolled PC account and the pinned SSH host key.
-param([switch]$VerifyAdmin)
+param([switch]$VerifyAdmin, [switch]$AutoConnect)
 $ErrorActionPreference = "Stop"
 $d = Join-Path $env:LOCALAPPDATA "E850Remote"
 $cfg = Join-Path $d "ssh_config"
@@ -37,7 +37,7 @@ function Test-E850SshReady([string]$address) {
     } catch { return $false }
     finally { $socket.Dispose() }
 }
-function Wait-E850Peer {
+function Get-E850Peer {
     # Only the previously enrolled board. Never retry failed authentication.
     $peer = @(Get-Content -LiteralPath $cfg | ForEach-Object {
         if ($_ -match "^\s*HostName\s+(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+)\s*$") { $Matches[1] }
@@ -47,6 +47,10 @@ function Wait-E850Peer {
     if ($peer.Count -ne 1 -or !([ipaddress]::Parse($peer[0]).ToString() -eq $peer[0])) {
         throw "Check the enrolled peer"
     }
+    return $peer[0]
+}
+function Wait-E850Peer {
+    $peer = @(Get-E850Peer)
     $client = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
     # A previously measured cold association took 117 s. Bound the wait
     # separately from the number of authenticated sessions.
@@ -245,11 +249,44 @@ function Invoke-E850View {
         if ($tunnel -and !$tunnel.HasExited) { $tunnel.Kill() }
     }
 }
+function Wait-E850DesktopStart([switch]$AfterClose) {
+    # A deliberate close suppresses reopening until the board goes offline.
+    $address = Get-E850Peer
+    $armed = !$AfterClose
+    $absent = 0
+    while ($true) {
+        if (Get-E850Listener) {
+            $armed = $false
+            $absent = 0
+        } elseif (Test-E850SshReady $address) {
+            $absent = 0
+            if ($armed) { return }
+        } else {
+            $absent++
+            if ($absent -ge 3) { $armed = $true }
+        }
+        Start-Sleep -Seconds 8
+    }
+}
+$lock = $null
 try {
     $script:stateLog = $null
+    if ($AutoConnect) {
+        Assert-E850PrivateFolder
+        $lock = [IO.File]::Open((Join-Path $d "auto.lock"),"OpenOrCreate","ReadWrite","None")
+        Wait-E850DesktopStart
+    }
     for ($session=0; $session -lt 3; $session++) {
-        if ($session -gt 0) { Wait-E850Peer }
-        if (!(Invoke-E850View)) { Write-E850State "viewer=closed"; exit 0 }
+        if ($session -gt 0) {
+            if ($AutoConnect) { Wait-E850DesktopStart } else { Wait-E850Peer }
+        }
+        if (!(Invoke-E850View)) {
+            Write-E850State "viewer=closed"
+            if (!$AutoConnect) { exit 0 }
+            Wait-E850DesktopStart -AfterClose
+            $session = -1
+            continue
+        }
         Write-E850State "viewer=disconnected"
     }
     throw "Repeated connection loss"
@@ -260,4 +297,5 @@ try {
     exit 1
 } finally {
     if ($script:stateLog) { $script:stateLog.Dispose() }
+    if ($lock) { $lock.Dispose() }
 }

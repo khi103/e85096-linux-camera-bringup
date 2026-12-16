@@ -1,10 +1,12 @@
-"""Unprivileged NV12 stream or OV5647 unpacked BGGR10 snapshot viewer."""
+"""Unprivileged NV12 stream or OV5647 unpacked BGGR10 snapshot or live viewer."""
 import argparse
 import array
 import ctypes as c
 import os
 from pathlib import Path
+import struct
 import sys
+import time
 
 W, H = 640, 480
 SIZE = W * H * 3 // 2
@@ -50,6 +52,132 @@ def snapshot(path):
     window.update()
     print('OV5647_SNAPSHOT_READY', flush=True)
     window.mainloop()
+
+
+class BayerPreview:
+    """BGGR cells, grey-world gains and 30-frame LUTs from the E850 capture design."""
+    def __init__(self):
+        import numpy as np
+        self.np = np
+        self.count = 0
+
+    def convert(self, raw):
+        np = self.np
+        bayer = np.frombuffer(raw, '<u2').reshape(H, W)
+        if bayer.max() > 1023 or bayer.max() == bayer.min():
+            raise ValueError('invalid RAW10')
+        channels = (bayer[1::2, 1::2],
+                    (bayer[::2, 1::2] + bayer[1::2, ::2]) >> 1,
+                    bayer[::2, ::2])
+        if self.count % 30 == 0:
+            means = [max(float(ch.mean()) - 16, 1.) for ch in channels]
+            white = max(float(np.percentile(channels[1], 99.5)) - 16, 8.)
+            x = np.maximum(np.arange(1024, dtype=np.float32) - 16, 0)
+            self.tables = [(255 * np.clip(x * (sum(means) / 3 / mean) / white,
+                                         0, 1) ** (1 / 2.2)).astype(np.uint8)
+                           for mean in means]
+        self.count += 1
+        rgb = np.stack([table[ch] for table, ch in zip(self.tables, channels)], axis=-1)
+        return b'P6\n320 240\n255\n' + rgb.tobytes()
+
+
+def follow(path):
+    """Read the latest completed RAM slot. No GUI or conversion work on the DMA thread."""
+    import fcntl
+    import mmap
+    import socket
+    import threading
+    import tkinter as tk
+    from collections import deque
+    window = tk.Tk()
+    window.title('OV5647  |  Waiting for camera')
+    window.geometry('640x480+80+58')
+    panel = tk.Label(window, text='Waiting for OV5647', borderwidth=0)
+    panel.pack()
+    frames = deque(maxlen=1)
+    stop = threading.Event()
+    started = time.monotonic()
+    converter = BayerPreview()
+    control = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    control.settimeout(5)
+    control.connect(str(path.parent.parent / 'preview.sock'))
+
+    def convert():
+        seq = 0
+        stamp = 0
+        try:
+            while not stop.is_set():
+                try:
+                    f = path.open('rb')
+                    break
+                except (FileNotFoundError, PermissionError):
+                    if time.monotonic() - started > 150:
+                        raise TimeoutError
+                    stop.wait(.06)
+            else:
+                return
+            with f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as slot:
+                if len(slot) != 16 + W * H * 2:
+                    raise ValueError('invalid slot')
+                while not stop.wait(.004):
+                    fcntl.flock(f, fcntl.LOCK_SH)
+                    try:
+                        n, t = struct.unpack_from('<QQ', slot)
+                        if n < seq or t > time.monotonic_ns() or (n > seq and t <= stamp):
+                            raise ValueError('invalid publication')
+                        if n == seq:
+                            continue
+                        raw = slot[16:]
+                    finally:
+                        fcntl.flock(f, fcntl.LOCK_UN)
+                    seq, stamp = n, t
+                    frames.append((seq, stamp, converter.convert(raw)))
+        except Exception as exc:
+            frames.append((0, 0, type(exc).__name__))
+
+    worker = threading.Thread(target=convert, daemon=True)
+    worker.start()
+    last = shown = serial = 0
+    first = 0
+
+    def draw():
+        nonlocal shown, last, serial, first
+        if frames:
+            serial, last, ppm = frames.popleft()
+            if not serial:
+                window.title('OV5647  |  Display stopped')
+                print('DISPLAY_ERROR', ppm, flush=True)
+                return
+            image = tk.PhotoImage(data=ppm, format='PPM').zoom(2)
+            panel.configure(image=image)
+            panel.image = image
+            shown += 1
+            if shown == 1:
+                first = time.monotonic_ns()
+            if shown == 1 or shown % 15 == 0:
+                now = time.monotonic_ns()
+                fps = (shown - 1) * 1e9 / max(now - first, 1)
+                window.title(f'OV5647  |  LIVE #{serial}  |  {fps:.1f} fps  |  RAW10 software color')
+                print('SHOW', serial, converter.count, shown, now, flush=True)
+        elif shown and time.monotonic_ns() - last > 1500000000:
+            window.title(f'OV5647  |  Last frame #{serial}  |  RAW10 software color')
+            print('HOLD', serial, converter.count, shown, flush=True)
+            stop.set()
+            return
+        elif not shown and time.monotonic() - started > 150:
+            window.quit()
+            return
+        window.after(4, draw)
+
+    window.bind('<Escape>', lambda event: window.quit())
+    window.after(10, draw)
+    print('WATCH_READY', flush=True)
+    try:
+        window.mainloop()
+    finally:
+        control.close()
+        stop.set()
+        worker.join(timeout=2)
 
 
 def convert_frame(directory, narrow):
@@ -120,11 +248,15 @@ if __name__ == '__main__':
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--range', choices=['full', 'narrow'])
     source.add_argument('--raw-snapshot', type=Path)
+    source.add_argument('--raw-latest', type=Path)
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error('run on the unprivileged desktop')
     if args.raw_snapshot:
         snapshot(args.raw_snapshot)
+        sys.exit(0)
+    if args.raw_latest:
+        follow(args.raw_latest)
         sys.exit(0)
     render = convert_frame(Path(__file__).resolve().parent, args.range == 'narrow')
     view(sys.stdin.fileno(), render, 'E850-96  |  NV12')

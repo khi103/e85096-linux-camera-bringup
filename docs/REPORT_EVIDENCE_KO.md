@@ -1,5 +1,7 @@
 # 최종 실습 가이드의 기능 검증 증거
 
+[자동 연결과 프리뷰 실험](archive/20261216-live-desktop_KO.md). 첫 Xfce 표시 222 DMA, 화면 약 20.56 fps. 이후 두 번 첫 프레임 실패. 비공개 화면과 시간 자료는 재사용하고 지속 동작과 ISP 합격은 보류한다.
+
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
 [시험 부팅 실측](archive/20261216-isp-trial_KO.md). e850-isp-boot-r4e7i08i/session.log와 새 부팅 kmsg는 서비스 선택과 센서 결합, e850-isp-profile-vbysdjr6.txt는 장치 응답·유휴 복귀, e850-platform-obs-cca0ce19e51b.json은 Wi-Fi 복구, e850-platform-obs-ef98529ec56e.json은 HDMI 초기화 증거다. 다음 통합 검증에 자동 Wi-Fi 재접속·실제 ISP 프레임과 카메라 DVFS를 남긴다. HPD false라 물리 화면 촬영을 요청하지 않았다.
