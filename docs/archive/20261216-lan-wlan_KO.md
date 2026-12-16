@@ -1022,3 +1022,136 @@ print(rc,res['steps'],*res['details'],sep='\n')
 if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
 PY
 ```
+
+### 부팅 원본 안의 순환 구간
+
+24b25780a70d는 대기 직전 lan_cursor에서 EPIPE로 중단했다. 실제 순번은 442, EPIPE, 464로 확인했다. 부팅 원본은 0~1996을 보존한다. 원본과 모든 중첩 바이트·양쪽 경계를 비교하고, 0~2346 전체와 284~2346 해시 검증까지 완료해야 한다. 기동 원본을 넘어가는 손실과 새 관측 중 손실은 허용하지 않는다.
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;cd /run/e850-usb-24b25780a70d;echo 'c1b24d1d4d49d2778fe3140f6f091a98c27917d1cef5fc88d0a33b4070ee316b  worker.py'|sha256sum -c -;grep 'line [0-9]' error|sed -E 's/.*line ([0-9]+), in ([^ ]+)/OBS=where:\\1:\\2/';echo OBS=rolewrites:$(grep -c '^ROLE_WRITE ' ../e850-usb-24b25780a70d.status || true);echo OBS=role:$(cat /sys/bus/platform/devices/13600000.usb/state);echo OBS=done","python3 -I -c 'exec(\"import os,hashlib,time\\nf=os.open(\\\"/dev/kmsg\\\",os.O_RDONLY|os.O_NONBLOCK)\\nos.lseek(f,0,0)\\nlast=-1;gap=0\\nfor _ in range(18000):\\n try:b=os.read(f,65536)\\n except BrokenPipeError:print(\\\"OBS=gap:\\\",last,sep=\\\"\\\");gap+=1;continue\\n except BlockingIOError:break\\n n=int(b.split(b\\\",\\\",2)[1])\\n if n!=last+1 or n in (0,812,4795,4920):print(\\\"OBS=anchor:\\\",n,\\\":\\\",hashlib.sha256(b).hexdigest(),sep=\\\"\\\")\\n last=n\\nprint(\\\"OBS=end:\\\",last,\\\":\\\",gap,sep=\\\"\\\")\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+```bash
+python3 -I - pair dry <<'PY'
+import runpy,types,time
+net=runpy.run_path('tools/functional-acceptance/e850-network-functional.py')
+s=net['USB_TRIAL']
+part=s[s.index('    first=True'):s.index('        if n==2346:')]
+part=part[:part.index("        else:\n            body=rec.partition")]
+def check(events):
+ def consume(fd,n):
+  v=events.pop(0)
+  if v is None:raise BrokenPipeError()
+  return v
+ ns=dict(time=time,os=types.SimpleNamespace(read=consume),need=net['need'])
+ exec('def play(mon,rows):\n'+part+'        if not events:return mon.last\n',ns)
+ ns['events']=events
+ return ns['play'](types.SimpleNamespace(fd=-1,last=-1),rows)
+rows=[('6,%d,1,-;row\n'%i).encode() for i in range(1997)]
+assert check([rows[442],None,rows[464],rows[465]])==465
+assert check([rows[443],rows[444]])==444
+for events in [[None,rows[464]],[rows[442]+b'x',None,rows[464]],[rows[442],None,rows[464]+b'x'],[rows[442],None,b'6,1997,1,-;row\n'],[rows[442],None,rows[464],None],[rows[442],rows[464]],[rows[1996],None]]:
+ try:check(events)
+ except (RuntimeError,BrokenPipeError):continue
+ raise AssertionError('boundary accepted')
+print('R75 PASS')
+PY
+```
+
+이후에는 앞의 준비 명령 대신 아래 입력으로 두 작업 모두 끝났으며 전환 신호가 없었는지도 확인한다.
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+import gzip,base64
+net=runpy.run_path('tools/functional-acceptance/e850-network-functional.py')
+secret=secrets.token_hex(32).encode()
+src=net['usb_trial'](boot,token,hashlib.sha256(secret).hexdigest())
+assert secret not in src
+h=hashlib.sha256(src).hexdigest()
+enc=base64.b64encode(gzip.compress(src,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(enc))==src
+stage='/run/e850-usb-'+token
+status=stage+'.status'
+extra=["set -eu;unit=e850-usb-426038198e05;test ! -e /dev/shm/$unit;grep -qx USB_READY /run/$unit.status; test \"$(sha256sum /run/$unit/worker.py|cut -c1-64)\" = 617d474d0baeaf1c00dc0cb22839170c0616dd0e3dd84cd63c31cb30eeee67fc; test -z \"$(grep '^ROLE_WRITE ' /run/$unit.status || true)\"; test \"$(systemctl show --value -p ActiveState $unit)\" = failed; grep -qx 'RuntimeError: expired' /run/$unit/error;u=e850-usb-24b25780a70d;test ! -e /dev/shm/$u;test \"$(systemctl show --value -p ActiveState $u)\" = failed;test -f /run/$u.status;test -z \"$(grep '^ROLE_WRITE ' /run/$u.status || true)\";echo OBS=old_expired",f'test "$(id -u)" = 0 && test "$(findmnt -n -o FSTYPE /run)" = tmpfs && test "$(findmnt -n -o FSTYPE /dev/shm)" = tmpfs && test ! -e {status} && test ! -e /dev/shm/e850-usb-{token} && mkdir -m 0700 {stage}']
+extra += ["printf %s '"+enc[i:i+600]+"' >> "+stage+"/src" for i in range(0,len(enc),600)]
+extra += [f"set -eu;cd {stage};base64 -d src|gzip -d > worker.py; echo '{h}  worker.py'|sha256sum -c -;systemd-run --quiet --unit=e850-usb-{token} -p Type=exec -p Restart=no -p StandardOutput=file:{status} -p StandardError=file:{stage}/error /usr/bin/python3 -I {stage}/worker.py",
+f"set -eu; for i in 1 2 3 4 5;do if grep -qx USB_READY {status};then echo OBS=armed_wait;exit 0;fi;sleep 1;done; tail -1 {stage}/error|tr -cd 'a-zA-Z0-9. _:\\n-'|tr ' ' _|sed 's/^/OBS=error:/';exit 30"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('TOKEN',token,'worker',len(src),h,flush=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+info=set(subprocess.check_output(['udevadm','info','--query=property','--name=/dev/ttyUSB0'],text=True).splitlines())
+assert {'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=info
+busy=subprocess.run(['fuser','/dev/ttyUSB0'],capture_output=True)
+assert busy.returncode==1 and not busy.stdout and not busy.stderr
+private=Path.home()/'.local/share/e850-evidence'/('e850-usb-'+token)
+private.mkdir(mode=0o700)
+with (private/'key').open('xb') as f:f.write(secret)
+(private/'worker.py').write_bytes(src)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```

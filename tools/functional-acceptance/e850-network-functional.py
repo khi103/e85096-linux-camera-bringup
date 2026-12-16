@@ -476,10 +476,23 @@ def lan_cursor(mon):
         need(int(b.split(b',')[1])==n and (n==1248 or
              (int(b.split(b',')[0])%8>2 and not FAULT.search(b.partition(b';')[2]))),'startup_fault')
     first=True
+    archive_end=len(rows)-1
+    bridged=False
     seen=[]
     until=time.monotonic()+6
     while time.monotonic()<until:
-        rec=os.read(mon.fd,65536)
+        try:
+            rec=os.read(mon.fd,65536)
+        except BrokenPipeError:
+            # R75. The previous live record has already matched rows[mon.last].
+            need(not first and not bridged and 0<=mon.last<len(rows) and
+                 mon.last<archive_end, 'left_boundary')
+            rec=os.read(mon.fd,65536)
+            right=int(rec.split(b',',2)[1])
+            need(mon.last+1<right<=archive_end and rows[right]==rec,'right_boundary')
+            print('USB_ARCHIVE_BRIDGE',mon.last+1,right-1,flush=True)
+            bridged=True
+            mon.last=right-1
         level,n,stamp=map(int,rec.split(b',',3)[:3])
         if first:
             need(0<=n<len(rows),'no_live_overlap')

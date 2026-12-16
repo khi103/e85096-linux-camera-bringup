@@ -4517,3 +4517,7 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - thermal-evidence.patch b0f2eef0c3d2e36277bc2367fa88bac9585716e65cb7e4780bf1df8fe9524af5. 실제 설치본에 적용한 WSL 후보 14450 B ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0. R130에 따라 센서 영역·온도·모드·단계 기록. 가상 경로 치환 오류 수정 후 3단계×7조건 판정 동일. 서비스 미설치.
 
 - e05501e. [같은 부팅 준비 조건](archive/20261216-lan-wlan_KO.md). 이전 임시 작업의 해시·신호 부재·시간 만료 및 역할 변경 0회를 검사한다. COM12 23개, 최대 863 B bash -n과 압축 왕복, SSH 조회 길이 2440 통과. 이전 시험은 호스트 전환 전에 차단되어 이번 부팅에서 미실행 상태다.
+
+- 851c64b e850-platform-obs-24b25780a70d.json 9c34f8ffd79bb8521ea96c77ebf28f3b5e46d692225101272481b80e11f7561b, worker 21416 B c1b24d1d4d49d2778fe3140f6f091a98c27917d1cef5fc88d0a33b4070ee316b. 첫 작업 old_expired 확인. 22번 항목 BrokenPipeError Errno 32. 새 분리 요청·역할 전환 없음. 읽기 전용 오류 위치·순번 경계 확인 COM12 COUNT 2 MAX 696 bash -n 통과.
+
+- e850-platform-obs-17328ad6b8fa.json 0a7c804898381a03888fb05fdf6f8f394abc8ab9ac4cc9cf1923e2ddc95b67a4. 2/2. lan_cursor 397행에서 BrokenPipeError 발생. 역할 쓰기 0회, b_peripheral. 관측 442→464, 마지막 2460. [R75 재사용](archive/20261216-lan-wlan_KO.md) e850-network-functional.py a27bdcea1c1fc482b40e00fceaa8730f0863b25e7b64af5ca688e73f307e9465. 원본 범위 내 양 경계 일치와 연속 대역 2건, 거부 7건, USB 및 인증 모의 회귀, 두 과거 작업 확인 추가 COUNT 24 MAX 863 통과. 원본 범위 밖에는 적용 불가.
