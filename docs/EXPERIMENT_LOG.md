@@ -4937,3 +4937,7 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 초기 core.sh에서 CPU 2개, 70000 m°C 미만의 기존 실험 기준을 확인했다. 세 센서, 76000 m°C 미만, 대체값 10000 제외로 수정. 원본 123ee2558fb2a016087a553992491448b9ec5a9bf9e3dc5a94065656a32f76d4, 소스 dffcbba53a2ebefc8eadecc466ae0a13892196d782693e6d3aef995ada87688c, 패치 eb06773cfc3c9119427bfaf08b9d9d636ab9b860ddedbf506f3d0700268a0b6d. ARM64 BusyBox sh를 QEMU로 실행하고 파일시스템은 대역을 썼다. 실제 두 CPU 온도 표본과 합성 G3D 표본 등 22개 통과. 1개 항목 변경, WSL e850-early-ov-edrqir5b/trial-initramfs.cpio.gz b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643, 2764600 B. 여유 2160 KiB로 추가 배치하지 않았다. 실제 초기 G3D 유효성·기동 미검증, 복구 원본과 기동 중인 보드 불변. Library 연동 없음.
 
 정상 종료 제어기 현재 부팅용 WSL 메모리 컴파일 14165 B b92009f2d8b1cd245f64518e66e0039a9fe46d3d238a06370339b0ce29a718c8, 수신부 570925fec92cccc9e6c6068d532bf2b68926bc7b975f7f5eecb7e408ad05c297. 실제 과거 UART 로그와 6개 반례 통과. 이번 작업에서 제어기 전송, 정상 종료, RESET과 전원 전환 없음. R181과 R176 보완 반영.
+
+## 2026-12-16 20:22 KST — OV 초기 검사 후보의 일회 RAM 경로 검증
+
+1b12ec5 이후 [WSL 명령·입력·결과와 한계](archive/20261216-early-ov_KO.md). R143 가상 UART 전송 b763020b0ba5d7f2788cafdfa4fef0b0c9b858d267d96e4110a5d4b24e6caa39. 2764600 B 후보 8a763079 전송 대역 통과, 같은 크기 저장본과 전송 반례 9개·기동 순서 반례 5개 거부. R182 기존 UART 기록 재생 4bceeca90ba441fd4efcd42d6d917c2b697719f30acd5f0123e0079e277b3a0f. CRC 구분자와 임시 변수명 판독 수정 후 65개 명령 일치, CRC 변경 3건 거부. 저장 환경과 실제 보드 불변. 실물 부팅과 사용자 POWER 미실시.

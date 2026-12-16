@@ -306,3 +306,133 @@ for s in ('Kernel panic','U-Boot 2026'):assert not check(s+text)
 print('UART_REPLAY',sha(rx.encode()),'7 cases')
 DRY
 ```
+
+## 보드를 변경하지 않는 일회 RAM 시험 준비
+
+2026-12-16 20:22 KST. 실물 전원·UART·부팅을 조작하지 않았다. 현재 설치본과 후보는 둘 다 2764600 B라서 크기만으로 식별할 수 없다. 별도 eMMC 배치 없이 현장에서 검토할 순서는 다음과 같다.
+
+1. 실제 부팅 ID·온도·보호·저장 상태·유휴·복구와 FTDI 수신을 다시 확인한다. 새 카운트다운과 새 프롬프트에서만 제어한다. 저장 환경을 변경하지 않는다.
+2. 활성 경로의 Image-r3, ov5647.dtb, trial-initramfs.cpio.gz의 CRC32는 순서대로 7ab0f2cf, a9438ca7, f004e89e다. 이전 시험용 폴더를 읽지 않는다. DTB에 이미 적용된 LDO24 속성은 읽어서 확인한다. [일반 부팅 전의 RAM 시험](20261216-ov-fit-trial_KO.md)과 같은 방식이다.
+3. 위 검사를 모두 통과한 경우에만 후보 b6609ba6…를 RAM 0x8c300000에 YMODEM으로 한 번 전송할 수 있다. 후보 CRC32는 8a763079다. 크기·주소·응답·CRC가 다르거나 송신이 중단되면 booti 금지, 재송신과 강제 재시작 금지다. 기존 eMMC 기본 파일의 무결성과 복귀 경로를 재확인한다.
+4. 실제 기동 시 LITTLE0, LITTLE1, G3D 값 세 묶음과 STOP 부재, 저장소 인계, Debian과 원격 서비스 기동을 확인해야 한다. 두 시험은 분리된 호스트 검증이다. 실기기 전환 제어기 전체와 RAM 기동은 미실시다. 이 명령은 설치 방법이 아니다.
+
+### R143 가상 직렬 전송
+
+기존 대역의 입력과 CRC를 교체했다. 전송 시 파일명은 기존 송신기가 정하는 acm-initramfs.cpio.gz다. sb와 가상 수신기 사이의 실제 바이트, 블록 CRC16과 종료 확인, 텍스트 복귀, CRC32, booti 문자열과 터미널 속성 복원을 확인했다. 현재 저장본을 후보로 잘못 준 경우와 전송 반례 9개, 기동 순서 반례 5개를 거부했다. 여기서는 i2c_loaded를 대역으로 교체한다. 이 블록의 g를 실제 전송에 쓰지 않는다.
+
+WSL Ubuntu · SHA256 `b763020b0ba5d7f2788cafdfa4fef0b0c9b858d267d96e4110a5d4b24e6caa39`
+
+```bash
+timeout 35 python3 -I - <<'OUTER'
+from pathlib import Path
+import inspect,hashlib,zlib,runpy
+sha=lambda b:hashlib.sha256(b).hexdigest()
+doc=Path('docs/archive/20261216-acm-ep0_KO.md').read_bytes()
+assert sha(doc)=='73cd29836f5234d13cd5963f1c6acfd2d963e241cc582bc9f2e30a073b2601ae'
+fixture=doc.decode().split('a1942457cfa38e0eb6904ebc67ceb055e5d0d669d86d5b698e39bb717586a22d',1)[1].split("<<'PY'\n",1)[1].split('\nPY\n',1)[0]
+D=Path('tools/boot-stabilization')
+controller=D/'e850-ov-functional-trial.py'
+assert sha(controller.read_bytes())=='13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027'
+assert sha((D/'e850-auto.py').read_bytes())=='d662d4e6d0924c2567f3f4e650dc8d049ea17b1d18fc77ce11b02b2aaffb160c'
+ns=runpy.run_path(str(controller))
+g=ns['acm_external_start'].__globals__.copy()
+prev='41d7abe4ef1a0d2b9c9d0de5ea2e8b98da5fd746e87d77fc268cf3fe2e7fcab2'
+new='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643'
+def adapt(s):
+ return s.replace(prev,new).replace('2a3bed','2a2f38').replace('217d1497','8a763079')
+base=Path.home()/'.local/share/e850-evidence'
+orig=base/'e850-inactive-ov-boot-d0pw7qqo'
+for p,h,crc in [(orig/'trial-initramfs.cpio.gz','bf3c887b6f5b3d5e1639eab38826e15fcb5ba4c10cdb48e2754e2d2175683356','f004e89e'),(orig/'ov5647.dtb','30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af','a9438ca7'),(Path.home()/'soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/arch/arm64/boot/Image','7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1','7ab0f2cf')]:
+ data=ns['checked'](p,h,46926148)
+ assert zlib.crc32(data)==int(crc,16)
+assert g['PAIR_CRC']['ports']==('2572fbf2','aab39030')
+g['PAIR_CRC']={**g['PAIR_CRC'],'ports':('a9438ca7','f004e89e')}
+for name in ('i2c_loaded','acm_payload','acm_loady','acm_ram_trial','acm_external_start'):
+ exec(adapt(inspect.getsource(ns[name])),g)
+ assert g[name].__globals__ is g
+assert ns['PAIR_CRC']['ports']==('2572fbf2','aab39030')
+assert len(data)==46926148
+try:g['acm_payload'](orig/'trial-initramfs.cpio.gz')
+except RuntimeError as e:assert 'Identity differs' in str(e)
+else:raise AssertionError('old same-length payload')
+fixture=adapt(fixture).replace('2767853','2764600').replace('8c5a3bec','8c5a2f37')
+def once(old,new):
+ global fixture
+ assert fixture.count(old)==1,old
+ fixture=fixture.replace(old,new)
+once('e850-inactive-acm-9erl1mou/acm-initramfs.cpio.gz','e850-early-ov-edrqir5b/trial-initramfs.cpio.gz')
+once("p.name.encode()","b'acm-initramfs.cpio.gz'")
+once("ns=runpy.run_path(str(D/'e850-ov-functional-trial.py'))","ns=g")
+once("end.replace('2764600','2764600')","end.replace('2764600','2767853')")
+once("end.replace('002a2f38','002a2f38')","end.replace('002a2f38','002a3bed')")
+once("fake(crc='eaf927fb')","fake(crc='f004e89e')")
+assert 'pty.openpty()' in fixture and 'acm_external_start' not in fixture
+print('SAME_SIZE_REJECTED',sha(fixture.encode()),flush=True)
+exec(compile(fixture,'R143-OV-PTY','exec'),dict(g=g))
+OUTER
+```
+
+### R182 저장 파일 읽기부터 마지막 FDT까지 이전 UART 기록 재생
+
+e850-fit-boot-oquzep4j/session.log의 저장 당시 경로 두 개를 현행 기본 경로로 대응시켰다. 과거 로그의 임시 변수 접두사만 재생 환경에서 고정한다. CRC와 실제 응답값은 유지했다. 명령 65개를 모두 소진하고, 파일별 CRC를 각각 후보 값으로 바꾼 반례 3개를 거부했다. 첫 판독은 CRC 화살표에서 잘렸고 다음 판독은 임시 변수명 차이로 중단됐다. 각각의 명령 SHA256은 088ee6b983932abeb80b99fb2fa077c0a85b3e6a5701bb8f5c67943681363959, b02e16cc4c206c197c04e7079fa624d446cd498b1348e155b21ab51c7eaf997a다. WSL에서 root로 기록한 원본 읽기에만 해당 계정이 필요하다. 실제 FTDI는 열지 않는다.
+
+WSL Ubuntu · SHA256 `4bceeca90ba441fd4efcd42d6d917c2b697719f30acd5f0123e0079e277b3a0f`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'DRY'
+from pathlib import Path
+import hashlib,re,sys
+trial=(Path.home()/'.local/share/e850-evidence/e850-fit-boot-oquzep4j/session.log').read_bytes()
+assert hashlib.sha256(trial).hexdigest()=='973b5119c84d3f73adab1a81ae2e9a79dca48715231f1d490bfa12a8dd9794a4'
+text=trial.decode(errors='replace').replace('\r','')
+from pathlib import Path
+import sys,runpy,inspect,re,hashlib
+assert hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest()=='13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027'
+ns=runpy.run_path(sys.argv[1])
+f,ctx,hdsha=ns['tmu_boot'](True,settled=True,wlan=True,pair_trial=True,pair_install=True,opp_install=True,ports_install=True)
+z,promote,ins,x,mf,new,env=ctx
+t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+import types
+assert hashlib.sha256(env).hexdigest()=='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e'
+g=ns['acm_external_start'].__globals__.copy()
+assert g['PAIR_CRC']['ports']==('2572fbf2','aab39030')
+g['PAIR_CRC']={**g['PAIR_CRC'],'ports':('a9438ca7','f004e89e')}
+lan=inspect.getsource(ns['lan_supply_edit'])
+start=lan.index("    verify('regulator-name', 'vmmc')")
+end=lan.index("    verify('regulator-name', 'vdd_lan')")
+lan=lan[:start]+lan[end:]
+assert 'fdt set' not in lan and 'regulator-always-on' in lan
+exec(lan,g)
+exec(inspect.getsource(ns['i2c_loaded']),g)
+parts=text.split('[HOST] U-Boot: ')[1:]
+first=next(i for i,v in enumerate(parts) if v.startswith('ext4load mmc 0:18 80000000 '))
+last=max(i for i,v in enumerate(parts[first:],first) if v.startswith('fdt header\n'))
+records=parts[first:last+1]
+old='/boot/e850-ov-ready-30f86673/'
+active='/boot/e850-r3-tmu-trial/'
+assert sum(s.startswith('ext4load') and old in s for s in records)==2
+key=re.match(r"setenv r([0-9a-f]{4})0 '",records[6])[1]
+from unittest.mock import patch
+def replay(rows):
+ pending=list(rows)
+ def read(fd,line,*args,**kw):
+  assert fd is None and 'saveenv' not in line and 'fdt set' not in line
+  actual,reply=pending.pop(0).split('\n',1)
+  assert actual.replace(old,active)==line,(len(pending),actual.split()[0],line.split()[0])
+  assert '\n=> ' in reply
+  return reply.replace(old,active).split('\n=> ',1)[0]+'\n=> '
+ sim=types.SimpleNamespace(read_env_value=a.read_env_value,command=read,check_crc=a.check_crc,verify_header=a.verify_header,note=lambda _:None)
+ with patch.object(integration,'os',types.SimpleNamespace(urandom=lambda n:bytes.fromhex(key) if n==2 else None)):
+  out=g['i2c_loaded'](sim,None,resume,integration,plan,new,pair='ports',lan_supply=True)
+ assert not pending and out=='booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'
+replay(records)
+print('RAM_REPLAY',len(records),flush=True)
+for crc in ('7ab0f2cf','a9438ca7','f004e89e'):
+ assert sum(s.count(crc) for s in records)==1
+ try:replay([s.replace(crc,'8a763079') for s in records])
+ except RuntimeError as ex:assert 'CRC/range mismatch' in str(ex)
+ else:raise AssertionError('CRC mismatch')
+print('REJECT 3/3')
+DRY
+```
