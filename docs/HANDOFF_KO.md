@@ -1,7 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 17:14 KST)
+## 현재 재개 지점 (2026-12-16 17:32 KST)
 
+- e7d9697 이후 [Xfce 카메라와 ISP](archive/20261216-ov-xfce_KO.md). 실제 센서 스냅숏 표시. 공식 N23 튜너 활성 경로와 별도 setfile 명령은 생성 기능 없음. 프레임 ABI 일치. 현재 SS1의 경고 3쌍과 4장 DMA 시각을 대조했다.
 - d3164f3 이후 [보드 적용](archive/20261216-isp-trial_KO.md). 정상 재부팅 1회 사용 완료, d654d922…에서 새 OV5647 모듈 실기동 및 QUERYCAP 3/3. Wi-Fi 인증·SSH·VNC·COM12 복구, HDMI 브리지 초기화. RAM 시험 상태 유지, 추가 재부팅·POWER 없음.
 - [단일 OV5647 연결](archive/20261216-isp-front_KO.md) 시험 모듈 4225e64c…와 CIS 737f4e00…의 빌드 ID가 실행 중인 모듈과 일치한다. DT e925b82c…, RAM initramfs 2e12cdfa… 2768766 B. 전면 프로필 1666, CIS 결합 1955, vendor -22 재현 0. en_dvfs=1과 mode1 30은 설정값이다.
 - Wi-Fi 초기 PHY 직후 56°C로 중단. 냉각 후 EAP·DHCP·원격 접속 복구. 최초 e850-wifi 실패 기록 유지. 6fb25c8e… 설치, .before-phy-30854ca3aada 백업. 다음 부팅에서 자동 연결 검증 필요. HDMI 시험용 RAM 설정으로 초기화 PASS, HPD false. 현재 e850-isp-boot-r4e7i08i, e850-isp-profile-vbysdjr6.txt, 커널 0–2444, 3개 close 0, Xfce e850-isp-xfce-vijsfvpa.png. 이전 [기동 전 검사](archive/20261216-isp-ready_KO.md) 참고.

@@ -145,3 +145,7 @@ bd1271f [실측 구간과 코드](archive/20261216-opp-live_KO.md). Windows 유�
 27341cc 이후 [시각별 순서·파일별 SHA256 및 실행 코드](archive/20261216-reset-prep_KO.md). 사용자 e850-j1.jpg의 RESET SW3 위치와 실제 보드 설정을 대조했다. e850-ftdi-reset-17r5libt/session.log는 YMODEM과 부팅 순서, e850-reset-start-0i1a9fs6.kmsg 및 e850-reset-live-esrkuvgg.kmsg는 OTG 등록부터 연결까지의 시간과 오류 부재, e850-platform-obs-38980808daa1.json 및 e850-platform-obs-cf09da9bcdd9.json은 사용자 관리 콘솔과 자동 연결 증거다. 관리자 암호 화면은 촬영하지 않는다. GUI는 기존 앱 재연결 실측이며 새 외부 촬영은 없다. 영구 부팅 및 독립 POWER 증거와 구분한다.
 
 2026-12-16 17:14 KST, d3164f3 [복구 화면과 종료 증거](archive/20261216-isp-trial_KO.md). e850-isp-xfce-vijsfvpa.png, Xvnc :90, 800×600, PNG CRC 확인. Windows SSH 및 VNC 재연결 뒤 보드 X11에서 저장한 화면이다. 설치 후 정상적인 Xfce 패널과 터미널 설명에 사용한다. e850-isp-close-x26qu3br.kmsg는 세 장치 조회 후 해제 검증에 사용한다.
+
+## [OV5647 Xfce 표시](archive/20261216-ov-xfce_KO.md)
+
+e850-ov-gui-w461butj/screen.png와 burst.raw, kernel.kmsg는 2026-12-16 17:27경 OV5647에서 Xfce까지 소프트웨어 색 변환 정지 화면 경로 증거다. 실시간 영상·ISP는 별도 검증하며 원본은 비공개 보관한다.

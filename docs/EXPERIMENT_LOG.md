@@ -4769,3 +4769,13 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 17:12 KST. e850-isp-profile-vbysdjr6.txt 665 B 827d9e99791265753f0d5444a05855889c24fd0ace38ac363a5b00e9098d2bc5. 비관리자 video130·110·170 QUERYCAP 3/3, 닫을 때마다 suspended, 최대 46°C, en_dvfs=1. is_lib.bin·is_rta.bin 각 5경로, setfile_ov5647.bin 6경로에서 absent. EOS·영상·동적 DVFS 미실시. 59개 명령 블록 해시 및 셸 검사. Library 미연결, 원본 WSL·Windows 비공개 보존. [코드 및 결과](archive/20261216-isp-trial_KO.md).
 
 2026-12-16 17:14 KST d3164f3 [종료 검증 및 Xfce 화면](archive/20261216-isp-trial_KO.md). 0–2444 연속, QUERYCAP 3개 close 0, R164 재판독·PNG CRC 통과. 실제 원본과 해시는 링크에 보존 상태 구분. 추가 공개 검색에서 OV5647 호환 입력 미확보. 전원 전환과 EOS 없음.
+
+17:25 KST. 공식 HAL 11e9c19a…와 244cf598… 조회. FTDI, SSH, Xfce, Tk8.6, /dev/dma_heap/system-uncached 0600 root, 카메라 suspended, 44/43/42°C. 제어기 8c64c116…와 기존 deferred_finite b9c4c56f… 사용. 모의 환경 __file__ 지정 후 실 로그와 오류 5개 판별, 명령 24개 최장 929 B. 기존 ISP 미검증. 새 촬영 전. [실행 기록](archive/20261216-ov-xfce_KO.md).
+
+17:26 KST. 2e3c214fe18f 24/24, b8505364373e 2/2. e850-platform-obs-2e3c214fe18f.json 7462daaa6d38a79e3d57e1e5ae37a7d321ca2d6afb8c428195b6bc7fcbe22a2f 및 e850-platform-obs-b8505364373e.json 2703b719c6407078952efe8453052396b096ea65c67bb9e608fee275bf3b8f87. kernel.kmsg 157785 B 원본 그대로, PM suspended. 5d4328e5… 기동 원본 전 EPIPE, 이후 EPIPE와 간격, 5개 결함 대조 통과. [실행 기록](archive/20261216-ov-xfce_KO.md).
+
+17:27 KST. a91ec5d05a8f 24/24 및 e850-platform-obs-0500a1ff6326.json cf261deef33a318ed0244224c5853d744989dc22ee32588abedc7041c3da8124. kernel.kmsg 220695 B 15e9bc4308dfcb4b50612e98e8b7db2de762d891ab64ecf6bb1c33caf62d74cb. RAW 표시 소프트웨어 합성 입력과 손상 4건 통과. [실행 기록](archive/20261216-ov-xfce_KO.md).
+
+17:29 KST. 일반 사용자 창 SNAPSHOT_READY. e850-ov-gui-w461butj/screen.png 257811 B d6ec7fb1d77d2073d9377e7dcb32e3f0e8ddfb4b0b525ba50eeff6c8016f2118. 전용 폴더 glob으로 원본 조회 실패 후 권한 유지 및 4개 파일명 명시. burst.raw 3072000 B e7ff7998eb424a3cad5682ed3ad99318a417ec07b0524195044f91c21e66d02b. 전송 해시 4/4 일치. [실행 기록](archive/20261216-ov-xfce_KO.md).
+
+17:32 KST. 공식 AArch64 헤더 독립 컴파일과 실제 모듈 DWARF의 주요 배치 일치. after.kmsg c03391b4…, 0~2624 원본 바이트 일치. SS1 3개의 forward 차이와 정확히 한 프레임 앞선 FEND 보류, DMA 4쌍, 종료 정상. 공개 튜너 명령 2개의 실제 구현은 로그 후 종료. 소프트웨어 표시와 ISP 구분. [실행 기록](archive/20261216-ov-xfce_KO.md).

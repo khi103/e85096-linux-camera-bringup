@@ -223,3 +223,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 ### 3AA 입력 보정 후보
 
 [OV5647 입력과 DMA 높이 수정](archive/20261216-isp-input_KO.md)은 기존 isp-cal-status.patch 다음에 isp-3aa-input.patch를 추가한 비활성 호스트 구성이다. 개인 WSL e850-inactive-3aa-v6gcmjce에 OV fimc-is.ko 7648992 B fbe1f8d79ae845ef4787d7506a7f1116807d9a80137f45aee03c5268720d217c, DVS fimc-is.ko 7652296 B a35aaf0df8df6e279ddc88efeed45ded8ddbc77d5bdf65e5cd83f6c8c89fce55와 빌드 로그가 있다. 활성 설치 파일에 포함되지 않는다.
+
+## [OV5647 Xfce 표시](archive/20261216-ov-xfce_KO.md)
+
+기존 e850-preview.py에 BGGR10 정지 화면을 추가했다. NV12 입력 모드는 유지한다. Exynos3830 공식 사용자 메타데이터와 모듈의 주요 배치가 일치한다. 카메라 ISP 튜닝과 영상 검증은 미완료다.

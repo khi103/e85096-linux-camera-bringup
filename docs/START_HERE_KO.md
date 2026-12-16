@@ -623,3 +623,7 @@ Explicit INSPECT-ECT approval for one RAM-only staging + load of existing verifi
 ## 고정 수행 원칙 (2026-12-09)
 
 [AGENTS.md](../AGENTS.md)의 Fixed execution policy 및 [최신 HANDOFF](HANDOFF_KO.md)를 적용한다. 전체 기능 정상화 목표를 유지하고 교수님 reference와 실제 환경 차이를 통합 검토한 뒤 필요한 수정/빌드/검증을 묶는다. 증거 수집과 실기기 기능 검증은 별개다. STEP48은 사용자 실행 중이며 결과 미제출; 기존 실행을 반복하지 않는다. 안전 승인 및 복구 조건은 유지한다.
+
+## [OV5647 Xfce 표시](archive/20261216-ov-xfce_KO.md)
+
+대상 Linux의 Xfce 터미널에서 보존한 640×480 BGGR10 원본에 `python3 -I e850-preview.py --raw-snapshot frame_3.raw`를 사용한다. 일반 사용자, Python 3와 Tk가 필요하다. Snapshot 창은 320×240 RGB를 2배로 보여 준다. Escape로 닫는다. 이 명령 자체는 촬영하지 않는다.

@@ -1,5 +1,6 @@
-"""Unprivileged 640x480 BT.601 NV12 viewer. One tight image per stdin frame."""
+"""Unprivileged NV12 stream or OV5647 unpacked BGGR10 snapshot viewer."""
 import argparse
+import array
 import ctypes as c
 import os
 from pathlib import Path
@@ -7,6 +8,48 @@ import sys
 
 W, H = 640, 480
 SIZE = W * H * 3 // 2
+
+
+def bggr10_ppm(raw):
+    """One RGB sample per Bayer cell. Software preview only."""
+    pixels = W * H * 2
+    if len(raw) not in (pixels, 768000) or any(raw[pixels:]):
+        raise ValueError('invalid RAW10 extent or nonempty DMA tail')
+    a = array.array('H', raw[:pixels])
+    if sys.byteorder != 'little':
+        a.byteswap()
+    if max(a) > 1023 or min(a) == max(a):
+        raise ValueError('invalid or flat RAW10')
+    red, green, blue = [], [], []
+    for y in range(0, H, 2):
+        i, j = y * W, (y + 1) * W
+        blue.extend(a[i:i+W:2])
+        red.extend(a[j+1:j+W:2])
+        green.extend((a[i+x+1] + a[j+x]) >> 1 for x in range(0, W, 2))
+    channels = red, green, blue
+    means = [max(sum(v) / len(v) - 16, 1.) for v in channels]
+    white = max(sorted(green)[int(.995 * (len(green) - 1))] - 16, 8)
+    rgb = bytearray(len(red) * 3)
+    for k, (v, avg) in enumerate(zip(channels, means)):
+        gain = sum(means) / (3 * avg * white)
+        lut = bytes(int(255 * min(1., max(0., (p-16) * gain)) ** (1/2.2)) for p in range(1024))
+        rgb[k::3] = bytes(lut[p] for p in v)
+    return b'P6\n320 240\n255\n' + rgb
+
+
+def snapshot(path):
+    import tkinter as tk
+    with path.open('rb') as f:
+        ppm = bggr10_ppm(f.read(768001))
+    window = tk.Tk()
+    window.title('OV5647  |  Snapshot  |  RAW10 - software color')
+    image = tk.PhotoImage(data=ppm, format='PPM').zoom(2)
+    tk.Label(window, image=image, borderwidth=0, highlightthickness=0).pack()
+    window.geometry('+80+58')
+    window.bind('<Escape>', lambda event: window.destroy())
+    window.update()
+    print('OV5647_SNAPSHOT_READY', flush=True)
+    window.mainloop()
 
 
 def convert_frame(directory, narrow):
@@ -74,9 +117,14 @@ def view(fd, ppm, title):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--range', required=True, choices=['full', 'narrow'])
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--range', choices=['full', 'narrow'])
+    source.add_argument('--raw-snapshot', type=Path)
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error('run on the unprivileged desktop')
+    if args.raw_snapshot:
+        snapshot(args.raw_snapshot)
+        sys.exit(0)
     render = convert_frame(Path(__file__).resolve().parent, args.range == 'narrow')
     view(sys.stdin.fileno(), render, 'E850-96  |  NV12')
