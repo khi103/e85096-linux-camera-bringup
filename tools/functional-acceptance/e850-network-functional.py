@@ -478,7 +478,8 @@ def lan_cursor(mon):
             rows.append(rec)
         if n==2346:
             need(len(seen)==75 and seen[0]==2164 and seen[-1]==2264,'progress')
-            need(hashlib.sha256(b''.join(rows[283:])).hexdigest()=='bd07d8fc556ec69f367d4613bc051513f2cea04669a1dfabb3169af47d19ed65','prior_stream')
+            need(hashlib.sha256(b''.join(rows)).hexdigest()=='afea991a81740f2670ae457ff5f9cd59fbae0b97d89b9690edbd64cdc0806346','full_stream')
+            need(hashlib.sha256(b''.join(rows[284:])).hexdigest()=='bd07d8fc556ec69f367d4613bc051513f2cea04669a1dfabb3169af47d19ed65','prior_stream')
             mon.drain()
             print('OBS=cursor:2346:'+str(mon.last),flush=True)
             return h

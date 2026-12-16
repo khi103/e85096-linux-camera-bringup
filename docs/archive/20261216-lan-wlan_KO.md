@@ -5,7 +5,7 @@
 
 설치된 WLAN 서비스는 모듈을 올리고 무선 인터페이스와 규제를 확인한 뒤 온도를 검사한다. 실패하면 ExecStartPost의 인증이 실행되지 않는다. 77개 Live, flags 0x1003, PHY 존재, 인증 서비스 inactive와 일치했다. LITTLE0의 초기 중단 값은 미기록이다. 현재의 정상 온도로 당시 위험을 부정할 수 없다.
 
-무선 인증은 기존 드라이버와 부팅 설정을 유지하고 저장된 서비스의 PHY·규제·펌웨어·열 보호·저장소 조건을 다시 확인한 뒤 한 번만 시작한다. 기동 원본과 커널 링에 함께 남은 구간 전체가 일치해야 하며 283~2346은 이미 확인한 원본 SHA256으로 검증한다. 이후 순번 손실은 중단한다. 이 경로에는 insmod나 역할 전환이 없다. 인증 후에만 기존 DNS, Tailscale, 전용 SSH를 사용한다. 보드의 e850-wifi 실패 기록은 유지한다. 정상 자동 연결 합격과 구분한다.
+무선 인증은 기존 드라이버와 부팅 설정을 유지하고 저장된 서비스의 PHY·규제·펌웨어·열 보호·저장소 조건을 다시 확인한 뒤 한 번만 시작한다. 기동 원본과 커널 링에 함께 남은 구간 전체가 일치해야 하며 0~2346과 284~2346은 각각 원본 SHA256으로 검증한다. 이후 순번 손실은 중단한다. 이 경로에는 insmod나 역할 전환이 없다. 인증 후에만 기존 DNS, Tailscale, 전용 SSH를 사용한다. 보드의 e850-wifi 실패 기록은 유지한다. 정상 자동 연결 합격과 구분한다.
 
 다음은 해당 부팅 전용 WSL Ubuntu 명령이다. 원본·비밀번호·네트워크 주소는 공개하지 않는다. 새 설치용 실행 파일이 아니다.
 
@@ -285,6 +285,47 @@ private=Path.home()/'.local/share/e850-evidence'/('e850-wifi-resume-'+token)
 private.mkdir(mode=0o700)
 
 (private/'worker.py').write_bytes(src)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 30eee6a의 기록 시작점 대조
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["python3 -I -c 'exec(\"import hashlib,re,os\\nA=open(\\\"/run/e850-platform-startup.kmsg\\\",\\\"rb\\\").read()\\nv=re.split(rb\\\"(?m)(?=^\\\\d+,\\\\d+,\\\\d+,[^;\\\\n]+;)\\\",A)[1:]\\nn=len(v)\\nf=os.open(\\\"/dev/kmsg\\\",os.O_RDONLY|os.O_NONBLOCK)\\nos.lseek(f,0,0)\\na=None\\nwhile len(v)<2347:\\n b=os.read(f,65536);i=int(b.split(b\\\",\\\")[1])\\n if a==None:a=i;assert a<n\\n if i<n:assert v[i]==b\\n else:assert i==len(v);v.append(b)\\nD=lambda i:hashlib.sha256(b\\\"\\\".join(v[i:])).hexdigest()\\nprint(\\\"OBS=range\\\",a,n,D(0),*[i for i in range(n) if D(i)==\\\"bd07d8fc556ec69f367d4613bc051513f2cea04669a1dfabb3169af47d19ed65\\\"],sep=\\\":\\\")\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
 labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
 rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
 res=preflight.parse(rc,stdout,count)

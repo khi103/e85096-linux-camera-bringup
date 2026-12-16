@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:54 KST)
+## 현재 재개 지점 (2026-12-16 11:55 KST)
+
+- 30eee6a e850-platform-obs-e00d3040b3ba.json. prior_stream에서 인증 전 중단. e850-platform-obs-7380fcaabe4c.json에서 284 시작 유일 일치. 0~2346 및 284~2346 동시 검증으로 수정. 인증 전이다.
 
 - [무선 인증 재개](archive/20261216-lan-wlan_KO.md) e850-platform-obs-d4279defe763.json, 71285d4dbb25. 드라이버와 PHY 활성 확인, 인증 전 열 보호 중단. 모듈·역할·파일을 유지하며 인증만 재개한다. 보존 로그와 새 부팅을 혼용하지 않는다.
 
