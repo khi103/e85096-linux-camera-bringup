@@ -67,7 +67,8 @@ struct e850_color {
     float gains[4];
 };
 
-/* Caller supplies the negotiated, nonzero VGA FPS range. */
+/* Caller supplies the negotiated, nonzero VGA FPS range. The sensor owns
+ * exposure. Manual sensor requests and WDR return -EOPNOTSUPP. */
 int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format);
 int e850_validate_31s(const void *shot, size_t size, uint32_t request);
 /* Optional manual color after 31S preparation. Does not supply a setfile. */

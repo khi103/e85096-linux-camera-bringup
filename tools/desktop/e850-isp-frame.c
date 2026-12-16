@@ -21,6 +21,13 @@ _Static_assert(sizeof(Shot) == 51160 && sizeof(Stream) == 84, "PABLO sizes");
 _Static_assert(offsetof(Shot, node_group) == 88 && offsetof(Shot, shot) == 2872,
                "PABLO groups");
 _Static_assert(offsetof(Shot, shot.magicNumber) == 51152, "PABLO magic offset");
+_Static_assert(offsetof(Shot, shot.ctl.aa.aeMode) == 2996 &&
+               offsetof(Shot, shot.ctl.aa.mode) == 3096 &&
+               offsetof(Shot, shot.ctl.aa.aeTargetFpsRange) == 3020 &&
+               offsetof(Shot, shot.uctl.isModeUd.wdr_mode) == 25576 &&
+               AA_AEMODE_OFF == 1 && AA_CONTROL_OFF == 1 &&
+               CAMERA_WDR_ON == 2 && CAMERA_WDR_AUTO == 3 &&
+               CAMERA_WDR_AUTO_LIKE == 4, "PABLO sensor control");
 _Static_assert(offsetof(Shot, shot.ctl.color.transform) == 2876 &&
                offsetof(Shot, shot.ctl.color.gains) == 2948 &&
                offsetof(Shot, shot.dm.color.transform) == 12996 &&
@@ -188,6 +195,18 @@ int e850_start_queues(struct e850_streams *q, int ss1, int vc0, int p31,
     return 0;
 }
 
+/* Match Samsung copy_sensor_ctl(). OFF selects a manual sensor request,
+ * even with zero exposureTime. This OV5647 profile has no host AE setters
+ * or multiple-exposure mode. Do not silently rewrite the caller's shot. */
+static bool unsupported_sensor_request(const Shot *s)
+{
+    const struct camera2_aa_ctl *aa = &s->shot.ctl.aa;
+    const unsigned wdr = s->shot.uctl.isModeUd.wdr_mode;
+    return aa->aeMode == AA_AEMODE_OFF || aa->mode == AA_CONTROL_OFF ||
+           wdr == CAMERA_WDR_ON || wdr == CAMERA_WDR_AUTO ||
+           wdr == CAMERA_WDR_AUTO_LIKE;
+}
+
 int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
 {
     if (!plane(shot, size) || !request ||
@@ -204,6 +223,8 @@ int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
     const uint32_t *fps = s->shot.ctl.aa.aeTargetFpsRange;
     if (!fps[0] || fps[0] > fps[1] || fps[1] > 60)
         return -ERANGE;
+    if (unsupported_sensor_request(s))
+        return -EOPNOTSUPP;
     s->shot.magicNumber = SHOT_MAGIC_NUMBER;
     s->shot.ctl.request.frameCount = request;
     memcpy(s->shot.ctl.scaler.cropRegion, vga, sizeof(vga));
@@ -235,7 +256,7 @@ int e850_validate_31s(const void *shot, size_t size, uint32_t request)
     for (size_t i = 1; i < sizeof(s->node_group.capture) / sizeof(*p); ++i)
         if (p[i].request || p[i].vid)
             return -EPROTO;
-    return 0;
+    return unsupported_sensor_request(s) ? -EOPNOTSUPP : 0;
 }
 
 int e850_set_color(void *shot, size_t size, const struct e850_color *color)
