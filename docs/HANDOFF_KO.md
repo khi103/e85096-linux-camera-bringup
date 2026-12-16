@@ -1,10 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 17:12 KST)
+## 현재 재개 지점 (2026-12-16 17:14 KST)
 
-- e8f5601 이후 [보드 적용](archive/20261216-isp-trial_KO.md). 정상 재부팅 1회 사용 완료, d654d922…에서 새 OV5647 모듈 실기동 및 QUERYCAP 3/3. Wi-Fi 인증·SSH·VNC·COM12 복구, HDMI 브리지 초기화. RAM 시험 상태 유지, 추가 재부팅·POWER 없음.
+- d3164f3 이후 [보드 적용](archive/20261216-isp-trial_KO.md). 정상 재부팅 1회 사용 완료, d654d922…에서 새 OV5647 모듈 실기동 및 QUERYCAP 3/3. Wi-Fi 인증·SSH·VNC·COM12 복구, HDMI 브리지 초기화. RAM 시험 상태 유지, 추가 재부팅·POWER 없음.
 - [단일 OV5647 연결](archive/20261216-isp-front_KO.md) 시험 모듈 4225e64c…와 CIS 737f4e00…의 빌드 ID가 실행 중인 모듈과 일치한다. DT e925b82c…, RAM initramfs 2e12cdfa… 2768766 B. 전면 프로필 1666, CIS 결합 1955, vendor -22 재현 0. en_dvfs=1과 mode1 30은 설정값이다.
-- Wi-Fi 초기 PHY 직후 56°C로 중단. 냉각 후 EAP·DHCP·원격 접속 복구. 최초 e850-wifi 실패 기록 유지. 6fb25c8e… 설치, .before-phy-30854ca3aada 백업. 다음 부팅에서 자동 연결 검증 필요. HDMI 시험용 RAM 설정으로 초기화 PASS, HPD false. 현재 e850-isp-boot-r4e7i08i, e850-isp-profile-vbysdjr6.txt, 커널 0–2382. 이전 [기동 전 검사](archive/20261216-isp-ready_KO.md) 참고.
+- Wi-Fi 초기 PHY 직후 56°C로 중단. 냉각 후 EAP·DHCP·원격 접속 복구. 최초 e850-wifi 실패 기록 유지. 6fb25c8e… 설치, .before-phy-30854ca3aada 백업. 다음 부팅에서 자동 연결 검증 필요. HDMI 시험용 RAM 설정으로 초기화 PASS, HPD false. 현재 e850-isp-boot-r4e7i08i, e850-isp-profile-vbysdjr6.txt, 커널 0–2444, 3개 close 0, Xfce e850-isp-xfce-vijsfvpa.png. 이전 [기동 전 검사](archive/20261216-isp-ready_KO.md) 참고.
 - Debian에서 확인한 경로에 세 입력이 없다. [DDK·RTA 원본](archive/20261215-isp-source_KO.md)과 [OV5647용 튜닝·보정 사양](archive/20261216-isp-tuning_KO.md)을 구분한다. 호환 입력을 확보하기 전에는 EOS를 보내지 않는다. 입력 확보 뒤 유한 프레임의 순번·색상·DVFS·정리·원격 표시를 검증한다. 독립 POWER는 마지막이다.
 
 - 8289f33 이후 사용자 범위 변경. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.

@@ -4767,3 +4767,5 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 17:11 KST. e850-platform-obs-30854ca3aada.json 697f169e18ad57b121c9c5962b529f2873c3aff7dbf960ac0e6fa7bd09e38e2f 12/12, 적용 코드 eef2f7a921b49883e60d4ada8436a85f451534bf5894da9b7e45e466fe5bc373. e850-platform-obs-ef98529ec56e.json 025441658caba02055409417c99fa8da56f0c734f82c6eaee124feba9618727c 2/2. HDMI bus1 ID 18/178, mode 1, BRIDGE_IO 123, PASS. Wi-Fi 6fb25c8e… 및 백업 ae18863c…, carrier 1. 조회 코드 컴파일 및 IO_MC 마스크 확인, EOS 미포함. [코드 및 결과](archive/20261216-isp-trial_KO.md).
 
 17:12 KST. e850-isp-profile-vbysdjr6.txt 665 B 827d9e99791265753f0d5444a05855889c24fd0ace38ac363a5b00e9098d2bc5. 비관리자 video130·110·170 QUERYCAP 3/3, 닫을 때마다 suspended, 최대 46°C, en_dvfs=1. is_lib.bin·is_rta.bin 각 5경로, setfile_ov5647.bin 6경로에서 absent. EOS·영상·동적 DVFS 미실시. 59개 명령 블록 해시 및 셸 검사. Library 미연결, 원본 WSL·Windows 비공개 보존. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+2026-12-16 17:14 KST d3164f3 [종료 검증 및 Xfce 화면](archive/20261216-isp-trial_KO.md). 0–2444 연속, QUERYCAP 3개 close 0, R164 재판독·PNG CRC 통과. 실제 원본과 해시는 링크에 보존 상태 구분. 추가 공개 검색에서 OV5647 호환 입력 미확보. 전원 전환과 EOS 없음.

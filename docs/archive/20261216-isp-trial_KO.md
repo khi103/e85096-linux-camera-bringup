@@ -3291,3 +3291,160 @@ print(r.returncode,r.stdout.decode()[:850],r.stderr[-125:])
 assert not r.returncode and not r.stderr and r.stdout.endswith(b'LOG=complete_yes\n')
 PY
 ```
+
+### 종료 로그와 기존 커널 구간 대조
+
+WSL Ubuntu · SHA256 `0d8a952b540462b43cad72f2fefe293544ddd2869a21e4dc715e102e1229a7e0`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,sys,hashlib,subprocess,os,tempfile,re
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/desktop/install-remote.py')
+assert hashlib.sha256(Path('tools/desktop/install-remote.py').read_bytes()).hexdigest()=='6c7008f494f3454222cb06a0c2108c5154d8ff0c4994b9c093b79ce447c8374d'
+cmd=r'''set -eu
+test "$(id -u)" -ge 1000
+test "$(tr -d '\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = d654d9229ab504141e0f8f3d2144084b9ef859a8566a0d14aa6867f72e3cc01b
+f=/run/e850-platform-startup.kmsg
+test -f "$f" && test ! -L "$f" && test "$(stat -c %s "$f")" -lt 524288
+sha256sum "$f" | cut -c1-64
+cat "$f"
+printf '\n!RING_START\n'
+timeout 9 python3 -I - <<'EOS'
+import os,sys,time,errno
+fd=os.open('/dev/kmsg',os.O_RDONLY|os.O_CLOEXEC|os.O_NONBLOCK)
+out=[]
+try:
+ for i in range(16000):
+  try:b=os.read(fd,65536)
+  except BlockingIOError:break
+  except BrokenPipeError:
+   out.append(b'!EPIPE\n')
+   continue
+  if not b:break
+  out.append(b)
+ else:raise RuntimeError('limit')
+finally:os.close(fd)
+v=b''.join(out)
+assert 0<len(v)<2097152
+sys.stdout.buffer.write(v)
+EOS
+'''
+subprocess.run(['sh','-n'],input=cmd,text=True,check=True)
+compile(cmd.split("<<'EOS'\n")[1].split('\nEOS')[0],'board','exec')
+def split(b):return re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+def number(line):return int(line.split(b',',2)[1])
+if sys.argv[2]=='dry':print('SSH',len(cmd));sys.exit()
+cfg=m['windows'](type('Win',(),{'POWERSHELL':'powershell.exe'}),r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+r=subprocess.run(['ssh.exe','-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=7','-F',cfg,'e850',cmd],capture_output=True,timeout=22)
+assert r.returncode==0 and not r.stderr and r.stdout.count(b'\n!RING_START\n')==1
+raw,b=r.stdout.split(b'\n!RING_START\n')
+h0,a=raw.split(b'\n',1)
+assert hashlib.sha256(a).hexdigest().encode()==h0
+d=Path.home()/'.local/share/e850-evidence'
+z=(d/'e850-isp-live-9f4a3u_k.kmsg').read_bytes()
+assert hashlib.sha256(z).hexdigest()=='bc3d436246a77cce946203ba4ec644dd72335b0b299309a169398f9c37cab5d3' and h0.decode()=='5cb52603ae3f4902b09882ff368839e7f071f75cb0e39268eb8e0cae86740cb3'
+with tempfile.NamedTemporaryFile(dir=d,prefix='e850-isp-close-',suffix='.kmsg',delete=False) as f:
+ f.write(b);print(Path(f.name).name,len(b),hashlib.sha256(b).hexdigest())
+rows=split(a)
+for buf in [z,b]:
+ for c in buf.split(b'!EPIPE\n'):
+  if not c:continue
+  group=split(c)
+  assert b''.join(group)==c and all(number(v)==number(group[0])+i for i,v in enumerate(group))
+  for r in group:
+   i=number(r)
+   if i<len(rows):assert rows[i]==r
+   else:assert i==len(rows);rows.append(r)
+print('last',len(rows)-1)
+for r in rows[2383:]:
+ msg=r.split(b';',1)[1].split(b'\n',1)[0]
+ if re.search(rb'(?i)panic|I/O error|ext4-fs error|oops|[[]@[]]|sensor|ischain|[[]FIMC|DTP|CSIS|BUG:|WARNING: CPU:|[[]IS[]]|camera',msg):
+  print(number(r),re.sub(rb'0x[0-9a-fA-F]{6,}|[0-9a-f]{12,}',b'ADDR',msg)[:100])
+PY
+```
+
+### 복구한 Xfce 가상 화면 보관
+
+WSL Ubuntu · SHA256 `772aa8a2e1b69ecba1cca7ad12bc05e2af19fa185fefc9d13e6297e31b70884d`
+
+```bash
+python3 -I - pair live <<'PY'
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[2]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+import os,time,shlex,tempfile
+src=Path('tools/desktop/e850-xfce.py').read_bytes()
+assert hashlib.sha256(src).hexdigest()=='3000561dd8d3bb061e040d27c6bfac69ba264b3d3fe38c99470fa8d0a819cad9'
+compile(src,'xfce','exec')
+capture=runpy.run_path('tools/desktop/install-desktop.py')['CAPTURE']
+compile(capture,'capture','exec')
+os.umask(0o077)
+cmd="set -eu\ntest \"$(id -u)\" -ge 1000\ntest \"$(tr -d \"\\n\" </proc/sys/kernel/random/boot_id|sha256sum|cut -d\" \" -f1)\" = d654d9229ab504141e0f8f3d2144084b9ef859a8566a0d14aa6867f72e3cc01b\nu=$(id -un)\ncd /run/e850-desktop-$u\ntest \"$(stat -c %u .)\" = \"$(id -u)\"\ntest \"$(stat -c %a .)\" = 700\nexport DISPLAY=:90 XAUTHORITY=$PWD/Xauthority XDG_RUNTIME_DIR=$PWD HOME=$PWD/workspace\nsystemctl is-active -q \"e850-desktop@$u.service\"\nfor t in /sys/class/thermal/thermal_zone*/temp;do n=$(cat \"$t\");test \"$n\" -gt 10000 && test \"$n\" -le 44000 || exit 2;done\nfor app in xfdesktop xfce4-panel;do if pgrep -xu \"$(id -u)\" \"$app\" >/dev/null;then exit 3;fi;done\nmkdir -m 700 -p \"$HOME\"\nexec timeout -k 8s 42s dbus-run-session -- python3 -I -\n"
+subprocess.run(['bash','-n','-c',cmd],check=True)
+def ssh(cmd):return ['ssh.exe','-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=7','-F',cfg,'e850',cmd]
+def shot():
+ poll=cmd.split('for app in')[0]+"""for app in xfdesktop xfce4-panel; do test "$(pgrep -xu "$(id -u)" "$app"|wc -l)" = 1;done
+exec python3 -I -
+"""
+ r=subprocess.run(ssh(poll),input=capture.encode(),capture_output=True,timeout=16)
+ print('SHOT',r.returncode,len(r.stdout),len(r.stderr))
+ if r.returncode==0 and r.stdout.startswith(b'\x89PNG\r\n\x1a\n'):
+  d=Path.home()/'.local/share/e850-evidence'
+  with tempfile.NamedTemporaryFile(dir=d,prefix='e850-isp-xfce-',suffix='.png',delete=False) as f:
+   f.write(r.stdout);print(Path(f.name).name,hashlib.sha256(r.stdout).hexdigest(),flush=True)
+ else:raise RuntimeError('desktop image absent')
+if sys.argv[2]=='dry':
+ print(len(cmd),len(src),len(capture));sys.exit()
+
+shot()
+PY
+```
+
+### 실제 종료 구간 재판독과 PNG CRC
+
+WSL Ubuntu · SHA256 `c5af4a6103743eb81330840bbab908abad5ff0a03c6c8d1c122308fb2a1833db`
+
+```bash
+python3 -I -W error - <<'PY'
+import re,hashlib,struct,zlib
+from pathlib import Path
+d=Path.home()/'.local/share/e850-evidence'
+b=(d/'e850-isp-close-x26qu3br.kmsg').read_bytes()
+assert hashlib.sha256(b).hexdigest()=='5e03e1bc25d56558c8e41a3c3e0f221aab2bac9e05ef9b7a8a9e8d684f212d65'
+rx=re.compile(rb'(?i)panic|I/O error|ext4-fs error|oops|\[@\]|sensor|ischain|\[FIMC|DTP|CSIS|\bBUG:|WARNING: CPU:|\[IS\]|camera')
+assert rx.search(b'BUG: fault') and rx.search(b'WARNING: CPU:') and not rx.search(b'slsi_rx_debug:')
+hits=[]
+for line in b.splitlines():
+ m=re.fullmatch(rb'\d+,(\d+),\d+,[^;]+;(.*)',line)
+ if m and int(m[1])>2382 and rx.search(m[2]):hits.append((int(m[1]),m[2]))
+assert [i for i,v in hits]==list(range(2417,2431))
+for j,tag in [(0,b'ixs'),(5,b'3aa'),(10,b'mxp')]:
+ k=j+(4 if j!=10 else 3)
+ assert hits[j][1].endswith(b'is_'+tag+b'_video_open')
+ assert hits[k-2][1].endswith(b'[WRN]close on opening')
+ assert hits[k-1][1].endswith(b'[WRN]this chain has not been opened')
+ assert hits[k][1].endswith(b'is_'+tag+b'_video_close(0,0):0')
+p=(d/'e850-isp-xfce-vijsfvpa.png').read_bytes()
+assert hashlib.sha256(p).hexdigest()=='22b4d13a983165245a5bf539676348a4dfcde5c95e9f038837d78ee58f361627'
+assert struct.unpack('>II',p[16:24])==(800,600)
+i=8
+while i<len(p):
+ n=int.from_bytes(p[i:i+4],'big')
+ assert zlib.crc32(p[i+4:i+8+n])==int.from_bytes(p[i+8+n:i+12+n],'big')
+ i+=n+12
+assert i==len(p)
+print('QUERY_CLOSE_3_OK PNG_CRC_OK')
+PY
+```
+
+### 기동 이후 종료 기록과 보고서 자료
+
+d3164f3 기준. e850-isp-close-x26qu3br.kmsg 172793 B 5e03e1bc25d56558c8e41a3c3e0f221aab2bac9e05ef9b7a8a9e8d684f212d65. 0–2444 연속이다. 2417–2421 ISP, 2422–2426 3AA, 2427–2430 MCSC에서 매번 open 직후 조회하고 EOS 없이 닫았다. 각 구간에서 close on opening과 this chain has not been opened가 함께 발생했다. [이전 소스 대조](20261216-isp-ready_KO.md)와 3개 close 반환값 0, 전력 상태 복귀가 일치한다. 스트리밍 도중 같은 메시지가 나오면 별도 판정한다.
+
+17:14 KST. e850-isp-xfce-vijsfvpa.png 20057 B 22b4d13a983165245a5bf539676348a4dfcde5c95e9f038837d78ee58f361627. Xvnc :90의 800×600 Xfce 화면. 패널·바탕화면과 터미널을 확인했다. 화면 시계는 08:13으로 KST와 다르다. 물리 HDMI 및 카메라 재생은 별도 검증한다. WSL 개인 폴더 보존, 원본은 공개하지 않았다.
+
+공개 자료 추가 검색어는 `setfile_ov5647.bin` 및 `S5E3830 OV5647 PABLO`다. [96Boards 사양](https://www.96boards.org/products/compare/)에서 확인 가능한 Bayer 입력 사양만으로 렌즈별 계수나 튜닝 파일의 호환성을 판정할 수 없다. 확인한 범위에서 새 적합 파일을 확보하지 못했다. [공급자에게 필요한 입력 사양](20261216-isp-tuning_KO.md)을 유지한다.
