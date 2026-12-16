@@ -81,7 +81,7 @@ class BayerPreview:
         return b'P6\n320 240\n255\n' + rgb.tobytes()
 
 
-def follow(path):
+def follow(path, interactive=False):
     """Read the latest completed RAM slot. No GUI or conversion work on the DMA thread."""
     import fcntl
     import mmap
@@ -100,7 +100,20 @@ def follow(path):
     converter = BayerPreview()
     control = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     control.settimeout(5)
-    control.connect(str(path.parent.parent / 'preview.sock'))
+    def failed():
+        control.close()
+        stop.set()
+        window.title('OV5647  |  Camera unavailable')
+        panel.configure(image='', text='Camera busy or stopped. Close this window.')
+
+    try:
+        control.connect(str((path.parent if interactive else path.parent.parent) / 'preview.sock'))
+        if interactive and control.recv(1) != b'R':
+            raise ConnectionError('camera not ready')
+    except OSError:
+        failed()
+        window.mainloop()
+        return
 
     def convert():
         seq = 0
@@ -142,10 +155,15 @@ def follow(path):
 
     def draw():
         nonlocal shown, last, serial, first
+        if interactive:
+            import select
+            if select.select([control], [], [], 0)[0]:
+                failed()
+                return
         if frames:
             serial, last, ppm = frames.popleft()
             if not serial:
-                window.title('OV5647  |  Display stopped')
+                failed()
                 print('DISPLAY_ERROR', ppm, flush=True)
                 return
             image = tk.PhotoImage(data=ppm, format='PPM').zoom(2)
@@ -160,15 +178,19 @@ def follow(path):
                 window.title(f'OV5647  |  LIVE #{serial}  |  {fps:.1f} fps  |  RAW10 software color')
                 print('SHOW', serial, converter.count, shown, now, flush=True)
         elif shown and time.monotonic_ns() - last > 1500000000:
+            if interactive:
+                failed()
+                return
             window.title(f'OV5647  |  Last frame #{serial}  |  RAW10 software color')
             print('HOLD', serial, converter.count, shown, flush=True)
             stop.set()
             return
-        elif not shown and time.monotonic() - started > 150:
+        elif not shown and time.monotonic() - started > (10 if interactive else 150):
             window.quit()
             return
         window.after(4, draw)
 
+    window.protocol('WM_DELETE_WINDOW', window.quit)
     window.bind('<Escape>', lambda event: window.quit())
     window.after(10, draw)
     print('WATCH_READY', flush=True)
@@ -178,6 +200,8 @@ def follow(path):
         control.close()
         stop.set()
         worker.join(timeout=2)
+        print('CLOSED', serial, converter.count, shown, flush=True)
+        window.destroy()
 
 
 def convert_frame(directory, narrow):
@@ -249,9 +273,14 @@ if __name__ == '__main__':
     source.add_argument('--range', choices=['full', 'narrow'])
     source.add_argument('--raw-snapshot', type=Path)
     source.add_argument('--raw-latest', type=Path)
+    source.add_argument('--camera', action='store_true')
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error('run on the unprivileged desktop')
+    if args.camera:
+        os.environ['OPENBLAS_NUM_THREADS'] = '1'
+        follow(Path('/run/e850-camera/latest'), interactive=True)
+        sys.exit(0)
     if args.raw_snapshot:
         snapshot(args.raw_snapshot)
         sys.exit(0)

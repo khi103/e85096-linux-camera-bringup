@@ -1,10 +1,12 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-[VGA 드라이버 시험](archive/20261216-vga-start_KO.md)에서 4796ad7d를 RAM 부팅으로 선택했다. 25초 동안 521장, Xfce 512회 갱신, 정상 종료를 확인했다. [기존 두 실패](archive/20261216-live-desktop_KO.md) 이후의 결과다. 기본 부팅 전환·반복 실행·하드웨어 ISP·독립 POWER는 미완료다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP·CAM 주파수 전환·기본 부팅 전환·Windows 로그인 대기 단독 연결·독립 POWER는 미검증이다.
+
+원격 Xfce에서 **OV5647 Camera**를 더블클릭한다. LIVE 번호가 올라가고 영상이 변하면 정상이다. 창의 X나 Esc로 닫는다. 카메라는 로그인할 때 자동으로 켜지지 않는다. 오류창이 남으면 닫고 서비스 기록을 확인한다. [설치 경로](RELEASE_COMPOSITION_KO.md#ov5647-사용자-앱)를 참고한다.
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
-[시험 부팅과 복구](archive/20261216-isp-trial_KO.md)는 개발 이력이다. 새 설치에서 Wi-Fi는 온도 기록 패치 뒤에 [PHY 기동 여유 패치](../tools/functional-acceptance/wlan-boot/phy-margin.patch)를 적용한 구성의 다음 부팅 검증을 기다린다. 대상 Linux에서 `journalctl -b -u e850-wifi --no-pager`의 WLAN_DRIVER_READY와 실제 인증, DHCP, PC SSH와 VNC를 각각 확인한다. 최초 실패 뒤 수동 복구된 부팅은 자동 연결 통과에서 제외한다.
+[시험 부팅과 복구](archive/20261216-isp-trial_KO.md)는 개발 이력이다. 새 설치에서 Wi-Fi는 온도 기록 패치 뒤에 [PHY 기동 여유 패치](../tools/functional-acceptance/wlan-boot/phy-margin.patch)를 적용한 구성을 사용한다. 대상 Linux에서 `journalctl -b -u e850-wifi --no-pager`의 WLAN_DRIVER_READY와 실제 인증, DHCP, PC SSH와 VNC를 각각 확인한다. 최초 실패 뒤 수동 복구된 부팅은 자동 연결 통과에서 제외한다.
 
 ## 새 보드에서 시작하기
 

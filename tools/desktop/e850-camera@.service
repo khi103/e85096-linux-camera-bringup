@@ -1,0 +1,22 @@
+[Unit]
+Description=E850 OV5647 local camera for %i
+Requires=e850-platform.service
+After=e850-platform.service
+
+[Service]
+Type=simple
+ExecCondition=/usr/bin/python3 -I /opt/e850-camera/e850-camera.py --compatible
+ExecStart=/usr/bin/python3 -I /opt/e850-camera/e850-camera.py %i
+RuntimeDirectory=e850-camera
+RuntimeDirectoryMode=0710
+UMask=0077
+Restart=no
+TimeoutStopSec=15
+SendSIGKILL=no
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

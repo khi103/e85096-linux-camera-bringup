@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OV5647 Camera
+Name[ko]=OV5647 카메라
+Comment=Live color preview
+Icon=camera-photo
+Exec=/usr/bin/python3 -I /opt/e850-camera/e850-preview.py --camera
+Terminal=false
+StartupNotify=false

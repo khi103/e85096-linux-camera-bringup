@@ -1,0 +1,19 @@
+[Unit]
+Description=Install E850 preview launcher on the private Xfce desktop
+Requires=e850-xfce@%i.service e850-camera@%i.service
+After=e850-xfce@%i.service e850-camera@%i.service
+PartOf=e850-xfce@%i.service
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/systemctl is-active --quiet e850-camera@%i.service
+User=%i
+UMask=0077
+ExecStart=/usr/bin/python3 -I /opt/e850-camera/install-icon.py
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+RemainAfterExit=yes
+
+[Install]
+WantedBy=e850-xfce@%i.service

@@ -1,6 +1,6 @@
 # 최종 실습 가이드의 기능 검증 증거
 
-[VGA 드라이버 시험](archive/20261216-vga-start_KO.md)에서 4796ad7d를 RAM 부팅으로 선택했다. 25초 동안 521장, Xfce 512회 갱신, 정상 종료를 확인했다. [기존 두 실패](archive/20261216-live-desktop_KO.md) 이후의 결과다. 기본 부팅 전환·반복 실행·하드웨어 ISP·독립 POWER는 미완료다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP·CAM 주파수 전환·기본 부팅 전환·Windows 로그인 대기 단독 연결·독립 POWER는 미검증이다.
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 

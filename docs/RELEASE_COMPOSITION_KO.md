@@ -1,6 +1,29 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[VGA 드라이버 시험](archive/20261216-vga-start_KO.md)에서 4796ad7d를 RAM 부팅으로 선택했다. 25초 동안 521장, Xfce 512회 갱신, 정상 종료를 확인했다. [기존 두 실패](archive/20261216-live-desktop_KO.md) 이후의 결과다. 기본 부팅 전환·반복 실행·하드웨어 ISP·독립 POWER는 미완료다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP·CAM 주파수 전환·기본 부팅 전환·Windows 로그인 대기 단독 연결·독립 POWER는 미검증이다.
+
+## OV5647 사용자 앱
+
+검증된 커널과 4225e64c… / 4796ad7d… 모듈, Debian Xfce, python3-numpy, python3-tk와 e850-platform.service를 전제로 한다. 신규 설치는 대상 Linux에서 저장소 최상단을 열고 일반 데스크톱 계정으로 실행한다. 기존 설치에 덮어쓰지 않는다. 소스의 NOTES에는 모듈 ELF note의 SHA256이 들어 있다. 새 빌드의 ABI·메타데이터와 실측을 확인한 뒤 해당 빌드에 맞춰야 한다. 학생 보드의 고유 ID가 아니다.
+
+```bash
+set -eu
+user=$(id -un)
+test "$(id -u)" -ge 1000
+test ! -e /opt/e850-camera
+sudo install -d -m 0755 /opt/e850-camera
+sudo install -m 0644 tools/desktop/e850-camera.py tools/desktop/e850-preview.py tools/desktop/install-icon.py tools/desktop/OV5647.desktop tools/functional-acceptance/e850-ov-raw-pair.py /opt/e850-camera/
+sudo install -m 0644 tools/desktop/e850-camera@.service tools/desktop/e850-camera-icon@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now "e850-camera@$user.service" "e850-camera-icon@$user.service"
+systemctl is-active "e850-camera@$user.service" "e850-camera-icon@$user.service"
+sudo journalctl -b -u "e850-camera@$user.service" --no-pager
+```
+
+앱 설치 예시는 신규 보드에서 아직 일괄 검증하지 않았다. 부팅 후 READY, 아이콘 실행 후 LIVE, 닫은 뒤 RELEASED와 READY를 확인한다. 실패하면 해당 요청을 중단하고 로그를 보존한다. ExecCondition이 맞지 않으면 구형 부팅본에서 실행하지 않는다. 수신기는 실제 사용자 UID와 UNIX 소켓을 확인하고, 화면 변환은 일반 계정에서 실행한다. 로컬 순번 검사 함수에는 실험용 호스트 전송·이력 파일 의존성이 없다.
+
+## 이전 기동 구성
+
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
