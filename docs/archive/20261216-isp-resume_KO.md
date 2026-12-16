@@ -116,3 +116,144 @@ PY
 ```
 
 두 Git 조회의 실제 실행문은 N23 뒤 세미콜론 다음에 공백 1개가 더 있었다. 문서에는 줄 끝 공백 제거 후의 해시를 기록했다. 원본 실행 해시는 각각 46d8f6e3a617abb408bdb88c6cff874c9e04d9f504448fcba4d1a4b787624af2, 2887e20006c646a675c4cd5d52c0e489af11d7a526bf99610d3fdbf25d3c4c7b이다.
+
+## 23:30 KST · 프레임 전달부
+
+[구현](../../tools/desktop/e850-isp-frame.c)과 [호출 규약](../../tools/desktop/e850-isp-frame.h)은 독립 라이브러리다. [N23 전면 설정](https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/blob/11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb/exynos/camera/N23/hal3/exynos850/ExynosCameraConfig.h)과 ExynosCameraFrameFactoryPreview.cpp의 단일 카메라 분기를 사용했다. SS1/VC0 → 31S(OTF), 31P → I0S(M2M), ISP → MCSC(OTF) → M0P. 커널의 31P와 M0P 처리와 is-groupmgr.c의 동적 cid 배정을 확인했다. 노드 번호에서 100을 뺀 vid를 쓴다. 이 보드용 출력은 is-video.c가 지원하는 단일 영상 평면 NV12이며 HAL 기본 NV21M과 다르다.
+
+- 애플리케이션이 승인된 제어값과 시나리오를 담은 독립된 51200 B 평면을 준비한다. e850_31s가 출력 요청을 구성한다. 센서 RAW10과 31S 리더의 포맷 표기를 구분한다. 완료된 31S와 31P의 리더 인덱스, 요청 번호, 실제 프레임 번호 및 오류를 확인한 후 e850_i0s가 같은 메타데이터에 ISP 출력 요청을 설정한다. 31P 영상 307200 B와 함께 I0S로 전달할 때까지 소유권을 유지한다. e850_m0p의 반환 포인터는 M0P 재등록 전까지만 쓴다. 460800 B 영상만 [NV12 표시기](20261216-nv12-view_KO.md)에 넘긴다.
+- 영상 메모리 확보와 큐 실행, 센서 제어값과 튜닝은 이 라이브러리가 제공하지 않는다. 중복 확인된 입력이나 합성 입력은 실측이 아니다. ASan/UBSan 48장 정상·오류 모의, AArch64 링크 통과. 샌드박스 내부의 LeakSanitizer ptrace 오류는 같은 검사를 WSL에서 실행해 해결했다. 실행 중인 카메라와 프리뷰에는 변경 없음.
+- SHA256 C 4e566474def4b380c7a83c2729088c3d6c3b60c4a76efd0e8a8067d1187cbd76, 헤더 64b4c781b83805b8570e4648fa5a948387b4e55087a1101bac0eadf0d41620ff, AArch64 라이브러리 0569669ac47158d038364419fc88297b5877836fdc3b5ba81f953cd6fb7e76b4.
+
+### 프레임 전달부 빌드와 합성 시험
+
+WSL Ubuntu · SHA256 `5085aa0f460de0b92dc03f7c95413bbaff92ee12f400baaf1651b2cf54a506ee`
+
+```bash
+set -eu
+d=/tmp/e850-ov-abi-cBTys0Tg
+cd tools/desktop
+echo "4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b  $d/fimc-is-metadata_exynos3830.h" | sha256sum -c -
+cat > "$d/frame.c" <<'EOF'
+#include <assert.h>
+#include <stdio.h>
+#include "e850-isp-frame.c"
+#include "e850-nv12.c"
+static _Alignas(8) unsigned char ctrl[E850_META], capture[E850_META];
+static uint8_t buf[E850_NV12], rgb[E850_BA81 * 3];
+int main(void) {
+    Shot *s = (void *)ctrl;
+    Stream *m = (void *)capture;
+    const uint8_t *p = NULL;
+    struct e850_capture cap = {capture, sizeof capture, buf, E850_BA81,
+                                V4L2_PIX_FMT_SBGGR8, 640, 4, 0};
+    assert(e850_31s(ctrl, 51160, 1, V4L2_PIX_FMT_SBGGR12) == -EINVAL);
+    assert(e850_31s(ctrl, E850_META, 0, V4L2_PIX_FMT_SBGGR12) == -EINVAL);
+    for (unsigned i=1; i<=48; ++i) {
+        memset(ctrl, 0, E850_META);
+        memset(capture, 0, E850_META);
+        s->setfile = 3;
+        assert(!e850_31s(ctrl, E850_META, i, V4L2_PIX_FMT_SBGGR12));
+        assert(s->node_group.capture[0].vid==22 && s->node_group.leader.vid==20);
+        s->shot.dm.request.frameCount = i+91;
+        cap.format=V4L2_PIX_FMT_SBGGR8; cap.used=E850_BA81;
+        m->rcount=i; m->fcount=i+91; m->findex=4; m->fvalid=1;
+        memcpy(m->output_crop_region,vga,sizeof(vga));
+        assert(e850_i0s(ctrl,E850_META,&cap,i+1,0)==-EBADMSG);
+        assert(e850_i0s(ctrl,E850_META,&cap,i,V4L2_BUF_FLAG_ERROR)==-EIO);
+        assert(!e850_i0s(ctrl,E850_META,&cap,i,0));
+        assert(s->node_group.capture[0].vid==70 && s->node_group.leader.vid==30);
+        assert(s->setfile==3 && s->shot.ctl.request.frameCount==i);
+        assert(e850_i0s(ctrl,E850_META,&cap,i,0)==-EPROTO);
+        cap.format=V4L2_PIX_FMT_NV12; cap.used=E850_NV12;
+        m->findex=cap.leader_index=2;
+        memset(buf,i+20,E850_BA81);
+        memset(buf+E850_BA81,128,E850_BA81/2);
+#define FINISH() e850_m0p(ctrl,E850_META,&cap,i,i+91,0,&p)
+        assert(!FINISH() && p==buf);
+        assert(!e850_nv12_rgb(p,E850_NV12,rgb,sizeof rgb,640,480,0));
+        assert(rgb[0]==i+20 && rgb[sizeof rgb-1]==i+20);
+#define BAD(field,value,err) do { __typeof__(field) old=(field); (field)=(value); p=buf; assert(FINISH()==-(err) && !p); (field)=old; } while (0)
+        BAD(cap.flags,V4L2_BUF_FLAG_ERROR,EIO);
+        BAD(s->invalid,1,EIO);
+        BAD(cap.used,E850_NV12-1,EINVAL);
+        BAD(cap.stride,672,EINVAL);
+        BAD(cap.format,V4L2_PIX_FMT_NV21,EINVAL);
+        BAD(cap.meta_size,51199,EINVAL);
+        BAD(s->shot.magicNumber,0x34567892,EPROTO);
+        BAD(m->fvalid,0,EBADMSG);
+        BAD(m->findex,3,EBADMSG);
+        BAD(m->rcount,i+1,EBADMSG);
+        BAD(m->fcount,i+90,EBADMSG);
+        BAD(m->output_crop_region[2],638,EBADMSG);
+        cap.leader_index=4;
+    }
+    puts("HOST_SYNTHETIC_OK 48");
+}
+EOF
+gcc -I. -I"$d" -std=gnu11 -Wall -Wextra -Werror -O1 -fsanitize=address,undefined -no-pie "$d/frame.c" -o "$d/test"
+"$d/test"
+aarch64-linux-gnu-gcc -I"$d" -std=gnu11 -Wall -Wextra -Werror -O2 -fPIC -shared -Wl,-z,defs,-z,relro,-z,now e850-isp-frame.c e850-nv12.c -o "$d/libe850-isp.so"
+file "$d/libe850-isp.so"
+sha256sum e850-isp-frame.[ch] e850-nv12.c "$d/libe850-isp.so"
+```
+
+### 기존 SSH로 영상 노드와 메모리 장치 권한 조회
+
+WSL Ubuntu · SHA256 `510409a43aa9fe5107f22693613cb7817e2a69ee4fc1653ecbaf5bc685f53e56`
+
+```bash
+python3 -I - send <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import sys,re
+cmd=r'''set -eu
+export LC_ALL=C
+test "$(tr -d '\n' </proc/sys/kernel/random/boot_id | sha256sum | cut -d' ' -f1)" = 31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819
+for f in /sys/class/thermal/thermal_zone*/temp; do
+ t=$(cat "$f"); test "$t" -lt 76000; test "$t" -gt 0
+done
+for n in 101 120 122 130 160 170 214; do
+ f=/sys/class/video4linux/video$n
+ if test -c /dev/video$n && test -r "$f/name"; then
+   printf 'VIDEO %s %s ' "$n" "$(cat "$f/name")"
+   if test -r /dev/video$n && test -w /dev/video$n; then echo RW; else echo LIMITED; fi
+ else echo "VIDEO $n missing"; fi
+done
+for f in /dev/dma_heap/system /dev/dma_heap/linux,cma /dev/ion; do
+ if test -c "$f" && test -r "$f" && test -w "$f"; then echo "ALLOC $f RW"; else echo "ALLOC $f unavailable"; fi
+done
+echo DONE'''
+def parse(raw):
+ rows=raw.decode('ascii').splitlines()
+ if len(rows)!=11 or rows[-1]!='DONE':raise ValueError('incomplete')
+ for n,row in zip([101,120,122,130,160,170,214],rows):
+  if not re.fullmatch(f'VIDEO {n} (missing|[a-zA-Z0-9_.:-]+ (RW|LIMITED))',row):raise ValueError('node name')
+ for n,row in zip(['system','linux,cma','ion'],rows[7:10]):
+  if row not in ['ALLOC /dev/'+('dma_heap/' if n!='ion' else '')+n+' '+mode for mode in ('RW','unavailable')]:raise ValueError('heap')
+ return rows
+sample=(''.join('VIDEO %d missing\n'%n for n in [101,120,122,130,160,170,214])+'ALLOC /dev/dma_heap/system RW\nALLOC /dev/dma_heap/linux,cma unavailable\nALLOC /dev/ion unavailable\nDONE\n').encode()
+assert len(parse(sample))==11
+for bad in (sample[:-6],sample.replace(b'122',b'123'),sample.replace(b' RW',b' invalid')):
+ try:parse(bad)
+ except ValueError:continue
+ raise RuntimeError
+s.run(['dash','-n'],input=cmd.encode(),check=True)
+if sys.argv[1]=='send':
+ b=ssh(cmd)
+ fd,path=tempfile.mkstemp(prefix='e850-isp-nodes-',dir=P.home()/'.local/share/e850-evidence',suffix='.txt')
+ with os.fdopen(fd,'wb') as f:f.write(b)
+ print(P(path).name,len(b),hashlib.sha256(b).hexdigest(),flush=True)
+ print(*parse(b),sep='\n')
+else:print('DRY_OK')
+PY
+```
