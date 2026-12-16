@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 08:46 KST)
+## 현재 재개 지점 (2026-12-16 09:54 KST)
+
+- 6d45fe1 이후 [설치 규칙 대조](EXPERIMENT_LOG.md). erd850 Android 13은 GM1SP·4H5YC·5E9에 대응한다. OV5647에 다른 파일명을 연결하는 근거가 없다. 참고 DT에 명시된 두 ISP 바이너리는 모두 미확보다. DVS의 Delta_10_2000FPS.txt는 센서 설정이며 예정된 이벤트 수집은 ISP 우회 경로다. OV5647 하드웨어 ISP용 초기 튜닝을 우선 확보한다.
 
 - 실제 SSH에서 is_simmian 등록 확인. 일반 계정 읽기·쓰기 불가, is_tuning_json과 is_tuning_socket 미등록. 권한 변경이나 장치 열기 없이 확인했다. [Linaro 문의처](https://www.linaro.org/contact/)와 [공급처 사양](archive/20261216-isp-tuning_KO.md)을 연결했다. 문의 전송은 하지 않았다. erd850 릴리스 API 403은 미확인이다.
 
