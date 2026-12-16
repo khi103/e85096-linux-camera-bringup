@@ -4443,3 +4443,11 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - [실제 네트워크 호출 기록](archive/20261216-usb-trial_KO.md) 1a74ca2add3b33e44bc573bc3293e785d7c7ecaa6f94f91c3a20f7dfdb3c3725. R126 적용. 11:12 e850-platform-obs-fdc43be810bc.json 8d3ea12e5e46081cc85ca52cf74b2f0aebc8efe70df6fcb270d930713ca63518. [전원 대조·DT 수정과 검사](archive/20261216-lan9514_KO.md). LDO24 vmmc disabled, dwmmc2 소비자, 사용 0. LDO11 enabled, LDO30·32 disabled. LDO24 전원이 유력한 원인, 실제 개선 미확인. dtso e6802f026b77b4fcb721a7d3879e8c42812481d4b7511fe654a33ee0f7e7f40a, dtbo 2068f091eba6292a6c423c4bdfe6f5d675e585a822b32f3bf0cb8d7f2454d938. 두 입력 모두 원본 전체 속성과 메모리 예약 대조 통과. 개인 경로 e850-inactive-lan9514-tlm3dd1x. 설치 전.
 - 사용자 사진 2개 [보고서 증거](REPORT_EVIDENCE_KO.md). WSL e850-j1-photos-p7FJQZuW chmod 0600, Windows 원본과 cmp 일치. 식별 스티커와 EXIF 포함 가능성이 있어 원본 비공개. Library 도구 미제공.
 - 11:17 전원 대조 문서 ded28084409dd1c0022a22bc8171074ad291147587ca515de0841afd51c9b135. 이번 기록 4개의 Bash·Python 구문과 로컬 링크, git diff --check 통과.
+
+## 2026-12-16 11:18 KST — LDO24 변경 전 의존성 확인
+
+- deb136d. vmmc 공급자 변경 전 필수 확인 사항은 dwmmc2의 실제 매체 유무와 eMMC 경로, 별도 LDO25 상태, 기존 부팅 입력 및 사용 상태다. 기존 COM12 읽기 전용 COUNT 2 MAX 702와 bash -n 확인. 별도 부팅 전환 없음.
+
+- e850-platform-obs-6f988c3b2d8e.json SHA256 ed3e808310277adb03ac209a629af2812df2172f3db9a48c6b1ff3ed1eb5770c. 전송 rc=0, 2/2 개별 마커 정상. 전용 OBS를 사용하므로 Wi-Fi 전체 판정 STOP은 이 두 측정의 성공 판정에 사용하지 않는다. mmc0=dwmmc0 MMC 1개, mmc1=dwmmc2 카드 0개, LDO25 3 V enabled 1, jobs/inhibit 0, who 1. 기존 ports DT ca0efc62d1850f6a51edc82bdaa49778d5615fc28c793c778acf0fe0794d6feb, initramfs f58a2acdd16b3ae77880ceb083e8f8eba4bcdd84f11427d087ce6824bb25a855, Image-r3 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1.
+- [기존 UART 경로 확장과 재생 명령](archive/20261216-lan9514_KO.md). e850-ov-functional-trial.py SHA256 a69dc87bb45343717c193e2846a3c7d29a237ed054f83d25d622611c86515acf. 기존 52개 명령 대조와 추가 23개 모의 응답(최대 140 B), 불일치 31개 및 혼용 거부, fdtput 전체 노드·예약 대조 통과. 신규 보드 시험 미실행.
+- 실제 복귀본 e850-itmon-boot-36d83e31d5의 restored-boot.json 484 B 1d283fd0d8e0f2c17101ae687575476f33b9c8b2257539a6b978e2d499e2a75f, after-boot1-env.bin 131072 B 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e, restored-service.zip 40948 B d181a8fbd7b206a71148a50e19898c931a9d2a075e664ee31d9e853cb64eb7f9. 모두 WSL 비공개.

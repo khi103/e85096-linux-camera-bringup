@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:17 KST)
+## 현재 재개 지점 (2026-12-16 11:25 KST)
+
+- deb136d 이후 [RAM 시험 준비](archive/20261216-lan9514_KO.md). e850-platform-obs-6f988c3b2d8e.json에서 eMMC dwmmc0, dwmmc2 카드 없음. UART 명령 재생 및 DT 대조 통과. 현재 xhci_exynos 포함 78개, 기존 77개 전제와 과거 로그 경계를 먼저 대조한다. 재부팅 전이다. 보존본 e850-itmon-boot-36d83e31d5.
 
 - e2cb046 이후 [USB Host 시험](archive/20261216-usb-trial_KO.md)에서 xHCI 바인딩, USB2 포트 1개, 장치 모드 및 COM12 복귀 실측. e850-platform-obs-2d79517d1051.json. USB2/3 루트 이외 장치 0. [사진](REPORT_EVIDENCE_KO.md)에서 REV2.0 U16 실장 확인. 이전 일회성 확인은 재사용하지 않는다.
 - [LAN9514 전원](archive/20261216-lan9514_KO.md) e850-platform-obs-fdc43be810bc.json. LDO24가 dwmmc2의 vmmc로 연결되고 비활성 상태다. WSL e850-inactive-lan9514-tlm3dd1x의 ports.dtb 31347f05…와 mode1.dtb 580035fc… 호스트 대조 통과. 기존 설정을 유지하고 먼저 ports만 별도 기동 검토. 현재 파일에 덮어쓰지 않는다. NPU 전원과 GPG1[6]의 리셋 조건 별도 확인.

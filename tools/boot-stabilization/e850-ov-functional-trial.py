@@ -1014,7 +1014,37 @@ def integration_files(f,plan,manifest):
     need(not set(parts)&set(camera) and len(camera)==6,'camera inventory')
     return parts,camera,src,dst
 
-def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None):
+def lan_supply_edit(send, marker):
+    """Apply the reviewed E850-96 Rev 2.0 overlay to the RAM copy only."""
+    node = '/acpm_mfd_bus@11A50000/s2mpu12mfd@1f/regulators/LDO24'
+    def ok(cmd):
+        line = 'if '+cmd+'; then echo Z_OK; else echo Z_BAD; fi'
+        need(len(line.encode('ascii')) <= 150, 'regulator command length')
+        marker(send(line), 'Z_OK', 'Z_BAD')
+    def verify(key, value):
+        ok('fdt get value zcheck '+node+' '+key)
+        ok('test "${zcheck}" = "'+value+'"')
+    ok('fdt get value zcheck /__symbols__ l24_reg')
+    ok('test "${zcheck}" = "'+node+'"')
+    verify('regulator-name', 'vmmc')
+    verify('regulator-min-microvolt', '0x001b7740')
+    verify('regulator-max-microvolt', '0x00337f98')
+    ok('fdt set '+node+' regulator-name vdd_lan')
+    for prop in ('regulator-min-microvolt','regulator-max-microvolt'):
+        ok("fdt set "+node+" "+prop+" '<0x00325aa0>'")
+    ok('fdt set '+node+' regulator-always-on')
+    verify('regulator-name', 'vdd_lan')
+    verify('regulator-min-microvolt', '0x00325aa0')
+    verify('regulator-max-microvolt', '0x00325aa0')
+    ok('fdt get size zcheck '+node+' regulator-always-on')
+    ok('test "${zcheck}" = "0"')
+    ok('fdt get value zcheck /chosen bootargs')
+    ok('test "${zcheck}" = "${bootargs}"')
+    ok('setenv zcheck')
+
+
+def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None,lan_supply=False):
+    need(not lan_supply or (pair == 'ports' and not itmon), 'LAN requires active ports CRCs')
     need(pair is None or (not itmon and pair in PAIR_CRC),'ambiguous ITMON load')
     need(saved['e850_fdt']==resume.FDT_ENV and saved['bootargs']==resume.ARGS and
          saved['fdt_high']==saved['initrd_high']=='0x90000000','FDT environment')
@@ -1030,18 +1060,19 @@ def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None):
     for addr,name,n,crc in files:
         path='/boot/'+name if name=='Image-r3' else '/boot/e850-r3-tmu-trial/'+name
         if itmon and name!='Image-r3':path=ITMON_DIR+'/'+name
-        if pair is not None and name!='Image-r3':path=(PORT_DIR if pair in ('ports','prior-ports') else DM_DIR if pair=='dm' else OPP_DIR if pair in ('opp','prior-opp') else PAIR_DIR)+'/'+name
+        if pair is not None and not lan_supply and name!='Image-r3':path=(PORT_DIR if pair in ('ports','prior-ports') else DM_DIR if pair=='dm' else OPP_DIR if pair in ('opp','prior-opp') else PAIR_DIR)+'/'+name
         text=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
         need(re.search(r'\b'+str(n)+r' bytes read\b',text),'load size '+name)
         a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
     prof.configure_extended_args(a,fd,resume,saved['bootargs'])
     if not itmon and pair is None:i2c_edit(lambda line:a.command(fd,line),resume.exact_marker)
+    if lan_supply:lan_supply_edit(lambda line:a.command(fd,line),resume.exact_marker)
     for i,v in enumerate((0,1,2,3,256,257,258,259)):
         text=a.command(fd,f'fdt print /cpus/cpu@{i:04d} reg').replace('\r','')
         need(re.findall(r'(?m)^reg = <0x00000000 0x([0-9a-fA-F]{8})>\s*$',text)==[f'{v:08x}'],'PSCI map')
     a.verify_header(a.command(fd,'fdt header'))
     if pair is not None:
-        a.note('ITMON_PEER_CRC_AND_FDT_PASS '+pair)
+        a.note('LAN9514_RAM_FDT_READBACK_PASS' if lan_supply else 'ITMON_PEER_CRC_AND_FDT_PASS '+pair)
         return 'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'
     if itmon:
         a.note('ITMON_RAM_CRC_AND_FDT_PASS')
