@@ -5091,3 +5091,9 @@ e1913d3에서 사용자 요청을 반영했다. [이전 제외 사유와 재개 
 ## 2026-12-17 00:52 KST · 현재 모듈과 보드 대조
 
 [실측과 해시](archive/20261217-ov5647-timing_KO.md). SSH 일반 계정으로 적용 중인 DT와 CIS 파라미터 확인. 연결 한 개, aec=Y, test_pattern=N, 44 → 45°C, ISP suspended. 모드 4개가 e925b82c…의 common과 일치했다. 제어기·부팅·연결 미변경. WSL e850-inactive-timing-qbkhww9t에 새 모듈·선택 DTB·빌드 로그 보존 및 재확인.
+
+## 2026-12-17 01:02 KST · ed0074f 이후 OV5647 조회 실패 재현
+
+[소스·검사·한계](archive/20261217-ov5647-limits_KO.md). get_min/max → sensor_get_ctrl → G_CTRL → CALL_CISOPS에서 초기 -1이 u32 최댓값으로 남았다. CIS c46d27f2…에 6개 읽기 콜백 추가. WSL·QEMU 각각 기존 오값 24건 재현과 수정 24건, 직접 조회 24건, 포인터 48건·상태 16건 검사 통과. 별도 ARM64 DT 연동 대역은 QEMU에서 정상 1건과 불일치 5건, Windows SSH dry 3277 확인. 모듈·로그는 비공개 e850-inactive-cis-limits-h6hs7w07에 보존했다. 모듈 설치와 ISP 실행은 하지 않았다.
+
+실제 보드의 실행 중인 DT 네 모드를 ARM64 사용자 공간 대역에 전달했다. 4개 모두 일치, 잘못된 fps 4개 거부. ISP 절전, 43→43°C, /run 임시 파일 회수. WSL e850-dt-cis-pb2cqotq.json 341 B SHA256 `8b5e54d310b999e5201e23c2f292ed58100fbb9a41ae1fbc008a8bd830fd9258`. Library 미연결. 실물 커널 G_CTRL 및 ISP 영상은 미검증.

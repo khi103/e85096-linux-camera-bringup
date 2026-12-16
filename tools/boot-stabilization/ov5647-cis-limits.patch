@@ -1,0 +1,108 @@
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+@@ -12 +12 @@
+- * Exposure and gain controls are not implemented (the framework skips NULL cis_ops); the
++ * Exposure and gain limits are read-only. With the default configuration the
+@@ -84,0 +85,10 @@
++	/* All four setA modes use 0x3a18:19 = 0x00f8. Gain code is Q4.
++	 * Advertise this profile's range, not the entire 10-bit field.
++	 */
++	d->min_analog_gain[0] = 0x10;
++	d->max_analog_gain[0] = 0xf8;
++	d->min_analog_gain[1] = d->min_analog_gain[0] * 1000 / 16;
++	d->max_analog_gain[1] = d->max_analog_gain[0] * 1000 / 16;
++	/* No independent framework digital gain stage (use_dgain = false). */
++	d->min_digital_gain[1] = 1000;
++	d->max_digital_gain[1] = 1000;
+@@ -328,0 +339,84 @@
++/* sensor_get_ctrl() seeds ctrl.value with -1. A missing callback would
++ * report success with UINT_MAX. Return the nominal fixed-VTS range in us,
++ * rounded inward. Automatic VTS extension is not a per-frame measurement.
++ */
++static int ov5647_exposure_limit(struct v4l2_subdev *sd, u32 *us, bool upper)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++	const cis_shared_data *d;
++	u32 hts, vts, pclk, i;
++	u64 ticks;
++
++	if (!us)
++		return -EINVAL;
++	*us = 0;
++	if (!cis || !cis->cis_data)
++		return -EINVAL;
++	d = cis->cis_data;
++	hts = d->line_length_pck;
++	vts = d->frame_length_lines;
++	pclk = d->pclk;
++	for (i = 0; i < ARRAY_SIZE(ov5647_modes); i++)
++		if (hts == ov5647_modes[i].hts && vts == ov5647_modes[i].vts &&
++		    pclk == ov5647_modes[i].pclk)
++			break;
++	if (i == ARRAY_SIZE(ov5647_modes) || !pclk || vts < 8 ||
++	    d->min_coarse_integration_time != 4 ||
++	    d->max_coarse_integration_time != vts - 4)
++		return -ERANGE;
++
++	ticks = (u64)(upper ? vts - 4 : 4) * hts * 1000000;
++	*us = div_u64(ticks + (upper ? 0 : pclk - 1), pclk);
++	return 0;
++}
++
++static int ov5647_min_exposure_time(struct v4l2_subdev *sd, u32 *us)
++{
++	return ov5647_exposure_limit(sd, us, false);
++}
++
++static int ov5647_max_exposure_time(struct v4l2_subdev *sd, u32 *us)
++{
++	return ov5647_exposure_limit(sd, us, true);
++}
++
++static int ov5647_min_analog_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->min_analog_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
++static int ov5647_min_digital_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->min_digital_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
++static int ov5647_max_analog_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->max_analog_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
++static int ov5647_max_digital_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->max_digital_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
+@@ -329,0 +424,6 @@
++	.cis_get_min_exposure_time = ov5647_min_exposure_time,
++	.cis_get_min_analog_gain = ov5647_min_analog_gain,
++	.cis_get_min_digital_gain = ov5647_min_digital_gain,
++	.cis_get_max_exposure_time = ov5647_max_exposure_time,
++	.cis_get_max_analog_gain = ov5647_max_analog_gain,
++	.cis_get_max_digital_gain = ov5647_max_digital_gain,
