@@ -45,7 +45,20 @@ int e850_capture_info(enum e850_role role, const struct v4l2_buffer *buffer,
 
 /* The caller owns the negotiated queues, control template and buffer lifetime.
  * SS1 passes its fresh shot to the OTF 31S child for each request. */
+/* Row-major RGB matrix in millionths. Gains are R, G-even, G-odd, B. */
+struct e850_color {
+    int32_t matrix[9];
+    float gains[4];
+};
+
+/* Caller supplies the negotiated, nonzero VGA FPS range. */
 int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format);
+/* Optional manual color after 31S preparation. Does not supply a setfile. */
+int e850_set_color(void *shot, size_t size, const struct e850_color *color);
+/* Compare the returned dynamic metadata against the original request.
+ * A mismatch is evidence to inspect, not proof of a hardware fault. */
+int e850_check_color(const void *shot, size_t size, uint32_t request,
+                     uint32_t frame, const struct e850_color *expected);
 int e850_i0s(void *shot, size_t size, const struct e850_capture *p31,
              uint32_t request, uint32_t leader_flags);
 int e850_m0p(const void *shot, size_t size, const struct e850_capture *out,

@@ -21,6 +21,11 @@ _Static_assert(sizeof(Shot) == 51160 && sizeof(Stream) == 84, "PABLO sizes");
 _Static_assert(offsetof(Shot, node_group) == 88 && offsetof(Shot, shot) == 2872,
                "PABLO groups");
 _Static_assert(offsetof(Shot, shot.magicNumber) == 51152, "PABLO magic offset");
+_Static_assert(offsetof(Shot, shot.ctl.color.transform) == 2876 &&
+               offsetof(Shot, shot.ctl.color.gains) == 2948 &&
+               offsetof(Shot, shot.dm.color.transform) == 12996 &&
+               offsetof(Shot, shot.dm.color.gains) == 13068 &&
+               offsetof(Shot, shot.dm.aa.awbMode) == 13192, "PABLO color");
 _Static_assert(offsetof(Shot, shot.ctl.request.frameCount) == 3588 &&
                offsetof(Shot, shot.dm.request.frameCount) == 14136, "PABLO counters");
 
@@ -138,6 +143,10 @@ int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
     if (s->invalid || s->shot.dm.request.frameCount ||
         (s->shot.magicNumber && s->shot.magicNumber != SHOT_MAGIC_NUMBER))
         return -EPROTO;
+    /* is_hw_3aa_shot derives microseconds by dividing by the minimum. */
+    const uint32_t *fps = s->shot.ctl.aa.aeTargetFpsRange;
+    if (!fps[0] || fps[0] > fps[1] || fps[1] > 60)
+        return -ERANGE;
     s->shot.magicNumber = SHOT_MAGIC_NUMBER;
     s->shot.ctl.request.frameCount = request;
     memcpy(s->shot.ctl.scaler.cropRegion, vga, sizeof(vga));
@@ -146,6 +155,66 @@ int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
     s->shot.uctl.scalerUd.mcsc_sub_blk_port[INTERFACE_TYPE_YSUM] = MCSC_PORT_NONE;
     group(s, V31S, leader_format, E850_31P, V4L2_PIX_FMT_SBGGR8);
     return 0;
+}
+
+int e850_set_color(void *shot, size_t size, const struct e850_color *color)
+{
+    if (!plane(shot, size) || !color)
+        return -EINVAL;
+    Shot *s = shot;
+    if (s->invalid || s->shot.magicNumber != SHOT_MAGIC_NUMBER ||
+        !s->shot.ctl.request.frameCount || s->shot.dm.request.frameCount ||
+        s->node_group.leader.vid != V31S)
+        return -EPROTO;
+    /* Bounds of this reference profile, not generic DDK limits. */
+    for (int i = 0; i < 4; i++)
+        if (!(color->gains[i] >= 1.0f && color->gains[i] <= 2.0f))
+            return -ERANGE;
+    for (int row = 0; row < 3; row++) {
+        int64_t sum = 0;
+        for (int col = 0; col < 3; col++) {
+            int32_t v = color->matrix[row * 3 + col];
+            if (v < -1500000 || v > 2500000)
+                return -ERANGE;
+            sum += v;
+        }
+        if (sum < 999988 || sum > 1000012)
+            return -ERANGE;
+    }
+    struct camera2_colorcorrection_ctl *c = &s->shot.ctl.color;
+    c->mode = COLORCORRECTION_MODE_TRANSFORM_MATRIX;
+    for (int i = 0; i < 9; i++) {
+        c->transform[i].num = color->matrix[i];
+        c->transform[i].den = 1000000;
+    }
+    memcpy(c->gains, color->gains, sizeof(c->gains));
+    s->shot.ctl.aa.awbLock = AA_AWB_LOCK_OFF;
+    s->shot.ctl.aa.awbMode = AA_AWBMODE_OFF;
+    return 0;
+}
+
+int e850_check_color(const void *shot, size_t size, uint32_t request,
+                     uint32_t frame, const struct e850_color *expected)
+{
+    if (!plane(shot, size) || !expected || !frame || !request)
+        return -EINVAL;
+    const Shot *s = shot;
+    if (s->invalid || s->shot.magicNumber != SHOT_MAGIC_NUMBER ||
+        s->shot.ctl.request.frameCount != request ||
+        s->shot.dm.request.frameCount != frame)
+        return -EBADMSG;
+    const struct camera2_colorcorrection_dm *c = &s->shot.dm.color;
+    if (s->shot.dm.aa.awbMode != AA_AWBMODE_OFF ||
+        c->mode != COLORCORRECTION_MODE_TRANSFORM_MATRIX)
+        return -ENODATA;
+    for (int i = 0; i < 9; i++) {
+        const struct rational r = c->transform[i];
+        if (!r.den)
+            return -ENODATA;
+        if ((int64_t)r.num * 1000000 != (int64_t)expected->matrix[i] * r.den)
+            return -ERANGE;
+    }
+    return memcmp(c->gains, expected->gains, sizeof(c->gains)) ? -ERANGE : 0;
 }
 
 static int completed(const Shot *s, const struct e850_capture *b,
