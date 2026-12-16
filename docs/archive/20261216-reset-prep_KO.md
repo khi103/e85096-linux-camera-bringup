@@ -714,3 +714,329 @@ PY
 ## 1회 복구 실행
 
 사용자 승인 후 e850-ftdi-reset-17r5libt에서 실제 실행했다. SSH RC0, 43/43/41 → 41/41/41 → 42/42/41°C, sync 후 41/42/41°C, eMMC 쓰기 섹터 175792에서 두 표본이 같고 처리 중 I/O 0. 첫 2 B 뒤 3초 무통신과 ACM_UART_LISTENING_90S를 확인하고 사용자에게 RESET SW3 1회만 안내했다. U-Boot 진입과 환경·원본 CRC·RAM의 LAN9514 설정 확인, YMODEM 시작. 실제 수신 로그에서 Ready for binary와 로컬 sb 위치 621568/2767853 B 확인. 전송 중인 상태를 성공으로 판정하지 않는다.
+
+## 실제 복구 결과 및 SSH 관리자 검증
+
+27341cc 이후 2026-12-16 15:51 KST. **이번 부팅에서 ACM과 관리자 접속을 확인했다.** 기존 Wi-Fi와 원격 GUI를 다시 사용할 수 있다. 기본 부팅 파일은 그대로다. RESET에 따른 통신 중단이 있었고 GUI 뷰어는 기존 실행기로 다시 열었다. 무중단 또는 장시간 중단 후 뷰어 자동 복구 성공으로 기록하지 않는다.
+
+- WSL 비공개 e850-ftdi-reset-17r5libt의 session.log 133888 B 559b85166c878ddc107457535d9c2cf7693359e804fcfd799da8e51d9ef0ed22, progress.log 5683 B 2775d9075801b98bf9f607ab5f943a1c9827797aa61e6f4211bb0fc56f231a9f, last-ssh.log 102 B 4879555a578d63d29765b9b857449bcbf823a1a5f11692e38d16f77d0de4cf36. YMODEM 2767853 B, RAM CRC32 217d1497, booti, CORE_BASIC_RUNTIME_PASS, systemd 및 ACM_ORDER_OK. 새 부팅 해시 a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a.
+- 실제 Windows COM12 VID_1D6B&PID_0104와 보드 Linux 관리 셸. e850-platform-obs-38980808daa1.json 1e55141d8da417f24c158e0f30589f920c647525f867dbf71f20aa35d233673f. 3/3, UID 0, configured high-speed, CPU 0–7, /dev/mmcblk0p24, ext4 오류 0, recovery complete 문자열 1회, 52/51/46°C. Wi-Fi activating, 당시 모듈 76개. 재시작은 하지 않았다.
+- e850-platform-obs-cf09da9bcdd9.json 9f226cc6c11d654c61825806ca98d524226eaf23301e1f16610e02196ee4ca02. 같은 부팅에서 2/2, 77개, Wi-Fi·access·tailscaled·desktop·Xfce 모두 active/success, carrier 1, 실패 서비스 0. Wi-Fi 모듈 전 49/45/41°C, PHY 후 49/49/45°C, 후속 43/40/39°C. ext4 및 EP0 오류 0.
+- SSH 일반 계정으로 e850-reset-start-0i1a9fs6.kmsg 159043 B bf211e4108c5d2af10faf1ead4a1d442a4ea97a4fcf3b2f13cfc67153f6b9850 및 e850-reset-live-esrkuvgg.kmsg 172608 B c16072a298c0528ecaa2e3da95846c05108407de93c7a0ea53ca7802b5c79f6e 보존. 0–2002와 389–2416의 중복 원본이 일치하고 EPIPE·누락이 없었다. 해당 구간에 EP0 활성화 실패, 열거 재시도, I/O error, EXT4-fs error, Kernel panic, Internal error: Oops가 없었다. 이 결과로 모든 종류의 오류가 사라졌다고 판단하지 않는다. Library 미연결.
+
+| 순서 | 커널 이벤트 | 부팅 후 초 |
+|---|---|---:|
+| 906 | Binding gadget dwc3-gadget | 6.474128 |
+| 908 | Exynos OTG probe synchronized | 7.233992 |
+| 909 | OTG peripheral idle before ACM | 7.240649 |
+| 914 | ACM gadget bound | 7.251480 |
+| 920 | VBUS on for | 7.345095 |
+| 938–939 | __dwc3_gadget_start 시작·종료 | 7.472143–7.478526 |
+
+유선 PC에서 등록된 키로 새 부팅 해시와 일반 UID 1000 및 Wi-Fi carrier를 확인했다. E850_PC_SSH_OK. 기존 뷰어는 연결 종료, supervisor 0. 기존 실행기 SHA256 0198dab5…로 재연결한 후 보이는 뷰어 1, 로컬 포트 15990 연결 1. Windows에 설치한 실행기는 교체하지 않았다.
+
+[PuTTY 0.85 직렬 설정](https://the.earth.li/~sgtatham/putty/0.85/htmldoc/Chapter3.html#using-cmdline-sercfg)은 유효 서명과 기존 세션·기본 프로필 부재 확인 후 COM12 115200,8,n,1,N을 사용했다. 제목에 COM12가 없어 창 확인 첫 결과는 False였다. 실제 제목 PuTTY, 프로세스 1개, 정상 응답이었다. 사용자가 로컬 root 콘솔에서 passwd e850으로 보드 전용 암호를 직접 설정했다. 암호는 수집하지 않았다. 키 기반 SSH에서 계정 상태 L→P를 대조하고, Windows의 별도 대화형 PowerShell에서 [저장소 실행기](../../tools/desktop/Open-E850.ps1) -VerifyAdmin을 호출했다. sudo -k /usr/bin/id -u 결과가 0일 때만 성공하는 분기에서 프로세스 종료 0. 원격 root 직접 로그인과 SSH 암호 로그인을 열지 않았다. 사용자의 대화형 입력이 필요하며 자동화에 암호를 저장하지 않는다.
+
+재현 시 [관리자 경로 설정](../START_HERE_KO.md)을 먼저 진행한다. RESET은 정상 설치 절차가 아니다. 이번에 검증한 RAM 파일과 저장본은 길이가 다르다. RAM 파일을 원래 경로에 단순 복사하면 원래 환경의 길이 검사에 실패한다. 저장본·복구본·환경 보호를 유지하고 새 기본 경로 전환과 재부팅은 별도 검증한다.
+
+### UART 크기와 순서 표식
+
+WSL Ubuntu · SHA256 `518b5c72539e8128a9af8d4cd03b103afdf450ad6b3d3558f427407cf8786419`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - <<'PY'
+from pathlib import Path
+import time,hashlib
+d=Path.home()/'.local/share/e850-evidence/e850-ftdi-reset-17r5libt'
+b=(d/'session.log').read_bytes()
+import re
+for f in ['session.log','progress.log','last-ssh.log']:
+ data=(d/f).read_bytes()
+ print(f,len(data),hashlib.sha256(data).hexdigest())
+u=b.decode('ascii','replace').replace('\r','')
+for tag in ['## Total Size','## Start Addr','217d1497','Starting kernel ...','Binding gadget dwc3-gadget','Exynos OTG probe synchronized','OTG peripheral idle before ACM','ACM gadget bound','VBUS on for','__dwc3_gadget_start +++','__dwc3_gadget_start ---','failed to enable ep0','Kernel panic','ACM_UART_ORDER_ONLY','systemd[1]','CORE_BASIC_RUNTIME_PASS','EXT4-fs error']:
+ print(tag,u.count(tag),u.find(tag))
+PY
+```
+
+### COM12 첫 실측
+
+WSL Ubuntu · SHA256 `b8021801fe742717e3e88491be9e2d8686f34cf412529092ac787397d328907b`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["echo OBS=UID:$(id -u);echo OBS=BOOT:$(tr -d '\\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64);echo OBS=ACCT:$(passwd -S e850|cut -d' ' -f2);echo OBS=ACM:$(cat /sys/class/udc/13600000.dwc3/state):$(cat /sys/class/udc/13600000.dwc3/current_speed);echo OBS=CPU:$(cat /sys/devices/system/cpu/online);echo OBS=EXT4:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=MODULES:$(wc -l </proc/modules)","for z in /sys/class/thermal/thermal_zone*;do echo OBS=TEMP:$(cat \"$z/type\"):$(cat \"$z/mode\"):$(cat \"$z/temp\");done;for u in e850-platform e850-wifi e850-access e850-tailscaled e850-xfce@e850;do echo OBS=UNIT:$u:$(systemctl is-active \"$u\" || true):$(systemctl show --value -p Result \"$u\");done;echo OBS=FAILED:$(systemctl list-units --failed --no-pager --no-legend|wc -l)","echo OBS=EP0:$(dmesg|grep -c 'failed to enable ep0'||true);echo OBS=MOUNT:$(findmnt -nr -o SOURCE /);echo OBS=KERNEL:$(uname -r);echo OBS=RECOVERY:$(dmesg|grep -ic 'recovery complete'||true);echo OBS=ERRORS:$(dmesg|grep -iEc 'EXT4-fs error|I/O error|SQUASHFS error|Kernel panic|soft lockup|Internal error: Oops'||true);echo OBS=WIFI:$(cat /sys/class/net/wlan0/carrier 2>/dev/null||echo unknown);echo OBS=JOURNAL:$(journalctl -b -k -o cat --no-pager|wc -l)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### Wi-Fi 기동 완료 실측
+
+WSL Ubuntu · SHA256 `e0c2fcf935215b5ca43a0900d9350aca0ea1d4d327a67207646cac9e361eea12`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["for u in e850-wifi e850-access e850-tailscaled e850-desktop@e850 e850-xfce@e850;do echo OBS=UNIT:$u:$(systemctl is-active \"$u\" || true):$(systemctl show --value -p Result \"$u\");done;echo OBS=FAILED:$(systemctl list-units --failed --no-pager --no-legend|wc -l);echo OBS=carrier:$(cat /sys/class/net/wlan0/carrier 2>/dev/null||echo unknown);echo OBS=modules:$(wc -l </proc/modules)","journalctl -b -u e850-wifi -o cat --no-pager | grep -E 'WLAN_THERMAL|WLAN_DRIVER_READY|WLAN_STOP|thermal state|WIFI_STOP' | tail -7 | sed -E 's/[^a-zA-Z0-9._:=+,-]/_/g;s/^/OBS=/';echo OBS=EP0:$(journalctl -b -k -o cat --no-pager|grep -c 'failed to enable ep0'||true);echo OBS=EXT4:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=THERM:$(cat /sys/class/thermal/thermal_zone*/temp|paste -sd,);echo OBS=USER:$(id -u e850):$(passwd -S e850 | cut -d' ' -f2);echo OBS=ADMIN:$(id -nG e850|tr ' ' '\\n'|grep -cx sudo)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### Windows 별도 터미널에서 SSH 관리자 인증
+
+WSL Ubuntu · SHA256 `8bf31db4172c76d30848987a514f442ae6061e1b661459ee4367807fc9a9368f`
+
+```bash
+python3 -I - <<'PY'
+import subprocess as s
+from pathlib import Path
+src=Path("tools/desktop/Open-E850.ps1").resolve()
+file=s.check_output(['wslpath','-w',str(src)],text=True).strip()
+assert "'" not in file and '"' not in file
+ps=r'''
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$cfg=Join-Path $d ssh_config
+$f='__FILE__'
+if((Get-FileHash -LiteralPath $f).Hash -ne "a9484e8e6109d56af0bebbb034e295657ca673bc1c57e87e7774c60b35592b4a"){throw "source"}
+$cmd='set -eu; test $(head -c 36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64) = a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a; test $(id -u) = 1000; set -- $(LC_ALL=C passwd -S); test x${2-} = xP; echo ACCOUNT_READY'
+$r=& "$env:WINDIR\System32\OpenSSH\ssh.exe" -T -F $cfg -o BatchMode=yes -o StrictHostKeyChecking=yes e850 $cmd
+if($LASTEXITCODE -ne 0 -or $r -cne 'ACCOUNT_READY'){throw 'Account not ready'}
+$r
+$x=Start-Process -FilePath "$PSHOME\powershell.exe" -PassThru -ArgumentList @("-NoProfile","-File",('"' + $f + '"'),"-VerifyAdmin")
+"Interactive SSH started"
+if(!$x.WaitForExit(180000)){throw "interactive check still open"}
+"Verification exit="+$x.ExitCode
+if($x.ExitCode -ne 0){exit 1}
+'''
+ps=ps.replace('__FILE__',file)
+s.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],check=True,timeout=208)
+PY
+```
+
+### 새 부팅의 전체 초기 커널 구간 대조
+
+WSL Ubuntu · SHA256 `513b1e7ba1d12aa48617c820de340b30173b2ce57622f00b35cddbdb1679d7fd`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,sys,hashlib,subprocess,os,tempfile,re
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/desktop/install-remote.py')
+assert hashlib.sha256(Path('tools/desktop/install-remote.py').read_bytes()).hexdigest()=='6c7008f494f3454222cb06a0c2108c5154d8ff0c4994b9c093b79ce447c8374d'
+cmd=r'''set -eu
+test "$(id -u)" -ge 1000
+test "$(tr -d '\n' </proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a
+f=/run/e850-platform-startup.kmsg
+test -f "$f" && test ! -L "$f" && test "$(stat -c %s "$f")" -lt 524288
+sha256sum "$f" | cut -c1-64
+cat "$f"
+printf '\n!RING_START\n'
+timeout 9 python3 -I - <<'EOS'
+import os,sys,time,errno
+fd=os.open('/dev/kmsg',os.O_RDONLY|os.O_CLOEXEC|os.O_NONBLOCK)
+out=[]
+try:
+ for i in range(16000):
+  try:b=os.read(fd,65536)
+  except BlockingIOError:break
+  except BrokenPipeError:
+   out.append(b'!EPIPE\n')
+   continue
+  if not b:break
+  out.append(b)
+ else:raise RuntimeError('limit')
+finally:os.close(fd)
+v=b''.join(out)
+assert 0<len(v)<2097152
+sys.stdout.buffer.write(v)
+EOS
+'''
+subprocess.run(['sh','-n'],input=cmd,text=True,check=True)
+compile(cmd.split("<<'EOS'\n")[1].split('\nEOS')[0],'board','exec')
+def split(b):return re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+def number(line):return int(line.split(b',',2)[1])
+if sys.argv[2]=='dry':print('SSH',len(cmd));sys.exit()
+cfg=m['windows'](type('Win',(),{'POWERSHELL':'powershell.exe'}),r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+r=subprocess.run(['ssh.exe','-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=7','-F',cfg,'e850',cmd],capture_output=True,timeout=22)
+assert r.returncode==0 and not r.stderr and r.stdout.count(b'\n!RING_START\n')==1
+raw,b=r.stdout.split(b'\n!RING_START\n')
+h0,a=raw.split(b'\n',1)
+assert hashlib.sha256(a).hexdigest().encode()==h0
+with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-reset-start-',suffix='.kmsg',delete=False) as f:
+ f.write(a);print(Path(f.name).name,len(a),h0.decode())
+h=hashlib.sha256(b).hexdigest()
+print('RC',r.returncode,'stderr length',len(r.stderr),'EPIPE',b.count(b'!EPIPE'))
+assert r.returncode==0 and not r.stderr and b
+with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-reset-live-',suffix='.kmsg',delete=False) as f:
+ f.write(b)
+ print(Path(f.name).name,len(b),h)
+rows=split(a)
+assert b''.join(rows)==a and all(number(v)==i for i,v in enumerate(rows))
+print('startup',len(rows))
+for c in b.split(b'!EPIPE\n'):
+ if not c:continue
+ part=split(c)
+ assert b''.join(part)==c and all(number(v)==number(part[0])+i for i,v in enumerate(part))
+ print('span',number(part[0]),number(part[-1]))
+ for v in part:
+  i=number(v)
+  if i<len(rows):assert rows[i]==v
+  elif i==len(rows):rows.append(v)
+  else:raise RuntimeError('kernel log gap')
+for marker in [b'Kernel panic',b'EXT4-fs error',b'I/O error',b'Internal error: Oops',b'failed to enable ep0',b'usb enumeration fail',b'Exynos OTG probe synchronized',b'Binding gadget dwc3-gadget',b'OTG peripheral idle before ACM',b'ACM gadget bound',b'VBUS on for',b'__dwc3_gadget_start +++',b'__dwc3_gadget_start ---',b'high-speed config']:
+ print(marker,[(number(v),int(v.split(b',')[2])) for v in rows if marker in v][:6])
+assert all(number(l)==n for n,l in enumerate(rows))
+print('last',number(rows[-1]),'first seen',number(split(b)[0]))
+for pat in [b'failed to enable ep0',b'retry USB enumeration',b'USB_STATE_CONFIGURED|high-speed config|USB_STATE_CONNECTED',b'dwc3_gadget_reset_interrupt',b'VBUS on for|VBUS off for',b'__dwc3_gadget_start',b'13600000[.](usb|dwc3)',b'usb disconnect|connected to host']:
+ hits=[(number(l),int(l.split(b',',3)[2])//1000000) for l in rows if re.search(pat,l,re.I)]
+ print(pat[:16],len(hits),hits[-3:])
+PY
+```
+
+### 기존 PuTTY 확인
+
+Windows PowerShell
+
+```powershell
+$ErrorActionPreference="Stop"
+$f=Join-Path $env:ProgramFiles "PuTTY\putty.exe"
+$p="HKCU:\Software\SimonTatham\PuTTY\Sessions\Default%20Settings"
+"PuttyVersion="+(Get-Item -LiteralPath $f).VersionInfo.FileVersion
+"Signature="+(Get-AuthenticodeSignature -FilePath $f).Status
+"ExistingPuTTY="+@(Get-Process -Name putty -ErrorAction SilentlyContinue).Count
+if(Test-Path -LiteralPath $p){
+ $o=Get-ItemProperty -LiteralPath $p
+ "LogOff="+([int]$o.LogType -eq 0)
+ "EchoAuto="+($o.LocalEcho -eq 2)
+ "EditAuto="+($o.LocalEdit -eq 2)
+}else{"NoProfile"}
+"COM12="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+```
+
+### SSH와 GUI 재연결 및 로컬 콘솔 열기
+
+Windows PowerShell
+
+```powershell
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$p=Join-Path $d Open-E850.ps1
+if((Get-FileHash $p).Hash -ne "0198dab5ab1f524efda0cb994b1ced2fc4d2a644eaeb874269762595ac4426af"){ throw "launcher" }
+$cmd='test $(id -u) = 1000 && test $(head -c 36 /proc/sys/kernel/random/boot_id | sha256sum | cut -c1-64) = a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a && test $(cat /sys/class/net/wlan0/carrier) = 1 && echo E850_PC_SSH_OK'
+$r=& "$env:WINDIR\System32\OpenSSH\ssh.exe" -T -F "$d\ssh_config" -o BatchMode=yes -o StrictHostKeyChecking=yes e850 $cmd
+if($LASTEXITCODE -ne 0 -or $r -cne "E850_PC_SSH_OK"){throw "SSH"}
+$r
+Get-ChildItem $d -Filter "connection-*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1 |ForEach-Object {Get-Content $_.FullName -Tail 6|ForEach-Object {if($_ -match " (viewer=[a-z]+|stopLine=[0-9]+|start)$"){$Matches[1]}}}
+$x=@(Get-CimInstance Win32_Process -Filter "Name=`"powershell.exe`""|Where-Object {$_.CommandLine -match " -File .*Open-E850.ps1`"?$"})
+"supervisor="+$x.Count
+if($x.Count -eq 0 -and !(Get-NetTCPConnection -LocalPort 15990 -State Listen -ErrorAction SilentlyContinue) -and !(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)){
+ $q=Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Minimized -PassThru -ArgumentList @("-NoProfile","-File",("`""+$p+"`""))
+ Start-Sleep -Seconds 8
+ "exited="+$q.HasExited
+}
+"view="+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$d\vncviewer.exe" -and $_.MainWindowHandle -ne 0}).Count
+"links="+@(Get-NetTCPConnection -RemoteAddress 127.0.0.1 -RemotePort 15990 -State Established -ErrorAction SilentlyContinue).Count
+
+$ErrorActionPreference="Stop"
+$f=Join-Path $env:ProgramFiles "PuTTY\putty.exe"
+$p="HKCU:\Software\SimonTatham\PuTTY\Sessions\Default%20Settings"
+"PuttyVersion="+(Get-Item -LiteralPath $f).VersionInfo.FileVersion
+"Signature="+(Get-AuthenticodeSignature -FilePath $f).Status
+"ExistingPuTTY="+@(Get-Process -Name putty -ErrorAction SilentlyContinue).Count
+if(Test-Path -LiteralPath $p){
+ $o=Get-ItemProperty -LiteralPath $p
+ "LogOff="+([int]$o.LogType -eq 0)
+ "EchoAuto="+($o.LocalEcho -eq 2)
+ "EditAuto="+($o.LocalEdit -eq 2)
+}else{"NoProfile"}
+"COM12="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+if(!(Test-Path -LiteralPath $p) -and (Get-AuthenticodeSignature -FilePath $f).Status -eq "Valid" -and !(Get-Process -Name putty -ErrorAction SilentlyContinue)){
+ $acm=@(Get-PnpDevice -PresentOnly -Class Ports|Where-Object {$_.Status -eq "OK" -and $_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)$"})
+ if($acm.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){throw "ACM"}
+ $term=Start-Process -FilePath $f -ArgumentList @("-serial","COM12","-sercfg","115200,8,n,1,N") -PassThru
+ Start-Sleep -Seconds 2
+ $term.Refresh()
+ "PuTTYwindow="+(!$term.HasExited -and $term.MainWindowHandle -ne 0 -and $term.MainWindowTitle -match "COM12")
+}
+```
+
+### 창 제목 및 연결 상태 대조
+
+Windows PowerShell
+
+```powershell
+$pp=@(Get-Process -Name putty -ErrorAction SilentlyContinue)
+"PuTTY_count="+$pp.Count
+foreach($pr in $pp){"HasWindow="+($pr.MainWindowHandle -ne 0); "Title="+($pr.MainWindowTitle -replace "[^\w \-\.:]","_");"Responding="+$pr.Responding}
+"Viewer="+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.MainWindowHandle -ne 0}).Count
+"Links="+@(Get-NetTCPConnection -RemoteAddress 127.0.0.1 -RemotePort 15990 -State Established -ErrorAction SilentlyContinue).Count
+```

@@ -2,7 +2,7 @@
 
 [현장 복구 준비](archive/20261216-reset-prep_KO.md)에서 현재 보드의 Image-r3·ov5647.dtb·trial-initramfs.cpio.gz 원본을 SSH로 읽어 WSL 산출물과 일치함을 확인했다. USB 동기화 후보는 별도 보존한다. 개발 PC의 관리자 확인 옵션은 GUI 기동과 분리했고 설치본 교체는 하지 않았다.
 
-개발용 [FTDI 복구 제어기](archive/20261216-acm-ep0_KO.md)는 WSL 호스트에서만 사용한다. 부팅 카운트다운과 YMODEM 송신까지 모의 검증했다. 정상 배포본과 실제 보드의 저장된 부팅 구성은 그대로다.
+개발용 [FTDI 복구 제어기](archive/20261216-acm-ep0_KO.md)는 WSL 호스트에서만 사용한다. [실제 복구](archive/20261216-reset-prep_KO.md)에서 YMODEM 및 RAM CRC, COM12 root, SSH sudo, 원격 GUI 재연결을 확인했다. 정상 배포본과 실제 보드의 저장된 부팅 구성은 그대로다.
 
 [UART 실측](archive/20261216-acm-ep0_KO.md)에서 uart0(0x13820000, 115200) 초기 출력과 Linux의 직렬 로그인 구성을 분리했다. CONFIG_SERIAL_EXYNOS=m, exynos-cpupm에 의존하는 exynos_tty.ko는 설치만 됐다. 자동 적재 차단과 ttySAC0 로그인 마스킹을 유지했다. 개발용 USB ACM은 ttyGS0을 사용한다.
 
@@ -16,7 +16,7 @@
 
 [무선 기동 코드](archive/20261216-wlan-thermal_KO.md)는 verified-wlbt-apm-progress → verified-storage-history → verified-storage-progress → thermal-evidence 순서로 패치를 적용한다. 설치본 14450 B ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0, 백업 14252 B 374038a9…. 재부팅 전 44°C와 기동 중 55°C는 별개의 검사다.
 
-[ACM 순서 수정](archive/20261216-acm-ep0_KO.md)은 기존 f58a2acd…에서 bin/stage1-usb에 usb-wait-otg.patch와 usb-wait-probe.patch를 차례로 적용한다. 최신 후보는 2767853 B, 0x2a3bed, CRC32 217d1497, SHA256 41d7abe4ef1a0d2b9c9d0de5ea2e8b98da5fd746e87d77fc268cf3fe2e7fcab2. 새 initramfs는 부팅 미검증이며 현재 저장 경로는 2764600 B로 유지한다. 이전 임시 후보 2767616 B도 별도 보존한다.
+[ACM 순서 수정](archive/20261216-acm-ep0_KO.md)은 기존 f58a2acd…에서 bin/stage1-usb에 usb-wait-otg.patch와 usb-wait-probe.patch를 차례로 적용한다. 최신 후보는 2767853 B, 0x2a3bed, CRC32 217d1497, SHA256 41d7abe4ef1a0d2b9c9d0de5ea2e8b98da5fd746e87d77fc268cf3fe2e7fcab2. 새 initramfs는 RAM 부팅과 USB 실측을 통과했고 현재 저장 경로는 2764600 B로 유지한다. 이전 임시 후보 2767616 B도 별도 보존한다.
 
 [현재 카메라 후보](archive/20261216-ov-pair_KO.md)는 3AA와 CIS, 모드 DT를 함께 보관한다. [USB](archive/20261216-usb-route_KO.md)는 DWC3 dual-role과 xhci_exynos 모듈을 사용한다. 직접 의존 모듈은 dwc3_exynos_usb, phy_exynos_usbdrd_super, exynos_cpupm이다. J1의 ACM과 내부 허브는 같은 경로를 사용하므로 동시 구동하지 않는다.
 

@@ -4673,3 +4673,7 @@ c820bf2 이후 [원본 해시·코드·실행 결과와 현장 복구 절차](ar
 - 15:40 KST 1460d26 이후 사용자가 RESET을 통한 현장 복구 1회를 명시적으로 승인했다. GUI에서 편집 중인 작업 없음. 정상 종료가 불가능한 조건이며 전원 조작은 사용자가 직접 수행한다. 강제 반복, DC 분리, 영구 부팅 환경 쓰기는 포함하지 않는다. 최초 명령 전 호스트와 대상 Python 구문 검사 완료.
 
 - 15:43 KST [실제 복구 진입](archive/20261216-reset-prep_KO.md). e850-ftdi-reset-17r5libt, 유휴 확인 및 41/42/41°C. FTDI 새 부팅 포착, U-Boot 원본 CRC와 RAM DT 검사 통과, YMODEM 전송 시작. 사용자 RESET 1회 범위 사용. 추가 버튼 조작 금지.
+
+### 2026-12-16 15:52 KST — 실제 ACM과 독립 SSH 관리자 접속 복구
+
+27341cc 이후 [코드·원본 해시·실측과 재현 조건](archive/20261216-reset-prep_KO.md). e850-ftdi-reset-17r5libt에서 실제 2767853 B RAM CRC 217d1497, 초기화 순서 통과. e850-platform-obs-38980808daa1.json 및 e850-platform-obs-cf09da9bcdd9.json에서 Windows COM12, UID 0, configured high-speed, 8코어, Wi-Fi 자동 연결과 77개, 서비스 실패 0. e850-reset-start-0i1a9fs6.kmsg와 e850-reset-live-esrkuvgg.kmsg 중복 일치 0–2416, EP0 실패·재시도·ext4 오류 없음. PuTTY로 사용자 직접 passwd 설정 후 정상 계정 상태 P, 키 기반 SSH sudo UID 0 실측. 유선 PC의 기존 GUI를 다시 열고 뷰어 1개와 터널 1개 확인. WSL 비공개, Library 미확인. eMMC 기본 경로·저장 환경은 변경하지 않았다. 추가 전원 전환 없음.

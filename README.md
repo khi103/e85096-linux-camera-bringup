@@ -13,6 +13,8 @@
 
 [ITMON 일반 부팅](docs/archive/20261215-itmon-activation_KO.md)에서 결합과 두 인터럽트 등록을 확인했습니다. [CPU 초기화와 OV5647 포트 수정](docs/archive/20261216-dm-ready_KO.md)을 기본 부팅에 적용했습니다. 부하 시험에서 두 CPU 정책이 각각 12개 동작점을 모두 사용했습니다. [Windows 원격 화면과 입력](docs/REPORT_EVIDENCE_KO.md)을 확인했고 Xfce 바탕화면과 패널에서 파일 관리자를 열 수 있습니다.
 
+[USB 초기화 동기화 및 관리자 복구](docs/archive/20261216-reset-prep_KO.md)를 학생 보드의 RAM 부팅에서 확인했습니다. USB ACM과 키 기반 SSH에서 관리자 명령을 실행했습니다. 기존 eMMC의 기본 부팅 파일은 보존했습니다.
+
 [하드웨어 ISP](docs/archive/20261215-isp-source_KO.md)에 필요한 OV5647 튜닝 파일을 아직 확보하지 못했습니다. 카메라 DVFS 표는 적용했으며 촬영 중 동적 주파수 요청과 ISP 연속 컬러 출력은 미검증입니다. 독립 DC 전원에서 POWER 한 번으로 원격 제어까지 복귀하는 시험, DVS 이벤트와 별도 보드의 독립 재현도 남아 있습니다. [최신 인수인계](docs/HANDOFF_KO.md)에서 진행 상황을 확인할 수 있습니다.
 
 ## 소스와 검증 자료

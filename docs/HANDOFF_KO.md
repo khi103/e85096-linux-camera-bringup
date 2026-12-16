@@ -1,46 +1,16 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 15:40 KST)
+## 현재 재개 지점 (2026-12-16 15:52 KST)
 
-- 1460d26 이후 [실제 RESET 복구](archive/20261216-reset-prep_KO.md) e850-ftdi-reset-17r5libt. 사용자 승인 1회 사용. U-Boot 진입과 원본 CRC 및 RAM DT 확인 후 실제 YMODEM 전송 시작. 추가 조작 금지.
-
-- c820bf2 이후 [SSH 백업과 현장 복구 준비](archive/20261216-reset-prep_KO.md). 부팅 파일 3개 보존·일치. 설정 등 34+14개, 이전 환경과 WLAN 코드 별도 보존. 실제 FTDI 수신 전용 검사 후 포트 해제. GUI와 SSH 유지. 관리자 인증은 미복구다.
-- 사용자 승인 없는 전원 전환 금지. [온도 기준 정정](archive/20261216-reset-prep_KO.md). 이번 FTDI 복구에 44°C 제한을 적용하지 않는다. 실제 46/43/41°C, 보호 활성. 설치된 Wi-Fi의 55°C 조건을 고려해 일시 초과 시 재시작만 보류한다. 명시적 RESET 승인과 직전 냉각·저장·연결·작업 검사 및 동기화 후에만 제어기 송신 모드를 준비한다. 실제 ACM_UART_LISTENING_90S 확인 전에는 버튼 금지. 사진에서 단독 RESET SW3 확인. 일반 POWER 시험은 여전히 마지막이다.
-
-- [FTDI 복구 준비](archive/20261216-acm-ep0_KO.md). 기존 제어기 acm_external_start → acm_window → acm_ram_trial 연결. 두 과거 UART 원본과 PTY 송수신 검증 완료. 실제 감시 프로세스는 없고 전원 전환 및 RAM 시험을 하지 않았다. 새 부팅은 안전한 진입 조건을 확보한 후 진행한다.
-
-- 일반 계정 sync 이후에도 루트 rw 유지, 4초 뒤 Dirty 4 KiB. 정상 종료 상태가 아니다. e850-flush-observation-7e_y5i7l.txt. 임의 전원 차단 금지.
-
-- 7e26009 이후 [정상 재부팅 경로](archive/20261216-acm-ep0_KO.md). 두 재부팅 명령의 정책 조회에 모두 인증이 필요하다. ctrl-alt-del.target은 reboot.target이지만 키보드가 없다. FTDI를 직접 열어 6초 수신한 00 56은 프롬프트가 아니다. 송신·강제 전원 전환 없음.
-
-- 82bb22a 이후 [보드 UART 실측](archive/20261216-acm-ep0_KO.md). FTDI 연결, uart0 활성, exynos_tty.ko 87b851d5… 설치 일치. 미적재로 ttySAC 노드가 없고 로그인은 masked다. WSL에서 UART 입력을 보내지 않는다. 현재 SSH 일반 계정과 GUI를 유지한다. 관리자 콘솔 또는 안전한 정상 재부팅 수단이 필요하다.
-
-- 4c14ecf 이후 [실제 부팅 분기](archive/20261216-acm-ep0_KO.md). 직전 UDC 조회 1020 ms, 이번 17 ms. 이름이 일찍 보여 1초 대기 없이 ACM 연결을 시작했다. 6906e95의 probe 완료 동기화 후보는 실제 적용 전이다. 기존 연결과 저장 부팅 환경은 유지한다.
-
-- 6906e95 이후 [SSH 관리 경로 확인](archive/20261216-acm-ep0_KO.md). e850-admin-pty-yt856icn.txt에서 실제 터미널 할당 성공, 그룹 sudo, 비밀번호 상태 L, 비대화식 sudo 거부. e850-usb-probe-q428sr8j.txt에서 USB 제어 쓰기와 정상 종료·재부팅 권한 없음. 현재 부팅의 초기화 실패이며 하드웨어 손상은 확인되지 않았다. 연결 유지. 관리자 복구 뒤 최초 계정 설정과 독립 SSH 관리 검증이 필요하다.
-
-- 0363dbb 이후 [USB 초기화 완료 동기화](archive/20261216-acm-ep0_KO.md) 추가. 실제 exynos-dwc3 결합과 읽기 성공, COM12 없음. SSH와 GUI 유지. 실보드 부팅 전이다.
-
-- 3917a72 이후 [Windows 경로와 두 UART 원본](archive/20261216-acm-ep0_KO.md). HS01 문제 코드 43은 별도 기록. Host 시험에서 Device로 돌아온 뒤 COM12는 HS11에 13:38 등장하고 13:54 제거됐다. 두 부팅의 RAM 전원·파일 명령 10개 일치. 실패 부팅에서 ACM이 gadget 등록보다 207 ms 앞섰다. 부팅 판정 보강과 PTY만 검증했다. 케이블 재연결을 반복하지 않는다.
+- 27341cc 이후 [RESET 1회 및 실제 관리자 복구](archive/20261216-reset-prep_KO.md). 승인된 1회 사용 완료. 추가 전원 전환 금지. WSL e850-ftdi-reset-17r5libt, RAM 후보 41d7abe4… 2767853 B, CRC 217d1497. UART boot 및 실제 COM12 UID 0, configured high-speed. 커널 0–2416 연속, EP0 실패·재시도·ext4 오류 0. USB 초기화 순서 실기기 1회 통과. 이번 부팅 해시 a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a.
+- e850-platform-obs-38980808daa1.json 및 e850-platform-obs-cf09da9bcdd9.json. Wi-Fi 자동 연결, 77개, 실패 서비스 0, 43/40/39°C. PC에서 키 기반 SSH, 기존 실행기로 뷰어와 터널 재연결. 사용자가 COM12에서 보드 전용 암호 설정, 일반 계정 상태 P와 SSH sudo UID 0 확인. 비밀 입력은 사용자 개인 콘솔에서만 한다. PuTTY가 COM12를 점유할 수 있다. 닫기 전에 상태를 확인하고 SSH를 기본으로 사용한다. FTDI는 U-Boot 복구용이고 Linux ttySAC0 로그인은 비활성이다.
+- eMMC 기본 부팅 파일은 그대로다. RAM 후보를 저장본 위에 단순 복사하지 않는다. 환경의 0x2a2f38을 0x2a3bed와 혼용하지 않는다. 다음은 기존 경로를 보존한 영구 적용 준비와 ISP 미완료 작업이다. 독립 POWER 시험은 여전히 마지막이다. 기존 부팅 파일 3개는 e850-pre-recovery-ai2ce9e8.zip에 보존했다. 새 경로 전환 전에는 재부팅 시 원본으로 돌아간다.
+- 현재 온도 정책과 44°C 여유 기준의 적용 범위는 [실측](archive/20261216-reset-prep_KO.md)을 따른다. 보드 Wi-Fi 기동 중 55°C 조건과 TMU는 변경하지 않았다.
 
 - 02f29c2 이후 [NV12 출력 시험](archive/20261216-nv12-view_KO.md). e850-nv12-fp64iyt7.json에서 시작 조건 미충족, R145 적용 후 e850-nv12-uzdsvbmr.json에서 실제 보드 18프레임 처리, PC 배색 3개와 PNG 검증. 입력은 합성 NV12, 앱 임시 실행 후 정리. 센서·하드웨어 ISP·카메라 DVFS·실시간 속도 검증은 남았다.
 
-- c1e27b8 이후 [재열거 종료](archive/20261216-acm-ep0_KO.md) e850-otg-live-vv57qx8b.kmsg. 부팅 원본 945와 후반 연속 구간 1678·2443·2494에서 EP0 OUT 실패. 89초 시점 2511번에서 자동 재시도 종료. 2835번까지 후속 USB 초기화 기록 없음. COM12 부재, 원격 접속 유지. 두 EPIPE가 있는 자료로 전체 안전 검사를 대체하지 않는다.
+- 5421799 이후 [ISP MCSC 출력 수정](archive/20261216-isp-mcsc-frame_KO.md) 비활성 e850-inactive-ov-mcsc-abew807d, OV fimc-is.ko 63389c39…, 모드 DT e925b82c…, CIS 737f4e00…. 호스트 31건 및 두 프로필 빌드·ABI 통과, 설치 전. DISABLE_SETFILE은 활성화하지 않는다. OV5647 전용 데이터·공식 생성 규격 중 하나를 확보해야 한다.
 
-- 5421799 이후 [ISP MCSC 출력 수정](archive/20261216-isp-mcsc-frame_KO.md) 비활성 e850-inactive-ov-mcsc-abew807d, OV fimc-is.ko 63389c39…, 모드 DT e925b82c…, CIS 737f4e00…. 호스트 31건 및 두 프로필 빌드·ABI 통과, 설치 전. DISABLE_SETFILE은 활성화하지 않는다. OV5647 전용 데이터·공식 생성 규격 중 하나를 확보해야 한다. 관리자 콘솔 복구 시 먼저 보드 일반 계정에 개인 비밀번호를 비공개로 설정하고 SSH에서 sudo 실측 후 USB 의존성을 해소한다. WSL 계정과 구분한다.
-
-- 0325be2 이후 [임시 부팅 제어기](archive/20261216-acm-ep0_KO.md) acm_ram_trial의 YMODEM → CRC → booti → UART 순서 검사를 PTY에서 통합했다. R143. 실제 보드에는 보내지 않았다. 관리자 연결과 정상 재부팅이 먼저다. 이번 부팅의 EP0 실패는 J1 재연결 이전에 발생했다. 물리 손상 원인은 확인되지 않았다.
-
-- 현재 부팅에서 e850-wlan-gui-rjyj347v.txt로 [영상 경로](archive/20261215-camera-access_KO.md) 12개 포함 28개 R/W 확인. e850-wlan-gui-g_u3m7cq.txt에서 12개 이름 일치, XOpenDisplay 800×600×24 확인. 기존 카메라 앱의 system-uncached DMA 힙은 0600으로 일반 계정 접근 불가.
-
-- **실보드 설치 보류**. e850-wlan-gui-mxdr2s_0.txt에서 같은 부팅의 SSH와 GUI 연결 유지, COM12 부재, UART Linux 로그인 비활성, 정상 재부팅 권한 거부를 확인했다. 보드 전원과 현재 세션 유지. 수정본 자동 설치 작업은 실행 중이지 않다.
-
-- **비밀번호 미설정 확인**. 399bbad 이후 사용자 확인과 초기 rootfs 계정 생성 코드가 일치한다. 추가 보드 관리 계정은 확인되지 않았다. [후보 전송](archive/20261216-acm-ep0_KO.md)은 WSL 모의 YMODEM에서 전체 바이트 일치. 안전한 정상 재부팅 경로와 U-Boot 실제 수신 검증이 남았다. 재부팅 전까지 현재 보드의 원격 세션을 보존한다. 기존 부팅 명령의 길이 0x2a2f38을 후보에 사용하지 않는다.
-
-- **현재 작동**. 9628a85의 [정상 재부팅과 RAM vdd_lan](archive/20261216-wlan-thermal_KO.md) e850-lan-thermal-1a2495799e. 부팅 당시 41/42/42°C, 77 Live, 실패 서비스 0. e850-wifi 31.401523~34.973996초 성공, DHCP, 유선 PC SSH와 Xfce·VNC 세션 연결. 뷰어는 기존 실행기로 다시 열었다. e850-wlan-gui-pzlxujih.txt, [화면 증거](REPORT_EVIDENCE_KO.md). 부팅 당시 Wi-Fi 검사별 정확한 온도는 관리자 저널 미확보다.
-- **현재 막힌 작업**. [COM12 제어 통신](archive/20261216-acm-ep0_KO.md). e850-otg-startup-yka9da75.kmsg의 EP0 OUT 오류 945·1678번. UDC not attached. J1 5초 재연결 후에도 없음. 다시 분리하거나 Windows의 다른 포트 오류를 조작하지 않는다. FTDI는 UART 부팅 로그 경로이며 Linux ttySAC0 getty는 inactive다.
-- **관리 경로**. 보드 로그인 계정은 키 기반이고 암호 상태 L이다. sudo -n 불가, logind CanReboot 거부. 보드용 별도 관리 수단이 확인되기 전에는 일반 사용자 연결 유지. WSL root와 구별한다. 새 부팅은 UART와 SSH로 확인했으나 기존 COM12의 전체 저장 장치 맵과 환경 재검증은 남았다. DC 차단·강제 재설정·POWER 시험 금지.
-- **현재 후보**. WSL e850-inactive-acm-9erl1mou/acm-initramfs.cpio.gz, 41d7abe4…, 0x2a3bed, CRC 217d1497. ARM64 BusyBox 모의 18건과 PTY 통과. 보드 /dev/shm의 이전 후보 1c6834b9…를 사용하지 않는다. 관리 콘솔 확보 후 같은 부팅의 원본·후보·열 보호·저장소·UART·복구본을 확인하고 별도 시험한다.
 - **기준 보존**. 저장 DT ca0efc62…, initramfs f58a2acd…, U-Boot 환경 불변. 31347f05… 및 580035fc… DT는 미설치, RAM에서만 LDO24를 3.3 V vdd_lan으로 사용했다. WLAN 기동 파일은 ae18863c…로 변경, .before-thermal-6ce75c188649 원본 보존. 과거 부팅 식별자·고정 해시가 있는 명령을 새 부팅에 재실행하지 않는다.
 - **USB Host 실측**. 11efaf7 기반 [f364a46ae03d](archive/20261216-usb-window_KO.md)에서 LAN9514 0424:9514와 내장 Ethernet USB 기능 0424:ec00 열거, Device와 COM12 복귀 통과. e850-usb-read-c5224kat.txt, e850-platform-obs-6a2bc95d50c8.json. 그때의 [LDO24 변경](archive/20261216-lan9514_KO.md) 이전에는 루트만 확인했다. Ethernet 통신·외부 포트 미검증. 300c:5801 미관측, LDO30과 5801_RSTn 변경 없음.
 - 실측 원본은 WSL 비공개 보관, ChatGPT Library 미연결. [실험 기록](EXPERIMENT_LOG.md)에서 각 실행별 해시와 중단 과정 확인. 기존 PASS를 반복하지 않는다. 독립 POWER는 마지막이다.
