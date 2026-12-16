@@ -4585,3 +4585,9 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-752c4c9a95c2.json e936bf434644f60534183f8d01fd466e7cb1e361943cbea01260cad632458857. host.json 490 B 원본 일치, 비공개 WSL 보관. Wi-Fi 31.474130~35.241481초 실패, 센서 11.131823초 41°C. [온도 근거 적용](archive/20261216-wlan-thermal_KO.md) 준비, 실제 교체 전.
 - 21가지 기존 온도 대조와 WSL 실제 전송 경로 대역, 원자적 교환 정상 및 fsync 실패 원복 시험. 21행 최대 844. 교체 본문 ffb2f931ff1329fa3c477c0c2595fd4eaec4ab6e02fe831fabec428f89ce4caa. 현재 boot, 11efaf7의 실제 연속 관측, 저장소·활성 연결·온도·보호 조건과 원본을 확인한 뒤에만 적용. 재시작·부팅 변경 없음.
+
+- 22ce9eb. e850-wlan-worker-6ce75c188649.json 480b552f572fb1475f060b0b342c7feb5a414ac59fd13096842d3fd1a9011227. COM12 21/21, WLAN_REPAIR=UPDATED. 기동 코드 ae18863c…, 백업 .before-thermal-6ce75c188649 374038a9…. 재시작 없음. 다음은 기존 RAM 설정에서 자동 기동 및 실제 온도 확인.
+- seq3098까지 확인, 수동 온도 G3D/LITTLE0/LITTLE1 40/43/42 및 42/45/43°C, 3개 enabled. 별도 교체 직전 조건 ≤44°C 통과. 자동 기동 판정 보류. 이력 대조 dry 2행 최대 619.
+
+- e850-platform-obs-1c324cced365.json daccecc7423445c184a97acab4124df67679df59b53cd321134111d12e03e057. 설치본과 복구본 해시, 78개 모듈, TX 오류와 시간 초과 0, deferred 0. [현재 부팅 한정 RAM 재검증](archive/20261216-wlan-thermal_KO.md) WSL 준비 완료. 새 부팅 결과 전까지 이력 재실행 금지.
+- R136. e850-ov-functional-trial.py c5e63e5d67bb5f99cae61c35a6e878322a84dff5804ebb1318de7e7bc26ef000. WSL 검증 본문 41838 B ebfd5af0027c956e18723b3fe7d11624ae14a550e9eb00fdd067f86d5071e6bb. 이전 코드 09d0ecc6…. 실제 실패 5개와 추가 실패·변조·역할 쓰기·다른 Wi-Fi 원인 반례, 온도·로그·모듈 회귀 통과. 기존 복구 키트는 전체 eMMC 이미지를 포함하지 않는다. 정상 재부팅 한 번, UART RAM 변경, 현재 저장 프로필 보존. 독립 POWER 시험 아님.

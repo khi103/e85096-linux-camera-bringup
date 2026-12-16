@@ -1068,10 +1068,47 @@ def ports_after_exchange(profile,manifest):
              for r in files),'boot manifest disagreement')
     return dict(profile,boot_files=files)
 
-def lan_guard(f,ctx,boot,hdsha):
+LAN_THERMAL_CHECK=r"""
+def check_failed():
+    expected={'24b25780a70d':'BrokenPipeError: [Errno 32] Broken pipe',
+              '3768a1692ab1':'RuntimeError: expired','426038198e05':'RuntimeError: expired',
+              '998bbea16f4e':'RuntimeError: expired','be5b98f4562f':'RuntimeError: window_boundary'}
+    def ctl(*args):
+        return subprocess.check_output(['systemctl',*args],text=True,timeout=6).strip()
+    running=subprocess.run(['systemctl','is-system-running'],capture_output=True,text=True,timeout=6)
+    failed={l.split()[0] for l in ctl('list-units','--failed','--plain','--no-pager','--no-legend').splitlines()}
+    need(running.returncode==1 and running.stdout.strip()=='degraded' and
+         failed=={'e850-wifi.service'}|{'e850-usb-'+k+'.service' for k in expected},'unexpected failed unit')
+    for k,reason in expected.items():
+        d=P('/run/e850-usb-'+k)
+        need(read(d/'error').splitlines()[-1]==reason and 'ROLE_WRITE' not in read(str(d)+'.status'),'trial cause '+k)
+    need(ident('/run/e850-usb-f364a46ae03d.status')[1]=='f6aa814ab77e36d6d5f744e0b1a7924a6877a2cabd2133ce9075fab0f0aa3a4f','USB restoration')
+    logs=subprocess.check_output(['journalctl','-b','-u','e850-wifi','-o','cat','--no-pager'],text=True,timeout=6)
+    need([l for l in logs.splitlines() if l.startswith('WLAN_BOOT_STOP')]==['WLAN_BOOT_STOP thermal state LITTLE0'],'wifi cause')
+    need(all(ctl('is-active',n)=='active' for n in ('wpa_supplicant@wlan0','e850-access','systemd-networkd')),'access')
+    usb['linked']()
+
+def start_lan_cursor(mon):
+    mon.out.close()
+    mon.out=(STAGE/'after-2346.kmsg').open('xb')
+    usb['lan_cursor'](mon)
+    need(mon.last>=3098,'installation history')
+    print('THERMAL_CURSOR',mon.last,flush=True)
+"""
+
+def lan_guard(f,ctx,boot,hdsha,*,thermal=False):
     prefix=[158520,'9714a51b29f5ea2f4123c993515f258700d8cc6686b7ac5cd8180b33f68e20ff']
-    need(sha(boot.encode())=='f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','LAN trial boot')
-    manifest=ctx[0][8]
+    expected='f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846'
+    manifest=ctx[0][8].copy()
+    old='374038a9966d5b42fe1f5d97d1258d058c829a622e11785509c63901eb385e14'
+    new='ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0'
+    if thermal:
+        expected='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+        prefix=[158520,'9fa2c3b03a9c3eb6c285d15a1d6408a2136ddb5093bc2adc231b069d8f3347a7']
+        path='/usr/local/libexec/e850-wlan-boot.py'
+        need(manifest[path]==[14252,old],'WLAN predecessor')
+        manifest[path]=[14450,new]
+    need(sha(boot.encode())==expected,'LAN trial boot')
     need(len(manifest)==122 and manifest['/opt/e850-hdmi-init/startup.py']==[26185,hdsha],'ports inventory')
     src=healthy_wlan_boot(f,csi_guard(f,ctx,boot,manifest,prefix=prefix,last=1996))
     src=f.once(src,CSI_GAP,'')
@@ -1083,7 +1120,7 @@ def lan_guard(f,ctx,boot,hdsha):
     network=Path(__file__).resolve().parents[1]/'functional-acceptance/e850-network-functional.py'
     import runpy
     trial=runpy.run_path(str(network))['USB_TRIAL']
-    cursor=trial[trial.index('def position_monitor('):trial.index('def run_trial(')]
+    cursor=trial[trial.index('def position_monitor('):trial.index('def lan_history_window(')]
     need('def ' not in cursor[4:] and 'history_anchor' in cursor,'USB cursor source')
     settle="""    state()
     for _ in range(12):
@@ -1094,9 +1131,21 @@ def lan_guard(f,ctx,boot,hdsha):
         time.sleep(.5)
 """
     post=f.once(ITMON_POST,'    end=time.monotonic()+30\n','    end=time.monotonic()+30\n'+settle)
-    body=LAN_CHECK+'\nexec('+repr(cursor)+',usb)\n'+health+'TRIAL=True\n'+post
-    src=f.once(src,"need(n>4795 and self.last==n,'cursor')",
-               "need(n>4795 and (n!=4920 or hashlib.sha256(b).hexdigest()=='840f6addbdf48bad61c3687af37bb3f55486e08b960bf397de5542c08766569d'),'cursor')")
+    check=LAN_CHECK
+    if thermal:
+        check=check[:check.index('def start_lan_cursor(')]
+        check=f.once(check,'86a73e1ae897','f364a46ae03d')
+        check=f.once(check,'68db7d2201541be533be0acd4f128f9dbaa198d06c39899c8c0c0af0a80d60e9','2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12')
+        check=f.once(check,"['disabled','3300000','0']","['enabled','3300000','1']")
+        check+=LAN_THERMAL_CHECK
+        cursor=f.once(trial[trial.index('def lan_history_window('):trial.index('def run_trial(')],old,new)
+        health=f.once(health,"need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=6).strip()=='running','system state')","check_failed()")
+        src=f.once(src,'n>4795 and self.last==n','n>2346 and self.last==n')
+        src=f.once(src,'self.last>=4795','self.last>=2346')
+    else:
+        src=f.once(src,"need(n>4795 and self.last==n,'cursor')",
+                   "need(n>4795 and (n!=4920 or hashlib.sha256(b).hexdigest()=='840f6addbdf48bad61c3687af37bb3f55486e08b960bf397de5542c08766569d'),'cursor')")
+    body=check+'\nexec('+repr(cursor)+',usb)\n'+health+'TRIAL=True\n'+post
     body+="need(opt and bound and lines==[1,1],'ITMON binding')\n"
     src=f.once(src,'state();mon=Monitor()\n',body+'state();mon=Monitor()\n')
     src=f.once(src,'    mon.drain();need(ident(log)','    start_lan_cursor(mon);mon.drain();need(ident(log)')

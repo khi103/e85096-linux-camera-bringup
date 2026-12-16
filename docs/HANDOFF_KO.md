@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 13:43 KST)
+## 현재 재개 지점 (2026-12-16 13:47 KST)
+
+- e850-platform-obs-1c324cced365.json daccecc7423445c184a97acab4124df67679df59b53cd321134111d12e03e057. 설치본과 복구본 해시, 78개 모듈, TX 오류와 시간 초과 0, deferred 0. [현재 부팅 한정 RAM 재검증](archive/20261216-wlan-thermal_KO.md) WSL 준비 완료. 새 부팅 결과 전까지 이력 재실행 금지.
+
+- 22ce9eb. e850-wlan-worker-6ce75c188649.json 480b552f572fb1475f060b0b342c7feb5a414ac59fd13096842d3fd1a9011227. COM12 21/21, WLAN_REPAIR=UPDATED. 기동 코드 ae18863c…, 백업 .before-thermal-6ce75c188649 374038a9…. 재시작 없음. 다음은 기존 RAM 설정에서 자동 기동 및 실제 온도 확인.
 
 - e850-platform-obs-752c4c9a95c2.json e936bf434644f60534183f8d01fd466e7cb1e361943cbea01260cad632458857. host.json 490 B 원본 일치, 비공개 WSL 보관. Wi-Fi 31.474130~35.241481초 실패, 센서 11.131823초 41°C. [온도 근거 적용](archive/20261216-wlan-thermal_KO.md) 준비, 실제 교체 전.
 

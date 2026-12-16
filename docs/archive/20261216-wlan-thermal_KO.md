@@ -174,3 +174,199 @@ assert rc==0 and result['repair'].count('WLAN_REPAIR=UPDATED')==1 and result['st
 
 PY
 ```
+
+## 설치 원본 대조
+
+### 서비스와 원본 확인
+
+WSL Ubuntu · SHA256 `d7f8bbc456b3bafe16aeb787f1c1b39aab27b9b87ad4ee0d002d6073d7dbfac4`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu; for t in 24b25780a70d 3768a1692ab1 426038198e05 998bbea16f4e be5b98f4562f; do d=/run/e850-usb-$t;echo OBS=err:$t:$(tail -1 \"$d/error\"|tr -c 'a-zA-Z0-9._:' _):$(grep -c '^ROLE_WRITE ' \"$d.status\"||true);done;echo OBS=bytes:$(stat -c %s /run/e850-platform-startup.kmsg);echo OBS=jobs:$(systemctl list-jobs --no-pager --no-legend|wc -l);echo OBS=who:$(who|awk '{print $2}'|tr '\\n' ,);echo OBS=done","set -eu;for p in /usr/local/libexec/e850-wlan-boot.py{,.before-thermal-6ce75c188649};do echo OBS=worker:$(stat -c %s \"$p\"):$(sha256sum \"$p\"|cut -c1-64);done;echo OBS=tx:$(cat /sys/class/net/wlan0/statistics/tx_errors):$(cat /sys/class/net/wlan0/queues/tx-*/tx_timeout|sort -u|tr '\\n' ,);echo OBS=deferred:$(wc -l </sys/kernel/debug/devices_deferred);echo OBS=mod:$(wc -l </proc/modules);echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 현재 부팅에 한정한 정상 재부팅과 RAM DT 적용
+
+WSL Ubuntu · SHA256 `843bff4b5e84e67fefe353fb452f8280b9f699af304061e80773cbe2ee5d9061`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'PY'
+from pathlib import Path
+import sys,runpy,inspect,re
+ns=runpy.run_path(sys.argv[1])
+f,ctx,hdsha=ns['tmu_boot'](True,settled=True,wlan=True,pair_trial=True,pair_install=True,opp_install=True,ports_install=True)
+z,promote,ins,x,mf,new,env=ctx
+t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+import json,hashlib,os,types,contextlib,base64
+private=Path.home()/'.local/share/e850-evidence'
+live=private/'e850-itmon-boot-36d83e31d5'
+sha=ns['sha'];need=ns['need'];checked=ns['checked']
+boot=json.loads(checked(live/'restored-boot.json','1d283fd0d8e0f2c17101ae687575476f33b9c8b2257539a6b978e2d499e2a75f',484))['boot']
+status=json.loads(checked(private/'e850-tmu-status-ddf4e1fce615.json','7a032629aca1be0ba873658a6f4e56d0b19dfedd42afc52fed13e60df9f9b808',16384))
+need(sha(boot.encode())==status['boot_sha256'] and 'HDHASH='+hdsha in status['details'],'installed ports')
+need(checked(live/'after-boot1-env.bin',sha(env),131072)==env and promote.env_check(env,saved,new)==[(0,5),(65536,4)],'slots')
+ns['verify_port_startup'](live,'d181a8fbd7b206a71148a50e19898c931a9d2a075e664ee31d9e853cb64eb7f9')
+prior_boot=boot
+live=private/'e850-lan-boot-072dc99768'
+boot=json.loads(checked(live/'restored-boot.json','0eda0abc8b23b82a91abc0ed022cee7260b1979762c41f4ca83f45ba0563f415',484))['boot']
+assert sha(boot.encode())=='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+src=ns['lan_guard'](f,ctx,boot,hdsha,thermal=True)
+ps=f.reboot_code(ctl,m,a,default,saved,expected,boot)
+need(ps.count('systemctl reboot'+chr(96)+'r')==1 and len(base64.b64encode(ps.encode('utf-16-le')))<24000 and not any(x in ps for x in ['saveenv','poweroff','--force']),'reboot scope')
+print('GUARD',len(src),sha(src),flush=True)
+oldsrc=ns['lan_guard'](f,ctx,prior_boot,hdsha)
+print('PRIOR',sha(oldsrc),flush=True)
+for line in src.decode().splitlines():
+ if line.startswith(('def read','def ident','def check_failed','    def drain','def state','    def __init__')):print(line[:125])
+import io,ast,time
+s=src.decode()
+u={'__name__':'preboot_usb'}
+worker=checked(private/'e850-usb-f364a46ae03d/worker.py','2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12',65536)
+exec(worker,u)
+g=dict(usb=u,re=re,need=need,time=time,BOOT=boot,LAST=1996,hashlib=hashlib)
+g.update({n.targets[0].id:ast.literal_eval(n.value) for n in ast.parse(s).body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ['FAULT','BENIGN']})
+for n in ast.parse(s).body:
+ if isinstance(n,(ast.ClassDef,ast.FunctionDef)) and n.name in ['Monitor','lan_idle']:
+  exec(ast.get_source_segment(s,n),g)
+def reject(call):
+ try:call()
+ except (RuntimeError,ValueError,BrokenPipeError):return
+ raise AssertionError('accepted mismatch')
+def drain(data):
+ def rd(*args):
+  if not data:raise BlockingIOError()
+  v=data.pop(0)
+  if v==b'':raise BrokenPipeError()
+  return v
+ g['os']=types.SimpleNamespace(read=rd)
+ g['read']=lambda p:boot if p.endswith('boot_id') else '12288'
+ obj=g['Monitor'].__new__(g['Monitor'])
+ obj.fd=-1;obj.out=io.BytesIO();obj.last=2346;obj.total=158520
+ obj.drain()
+ assert obj.last==2347
+drain([b"3,2347,99,-;hub 2-0:1.0: config failed, hub doesn't have any ports! (err -19)\n"])
+for v in (b'',b'3,2348,99,-;gap\n',b'6,2347,99,-;I/O error\n',b'3,2347,99,-;SError\n',b'0,2347,99,-;unknown\n'):
+ reject(lambda:drain([v]))
+names=set(re.findall(r'(?m)^\| \x60(\w+)\x60 \| \d+ \| Live',Path('docs/archive/20261215-modules_KO.md').read_text()))|{'debug_snapshot_debug_kinfo'}
+assert len(names)==77 and sha(''.join(n+' Live\n' for n in sorted(names)).encode())=='a7f8b8d9cc3721d0f0c21e527270902cb3891d8792306757fe58fd599be835d4'
+def mod_test(active):
+ g['read']=lambda p:'\n'.join(n+' 12 0 - Live' for n in active)
+ g['usb']={'live':lambda n:n in active,'initial':lambda:(_ for _ in ()).throw(RuntimeError('modules exact'))}
+ try:g['lan_idle']()
+ except RuntimeError as err:
+  if 'modules exact' in str(err):return
+  raise
+mod_test(names|{'xhci_exynos'})
+reject(lambda:mod_test(names));reject(lambda:mod_test(names|{'wrong'}));reject(lambda:mod_test((names-{'ems'})|{'xhci_exynos','extra'}))
+reject(lambda:ns['lan_guard'](f,ctx,'other',hdsha,thermal=True))
+print('LAN_GUARD_FIXTURES_PASS',flush=True)
+g['usb']=u
+reject(lambda:drain([b'3,2347,99,-;host controller not responding\n']))
+print('ENDPOINT_NEGATIVE_PASS')
+assert sha(src)=='ebfd5af0027c956e18723b3fe7d11624ae14a550e9eb00fdd067f86d5071e6bb'
+assert sha(oldsrc)=='09d0ecc6085420902bb6fc89cc2d48a66f545630a69b6cb9d4d6787b918af178'
+assert b'WLAN predecessor' not in src and b'ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0' in src
+history=json.loads(checked(private/'e850-platform-obs-1c324cced365.json','daccecc7423445c184a97acab4124df67679df59b53cd321134111d12e03e057',16384))['details']
+err={}
+for line in history:
+ if line.startswith('err:'):
+  _,key,text,count=line.split(':',1)[0],line.split(':')[1],line.split(':',2)[2].rsplit(':',1)[0],line.rsplit(':',1)[1]
+  assert count=='0'
+  err[key]=text
+assert len(err)==5
+def failed_case(extra='',bad=False,role=False,wifi=False):
+ def run(*args,**kwargs):return types.SimpleNamespace(returncode=1,stdout='degraded')
+ def output(args,**kwargs):
+  if args[0]=='journalctl':return 'WLAN_BOOT_STOP thermal state '+('LITTLE1' if wifi else 'LITTLE0')
+  if args[1]=='is-active':return 'active'
+  return 'e850-wifi.service\n'+''.join('e850-usb-'+k+'.service\n' for k in err)+extra
+ def rd(path):
+  if str(path).endswith('.status'):return 'ROLE_WRITE' if role else 'USB_READY'
+  key=path.parent.name[-12:]
+  t=err[key]
+  if bad:return 'unrelated'
+  if t=='BrokenPipeError:__Errno_32__Broken_pipe_':return 'BrokenPipeError: [Errno 32] Broken pipe'
+  return t.replace(':_',': ')[:-1]
+ x=dict(subprocess=types.SimpleNamespace(run=run,check_output=output),need=need,P=Path,read=rd,usb={'linked':lambda:None},ident=lambda p:[0,'f6aa814ab77e36d6d5f744e0b1a7924a6877a2cabd2133ce9075fab0f0aa3a4f'])
+ exec(ns['LAN_THERMAL_CHECK'],x)
+ x['check_failed']()
+failed_case()
+for kw in [dict(extra='other.service'),dict(bad=True),dict(role=True),dict(wifi=True)]:reject(lambda:failed_case(**kw))
+print('FAILURE_SCOPE_PASS')
+for node in ast.parse(s).body:
+ if isinstance(node,ast.FunctionDef) and node.name in ['temps','wait_thermal']:
+  exec(ast.get_source_segment(s,node),g)
+def heat(v,fault=False):
+ from unittest.mock import patch
+ tick=[0.]
+ def sleep(t):tick[0]+=t
+ def temps():
+  temp=v[min(len(v)-1,int(tick[0]*2))]
+  need(5000<=temp<55000 and temp!=10000,'sensor')
+  return dict(G3D=42000,LITTLE0=temp,LITTLE1=41000)
+ g.update(state=lambda:None,read=lambda p:'1' if fault else '0',temps=temps)
+ with patch.object(time,'monotonic',lambda:tick[0]),patch.object(time,'sleep',sleep),contextlib.redirect_stdout(io.StringIO()):
+  g['wait_thermal'](types.SimpleNamespace(drain=lambda:None))
+ return tick[0]
+assert heat([46000]*12+[44000])==6
+for t in [45000,55000,10000]:reject(lambda:heat([t]))
+reject(lambda:heat([41000],True))
+print('THERMAL_GATE_TEST_PASS')
+result=private/('e850-lan-thermal-'+os.urandom(5).hex())
+result.mkdir(mode=0o700)
+print('PRIVATE',result.name,flush=True)
+console=sys.stdout
+with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress):
+ a.LOG=log;a.host_guard();ctl.uart_guard(a,as_root=True)
+ need(f.native(m,a,d,expected)==boot,'boot changed')
+ ctl.samples(m,a,d);ctl.faults(m,a,d)
+ q=lambda c,t=45:m.query(a,c,t)
+ out=ins.run_code(e,q,r15,'/run/'+result.name+'-preboot',src,timeout=150)
+ ins.assert_rc(out,'OV_SAVED_PREBOOT_GUARD_PASS')
+ need(all(out.splitlines().count(s)==1 for s in ['OV_SAVED_PREBOOT_GUARD_PASS','ITMON_OBSERVED 1 1 1 1','ENV_BACKUP 131072 '+sha(env)]) and len(re.findall(r'(?m)^THERMAL_CURSOR \d+\s*$',out))==1,'guard evidence')
+ ctl.uart_guard(a,as_root=True)
+ print('PREBOOT_PASS',file=console,flush=True)
+ adapter=types.SimpleNamespace(configure_loaded=lambda *args:ns['i2c_loaded'](*args,pair='ports',lan_supply=True))
+ with f.serial(a) as fd:f.trial_boot(m,a,b,ctl,d,default,saved,new,resume,adapter,integration,plan,expected,boot,fd)
+ fresh=f.native(m,a,d,expected,boot)
+ f.jwrite(result/'restored-boot.json',{'boot':fresh,'args':expected})
+ print('LAN_NATIVE',sha(fresh.encode()),file=console,flush=True)
+PY
+`
+```
