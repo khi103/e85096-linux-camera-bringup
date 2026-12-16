@@ -1,4 +1,5 @@
 # Windows PowerShell 5.1. Connect using the enrolled PC account and the pinned SSH host key.
+param([switch]$VerifyAdmin)
 $ErrorActionPreference = "Stop"
 $d = Join-Path $env:LOCALAPPDATA "E850Remote"
 $cfg = Join-Path $d "ssh_config"
@@ -106,15 +107,30 @@ function Test-E850Desktop($window) {
     return @(Get-NetTCPConnection -OwningProcess $window.Id -State Established `
         -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count -eq 1
 }
+function Assert-E850PrivateFolder {
+    $acl = Get-Acl $d
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    if (!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or
+        $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or
+        ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Check private folder" }
+}
+if ($VerifyAdmin) {
+    # Separate interactive SSH session. Never read or store the sudo password here.
+    Assert-E850PrivateFolder
+    $check = 'set -efu; test -t 0 && test -t 1 || exit 41; test $(id -u) -ge 1000 || exit 42; ' +
+        'ok=0; for group in $(id -nG); do if test x$group = xsudo; then ok=1; fi; done; test $ok = 1 || exit 43; ' +
+        'status=$(LC_ALL=C passwd -S) || exit 44; set -- $status; test x${2-} = xP || { echo E850_ACCOUNT_NOT_READY; exit 44; }; ' +
+        'uid=$(sudo -k /usr/bin/id -u) || exit 45; test x$uid = x0 || exit 46; echo E850_SSH_SUDO_UID_0'
+    & $ssh -tt -F $cfg -o BatchMode=yes -o StrictHostKeyChecking=yes -o PreferredAuthentications=publickey `
+        -o ClearAllForwardings=yes e850 $check
+    if ($LASTEXITCODE -ne 0) { throw "SSH administrator check failed ($LASTEXITCODE)" }
+    return
+}
 function Invoke-E850View {
     $tunnel = $null
     $window = $null
     try {
-        $acl = Get-Acl $d
-        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
-        if (!$acl.AreAccessRulesProtected -or @($acl.Access).Count -ne 1 -or
-            $acl.Access[0].IdentityReference.Translate([Security.Principal.SecurityIdentifier]) -ne $me -or
-            ((Get-Item $d).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Check private folder" }
+        Assert-E850PrivateFolder
         if ((Get-FileHash $viewer).Hash -ne "58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9") {
             throw "Unexpected VNC viewer"
         }

@@ -36,6 +36,8 @@ ssh.exe -tt -F "$env:LOCALAPPDATA\E850Remote\ssh_config" e850 "sudo -k /usr/bin/
 
 보드의 일반 계정 암호를 입력해 출력이 0인지 확인한다. 이때 SSH 자체는 공개키를 사용하며 root 원격 로그인은 비활성 상태를 유지한다. 현재 보드에서는 터미널 할당과 암호 잠금 상태까지만 확인했다. 정상 승인 후 0 출력은 아직 검증하지 못했다. USB 전환이나 부팅 시험 전에 SSH 관리자 경로를 별도로 확인해야 같은 장애에서 복구할 수 있다.
 
+저장소의 [Windows 실행기](../tools/desktop/Open-E850.ps1)에는 같은 검사를 위한 선택 옵션도 있다. 관리 계정 설정 후 Windows PowerShell에서 저장소 루트의 `& .\tools\desktop\Open-E850.ps1 -VerifyAdmin`을 사용한다. 등록된 키와 보드 호스트 키, 전용 SSH 터미널, 일반 계정의 sudo 그룹과 암호 설정 여부를 검사한다. 암호는 보드의 sudo 프롬프트에서만 입력한다. 정상 결과는 `E850_SSH_SUDO_UID_0`이다. 이 옵션은 [모의 시험](archive/20261216-reset-prep_KO.md)까지 진행했으며 기존 PC의 설치본에는 아직 없다.
+
 [USB 초기화 순서](archive/20261216-acm-ep0_KO.md)를 진단할 때 Windows의 COM 번호와 물리 포트 위치를 함께 확인한다. 이 보드에서는 HS11과 별도 HS01 오류를 구분했다. 새 보드에서는 고유 번호를 다시 확인한다. USB 초기화 동기화 수정본은 실기기 시험 전이므로 일반 부팅에 설치하지 않는다.
 
 OV5647 하드웨어 ISP를 사용할 때는 [튜닝 입력과 실제 출력 검증](archive/20261216-isp-mcsc-frame_KO.md)을 먼저 확인한다. DISABLE_SETFILE은 기본 색 보정값을 생성하는 설정으로 확인되지 않았다. 다른 센서의 튜닝을 이름만 바꾸어 적용하지 않는다.

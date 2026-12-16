@@ -1303,13 +1303,14 @@ def acm_window(a,fd):
     prompt=a.read_uart(fd,6,lambda t:t.endswith('\n=> '))
     need(prompt=='Hit any key to stop autoboot: 0\x1b[K\n=> ','No fresh ACM trial prompt')
 
-def acm_external_start(f,ctx,candidate,result):
+def acm_external_start(f,ctx,candidate,result,*,receive_only=True):
     """For a separately authorized and safety-checked external boot only.
     Enter before the external start. No power control or fallback retry.
     """
     z,promote,ins,x,mf,new,env=ctx
     t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
     base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    need(receive_only is True or receive_only is False,'ACM mode')
     acm_payload(candidate)
     need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'ACM saved slots')
     need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and
@@ -1319,6 +1320,24 @@ def acm_external_start(f,ctx,candidate,result):
         a.host_guard()
         ctl.uart_guard(a,as_root=True)
         with f.serial(a) as fd:
+            import termios
+            cfg=termios.tcgetattr(fd)
+            need(cfg[4:6]==[termios.B115200]*2 and not cfg[3] & (termios.ICANON|termios.ECHO)
+                 and not os.get_blocking(fd),'ACM UART receive mode')
+            # The bound clean_read drops NULs. Inspect the raw private log
+            # offsets as well. A short opening fragment is not a prompt.
+            begin=log.tell()
+            a.read_uart(fd,1)
+            opened=log.tell()-begin
+            note('FTDI_OPEN_BYTES '+str(opened))
+            need(opened==0 or (opened==2 and (result/'session.log').read_bytes()[begin:begin+1]==b'\0'),
+                 'Inspect FTDI opening activity')
+            quiet=log.tell()
+            a.read_uart(fd,3)
+            need(log.tell()==quiet,'UART still active before external start')
+            if receive_only:
+                note('ACM_RECEIVE_ONLY_COMPLETE; no TX, not armed')
+                return
             note('ACM_UART_LISTENING_90S')
             acm_window(a,fd)
             acm_ram_trial(m,a,fd,new,resume,integration,plan,candidate)

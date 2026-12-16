@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[현장 복구 준비](archive/20261216-reset-prep_KO.md)에서 현재 보드의 Image-r3·ov5647.dtb·trial-initramfs.cpio.gz 원본을 SSH로 읽어 WSL 산출물과 일치함을 확인했다. USB 동기화 후보는 별도 보존한다. 개발 PC의 관리자 확인 옵션은 GUI 기동과 분리했고 설치본 교체는 하지 않았다.
+
 개발용 [FTDI 복구 제어기](archive/20261216-acm-ep0_KO.md)는 WSL 호스트에서만 사용한다. 부팅 카운트다운과 YMODEM 송신까지 모의 검증했다. 정상 배포본과 실제 보드의 저장된 부팅 구성은 그대로다.
 
 [UART 실측](archive/20261216-acm-ep0_KO.md)에서 uart0(0x13820000, 115200) 초기 출력과 Linux의 직렬 로그인 구성을 분리했다. CONFIG_SERIAL_EXYNOS=m, exynos-cpupm에 의존하는 exynos_tty.ko는 설치만 됐다. 자동 적재 차단과 ttySAC0 로그인 마스킹을 유지했다. 개발용 USB ACM은 ttyGS0을 사용한다.

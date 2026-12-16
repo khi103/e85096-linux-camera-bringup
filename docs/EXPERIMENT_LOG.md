@@ -4663,3 +4663,7 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - 15:23 KST [일반 계정 sync와 부팅 구간](archive/20261216-acm-ep0_KO.md). e850-flush-observation-7e_y5i7l.txt SHA256 e6aab65b5a4ec8d578bc95a7721f52f556a31ea7b71f9bfc2c25f7aaa26b36c5. 보드 SSH RC0, ext4 오류·진행 작업·실패 서비스 0. 44/43/41°C. Dirty 296→0→0→0→4 KiB, eMMC 쓰기 섹터 152960→153576, 루트 rw 유지. 안전 종료가 아니다. 두 UART 원본에서 5초 카운트다운과 0 이후 프롬프트를 확인했다.
 
 - 15:25 KST 7e26009 이후 [FTDI 부팅 준비](archive/20261216-acm-ep0_KO.md). e850-ov-functional-trial.py SHA256 837ffdeb52aa9f380ce98a0d611175daca46ab6e3dd0ef91ec71b0194547397f. WSL 검토에서 기존 복구 메타데이터와 프로필 대조, 실제 과거 두 부팅의 카운트다운과 프롬프트 각 590·38자 재생, 반례 각 14건 통과. PTY 분할 수신 → 공백 1회 → 모의 진입 → 2767853 B 송신 및 CRC·명령 순서, 전송 9건·기동 5건 반례 통과. R143 보강. 원본 WSL 비공개, Library 미확인. 실제 UART 송신·재시작·설치·COM12 복구는 미실행.
+
+### 2026-12-16 15:35 KST — SSH 보존 및 FTDI 실제 수신 준비
+
+c820bf2 이후 [원본 해시·코드·실행 결과와 현장 복구 절차](archive/20261216-reset-prep_KO.md). e850-pre-recovery-ai2ce9e8.zip 34개와 e850-pre-config-ugmzoyzk.zip 14개 검증. 부팅 파일 3개 WSL과 동일, e850-recovery-reference-m8ahp9a6.zip 추가. 비공개 WSL, Library 미확인. R150 개방 단편과 실제 대기 분리, 11건 회귀와 실제 수신 전용 제어기 확인 후 해제. SSH 관리자 확인은 모의 7+4건. Windows 기존 뷰어와 터널 유지. RESET SW3 실물 대조. 일반 종료 불가, 직전 최고 46°C, 강제 복구 승인과 최종 안전 확인 전에는 버튼 조작 금지. 실제 RESET·전송·ACM 복구·관리자 설정 미실행.
