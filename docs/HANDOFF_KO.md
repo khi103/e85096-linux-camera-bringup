@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 13:38 KST)
+## 현재 재개 지점 (2026-12-16 13:43 KST)
+
+- e850-platform-obs-752c4c9a95c2.json e936bf434644f60534183f8d01fd466e7cb1e361943cbea01260cad632458857. host.json 490 B 원본 일치, 비공개 WSL 보관. Wi-Fi 31.474130~35.241481초 실패, 센서 11.131823초 41°C. [온도 근거 적용](archive/20261216-wlan-thermal_KO.md) 준비, 실제 교체 전.
+
+- a182b8a. WSL의 종전 부팅 UART 원본을 기존 WSL 실행 경로로 읽고 SHA256 일치를 확인했다. TMU 초기화와 임계값 표를 PHY 이후 센서 값으로 해석하지 않는다. 원본 열거 자료 보존과 부팅 시간·열 기록 대조 dry 3행 최대 770.
 
 - **11efaf7 기반 USB Host 실측 통과**. [RAM 시험과 실행 기록](archive/20261216-usb-window_KO.md) f364a46ae03d. J1 분리 후 b_idle과 not attached를 확인하고 8초간 Host에서 0424:9514와 0424:ec00을 확인했다. Device로 복귀하고 J1 재연결, Windows COM12·보드 ACM·Wi-Fi·원격 서비스 확인. e850-usb-read-c5224kat.txt 및 e850-platform-obs-6a2bc95d50c8.json. 재실행·신호 재사용 금지.
 - 300c:5801은 나타나지 않았다. LDO30은 별도 전원이며 5801_RSTn 순서 불명이다. NPU 실장·고장 여부를 단정하지 않는다. Ethernet 통신과 외부 USB 포트는 미검증이다.

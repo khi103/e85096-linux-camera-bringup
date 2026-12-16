@@ -4580,3 +4580,8 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - e850-usb-read-c5224kat.txt 2bdc700bba37cd6e0ad1bc86c317836f9bbade8cb035ac6e40f5507d60f4c932. 사용자가 J1 분리한 뒤 두 번의 독립 확인과 SSH 전달 성공. configured Suspend → b_sess=0 → USB_DEVICE_IDLE → id=0 → 8초 후 1-1 0424:9514, 1-1.1 0424:ec00, usb1 1d6b:0002, usb2 1d6b:0003. id=1 → b_sess=1 → USB_RESTORED. 세 온도 40°C, 신호 전송 재시도 없음. 300c:5801은 관측되지 않았다. 직후 J1 재연결 안내.
 
 - 사용자 J1 재연결 확인. e850-platform-obs-6a2bc95d50c8.json 627138a52dd1e2d398124a962d55976d676bb1172114c5a42ac5054d533f31e0. Windows ACM_READY, 실제 COM12 2/2, b_peripheral configured, e850stage1 acm.usb0, getty active, WLAN carrier 1 및 e850-access active. 41/41/40°C. host.json f2894a640915da733551b45fa6f51b241a88d9b3a56e24be86e3a7bbd2c7ca16, 상태 f6aa814ab77e36d6d5f744e0b1a7924a6877a2cabd2133ce9075fab0f0aa3a4f, 작업자 2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12. [실행 자료](archive/20261216-usb-window_KO.md). Library 미연결. 이전 부팅 주체 소유의 비공개 UART 원본은 일반 사용자 읽기 불가.
+
+- a182b8a. WSL의 종전 부팅 UART 원본을 기존 WSL 실행 경로로 읽고 SHA256 일치를 확인했다. TMU 초기화와 임계값 표를 PHY 이후 센서 값으로 해석하지 않는다. 원본 열거 자료 보존과 부팅 시간·열 기록 대조 dry 3행 최대 770.
+
+- e850-platform-obs-752c4c9a95c2.json e936bf434644f60534183f8d01fd466e7cb1e361943cbea01260cad632458857. host.json 490 B 원본 일치, 비공개 WSL 보관. Wi-Fi 31.474130~35.241481초 실패, 센서 11.131823초 41°C. [온도 근거 적용](archive/20261216-wlan-thermal_KO.md) 준비, 실제 교체 전.
+- 21가지 기존 온도 대조와 WSL 실제 전송 경로 대역, 원자적 교환 정상 및 fsync 실패 원복 시험. 21행 최대 844. 교체 본문 ffb2f931ff1329fa3c477c0c2595fd4eaec4ab6e02fe831fabec428f89ce4caa. 현재 boot, 11efaf7의 실제 연속 관측, 저장소·활성 연결·온도·보호 조건과 원본을 확인한 뒤에만 적용. 재시작·부팅 변경 없음.

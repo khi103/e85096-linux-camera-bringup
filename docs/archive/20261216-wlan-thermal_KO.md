@@ -1,0 +1,176 @@
+# Wi-Fi 부팅 중단 시점과 열 보호 기록
+
+기존 [부팅 보조 프로그램 수정](20261215-itmon-return_KO.md)의 검증된 저장소 패치 뒤에 [온도 기록 패치](../../tools/functional-acceptance/wlan-boot/thermal-evidence.patch)를 적용한다. 31.474130~35.241481초의 실패는 모듈 적재 이후다. 11.131823초의 41°C는 당시 측정값을 대신하지 못한다. 이전 원본과 보호 조건을 유지한다. 현행 부팅의 인증 프로세스는 재시작하지 않는다.
+
+코드는 이력 재현용이다. 보드별 일시 신호나 호스트 환경을 신규 설치에 요구하지 않는다. 설치 후에는 `journalctl -b -u e850-wifi --no-pager`에서 WLAN_THERMAL과 WLAN_DRIVER_READY 또는 구체적인 중단 조건을 찾는다. 교체 전 파일은 동일 폴더의 .before-thermal-실행번호이며 복구 시 원본 해시를 대조한다.
+
+## 보드와 WSL 대조
+
+### 보존 자료와 타이밍
+
+WSL Ubuntu · SHA256 `50da771bfc87b6c8b52c0d904507d7b61f259e89a843c2da1671ecb212483303`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;d=/run/e850-usb-f364a46ae03d;test \"$(sha256sum $d/host.json|cut -c1-64)\" = f2894a640915da733551b45fa6f51b241a88d9b3a56e24be86e3a7bbd2c7ca16; base64 -w160 \"$d/host.json\"|sed s/^/OBS=usb:/; echo OBS=done","set -eu; for u in e850-wifi e850-access wpa_supplicant@wlan0;do echo OBS=times:$u:$(systemctl show -p ExecMainStartTimestampMonotonic --value \"$u\"):$(systemctl show -p ExecMainExitTimestampMonotonic --value \"$u\");done;systemctl list-units --failed --no-legend --plain --no-pager |awk '{print \"OBS=failed:\"$1}'; echo OBS=undo:$(stat -c %a_%h_%u_%s /usr/local/libexec/e850-wlan-boot.py);echo OBS=free:$(df -Pm /|tail -1|awk '{print $4}');echo OBS=trace:$(cat /sys/kernel/tracing/events/thermal/thermal_temperature/enable 2>/dev/null||echo na);echo OBS=done","set -eu; journalctl -b -k --no-pager -o short-monotonic|grep -iE 'thermal|LITTLE0|tmu.*temp'|grep -viE 'trip|Temperature:|zone.*registered'|tail -12|sed -E 's/[^a-zA-Z0-9_.:=-]/_/g;s/^/OBS=/';echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*[r for r in res['details'] if not r.startswith('usb:')],sep='\n')
+import base64
+raw=base64.b64decode(''.join(r[4:] for r in res['details'] if r.startswith('usb:')),validate=True)
+assert hashlib.sha256(raw).hexdigest()=='f2894a640915da733551b45fa6f51b241a88d9b3a56e24be86e3a7bbd2c7ca16'
+assert json.loads(raw)['role']['state']=='a_host'
+with (p.parent/'e850-usb-f364a46ae03d/host.json').open('xb') as f:f.write(raw)
+print('HOST',len(raw))
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 기존 교체 경로와 원본 백업
+
+WSL Ubuntu · SHA256 `8519c0a5fd254fbd60d60cee8949cbe9fd31359cb9952ecd8f5e950b84a954fe`
+
+```bash
+python3 -I - pair apply <<'PY'
+import runpy,hashlib,json,re,tempfile,subprocess,secrets,sys,os
+from pathlib import Path
+os.umask(0o077)
+d=Path.home()/'.local/share/e850-evidence'
+def sha(b):return hashlib.sha256(b).hexdigest()
+def get(f,h):
+ b=(d/f).read_bytes()
+ assert sha(b)==h
+ return json.loads(b)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+prior=get('e850-platform-obs-752c4c9a95c2.json','e936bf434644f60534183f8d01fd466e7cb1e361943cbea01260cad632458857')
+assert prior['rc']==0 and 'undo:644_1_0_14252' in prior['details']
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-boot-fault.py')
+helper,preflight,port=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')['load']()
+old=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')['tmu_worker']()
+delta=Path('tools/functional-acceptance/wlan-boot/verified-storage-progress.patch').read_bytes()
+assert sha(old)=='a3776ceab86cf3edc89e1c596de7f086020eeb437269b48f2844c8800bbc4b04' and sha(delta)=='1ab3fbf2d98dfa9baf473b468e9b5408644be25a1475eb1cc0a166a00be00a3e'
+with tempfile.TemporaryDirectory() as folder:
+ p=Path(folder)/'worker.py';p.write_bytes(old)
+ subprocess.run(['patch','--batch','--fuzz=0','--silent',str(p)],input=delta,check=True)
+ updated=p.read_bytes()
+assert sha(updated)=='374038a9966d5b42fe1f5d97d1258d058c829a622e11785509c63901eb385e14'
+old=updated
+delta=Path('tools/functional-acceptance/wlan-boot/thermal-evidence.patch').read_bytes()
+assert sha(delta)=='b0f2eef0c3d2e36277bc2367fa88bac9585716e65cb7e4780bf1df8fe9524af5'
+with tempfile.TemporaryDirectory() as folder:
+ p=Path(folder)/'worker.py';p.write_bytes(old)
+ subprocess.run(['patch','--batch','--fuzz=0','--silent',str(p)],input=delta,check=True)
+ updated=p.read_bytes()
+assert sha(updated)=='ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0'
+compile(updated,'worker','exec')
+s=m['REPAIR_TARGET']
+def once(a,b):
+ global s
+ assert s.count(a)==1,a
+ s=s.replace(a,b)
+once('before-apm-','before-thermal-')
+once(" m,begin=current_kernel(ns)", """ unit=Path('/etc/systemd/system/e850-wifi.service')
+ need(digest(unit.read_bytes())=='764c3a412469036d13263a964e660d22107f3089abcf2056fdd2192e5433364c','wifi unit')
+ need(digest(Path(str(unit)+'.d/20-verified-init.conf').read_bytes())=='73d6e2fe50d00d5d2f58aa5286bb1f10f1aad28d28e341e5999e05e8631a0f5c','drop-in')
+ need(str(p) in out('systemctl','show','-p','ExecStart','--value',unit.name) and s.st_nlink==1,'entrypoint')
+ log=out('journalctl','-b','-u','e850-wifi','-o','cat','--no-pager')
+ need([v for v in log.splitlines() if v.startswith('WLAN_BOOT_STOP')]==['WLAN_BOOT_STOP thermal state LITTLE0'],'failure cause')
+ need(os.statvfs(p.parent).f_bavail*os.statvfs(p.parent).f_frsize>128*1024*1024,'storage space')
+ path=Path('/run/e850-usb-f364a46ae03d/worker.py')
+ raw=path.read_bytes()
+ need(digest(raw)=='2709f2ae89eb51251d64aa1e1e6f4949ea671841099cda99deb17e89a6e7ad12','monitor')
+ h={'__name__':'preflight'}
+ exec(compile(raw,str(path),'exec'),h)
+ m=h['KernelMonitor']()
+ h['lan_cursor'](m)
+ h['linked']()
+ h['initial']()
+ need(h['read'](h['UDC'])=='configured' and ns['root_healthy'](),'usb or storage')
+ need(out('systemctl','is-active','e850-access')=='active','access')
+ begin=0""")
+once(" print(f'WLAN_KMSG_AVAILABLE={begin}:{m.last}:{m.review_count}')", " print(f'WLAN_VERIFIED_END={m.last}')")
+once(" m.close()\n iface=", " m.drain()\n iface=")
+once(" replace_worker(p,old,candidate,token)", """ need(state=='UP' and link.startswith('Connected to '),'WLAN connection changed')
+ need(out('systemctl','is-active','wpa_supplicant@wlan0.service')=='active','supplicant')
+ ns['temperature']()
+ m.drain()
+ need(ns['root_healthy']() and all(int(out('cat',str(z)))<=44000 for z in Path('/sys/class/thermal').glob('thermal_zone*/temp')),'pre-write conditions')
+ m.drain()
+ replace_worker(p,old,candidate,token)
+ m.drain()
+ m.close()
+ need(ns['root_healthy']() and digest(p.read_bytes())==NEW and digest(p.with_name(p.name+'.before-thermal-'+token).read_bytes())==OLD,'storage after update')""")
+assert 'systemctl reboot' not in s and 'insmod' not in s
+g=m['repair_plan'].__globals__
+g.update(ORIGINAL_SHA=sha(old),CORRECTED_SHA=sha(updated),REPAIR_TARGET=s)
+token=secrets.token_hex(6)
+lines,marks=m['repair_plan'](boot,token,updated)
+for line in lines:subprocess.run(['bash','-n','-c',line],check=True)
+print('PLAN',len(lines),max(map(len,lines)),sha(s.encode()))
+ns={'__name__':'mock'}
+exec(compile(s,'repair','exec'),ns)
+from unittest.mock import patch
+for fail in [False,True]:
+ with tempfile.TemporaryDirectory() as folder:
+  p=Path(folder)/'worker.py';p.write_bytes(old)
+  if fail:
+   with patch.dict(ns,{'sync_directory':lambda d:(_ for _ in ()).throw(OSError())}):
+    try:ns['replace_worker'](p,old,updated,token)
+    except OSError:pass
+    else:raise RuntimeError('failure skipped')
+   assert p.read_bytes()==old
+  else:
+   ns['replace_worker'](p,old,updated,token)
+   assert p.read_bytes()==updated and p.with_name(p.name+'.before-thermal-'+token).read_bytes()==old
+print('atomic backup and failure mock ok')
+fields=m['REPAIR_FIELDS']+r'|WLAN_VERIFIED_END=[0-9]+|WLAN_THERMAL phase=manual zone=(?:LITTLE0|LITTLE1|G3D) milli_c=-?[0-9]+ mode=[a-z]+'
+if sys.argv[1:] == ['pair','dry']:
+ def fake(transport,pt,tok,post):
+  assert post and tok==token and fields in transport.QUERY and '$timeout=30000' in transport.QUERY
+  assert helper.commands()==(lines,marks)
+  assert re.fullmatch(fields,'WLAN_REPAIR=HOLD thermal state LITTLE0') and not re.fullmatch(fields,'WLAN_REPAIR=UPDATED extra')
+  print('transport binding OK')
+ helper.invoke=fake
+ m['invoke'](helper,preflight,port,lines,marks,fields,token,final_ms=30000)
+ sys.exit()
+assert sys.argv[1:]==['pair','apply']
+rc,out,count=m['invoke'](helper,preflight,port,lines,marks,fields,token,final_ms=30000)
+result=preflight.parse(rc,out,count)
+result['repair']=[row for row in out.decode('ascii',errors='replace').splitlines() if re.fullmatch(fields,row)]
+result.update(restart='NOT_RUN',before=sha(old),candidate=sha(updated))
+dest=d/('e850-wlan-worker-'+token+'.json')
+with dest.open('x') as f:json.dump(result,f,sort_keys=True)
+print(dest.name,sha(dest.read_bytes()),rc,result['steps'],result['repair'])
+assert rc==0 and result['repair'].count('WLAN_REPAIR=UPDATED')==1 and result['steps']==[(i,0) for i in range(count)]
+
+PY
+```
