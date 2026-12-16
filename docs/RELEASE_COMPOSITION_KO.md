@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[USB Host 실측](archive/20261216-usb-trial_KO.md)에서 xHCI와 루트 허브 및 COM12 복귀를 확인했다. 하위 허브가 없어 [LDO24 수정](archive/20261216-lan9514_KO.md)을 두 입력에 별도 빌드했다. 31347f05…와 580035fc…는 비활성 상태다.
+
 [현재 카메라 후보](archive/20261216-ov-pair_KO.md)는 3AA와 CIS, 모드 DT를 함께 보관한다. [USB](archive/20261216-usb-route_KO.md)는 DWC3 dual-role과 xhci_exynos 모듈을 사용한다. 직접 의존 모듈은 dwc3_exynos_usb, phy_exynos_usbdrd_super, exynos_cpupm이다. J1의 ACM이 동작하는 동안 내부 허브 기능은 미검증이다.
 
 2026-12-16 갱신. [일반 부팅 및 복구 기록](archive/20261216-dm-ready_KO.md) 기준이다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다. [1296×972 모드 보정](archive/20261216-ov5647-mode1_KO.md)의 DTB e925b82c…와 CIS 737f4e00…는 비활성 후보로 별도 보존했다. 아래 기본 부팅 파일에는 포함하지 않았다.

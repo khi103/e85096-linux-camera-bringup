@@ -289,6 +289,187 @@ def wifi_phase(mon):
     filejson('network-result.json',{'wlan0_present':True,'scan_rc':rc,'bss_count':count,'scan_data':'PASS' if rc==0 and count>0 else 'NOT_ESTABLISHED','association_data':'NOT_RUN','firmware_files':len(files),'bluetooth':'NOT_RUN','boot':BOOT});state();env_after();guard(mon);print('WLAN_SCAN_PHASE_COMPLETE',flush=True)
 '''
 
+
+# Separate, temporary USB-only trial. The original saved-profile entrypoint and
+# its inputs are historical. Do not invoke its HDMI or WLAN paths over SSH.
+USB_TRIAL = r'''
+def ident(path):
+    data = path.read_bytes()
+    return [len(data), hashlib.sha256(data).hexdigest()]
+
+def linked():
+    need(hashlib.sha256(read('/proc/sys/kernel/random/boot_id').encode()).hexdigest() == BOOT_SHA, 'boot')
+    need(os.uname().release == REL and read('/sys/class/net/wlan0/carrier') == '1', 'link')
+    need(read('/sys/devices/system/cpu/online') == '0-7', 'cpu')
+    need(read('/proc/sys/kernel/tainted') == '12288', 'taint')
+    need(read('/sys/block/mmcblk0boot0/force_ro') == '1', 'boot0')
+    need(read('/sys/module/ems/parameters/policy_failed') == 'N', 'ems')
+    need(all(read('/sys/module/ems/parameters/' + n + '_ready') == 'Y'
+             for n in ('scheduler', 'provider', 'tables')), 'ems_ready')
+    check_services()
+    env_after()
+    no_usb_mounts()
+
+def initial():
+    need(roles() == dict(state='b_peripheral', id='1', b_sess='1', retry_disable='0'), 'role')
+    need(not bound() and not enum(), 'existing_bus')
+
+def detached(mon, expected):
+    need(expected in ('not attached', 'default'), 'udc')
+    for _ in range(6):
+        initial()
+        need(read(UDC) == expected, 'udc_changed')
+        pause(mon, .25)
+
+def topology(rows):
+    roots = [x['path'][3:] for x in rows if re.fullmatch('usb[0-9]+', x['path'])
+             and x['id'] == '1d6b:0002' and x['class'] == '09']
+    hubs = [x['path'] for x in rows if x['id'] == '0424:9514' and x['class'] == '09'
+            and any(x['path'] == b+'-1' for b in roots)]
+    children = usb_ports(rows, [], hubs[0]) if len(hubs) == 1 else []
+    return dict(roots=roots, hubs=hubs, children=children,
+                candidate=[x['path'] for x in children if x['id'] == '300c:5801'])
+
+def cycle(mon):
+    linked()
+    initial()
+    need(not live('xhci_exynos') and read(UDC) == 'configured', 'start')
+    module_file('xhci_exynos')
+    need(all(live(n) for n in MODS['xhci_exynos']['depends']), 'dependencies')
+    guard(mon)
+    print('USB_READY', flush=True)
+    deadline = time.monotonic() + 600
+    while not os.path.lexists(TICKET):
+        need(time.monotonic() < deadline, 'expired')
+        pause(mon, .5)
+    need(time.monotonic() < deadline, 'expired')
+    meta = TICKET.lstat()
+    need(stat.S_ISREG(meta.st_mode) and meta.st_uid >= 1000 and meta.st_nlink == 1
+         and stat.S_IMODE(meta.st_mode) == 0o600 and meta.st_size == 64, 'ticket')
+    fd = os.open(TICKET, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, 'rb') as f:
+        need(os.path.samestat(meta, os.fstat(fd)), 'ticket_changed')
+        need(hashlib.sha256(f.read(65)).hexdigest() == PROOF, 'proof')
+    need(0 <= time.time()-meta.st_mtime < 10, 'ticket_age')
+    linked()
+    udc = read(UDC)
+    detached(mon, udc)
+    loadone(mon, 'xhci_exynos')
+    detached(mon, udc)
+    need(0 <= time.time()-meta.st_mtime < 15, 'stale')
+    need(read('/sys/class/net/wlan0/carrier') == '1', 'lost_link')
+    r = role_write(mon, 'b_sess', '0')
+    need(r['state']=='b_idle' and r['id']=='1' and not bound(), 'gadget_stop')
+    r = role_write(mon, 'id', '0')
+    need(r['state']=='a_host' and r['b_sess']=='0', 'host')
+    pause(mon, 8)
+    drivers = bound()
+    rows = enum()
+    filejson('host.json', dict(devices=rows, drivers=drivers, role=roles()))
+    result = topology(rows)
+    print('USB_ENUM', len(drivers), json.dumps(result, sort_keys=True), flush=True)
+    no_usb_mounts()
+    need(roles() == dict(state='a_host',id='0',b_sess='0',retry_disable='0'), 'host_changed')
+    r = role_write(mon, 'id', '1')
+    need(r['state']=='b_idle' and not bound() and not enum(), 'host_stop')
+    r = role_write(mon, 'b_sess', '1')
+    pause(mon, 3)
+    initial()
+    linked()
+    guard(mon)
+    print('USB_RESTORED', flush=True)
+
+def position_monitor(mon):
+    # This historical journal snapshot only authorizes the start cursor of
+    # a new observation. No gap can be repaired during the trial.
+    need(BOOT_SHA == 'f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846', 'unreviewed_boot')
+    path = P('/usr/local/libexec/e850-wlan-boot.py')
+    code = path.read_bytes()
+    need(hashlib.sha256(code).hexdigest() == '374038a9966d5b42fe1f5d97d1258d058c829a622e11785509c63901eb385e14', 'health_version')
+    health = {'__name__':'usb_health'}
+    exec(compile(code,str(path),'exec'),health)
+    archive = P('/run/e850-platform-startup.kmsg').read_bytes()
+    need(hashlib.sha256(archive).hexdigest() == '9714a51b29f5ea2f4123c993515f258700d8cc6686b7ac5cd8180b33f68e20ff', 'boot_archive')
+    event, = re.findall(rb'(?m)^4,1248,\d+,-;dwmmc_exynos 12100000\.dwmmc0: Unexpected interrupt latency\n(?: .*\n)*', archive)
+    need(health['early_storage_event'](event,archive[:archive.index(event)],archive), 'storage_history')
+    raw = subprocess.check_output(['journalctl','-b','-k','--no-pager','-o','json'],timeout=6)
+    rows = [json.loads(x) for x in raw.splitlines()[:4796]]
+    fields = [[r['_SOURCE_MONOTONIC_TIMESTAMP'],r['PRIORITY'],r['MESSAGE']] for r in rows]
+    digest = hashlib.sha256(json.dumps(fields,separators=(',',':')).encode()).hexdigest()
+    need(digest == '4a7fc944e73dfd76bbcfcd40f30a2132f28284570dc450b942f53053393a55a1','journal_identity')
+    progress = 0
+    for i,(stamp,level,message) in enumerate(fields):
+        body = message.replace('\n',r'\x0a').encode()
+        need(not health['STORAGE_FAULT'].search(body), 'storage')
+        if i == 1248:
+            need(body == health['LATENCY'], 'storage_device')
+        elif int(level) <= 2 or FAULT.search(body):
+            need(2164 <= i <= 2307 and int(level) == 0 and not FAULT.search(body)
+                 and health['WLBT_APM_PROGRESS'].fullmatch(body), 'prior_fault')
+            progress += 1
+    need(progress == 75, 'apm_count')
+    last = None
+    lost = False
+    until = time.monotonic()+4
+    while time.monotonic()<until:
+        try:
+            rec = os.read(mon.fd,65536)
+        except BrokenPipeError:
+            need(last == 812 and not lost, 'unexpected_history_gap')
+            lost = True
+            continue
+        level,n,stamp = map(int,rec.split(b',',3)[:3])
+        need(0 <= n <= 4795 and (last is None or n == last+1 or
+             (lost and last == 812 and 3664 <= n < 4795)), 'history_boundary')
+        need((stamp,level % 8) == tuple(map(int,fields[n][:2])), 'history_mismatch')
+        last = n
+        if n == 4795:
+            mon.last = n
+            mon.drain()
+            print('USB_CURSOR',n,mon.last,progress,flush=True)
+            return
+    raise RuntimeError('history_timeout')
+
+def run_trial():
+    mon = KernelMonitor()
+    try:
+        position_monitor(mon)
+        cycle(mon)
+    finally:
+        mon.close()
+'''
+
+
+def usb_trial(boot_sha, token, proof):
+    """Assemble the reviewed one-boot worker. No device I/O on the host."""
+    need(all(re.fullmatch('[a-f0-9]{64}', s) for s in (boot_sha, proof))
+         and re.fullmatch('[a-f0-9]{12}', token), 'Invalid trial parameters')
+    path = Path(__file__).resolve().parent/'wlan-boot/e850-wlan-boot.py'
+    safety = checked(path, 'cb142503bc665c18335f066397b3384eb43bdb9734eef52265cf745c6ae380a7', 65536).decode()
+    # Transfer the shared safety functions only. No installed service changes.
+    safety = safety[:safety.index('def firmware():')]
+    params = dict(REL=REL, BOOT_SHA=boot_sha, PROOF=proof, TOKEN=token,
+                  ENV_SHA='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e',
+                  MODS={'xhci_exynos':dict(path='kernel/drivers/usb/host/xhci-exynos.ko',
+                        bytes=521464, sha256='2e68c2fca0f55b056032e9d9b2bcbad062a5dd37c0426896344298e21f8dffbb',
+                        depends=['dwc3_exynos_usb','phy_exynos_usbdrd_super','exynos_cpupm'],
+                        vermagic=REL+' SMP preempt mod_unload modversions aarch64')})
+    src = safety + '\n'.join(k+'='+repr(v) for k,v in params.items()) + '\n'
+    src += """P=Path
+need=require
+temps=temperature
+STAGE=P('/run/e850-usb-'+TOKEN)
+TICKET=P('/dev/shm/e850-usb-'+TOKEN)
+FAULT=re.compile(FAULT.pattern+rb'|OTG SM: cannot|cannot add xhci|failed to turn Vbus|host controller not responding|HC died|I/O error|MXMAN.*(?:panic|failure)',re.I)
+"""
+    src += COMMON[:COMMON.index('def wait_arm')]
+    src += USB[:USB.index('def eth_interfaces')] + USB[USB.index('def usb_ports'):USB.index('def checksum')]
+    src += USB[USB.index('def no_usb_mounts'):USB.index('def host_phase')] + USB_TRIAL
+    src += "\nif __name__=='__main__': run_trial()\n"
+    compile(src, 'usb-trial', 'exec')
+    return src.encode()
+
+
 def source(f,promote,base,expected,mf,required,manifest,prof,k,core,mods,wlan,mode,external=False,cable=False):
     promote.LAST=len(base.records(k[:core[0]]))-1;promote.KMSG_SHA=core[1]
     s=f.saved_guard(promote,base,expected,mf,required,manifest,prof,k,BOOT).decode()

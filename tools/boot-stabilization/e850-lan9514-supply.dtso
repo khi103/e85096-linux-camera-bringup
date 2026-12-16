@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+/* E850-96 Rev 2.0: VLDO24_PMIC feeds U16. Do not offer it as generic
+ * "vmmc" to the ERD3830 MMC driver. Preserve the U-Boot board setting.
+ */
+&l24_reg {
+	regulator-name = "vdd_lan";
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-always-on;
+};
