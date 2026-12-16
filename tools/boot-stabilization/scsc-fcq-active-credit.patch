@@ -1,0 +1,10 @@
+--- a/drivers/net/wireless/scsc/scsc_wifi_fcq.c
++++ b/drivers/net/wireless/scsc/scsc_wifi_fcq.c
+@@ -327 +327 @@
+-		if (queue->can_be_distributed &&
++		if (queue->can_be_distributed && !atomic_read(&queue->qcod) &&
+@@ -610 +609,0 @@
+-		queue->can_be_distributed = false;
+@@ -625,0 +625,2 @@
++	/* A reused AC still has its bit in ac_inuse after draining. */
++	queue->can_be_distributed = false;

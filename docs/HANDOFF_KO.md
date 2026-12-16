@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 21:38 KST)
+## 현재 재개 지점 (2026-12-16 23:07 KST)
+
+- HDMI의 GPA2[4] 내부 풀다운 확인, 원인은 미확정. 변경 DT b37780f6…는 임시 비교용으로 보류한다. [EMS 표](archive/20261216-ems-opp.csv) 두 정책 24/24 OPP 대응. DTM 보정표가 없으므로 계수 이식 금지. 현장 복구 가능 전에는 기존 연결 유지.
+
+- 35c8c87 이후 [SCSC 큐 수정](archive/20261216-fcq-hpd_KO.md). 재사용 큐의 유휴 표시 오류 재현·수정, ABI 대조 통과. WSL e850-fcq-pair-0_t1vhii의 모듈 55482c76…와 시작 프로그램 c233f9d9…는 한 쌍이다. 기존 실기기 04109247…와 07632eaf… 유지. 실제 송신 정체의 인과 및 개선 미검증. 현장 복구 가능 전까지 실물 교체 금지.
 
 - bf8e6ae 이후 [독립 부팅 입력과 전송](archive/20261216-independent-boot_KO.md). VBUS 소스 보존 및 재빌드 11616 B 일치, RTC 3개 이미지 일치. 직전 패닉의 최초 손상 주체 미상. 저장소 광역 재탐색 금지. 아직 현장 부재.
 - 67b6101 이후 [독립 기동 준비](archive/20261216-power-ready_KO.md). 기존 SSH로 9개 서비스 실제 의존성과 시작 시각 확인. PC 자동 대기는 SSH 연결 후 GUI 준비를 기다리도록 수정하고 실제 인증 조회 통과 후 5bbf2897… 설치·백업 확인. 현장 부재, 보드와 뷰어 유지.
@@ -99,14 +103,14 @@
 | 기능 | Evidence / blocker | 다음 조치 / acceptance | 상태 |
 | --- | --- | --- | --- |
 | EMS | STEP52 actual provider/tables/scheduler Y, policy_failed N, CPU8 Debian | Preserve exact candidate; sustained stability and thermal-dependent protection remain unverified | BASIC RUNTIME PASS |
-| TMU | LITTLE0·1·G3D 온도, step_wise 각 8개 연결 | 전력 모델과 임계 온도 보호 동작 미실측 | 온도 실측 통과 |
+| TMU | LITTLE0·1·G3D 온도, step_wise 각 8개 연결 | EMS 표 24개 확인. DTM 보정표 없음, 임계 온도 강제 시험 안 함 | 온도 실측 통과 |
 | CPUFreq/DVFS | schedutil 정책 2개·각 12개 OPP, PMIC 설정 변화 | 물리 전압은 미계측 | 제한 부하 전환 실측 통과 |
 | CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
-| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 32 MiB 속도 제한 송신 통과. 무제한 단절 원인, 독립 POWER | 부분 확인 |
+| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 송신 큐 패치 대역 통과. 실제 단절 개선, 독립 POWER 미검증 | 부분 확인 |
 | OV5647 | 일반 부팅에서 137 DMA, Xfce 132회, 종료 및 대기 확인 | 독립 기동과 장기 안정성 | 실시간 소프트웨어 컬러 통과 |
 | 카메라 DVFS | 650000 → 670000 → 650000 kHz, 35개 프리뷰 표본 | 주파수 보고값과 물리 계측 구분 | CAM 요청 및 복귀 실측 통과 |
 | 하드웨어 ISP | [개발 결과와 제외 근거](archive/20261216-isp-decision_KO.md) | 기존 출처와 패치 보존, 추가 파일 검색 중지 | 사용자 결정으로 제외 |
-| HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | HPD 불일치 미해결, R38은 대역 수정 완료. 패턴 재실행 금지 | BASIC PHYSICAL VIDEO PASS; full gate STOP |
+| HDMI | 브리지 115회 쓰기, 실물 RGB와 tty1 표시 | HPD 불일치 원인 미확정. GPA2[4] 풀다운 변경 후보는 실물 미적용 | 실물 출력 통과, 감지 미해결 |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |
 

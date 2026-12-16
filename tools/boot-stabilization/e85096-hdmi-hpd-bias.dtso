@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-2.0
+// E850-96 REV2.0 bench candidate. Use only with the reviewed OV base DT.
+// The external HPD circuit supplies the bias. Leave the input mux and
+// drive strength untouched. Do not attach to a controller with a default state.
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/pinctrl@11850000";
+		__overlay__ {
+			pinctrl-names = "default";
+			pinctrl-0 = <&hpd_bias>;
+
+			hpd_bias: hdmi-hpd-bias {
+				samsung,pins = "gpa2-4";
+				samsung,pin-pud = <0>;
+			};
+		};
+	};
+};

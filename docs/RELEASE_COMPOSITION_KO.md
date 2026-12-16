@@ -194,6 +194,8 @@ sudo journalctl -b -u "e850-camera@$user.service" --no-pager
 
 ## 6. WLAN 원본·수정·적용 대응 (2026-12-15)
 
+[학생 송신 큐 패치](../tools/boot-stabilization/scsc-fcq-active-credit.patch)는 벤더 scsc_wifi_fcq.c에 git apply --unidiff-zero로 적용하는 별도 시험 후보이다. [실험 이력과 산출물](archive/20261216-fcq-hpd_KO.md)에 분리 빌드, 모듈과 서비스의 해시 결합 및 보존본을 기록했다. [HDMI 시험용 DT](../tools/boot-stabilization/e85096-hdmi-hpd-bias.dtso)는 별도 비교 대상이다. 현재 기본 설치 구성은 유지한다.
+
 | 구분 | 실제 출처 및 적용 근거 | 현재 보드 적용 및 재현 상태 |
 | --- | --- | --- |
 | 벤더 커널 | Linaro 96Boards E850-96 vendor kernel, `android-exynos-5.10-linaro`, `3b6b9ca5103485746684be1921bc01c0c04c8420`. 실제 로컬 checkout의 origin과 HEAD 확인. `drivers/misc/samsung/scsc/`, `drivers/net/wireless/scsc/`가 빌드 기준이다. 기존 regulatory parser와 규칙은 유지했다. | 정확한 원본 URL은 [START_HERE](START_HERE_KO.md#1-시작-전-준비-및-출처). 새 WSL에서의 취득 및 전체 빌드 검증은 남아 있다. |
