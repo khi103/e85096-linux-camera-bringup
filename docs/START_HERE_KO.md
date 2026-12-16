@@ -32,7 +32,7 @@ cat /sys/devices/system/cpu/online
 현재 검증한 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 개발을 재개](archive/20261216-isp-resume_KO.md)했다. 기존 소프트웨어 프리뷰에는 DDK·RTA·OV5647용 ISP 튜닝 파일이 필요하지 않다. FIMC-IS와 센서 모듈은 계속 필요하다.
 
 [MCSC 출력 설정 생성기](../tools/boot-stabilization/e850-mcsc.py)의 972 B 결과와 [프레임 전달 코드](../tools/desktop/e850-isp-frame.c)는 개발용이다. 3AA·ISP의 OV5647용 보정 데이터가 없으므로 신규 보드 설치 목록에서 제외한다.
-[OV5647 색 보정 실험](archive/20261217-ov5647-color_KO.md)은 3000·4700·6500 K 요청을 보드 ARM64 메모리에서 구성했다. 실제 ISP 처리와 색 정확도는 미검증이다. 정상 설치는 기존 Xfce 카메라 아이콘과 소프트웨어 변환을 유지한다.
+[OV5647 색 보정 실험](archive/20261217-ov5647-color_KO.md)은 3000·4700·6500 K 요청을 보드 ARM64 메모리에서 구성했다. 다른 센서의 프리뷰 블록 2종은 WSL에서 요청 전달과 실패 처리만 시험했다. 초기 튜닝 및 EEPROM·OTP 사용 조건은 확인되지 않았다. 실제 ISP 처리와 색 정확도는 미검증이다. 정상 설치는 기존 Xfce 카메라 아이콘과 소프트웨어 변환을 유지한다.
 
 원격 Xfce에서 **OV5647 Camera**를 더블클릭한다. LIVE 번호가 올라가고 영상이 변하면 정상이다. 창의 X나 Esc로 닫는다. 카메라는 로그인할 때 자동으로 켜지지 않는다. 오류창이 남으면 닫고 서비스 기록을 확인한다. [설치 경로](RELEASE_COMPOSITION_KO.md#ov5647-사용자-앱)를 참고한다.
 
