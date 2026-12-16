@@ -1201,3 +1201,636 @@ for line in proc.stdout:
 sys.exit(proc.wait())
 OUTER
 ```
+
+### 신규 부팅의 활성 구성 조회
+
+WSL Ubuntu · SHA256 `1a9e26872b992bda61f8f650d982dd909e46399bcabe1fd72a6ef14f58b8a0ac`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='d654d9229ab504141e0f8f3d2144084b9ef859a8566a0d14aa6867f72e3cc01b'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["echo OBS=BOOT:$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64);echo OBS=STATE:$(systemctl is-system-running || true);echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr \" \" .);echo OBS=ERR:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=MOD:$(wc -l </proc/modules);echo OBS=PM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status)","for n in fimc_is is_cis_ov5647;do echo OBS=BUILD:$n:$(sha256sum /sys/module/$n/notes/.note.gnu.build-id|cut -c1-64);done;for f in /run/e850-platform-startup.kmsg /opt/e850-hdmi-init/startup.py;do echo OBS=DATA:$(stat -c %s \"$f\"):$(sha256sum \"$f\"|cut -c1-64);done","for u in e850-platform e850-hdmi-init e850-wifi e850-access wpa_supplicant@wlan0 e850-xfce@e850;do echo OBS=UNIT:$u:$(systemctl is-active \"$u\" || true);done;echo OBS=LINK:$(cat /sys/class/net/wlan0/carrier);echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=PRINT:$(cat /proc/sys/kernel/printk|xargs|tr \" \" .)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### PC 뷰어와 루프백 터널 관측
+
+WSL Ubuntu · SHA256 `698049d335b8595a7fb893819b5ffe5b4b63395ff3b0acf2d1809aa50820b701`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop";"viewer="+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue).Count;"tunnel="+@(Get-NetTCPConnection -State Established -LocalAddress 127.0.0.1 -LocalPort 15990 -ErrorAction SilentlyContinue).Count'
+```
+
+### 새 SSH 경로와 자동 복귀 확인
+
+WSL Ubuntu · SHA256 `4c3cc5456d6bf7ef9d87b4b82f5c42b889a69fb793551792a94333c56793f4f8`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop";"viewer="+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue).Count;"tunnel="+@(Get-NetTCPConnection -State Established -LocalAddress 127.0.0.1 -LocalPort 15990 -ErrorAction SilentlyContinue).Count'
+powershell.exe -NoProfile -NonInteractive -Command '$d=Join-Path $env:LOCALAPPDATA E850Remote;"autowait="+@(Get-CimInstance Win32_Process |Where-Object {$_.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect"}).Count; Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 2|ForEach-Object {Get-Content $_.FullName -Tail 4|ForEach-Object {$_ -replace "[0-9a-f:.]{7,}","-"}}'
+python3 -I - send <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+boot='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+data=ssh('set -eu;test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+';cat /run/e850-platform-startup.kmsg')
+import re
+assert hashlib.sha256(data).hexdigest()=='47c35950969a0f64dbdc33ee18fa99770b35184a702dd43ca4b0e38a5a427d61'
+seq=[int(x) for x in re.findall(rb'(?m)^\d+,(\d+),\d+,[^;\n]+;',data)]
+assert seq==list(range(len(seq)))
+print('SSH_NEW',seq[-1])
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-vga-start-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name)
+PY
+```
+
+### 새 부팅에만 적용하는 첫 프레임 시험
+
+WSL Ubuntu · SHA256 `a0523ca3191f2fcc209e810c5611bf9d166d42be954b64edd950992dd4f0989c`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token='f893246eaf5b'
+boot='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+import ast,hashlib
+from pathlib import Path
+p=Path('/mnt/c/Users/Public/e850-ov-acceptance-_31n2nqw/capture-target.py')
+src=p.read_bytes()
+print(len(src),hashlib.sha256(src).hexdigest())
+fin=next(n.value.value for n in ast.parse(src).body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='FINITE')
+assert hashlib.sha256(fin).hexdigest()=='4d5e2a5b8ed5627aed38c8311ac957be5ba13e56f27f6394137340a1cf0df67b'
+assert hashlib.sha256(src).hexdigest()=='9cd89836290bf45308c77738b1bbf24520f77efca1e612f514ac0f4bb0899d54'
+import types,base64,gzip
+core=Path('tools/boot-stabilization/e850-ov-functional-trial.py')
+assert hashlib.sha256(core.read_bytes()).hexdigest()=='13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027'
+ov=runpy.run_path(str(core))
+def once(a,b,c):
+ assert a.count(b)==1
+ return a.replace(b,c)
+child=ov['deferred_finite'](types.SimpleNamespace(once=once),fin)
+source=src.decode()
+body=source[source.index('EXTRA_FAULT='):source.index('def main():')]
+body=once(body,"s.state(False);s.trial_preflight();","s.state(False);s.dt_preflight();")
+body=once(body,'/run/e850-residual-ov-startup.kmsg','/run/e850-platform-startup.kmsg')
+body=once(body,"self.pattern=re.compile(s.PLAN['fault']+'|'+EXTRA_FAULT,re.I)",r"""self.pattern=re.compile(s.PLAN['fault']+'|'+EXTRA_FAULT+r'|SysMMU.*(?:PAGE FAULT|fault)|DMA.*(?:page fault|ownership)|CSIS.*(?:overflow|CRC error|ECC error)|EXT4-fs error|I/O error|Lost (?:start|end)|DTP detected',re.I)""")
+body=once(body,'self.s.temps()',"""self.s.temps()
+        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and read('/sys/class/udc/13600000.dwc3/state')=='configured' and read('/sys/class/net/wlan0/carrier')=='1','Storage/ACM/WLAN')""")
+body=once(body,"            except BlockingIOError:break","""            except BrokenPipeError:
+                need(not self.overlap and self.last==len(self.old)-1,'Lost live kernel records')
+                self.live=None
+                print('ARCHIVE_RESYNC_BEFORE_ENDPOINT',flush=True)
+                continue
+            except BlockingIOError:break""")
+body+='BOOT_SHA='+repr(boot)+'\nFINITE='+repr(child)+'\n'
+body+=r'''
+stage=P(__file__).resolve().parent
+def main():
+    import pwd
+    os.umask(0o077)
+    need(os.geteuid()==0 and ident(read('/proc/sys/kernel/random/boot_id').encode())[1]==BOOT_SHA,'Boot changed')
+    need(stage.parent==P('/run') and stage.stat().st_uid==0 and stage.stat().st_mode&0o777==0o700,'Stage')
+    user=pwd.getpwuid(1000)
+    need(user.pw_name=='e850' and user.pw_gid==1000,'Desktop user')
+    hd=P('/opt/e850-hdmi-init/startup.py')
+    identity(hd,[27694,'8d8dfa86ff1586d6c74344502d91517773d9b7d65883ca10409cc38693bbb9c5'])
+    guard={}
+    exec(hd.read_bytes().split(b'rc=1;mon=None\ntry:')[0],guard)
+    guard['BOOT']=read('/proc/sys/kernel/random/boot_id')
+    guard['state']();guard['check_env']()
+    root=P('/opt/e850-ov-4796ad7d/platform')
+    s=types.ModuleType('verified_startup');s.__file__=str(root/'startup.py');exec(compile((root/'startup.py').read_bytes(),s.__file__,'exec'),s.__dict__)
+    need(s.BOOT==guard['BOOT'] and s.PLAN['bootargs']==read('/proc/cmdline'),'Startup')
+    identity('/sys/module/is_cis_ov5647/notes/.note.gnu.build-id',[36,'140593b77b96de469f74405792a753126ae9c16ae041dbe4b825567f8a840037'])
+    s.files();idle(s)
+    need(ident(P('/run/e850-platform-startup.kmsg').read_bytes())==[157654,'47c35950969a0f64dbdc33ee18fa99770b35184a702dd43ca4b0e38a5a427d61'],'prefix')
+    for u in ('e850-hdmi-init','e850-access','wpa_supplicant@wlan0','e850-xfce@e850'):
+        need(subprocess.check_output(['systemctl','is-active',u],text=True).strip()=='active','service '+u)
+    mon=Monitor(s,stage)
+    try:
+        mon.guard()
+        need(mon.last>=2444,'log truncated')
+        command(['python3','-I','-c',QUERY,'/dev/video102','/dev/video214'],mon,20)
+        idle(s);mon.guard()
+        need(any('E850_QUERY_ONLY_PM_BALANCED' in x for x in mon.messages),'Query PM')
+        before=len(mon.messages)
+        print('OV_GUI_QUERY_OK',flush=True)
+        limit=time.monotonic()+30;cool=0
+        while time.monotonic()<limit:
+            mon.guard();t=max(s.temps().values());cool=cool+1 if t<=44000 else 0
+            if cool>=5:break
+            time.sleep(1)
+        need(cool>=5 and max(s.temps().values())<=44000,'temperature margin')
+        out=stage/'cycle';out.mkdir()
+        finite=stage/'finite.py'
+        with finite.open('xb') as fp:fp.write(FINITE)
+        identity(finite,ident(FINITE))
+        command(['python3','-I',str(finite),str(out)],mon,45,True)
+        idle(s);mon.guard();lines=mon.messages[before:];meta=json.loads(read(out/'cycle.json'))
+'''
+body+='\n'.join(l[4:] for l in source.splitlines()[98:101])+'\n'
+body+=r'''
+        overlap=sum('start/end overlapped' in x for x in lines)
+        mismatch=sum('shot mismatch' in x.lower() for x in lines)
+        print('OV_GUI_CAPTURE',len(meta['frames']),overlap,mismatch,mon.last,flush=True)
+        need(overlap==0,'CSI overlap')
+        for i,f in enumerate(meta['frames']):
+            item=out/f'frame_{i}.raw'
+            identity(item,[768000,f['sha256']])
+            os.chown(item,0,user.pw_gid);os.chmod(item,0o640)
+        for p in (out,stage):
+            os.chown(p,0,user.pw_gid);os.chmod(p,0o710)
+        print('OV_GUI_READY',flush=True)
+    finally:mon.close()
+if __name__=='__main__':
+    try:main()
+    except Exception as e:
+        print('OV_GUI_STOP',type(e).__name__,str(e)[:120],flush=True)
+        sys.exit(1)
+'''
+compile(body,'worker','exec')
+raw=body.encode()
+print('wrapper',len(raw),hashlib.sha256(raw).hexdigest(),'finite',len(child),hashlib.sha256(child).hexdigest())
+import re
+colour=Path('tools/functional-acceptance/e850-color-live-trial.py')
+assert hashlib.sha256(colour.read_bytes()).hexdigest()=='c9bb94b297acd1eced4db0e5d6651cc384bfe8adb98d1c5dfa9fdc0bf5618bc0'
+cv=runpy.run_path(str(colour))
+app=cv['capture_source'](source)
+rule=Path('tools/functional-acceptance/e850-ov-raw-pair.py').read_text()
+add=r'''
+import re
+import mmap
+MAX_FRAMES=600
+LIVE_SECONDS=25
+CAP_DIR=Path(sys.argv[1])
+slotfile=(CAP_DIR/'latest').open('x+b')
+slotfile.truncate(614416)
+slot=mmap.mmap(slotfile.fileno(),614416)
+os.fchown(slotfile.fileno(),0,1000);os.fchmod(slotfile.fileno(),0o640)
+for d in (CAP_DIR,CAP_DIR.parent):
+    os.chown(d,0,1000);os.chmod(d,0o710)
+def raw_metrics(b):
+    need(len(b)==768000 and b[:4096]!=b'\x5a'*4096 and b[614400:]==tail,'DMA marker or tail')
+    return {}
+tail=bytes(153600)
+kfd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)
+os.lseek(kfd,0,2)
+last=None
+batch=[]
+previous=0
+expected=1
+configured=False
+def CHECK():
+    global last,configured
+    for _ in range(2048):
+        try:rec=os.read(kfd,65536)
+        except BlockingIOError:break
+        note=re.match(rb'^\d+,(\d+),\d+,[^;\n]+;([^\n]*)',rec)
+        need(note and rec.endswith(b'\n') and (last is None or int(note[1])==last+1),'live log gap')
+        last=int(note[1])
+        line=note[2].decode(errors='replace')
+        if line=='[@][0][G:SS1]bufs: 04, init : 1, asyn: 0, skip: 1, sync : 1':configured=True
+        need(not any(v in line for v in ('interrupt lost','no Shot','overlapped','is_video_poll is fail','dvfs table is NOT selected','[ERR] NDONE','I/O error','Kernel panic')),'capture log fault')
+        batch.append(line)
+    else:raise RuntimeError('log bound')
+    need(len(batch)<2048,'pair record bound')
+def CAN_REQUEUE():
+    need(previous and not any(re.search(r'mismatch|bigger than| DMA (on|off) ',x) for x in batch),'extra DMA or counter transition')
+    return True
+def publish(raw,seq,m):
+    global previous,expected
+    need(configured,'unexpected topology')
+
+    end=time.monotonic()+0.3
+    while True:
+        CHECK()
+        pair=raw_pair(batch,previous,expected)
+        if pair is not None:break
+        need(time.monotonic()<end,'unconfirmed DMA off')
+        time.sleep(.002)
+    previous,expected=pair
+    m.update(dma=previous,checks=len(batch),stamp=time.monotonic_ns())
+    batch.clear()
+    try:fcntl.flock(slotfile,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:
+        m['skip']=True
+        return
+    try:
+        slot[16:]=raw[:614400]
+        struct.pack_into('<QQ',slot,0,seq+1,m['stamp'])
+    finally:fcntl.flock(slotfile,fcntl.LOCK_UN)
+'''
+app=once(app,'out=CAP_DIR;n=4',rule+'\n'+add+'\nout=CAP_DIR;n=4')
+app=once(app,"        meta=ldr.bufs[i][-1][1]\n", """        need(seq==len(ldone)==len(vdone)==len(frames),'outstanding ownership')
+        meta=ldr.bufs[i][-1][1]
+        meta[:]=bytes(len(meta))
+        vc.bufs[i][-1][1][:]=bytes(len(vc.bufs[i][-1][1]))
+""")
+app=once(app,"        CHECK();m['fb_sha256']=RENDER(b);frames.append(m);print('COLOR_FRAME',seq,m['pixel_sha256'],m['fb_sha256'],flush=True)","        CHECK();publish(b,seq,m);frames.append(m)")
+app=once(app,'    os.close(heap)','    os.close(kfd);os.close(heap)')
+app=once(app,"need(len(frames)>=n and len({f['pixel_sha256'] for f in frames[:n]})==n,'First four fresh frames not established')","need(len(frames)>=n,'insufficient pairs')")
+app=app[:app.index('import array, hashlib, sys')]+app[app.index('PIX_FMT=PIX_FMT_SBGGR10;'):]
+app=once(app,";print('PAIR_QUEUED',seq,i,flush=True)","")
+app=once(app,'os.close(kfd);os.close(heap)','slot.close();slotfile.close();os.close(kfd);os.close(heap)')
+app=once(app,"if seq>=n and (time.monotonic()-start>=LIVE_SECONDS or not CAN_REQUEUE()):break","if seq>=n and (time.monotonic()-start>=LIVE_SECONDS or (CAP_DIR.parent/'stop').exists() or not CAN_REQUEUE()):break")
+app=once(app,"def interrupted(sig,frame):raise RuntimeError('Capture interrupted by monitor/host')","""cleaning=False
+def interrupted(sig,frame):
+    if not cleaning:raise RuntimeError('Capture interrupted by monitor/host')""")
+app=once(app,'finally:\n    if started:', 'finally:\n    cleaning=True\n    if started:')
+compile(app,'live','exec')
+body=once(body,'FINITE='+repr(child),'FINITE='+repr(app.encode()))
+body=once(body,"meta['vc_indices']==list(range(4)) and len(meta['frames'])==4 and len({f['pixel_sha256'] for f in meta['frames']})==4","meta['vc_indices']==list(range(len(meta['frames']))) and 4<=len(meta['frames'])<=600")
+body=once(body,"mon.last>=2444","mon.last>=1955")
+body=body[:body.index("        for i,f in enumerate(meta['frames']):")]+"""        need(all(v['sequence']==i and v['buffer']==i%4 for i,v in enumerate(meta['frames'])),'queue generation')
+        header=json.dumps([{k:v[k] for k in ('sequence','dma','stamp','flags','bytesused')} for v in meta['frames']]).encode()
+        with (out/'timing.json').open('xb') as f:f.write(header)
+        os.chown(out/'timing.json',0,1000);os.chmod(out/'timing.json',0o640)
+        print('OV_GUI_LIVE_DRAIN_OK',flush=True)
+"""+body[body.index('    finally:mon.close()'):]
+body=body.replace('<=44000','<76000').replace("27694,'8d8dfa86ff1586d6c74344502d91517773d9b7d65883ca10409cc38693bbb9c5'","27508,'5c7708ffbf589e38867662f8133f886ba256183621be45e9d90cbecb2c2645b7'")
+body=once(body,"mon.guard();need(time.monotonic()<end,'Child timeout '+str(p.pid));time.sleep(.1)", """mon.guard();need(time.monotonic()<end,'Child timeout '+str(p.pid))
+            if finite and select.select([control],[],[],0)[0] and not (stage/'stop').exists():
+                (stage/'stop').touch(exist_ok=False)
+            time.sleep(.05)""")
+body=once(body,"def main():\n    import pwd","""import socket,struct,select
+def main():
+    global control
+    import pwd""")
+body=once(body,"    mon=Monitor(s,stage)", """    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
+        target=stage/'preview.sock'
+        server.bind(str(target))
+        os.chown(target,0,1000);os.chmod(target,0o660)
+        server.listen(1);server.settimeout(85)
+        os.chown(stage,0,1000);os.chmod(stage,0o710)
+        print('OV_GUI_ICON_READY',flush=True)
+        control,_=server.accept()
+        need(struct.unpack('3i',control.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]==1000,'peer')
+    mon=Monitor(s,stage)""")
+body=body[:body.index("        command(['python3','-I','-c',QUERY")]+"""        idle(s);mon.guard()
+        before=len(mon.messages)
+        need(not select.select([control],[],[],0)[0],'viewer closed')
+        print('OV_GUI_STREAM_REQUEST',flush=True)
+"""+body[body.index("        out=stage/'cycle'"):]
+body=once(body,"        need(overlap==0,'CSI overlap')","""        need(overlap==0,'CSI overlap')
+        print('OV_GUI_TMU',max(peaks),len(peaks),flush=True)""")
+body=once(body,"class Monitor:","peaks=[]\nclass Monitor:")
+body=once(body,";self.s.temps()",";peaks.append(max(self.s.temps().values()))")
+body=once(body,'peaks=[]',"""peaks=[]
+freqs=[]
+paths=sorted(P('/sys/class/devfreq').glob('*/cur_freq'))
+def clocks(phase):
+    vals=[]
+    for p in paths:
+        try:vals.append(int(read(p)))
+        except (OSError,ValueError):vals.append(None)
+    freqs.append([phase,time.monotonic_ns(),max(peaks[-1:]),vals])""")
+body=once(body,"            time.sleep(.05)","""            if finite and time.monotonic_ns()-freqs[-1][1]>250000000:clocks('live')
+            time.sleep(.05)""")
+body=once(body,"        print('OV_GUI_STREAM_REQUEST',flush=True)","        clocks('idle');print('OV_GUI_STREAM_REQUEST',flush=True)")
+body=once(body,"        print('OV_GUI_TMU',max(peaks),len(peaks),flush=True)","""        clocks('suspended')
+        with (out/'clocks.json').open('x') as fp:json.dump(dict(names=[p.parent.name for p in paths],samples=freqs),fp)
+        os.chown(out/'clocks.json',0,1000);os.chmod(out/'clocks.json',0o640)
+        print('OV_GUI_TMU',max(peaks),len(peaks),flush=True)""")
+body=once(body,"        command(['python3','-I',str(finite),str(out)],mon,45,True)","""        knob=P('/proc/sys/kernel/printk')
+        saved=read(knob).split()
+        need(saved==['8','4','1','7'] and read('/sys/module/printk/parameters/ignore_loglevel')=='N','console state')
+        need('exynos4210' in read('/proc/consoles'),'early console')
+        try:
+            knob.write_text('5\\n')
+            need(read(knob).split()==['5',*saved[1:]],'console level')
+            command(['python3','-I',str(finite),str(out)],mon,45,True)
+        finally:
+            knob.write_text(saved[0]+'\\n')
+            need(read(knob).split()==saved,'console restore')
+            print('OV_GUI_CONSOLE_RESTORED',flush=True)""")
+assert '44000' not in body and '55000' not in body and 'raw_metrics' in app and 'sha256' not in app
+compile(body,'combined','exec')
+raw=body.encode()
+print('live child',len(app),hashlib.sha256(app.encode()).hexdigest())
+packed=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+stage='/run/e850-ov-display-'+token
+src=stage+'/display.py'
+extra=[f'test "$(findmnt -n -o FSTYPE /run)" = tmpfs && mkdir -m 0700 {stage}']
+extra.extend(f"umask 077; printf %s '{packed[i:i+500]}' >> {src}.b64" for i in range(0,len(packed),500))
+extra.append(f"umask 077; base64 -d {src}.b64 | gzip -d > {src};test \"$(sha256sum {src}|cut -c1-64)\" = {hashlib.sha256(raw).hexdigest()} && systemd-run --unit=e850-ov-display-{token} --property=RuntimeMaxSec=155 --property=SendSIGKILL=no /usr/bin/python3 -I {src}")
+print('target',token,hashlib.sha256(raw).hexdigest())
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 새 세션의 Xfce 수동 아이콘 경로 실행
+
+WSL Ubuntu · SHA256 `9c59f0f37db242f674dd5a42c60210e97da76dd48632777cdb0fe340f4bcc352`
+
+```bash
+python3 -I - pair live <<'PY'
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[2]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+import os,time,shlex,tempfile
+src=Path('tools/desktop/e850-xfce.py').read_bytes()
+assert hashlib.sha256(src).hexdigest()=='3000561dd8d3bb061e040d27c6bfac69ba264b3d3fe38c99470fa8d0a819cad9'
+compile(src,'xfce','exec')
+capture=runpy.run_path('tools/desktop/install-desktop.py')['CAPTURE']
+compile(capture,'capture','exec')
+os.umask(0o077)
+cmd="set -eu\ntest \"$(id -u)\" -ge 1000\ntest \"$(tr -d \"\\n\" </proc/sys/kernel/random/boot_id|sha256sum|cut -d\" \" -f1)\" = 45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d\nu=$(id -un)\ncd /run/e850-desktop-$u\ntest \"$(stat -c %u .)\" = \"$(id -u)\"\ntest \"$(stat -c %a .)\" = 700\nexport DISPLAY=:90 XAUTHORITY=$PWD/Xauthority XDG_RUNTIME_DIR=$PWD HOME=$PWD/workspace\nsystemctl is-active -q \"e850-desktop@$u.service\"\nfor t in /sys/class/thermal/thermal_zone*/temp;do n=$(cat \"$t\");test \"$n\" -gt 10000 && test \"$n\" -le 44000 || exit 2;done\nfor app in xfdesktop xfce4-panel;do if pgrep -xu \"$(id -u)\" \"$app\" >/dev/null;then exit 3;fi;done\nmkdir -m 700 -p \"$HOME\"\nexec timeout -k 8s 42s dbus-run-session -- python3 -I -\n"
+subprocess.run(['bash','-n','-c',cmd],check=True)
+def ssh(cmd):return ['ssh.exe','-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=7','-F',cfg,'e850',cmd]
+src=Path('tools/desktop/e850-preview.py').read_bytes()
+assert hashlib.sha256(src).hexdigest()=='e1fa46e4550f79793a9780262abb8f8de725bf8a09335bc3e66833a31baac814'
+setup=cmd.split('for t in')[0]+r'''
+u=$PWD/ov-f893246eaf5b
+d=/run/e850-ov-display-f893246eaf5b
+mkdir -m 700 "$u"
+cd "$u"
+umask 077
+base64 -d > e850-preview.py <<'APP'
+''' + base64.b64encode(src).decode()+r'''
+APP
+test "$(sha256sum e850-preview.py|cut -c1-64)" = e1fa46e4550f79793a9780262abb8f8de725bf8a09335bc3e66833a31baac814
+umask 077
+set -C
+for i in $(seq 1 35);do if test -S "$d/preview.sock";then break;fi;sleep .3;done
+test -S "$d/preview.sock" || { echo NO_SOCKET; exit 2; }
+test "$(stat -c %u:%g:%a "$d/preview.sock")" = 0:1000:660
+cat >preview <<'RUN'
+#!/bin/sh
+set -eu
+cd /run/e850-desktop-e850/ov-f893246eaf5b
+export OPENBLAS_NUM_THREADS=1
+exec /usr/bin/python3 -I e850-preview.py --raw-latest /run/e850-ov-display-f893246eaf5b/cycle/latest </dev/null >>view.log 2>&1
+RUN
+chmod 700 preview
+icon="$HOME/Desktop/OV5647.desktop"
+test ! -e "$icon" && test ! -L "$icon" || exit 4
+cat >"$icon" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=OV5647 Camera
+Comment=Live color preview
+Icon=camera-photo
+Exec=/run/e850-desktop-e850/ov-f893246eaf5b/preview
+Terminal=false
+StartupNotify=false
+DESK
+chmod 700 "$icon"
+setsid -f python3 -I - "$icon" >launch.log 2>&1 <<'GO'
+import ctypes as c,sys,os
+g=c.CDLL('libgio-2.0.so.0')
+new=g.g_desktop_app_info_new_from_filename
+new.argtypes=[c.c_char_p];new.restype=c.c_void_p
+app=new(os.fsencode(sys.argv[1]))
+launch=g.g_app_info_launch
+launch.argtypes=[c.c_void_p]*4;launch.restype=c.c_int
+assert app and launch(app,None,None,None)
+GO
+for i in $(seq 1 50);do
+ if grep -q '^WATCH_READY' view.log 2>/dev/null;then echo WATCH_READY;exit 0;fi
+ sleep .15
+done
+tail -4 launch.log view.log
+exit 3
+'''
+subprocess.run(['sh','-n'],input=setup,text=True,check=True)
+compile(setup.split("<<'GO'\n")[1].split('\nGO')[0],'desktop','exec')
+if sys.argv[2]=='dry':print('DESKTOP_DRY_OK');sys.exit()
+r=subprocess.run(ssh(setup),capture_output=True,timeout=28)
+print('DESKTOP',r.returncode,r.stdout[:300],r.stderr[:170],flush=True)
+if r.returncode:sys.exit(1)
+d=Path(tempfile.mkdtemp(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-xfce-live-'))
+print(d.name,flush=True)
+job=cmd.split('for t in')[0]+r'''
+for i in $(seq 1 38);do
+ if grep -q '^SHOW ' ov-f893246eaf5b/view.log;then exec python3 -I -;fi
+ sleep .2
+done
+exit 2
+'''
+r=subprocess.run(ssh(job),input=capture.encode(),capture_output=True,timeout=26)
+if r.returncode==0 and r.stdout.startswith(b'\x89PNG\r\n\x1a\n'):
+ (d/'screen.png').write_bytes(r.stdout)
+ print('SCREEN',len(r.stdout),hashlib.sha256(r.stdout).hexdigest(),flush=True)
+else:print('NO_SCREEN',r.returncode,flush=True)
+PY
+```
+
+### 촬영 종료와 전원 반환
+
+WSL Ubuntu · SHA256 `c0348556bc0e392abac6d6632a9b0085267374b8584751f6c59fa7c3b1a1f66a`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["journalctl -b -u e850-ov-display-f893246eaf5b -o cat --no-pager|grep -E '^OV_GUI|^CAPTURE_ERROR|^FINITE_|^CAMERA_BUFFER|^.*STREAMOFF|^Traceback|Error:|^KMSG_FAULT'|tail -14|cut -c1-125|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=JOB:/';echo OBS=STATUS:$(systemctl is-active e850-ov-display-f893246eaf5b||true);echo OBS=PM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status);echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr ' ' .)","d=/run/e850-ov-display-f893246eaf5b;for f in \"$d\"/cycle/latest \"$d\"/cycle/*.json \"$d\"/kernel.kmsg;do if test -f \"$f\";then echo OBS=DATA:$(basename \"$f\"):$(stat -c %s \"$f\"):$(sha256sum \"$f\"|cut -c1-64);fi;done;echo OBS=UDC:$(cat /sys/class/udc/13600000.dwc3/state);echo OBS=PRINT:$(cat /proc/sys/kernel/printk|xargs|tr ' ' .);echo OBS=LINK:$(cat /sys/class/net/wlan0/carrier)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 표시 시각과 DVFS 표본
+
+WSL Ubuntu · SHA256 `ecfef79dc25ff559081c3cbd6f420ba24f503dcf927552db5b47d84e960f2c9d`
+
+```bash
+python3 -I - pair live <<'PY'
+import subprocess,base64,hashlib,runpy,sys,re
+from pathlib import Path
+m=runpy.run_path('tools/desktop/install-remote.py')
+port=type('Win',(),{'POWERSHELL':'powershell.exe'})
+cfg='test' if sys.argv[2]=='dry' else m['windows'](port,r'Join-Path $env:LOCALAPPDATA E850Remote\ssh_config')
+import os,time,shlex,tempfile
+src=Path('tools/desktop/e850-xfce.py').read_bytes()
+assert hashlib.sha256(src).hexdigest()=='3000561dd8d3bb061e040d27c6bfac69ba264b3d3fe38c99470fa8d0a819cad9'
+compile(src,'xfce','exec')
+capture=runpy.run_path('tools/desktop/install-desktop.py')['CAPTURE']
+compile(capture,'capture','exec')
+os.umask(0o077)
+cmd="set -eu\ntest \"$(id -u)\" -ge 1000\ntest \"$(tr -d \"\\n\" </proc/sys/kernel/random/boot_id|sha256sum|cut -d\" \" -f1)\" = 45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d\nu=$(id -un)\ncd /run/e850-desktop-$u\ntest \"$(stat -c %u .)\" = \"$(id -u)\"\ntest \"$(stat -c %a .)\" = 700\nexport DISPLAY=:90 XAUTHORITY=$PWD/Xauthority XDG_RUNTIME_DIR=$PWD HOME=$PWD/workspace\nsystemctl is-active -q \"e850-desktop@$u.service\"\nfor t in /sys/class/thermal/thermal_zone*/temp;do n=$(cat \"$t\");test \"$n\" -gt 10000 && test \"$n\" -le 44000 || exit 2;done\nfor app in xfdesktop xfce4-panel;do if pgrep -xu \"$(id -u)\" \"$app\" >/dev/null;then exit 3;fi;done\nmkdir -m 700 -p \"$HOME\"\nexec timeout -k 8s 42s dbus-run-session -- python3 -I -\n"
+subprocess.run(['bash','-n','-c',cmd],check=True)
+def ssh(cmd):return ['ssh.exe','-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=7','-F',cfg,'e850',cmd]
+src=Path('tools/desktop/e850-preview.py').read_bytes()
+assert hashlib.sha256(src).hexdigest()=='e1fa46e4550f79793a9780262abb8f8de725bf8a09335bc3e66833a31baac814'
+setup=cmd.split('for t in')[0]+r'''
+cd ov-f893246eaf5b
+for i in $(seq 1 24);do
+ if grep -qE '^HOLD|DISPLAY_ERROR|Traceback' view.log;then break;fi
+ sleep .4
+done
+cat view.log
+echo '!SUMMARY'
+if test -r /run/e850-ov-display-f893246eaf5b/cycle/timing.json;then cat /run/e850-ov-display-f893246eaf5b/cycle/timing.json;fi
+'''
+import json
+r=subprocess.run(ssh(setup),capture_output=True,timeout=22)
+print('LOG',r.returncode,len(r.stdout),r.stderr[:105])
+assert not r.returncode
+a,b=r.stdout.split(b'!SUMMARY\n')
+print(a[:150],a[-140:])
+with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-live-summary-',delete=False) as f:
+ f.write(r.stdout)
+ print(Path(f.name).name,hashlib.sha256(r.stdout).hexdigest())
+if b:
+ rows=json.loads(b)
+ print(len(rows),rows[0],rows[-1],(len(rows)-1)*1e9/(rows[-1]['stamp']-rows[0]['stamp']))
+ q=[list(map(int,l.split()[1:])) for l in a.splitlines() if l.startswith(b'SHOW ')]
+ u=subprocess.run(ssh(cmd.split('u=$(id -un)')[0]+'cat /run/e850-ov-display-f893246eaf5b/cycle/clocks.json'),capture_output=True,timeout=12,check=True)
+ f=Path(f.name+'.freq')
+ f.write_bytes(u.stdout)
+ clocks=json.loads(u.stdout);samples=clocks['samples']
+ print(f.name,hashlib.sha256(u.stdout).hexdigest(),len(samples))
+ for i,name in enumerate(clocks['names']):
+  print(name,samples[0][3][i],set(x[3][i] for x in samples[1:-1]),samples[-1][3][i])
+ if len(q)>=2:
+  print('display', (q[-1][2]-1)*1e9/(q[-1][3]-q[0][3]))
+PY
+```
+
+### Windows 실행 주체 확인
+
+WSL Ubuntu · SHA256 `8202c1316779e3291946656e0cc0658a316e1237c6bef092596b7f62216b76d9`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}'
+```
+
+### DMA 간격과 화면 갱신 시각 검산
+
+WSL Ubuntu · SHA256 `4111b4a219a9b7c710b967604bf757231cc5416809cfea71d1d33e8358a1d898`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path
+import hashlib,json,statistics
+p=Path.home()/'.local/share/e850-evidence/e850-live-summary-nbz2nkvu'
+data=p.read_bytes()
+assert hashlib.sha256(data).hexdigest()=='4ce2813807b82726f524a73dce36b709b2695e8e2ef361d1390e333debf9f00d'
+a,b=data.split(b'!SUMMARY\n')
+r=json.loads(b)
+assert len(r)==521 and all(t['sequence']==i and not (t['flags']&64) for i,t in enumerate(r))
+gap=[(b['stamp']-a['stamp'])/1e6 for a,b in zip(r,r[1:])]
+slots=[b['dma']-a['dma'] for a,b in zip(r,r[1:])]
+print(min(gap),statistics.median(gap),max(gap),{i:slots.count(i) for i in set(slots)})
+q=[list(map(int,l.split()[1:])) for l in a.splitlines() if l.startswith(b'SHOW ')]
+assert all(y[3]>x[3] and y[0]>x[0] for x,y in zip(q,q[1:]))
+print('show',q[0],q[-1],a.splitlines()[-1])
+PY
+```

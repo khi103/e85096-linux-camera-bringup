@@ -1,6 +1,6 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[자동 연결과 프리뷰 실험](archive/20261216-live-desktop_KO.md). Open-E850.ps1 -AutoConnect와 e850-preview.py의 NumPy 변환을 분리한다. 시험용 RAM 아이콘은 영구 설치본에 넣지 않는다.
+[VGA 드라이버 시험](archive/20261216-vga-start_KO.md)에서 4796ad7d를 RAM 부팅으로 선택했다. 25초 동안 521장, Xfce 512회 갱신, 정상 종료를 확인했다. [기존 두 실패](archive/20261216-live-desktop_KO.md) 이후의 결과다. 기본 부팅 전환·반복 실행·하드웨어 ISP·독립 POWER는 미완료다.
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
