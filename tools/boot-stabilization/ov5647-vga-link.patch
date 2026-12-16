@@ -1,0 +1,5 @@
+--- a/arch/arm64/boot/dts/exynos/board/erd/camera/module_ov5647.dtsi
++++ b/arch/arm64/boot/dts/exynos/board/erd/camera/module_ov5647.dtsi
+@@ -54 +54 @@
+-						common = <640 480 60 0 0 CSI_DATA_LANES_2 275 CSI_MODE_VC_ONLY LRTE_DISABLE PD_NONE EX_NONE>;
++						common = <640 480 60 0 0 CSI_DATA_LANES_2 292 CSI_MODE_VC_ONLY LRTE_DISABLE PD_NONE EX_NONE>;

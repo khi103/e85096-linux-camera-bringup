@@ -34,6 +34,7 @@ cat /sys/devices/system/cpu/online
 [MCSC 출력 설정 생성기](../tools/boot-stabilization/e850-mcsc.py)의 972 B 결과와 [프레임 전달 코드](../tools/desktop/e850-isp-frame.c)는 개발용이다. 3AA·ISP의 OV5647용 보정 데이터가 없으므로 신규 보드 설치 목록에서 제외한다.
 [OV5647 색 보정 실험](archive/20261217-ov5647-color_KO.md)은 3000·4700·6500 K 요청을 보드 ARM64 메모리에서 구성했다. 다른 센서의 프리뷰 블록 2종은 WSL에서 요청 전달과 실패 처리만 시험했다. 초기 튜닝 및 EEPROM·OTP 사용 조건은 확인되지 않았다. 실제 ISP 처리와 색 정확도는 미검증이다. 정상 설치는 기존 Xfce 카메라 아이콘과 소프트웨어 변환을 유지한다.
 [ISP 한 프레임 제어](archive/20261217-isp-session_KO.md)는 개발용이다. 보드에서 DMA-BUF 6개를 사용했으며 센서와 ISP 호출은 대역이다. 기본 설치본에서 제외한다.
+[OV5647 타이밍과 노출 수정](archive/20261217-ov5647-timing_KO.md)은 실기기 미적용 후보이다. 현재 설정의 VGA 60은 모드 이름이다. 기존 DMA 로그의 센서 프레임 번호 간격은 약 16 ms였다. 화면 표시율은 별도로 측정한다.
 
 원격 Xfce에서 **OV5647 Camera**를 더블클릭한다. LIVE 번호가 올라가고 영상이 변하면 정상이다. 창의 X나 Esc로 닫는다. 카메라는 로그인할 때 자동으로 켜지지 않는다. 오류창이 남으면 닫고 서비스 기록을 확인한다. [설치 경로](RELEASE_COMPOSITION_KO.md#ov5647-사용자-앱)를 참고한다.
 

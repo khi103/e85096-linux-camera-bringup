@@ -1,0 +1,45 @@
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+@@ -19,0 +20 @@
++#include <linux/math64.h>
+@@ -38 +39 @@
+-	{  640,  480, 55000000, 1852, 0x1f8, 60 },
++	{  640,  480, 58333000, 1852, 0x1f8, 60 },
+@@ -69,2 +70,14 @@
+-	d->frame_time = 1000 / ov5647_modes[mode].fps;
+-	d->min_frame_us_time = 1000000 / ov5647_modes[mode].fps;
++	/* Linux c063632b494b corrects the VGA pixel rate without a PLL write.
++	 * Report the configured timing, not the rounded DT mode label.
++	 */
++	d->line_readOut_time = div_u64((u64)d->line_length_pck * 1000000000, d->pclk);
++	d->rolling_shutter_skew = (u64)(d->cur_height - 1) * d->line_readOut_time;
++	d->frame_valid_us_time = div_u64((u64)d->line_length_pck *
++					 d->cur_height * 1000000, d->pclk);
++	d->min_frame_us_time = div_u64((u64)d->line_length_pck *
++				       d->frame_length_lines * 1000000, d->pclk);
++	d->frame_time = d->min_frame_us_time / 1000; /* is-interface-sensor.h: ms */
++	d->min_coarse_integration_time = 4;
++	d->max_margin_coarse_integration_time = 4;
++	d->max_coarse_integration_time = d->frame_length_lines - 4;
++	d->cur_coarse_integration_time_step = 1;
+@@ -152,3 +165,2 @@
+- * No exposure/gain cis_ops are implemented, and the mode tables leave the sensor in manual
+- * exposure with ~2 lines (0x3500-02 = 0x000200): frames come out black. Like the mainline
+- * driver's defaults, start from 1000 lines / gain 0x20 and let the sensor's own AEC/AGC run.
++ * Seed automatic exposure using the Linux OV5647 default, clamped to VTS - 4.
++ * Keep the module's own automatic control. No ISP AE callbacks are implied.
+@@ -170 +182,7 @@
+-		ret = ov5647_write(cis, 0x3500, 0x00);		/* exposure[19:16]: 1000 lines << 4 */
++		u32 vts = cis->cis_data->frame_length_lines;
++		u32 exposure;
++
++		if (vts < 8 || vts > 0xffff)
++			return -ERANGE;
++		exposure = min_t(u32, 1000, vts - 4) << 4;
++		ret = ov5647_write(cis, 0x3500, (exposure >> 16) & 0x0f);
+@@ -172 +190 @@
+-			ret = ov5647_write(cis, 0x3501, 0x3e);
++			ret = ov5647_write(cis, 0x3501, (exposure >> 8) & 0xff);
+@@ -174 +192 @@
+-			ret = ov5647_write(cis, 0x3502, 0x80);
++			ret = ov5647_write(cis, 0x3502, exposure & 0xff);
