@@ -1085,14 +1085,23 @@ def lan_guard(f,ctx,boot,hdsha):
     trial=runpy.run_path(str(network))['USB_TRIAL']
     cursor=trial[trial.index('def position_monitor('):trial.index('def run_trial(')]
     need('def ' not in cursor[4:] and 'history_anchor' in cursor,'USB cursor source')
-    body=LAN_CHECK+'\nexec('+repr(cursor)+',usb)\n'+health+'TRIAL=True\n'+ITMON_POST
+    settle="""    state()
+    for _ in range(12):
+        mon.drain()
+        need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage errors')
+        print('LAN_SETTLE',temps(),flush=True)
+        need(time.monotonic()<end,'thermal settle timeout')
+        time.sleep(.5)
+"""
+    post=f.once(ITMON_POST,'    end=time.monotonic()+30\n','    end=time.monotonic()+30\n'+settle)
+    body=LAN_CHECK+'\nexec('+repr(cursor)+',usb)\n'+health+'TRIAL=True\n'+post
     src=f.once(src,"need(n>4795 and self.last==n,'cursor')",
                "need(n>4795 and (n!=4920 or hashlib.sha256(b).hexdigest()=='840f6addbdf48bad61c3687af37bb3f55486e08b960bf397de5542c08766569d'),'cursor')")
     body+="need(opt and bound and lines==[1,1],'ITMON binding')\n"
     src=f.once(src,'state();mon=Monitor()\n',body+'state();mon=Monitor()\n')
     src=f.once(src,'    mon.drain();need(ident(log)','    start_lan_cursor(mon);mon.drain();need(ident(log)')
     end="    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)"
-    src=f.once(src,end,"    wait_thermal(mon);idle_for_reboot();need(max(temps().values())<=44000,'temperature')\n"+end)
+    src=f.once(src,end,"    idle_for_reboot();wait_thermal(mon);idle_for_reboot();need(max(temps().values())<=44000,'temperature')\n"+end)
     need(not any(x in src for x in ('systemctl reboot','saveenv','poweroff','insmod ','renameat2','KMSG_ARCHIVE_BRIDGE')),'read-only preflight')
     compile(src,'lan preflight','exec')
     return src.encode()

@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:39 KST)
+## 현재 재개 지점 (2026-12-16 11:43 KST)
+
+- 8e2b14d e850-lan-boot-9c072a51ed. 부팅 파일 및 백업 검사 통과, 30초 후 42/46/44°C로 전환 전 중단. e850-platform-obs-3a625b80bde0.json에서 유휴 39~42°C 확인. [열 상태 확인 후 수정](archive/20261216-lan9514_KO.md). WSL 회귀 통과. 기존 30초, 44°C 유지. 실기기 재개 전.
 
 - 8f165af e850-lan-boot-18c03aa7a2. USB_CURSOR 4795 5278 75 및 STAGED 122개 통과 후 Boot file differs. e850-platform-obs-dade23f5dab1.json에서 실제 세 파일 정상 확인. BOOT_FILES의 이전 initramfs 해시만 수정. [R129 최종 명령](archive/20261216-lan9514_KO.md)에서만 재개.
 
