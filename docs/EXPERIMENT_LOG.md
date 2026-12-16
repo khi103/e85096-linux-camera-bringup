@@ -5071,3 +5071,11 @@ e1913d3에서 사용자 요청을 반영했다. [이전 제외 사유와 재개 
 ## 2026-12-17 00:32 KST · 9f910bc 이후 프레임 경로 통합
 
 [실행 코드와 수정 이력](archive/20261217-isp-session_KO.md). S_INPUT부터 한 프레임 반환까지 통합. 51199 B 누락 검출 실패를 수정했다. WSL·QEMU 각각 95건 통과. 보드용 대역은 exercise만 공개하고 실제 장치 ioctl·open 미참조. 전송 전 WSL dry 실행 3038 B, 익명 메모리에서 6건 확인. SSH 실측 전.
+
+## 2026-12-17 00:33 KST · f50805f 일반 계정 heap 접근 거부
+
+[실행과 대체 경로](archive/20261217-isp-session_KO.md). SSH 대상 38행 /dev/dma_heap/system-uncached 열기 PermissionError, 카메라 미개방. 55aa01b 이후 실제 할당 주체는 COM12 관리자였다. 기존 제어기와 열·DVFS·저장소·부팅 검사를 재사용했다. 5개 명령 최대 916 B. WSL memfd 대역으로 잘못된 수신자 거부 및 지정 수신자 6개 수신, Windows ACM_READY 확인. 실제 전달 전.
+
+## 2026-12-17 00:35 KST · f50805f COM12와 SSH 결합 시험
+
+[ARM64 실측과 증거 해시](archive/20261217-isp-session_KO.md). 6개 실제 DMA-BUF 전달·매핑과 색온도별 정상·거부 6건 확인, 44 → 44°C, 임시 파일 정리, 통신 유지. 센서와 ISP 호출은 대역이다. 이 결과만으로 다른 센서의 3AA/ISP 설정을 배포하지 않는다.

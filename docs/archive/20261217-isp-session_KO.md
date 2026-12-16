@@ -375,3 +375,190 @@ if sys.argv[1]=='send':
 else:print('DRY_OK',len(target))
 PY
 ```
+
+### COM12 할당과 기존 SSH 계정의 버퍼 수신
+
+WSL Ubuntu · SHA256 `70c5bf8777beb65e5a585f9c3ee055202411a1cfcb9076718dee2e549d2d4f24`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+import sys,shlex
+lib=P('/tmp/e850-isp-planes-zHejSzfi/aarch64-linux-gnu-gcc.so').read_bytes()
+digest='9f22c162d96fc31e676eb36f5ae050877046c3e26339499fc4d69f890dc3a8a0'
+assert len(lib)==72008 and hashlib.sha256(lib).hexdigest()==digest
+import runpy
+make=runpy.run_path('tools/desktop/e850_ov5647_color.py')['reference_color']
+profiles=b''.join(bytes(make('/tmp/e850-color-bVjudNUM/ov5647.json',k)) for k in (3000,4700,6500))
+assert len(profiles)==156
+target=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()=='31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819'
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+assert P('/sys/bus/platform/devices/14430000.exynos_is/power/runtime_status').read_text().strip()=='suspended'
+assert all(P('/dev/video'+str(k)).is_char_device() for k in (102,214,120,122,130,170,160))
+import pwd
+base=P('/run/e850-desktop-'+pwd.getpwuid(os.getuid()).pw_name)
+st=base.lstat()
+assert st.st_uid==os.getuid() and stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==0o700
+assert os.statvfs(base).f_bavail*os.statvfs(base).f_frsize>8388608
+payload=sys.stdin.buffer.read(72165)
+assert hashlib.sha256(payload).hexdigest()=='PAYLOAD_SHA'
+blob,profiles=payload[:72008],payload[72008:]
+assert len(blob)==72008 and hashlib.sha256(blob).hexdigest()=='LIB_SHA'
+with tempfile.TemporaryDirectory(dir=base) as tmp,ExitStack() as stack:
+ path=P(tmp)/'frame.so'
+ with path.open('xb') as fh:assert fh.write(blob)==len(blob)
+ assert hashlib.sha256(path.read_bytes()).hexdigest()=='LIB_SHA'
+ a=c.CDLL(str(path))
+ import resource
+ resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+ import socket,secrets
+ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as listener:
+  address='e850-'+secrets.token_hex(12)
+  listener.bind('\0'+address)
+  listener.settimeout(40)
+  listener.listen(1)
+  print(address,os.getpid(),os.getuid(),flush=True)
+  sock,_=listener.accept()
+  with sock:
+   sock.settimeout(5)
+   assert struct.unpack('3i',sock.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]==0
+   msg,received,flags,_=socket.recv_fds(sock,1,6)
+   for fd in received:stack.callback(os.close,fd)
+   assert msg==b'6' and len(received)==6 and not flags
+ fds=(c.c_int*6)(*received)
+ maps=(c.c_void_p*6)()
+ for i,n in enumerate((384000,51200,307200,51200,460800,51200)):
+  fd=fds[i]
+  assert os.fstat(fd).st_size==(n+4095)&~4095
+  assert fd not in (102,214,120,122,130,170,160)
+  b=stack.enter_context(mmap.mmap(fd,n))
+  maps[i]=c.addressof(c.c_char.from_buffer(b))
+  fds[i]=fd
+ assert len(set(fds))==len(set(maps))==6
+ a.exercise.argtypes=[c.POINTER(c.c_int),c.POINTER(c.c_void_p),c.c_void_p]
+ assert a.exercise(fds,maps,c.create_string_buffer(profiles))==6
+ assert thermal()<76000
+assert not P(tmp).exists()
+assert P('/sys/bus/platform/devices/14430000.exynos_is/power/runtime_status').read_text().strip()=='suspended'
+print(json.dumps(dict(abi='AArch64',profiles=3,planes=6,tests=6,isp='suspended',before=start,after=thermal(),cleanup=True)))'''.replace('LIB_SHA',digest).replace('PAYLOAD_SHA',hashlib.sha256(lib+profiles).hexdigest())
+compile(target,'arm','exec')
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","for n in 14430000.exynos_is 14410000.is_sensor1;do test \"$(cat /sys/bus/platform/devices/$n/power/runtime_status)\" = suspended || exit 21; done;test \"$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs)\" = 1 && test \"$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)\" -gt 65536 || exit 22;echo OBS=CAM_IDLE","","for n in 14430000.exynos_is 14410000.is_sensor1;do test \"$(cat /sys/bus/platform/devices/$n/power/runtime_status)\" = suspended || exit 21; done;echo OBS=CAM_IDLE_END","test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_END"]
+import socket,struct,fcntl,time
+cmd='import fcntl as f,os,struct as s,socket as z;c=z.socket(z.AF_UNIX);c.settimeout(2);c.connect(chr(0)+"ADDR");assert s.unpack("3i",c.getsockopt(1,17,12))[:2]==(PID,UID);h=os.open("/dev/dma_heap/system-uncached",os.O_RDWR|os.O_NOFOLLOW);d=[s.unpack("QIIQ",f.ioctl(h,0xc0184800,s.pack("QIIQ",(n+4095)&~4095,0,os.O_RDWR|os.O_CLOEXEC,0)))[1] for n in (384000,51200,307200,51200,460800,51200)];os.close(h);assert len(set(d))==6 and z.send_fds(c,[b"6"],d)==1;[os.close(i) for i in d];c.close();print("OBS=DMA6_OK")'
+dry=sys.argv[2]=='dry'
+if dry:
+ address='e850-'+'a'*24;pid='9999999';uid='59999'
+else:
+ session=s.Popen(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','-o','ConnectTimeout=8','e850','python3 -I -c '+shlex.quote(target)],stdin=s.PIPE,stdout=s.PIPE,stderr=s.PIPE)
+ session.stdin.write(lib+profiles);session.stdin.close();session.stdin=None
+ first=session.stdout.readline().decode('ascii').strip()
+ if not first:
+  errors=session.stderr.read()
+  raise RuntimeError((session.wait(),len(errors),re.findall(rb'line (\d+),|([A-Za-z]+Error):',errors)))
+ address,pid,uid=first.split()
+assert re.fullmatch(r'e850-[0-9a-f]{24}',address) and re.fullmatch('[1-9][0-9]{0,6}',pid) and re.fullmatch('[1-9][0-9]{3,4}',uid) and 1000<=int(uid)<60000
+cmd=cmd.replace('ADDR',address).replace('PID',pid).replace('UID',uid)
+compile(cmd,'sender','exec')
+extra[2]="timeout 5 python3 -I -c '"+cmd+"'"
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if dry:
+ from unittest.mock import patch
+ import mmap
+ addr='e850-'+secrets.token_hex(12)
+ def alloc(h,op,data):
+  n,fd,flags,mode=struct.unpack("QIIQ",data)
+  assert h>=0 and op==0xc0184800 and flags==os.O_CLOEXEC|os.O_RDWR and fd==mode==0
+  fd=os.memfd_create('test');os.ftruncate(fd,n);return struct.pack("QIIQ",n,fd,flags,mode)
+ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
+  sock.bind('\0'+addr);sock.listen(2);sock.settimeout(2)
+  for who in (os.getuid()+1,os.getuid()):
+   fixture=cmd.replace(address,addr).replace('('+pid+','+uid+')',str((os.getpid(),who)))
+   with patch('os.open',lambda *a:os.dup(1)),patch('fcntl.ioctl',side_effect=alloc):
+    try:exec(fixture,{})
+    except AssertionError:assert who!=os.getuid()
+    else:assert who==os.getuid()
+   client,_=sock.accept()
+   with client:
+    msg,items,fl,_=socket.recv_fds(client,1,6)
+    assert not fl and len(items)==(6 if who==os.getuid() else 0)
+    for fd in items:os.close(fd)
+ print('PEER_OK',len(target))
+ sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if res['details']!=['THERMAL_OK','CAM_IDLE','DMA6_OK','CAM_IDLE_END','THERMAL_END']:sys.exit(2)
+
+result,err=session.communicate(timeout=8)
+if session.returncode or err:
+ raise RuntimeError((session.returncode,len(err),re.findall(rb'line (\d+),|([A-Za-z]+Error):',err)))
+fd,path=tempfile.mkstemp(prefix='e850-isp-planes-',dir=P.home()/'.local/share/e850-evidence',suffix='.json')
+with os.fdopen(fd,'wb') as f:f.write(result)
+data=json.loads(result)
+assert data['abi']=='AArch64' and data['cleanup'] and data['profiles']==3 and data['isp']=='suspended'
+print(P(path).name,len(result),hashlib.sha256(result).hexdigest(),data)
+PY
+```
+
+## COM12와 SSH 결합 결과
+
+처음에는 일반 계정이 heap을 직접 열어 대상 38행에서 PermissionError가 발생했다. 장치 권한을 변경하지 않았다. 기존 COM12 제어기는 부팅 식별, USB 상태, ext4, 온도 76°C 미만·비모의, 카메라 두 블록 절전과 DVFS, 여유 메모리를 확인했다. 관리자 프로세스는 지정된 SSH 프로세스의 PID·UID를 확인한 뒤 할당한 파일 기술자 6개만 SCM_RIGHTS로 전달했다. 수신자는 관리자 UID와 개수·크기·고유성을 확인했다. WSL에서 pair dry로 다른 UID 거부도 확인했다.
+
+2026-12-17 00:35 KST 보드 실측. COM12 명령 5개 최대 912 B 모두 RC 0. THERMAL_OK → CAM_IDLE → DMA6_OK → CAM_IDLE_END → THERMAL_END. 일반 계정이 실제 DMA-BUF 6개를 매핑하고 3000·4700·6500 K 각각 정상 전달과 짧은 메타데이터 거부를 확인했다. 시험용 라이브러리의 카메라 ioctl은 대역이고 메모리 할당만 실제 장치에서 실행했다. 수신 전후 44°C, ISP suspended, 임시 파일 정리 완료. 프레임 출력과 색 정확도는 미실측이다.
+
+WSL 개인 증거 폴더 `~/.local/share/e850-evidence`에 아래 두 원본을 보관한다. Library 미연결. 원본은 업로드하지 않았다.
+
+| 파일 | SHA256 |
+|---|---|
+| e850-platform-obs-739fa801b03c.json | `ab9158c23d105260951d613faa0484f214549dc4a7f22e2b138ee01fb5f0a42c` |
+| e850-isp-planes-droiwe3c.json | `98a39dfeae6926015c5a4a5c759615d4d7f8fdbda52fed8eaf9c9aabf0b21973` |

@@ -841,3 +841,7 @@ R187 추가. DT 심벌 gpa2가 최종본에서 사라져도 실제 컨트롤러 
 ### ISP OUTPUT 메타데이터와 오류 주입
 
 [한 프레임 결합 시험](archive/20261217-isp-session_KO.md)에서 I0S 메타데이터 길이가 1 B 줄어도 통과했다. 이전 모의 DQBUF는 길이와 사용량을 채우지 않았다. OUTPUT 대역은 제출한 두 평면의 길이·bytesused를 반환하고 실제 코드에서 type, memory, fd, length, bytesused, data_offset, 인덱스와 오류 비트를 대조한다. CAPTURE의 0 bytesused 예외를 OUTPUT으로 확장하지 않는다. 실패 시 중복 제출·회수가 없는지와 종료 실패를 별도로 확인한다.
+
+### DMA-BUF 권한과 전달
+
+[권한 거부와 대조](archive/20261217-isp-session_KO.md). 기존 익명 메모리 SSH 시험과 COM12의 실제 DMA 할당을 구분한다. 일반 사용자의 heap 직접 열기는 PermissionError였다. 소유권을 바꾸지 않고 기존 관리자 콘솔에서 할당한 버퍼만 인증한 로컬 수신자에게 전달한다. 양방향 SO_PEERCRED, 버퍼 개수·크기, 잘못된 수신자 거부와 종료 시 회수를 확인한다.
