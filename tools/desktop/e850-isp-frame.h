@@ -69,6 +69,7 @@ struct e850_color {
 
 /* Caller supplies the negotiated, nonzero VGA FPS range. */
 int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format);
+int e850_validate_31s(const void *shot, size_t size, uint32_t request);
 /* Optional manual color after 31S preparation. Does not supply a setfile. */
 int e850_set_color(void *shot, size_t size, const struct e850_color *color);
 /* Compare the returned dynamic metadata against the original request.

@@ -837,3 +837,7 @@ R187 추가. DT 심벌 gpa2가 최종본에서 사라져도 실제 컨트롤러 
 ### 3AA 프레임 입력과 색 제어
 
 [보정 이식](archive/20261217-ov5647-color_KO.md). 과거 영 초기화 대역은 3AA의 최소 FPS 나눗셈을 실행하지 않아 실기기 필수값이 누락돼도 통과했다. 최소 FPS 0·역전·VGA 상한 초과를 거부하고 유효 입력과 함께 대조한다. is_lib_isp_set_ctrl의 반환 0만으로 처리 성공을 판정하지 않는다. 요청과 결과의 식별자·모드·행렬·게인, 드라이버 오류와 실제 영상까지 구분한다.
+
+### ISP OUTPUT 메타데이터와 오류 주입
+
+[한 프레임 결합 시험](archive/20261217-isp-session_KO.md)에서 I0S 메타데이터 길이가 1 B 줄어도 통과했다. 이전 모의 DQBUF는 길이와 사용량을 채우지 않았다. OUTPUT 대역은 제출한 두 평면의 길이·bytesused를 반환하고 실제 코드에서 type, memory, fd, length, bytesused, data_offset, 인덱스와 오류 비트를 대조한다. CAPTURE의 0 bytesused 예외를 OUTPUT으로 확장하지 않는다. 실패 시 중복 제출·회수가 없는지와 종료 실패를 별도로 확인한다.

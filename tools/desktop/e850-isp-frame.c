@@ -214,6 +214,30 @@ int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
     return 0;
 }
 
+int e850_validate_31s(const void *shot, size_t size, uint32_t request)
+{
+    if (!plane(shot, size) || !request)
+        return -EINVAL;
+    const Shot *s = shot;
+    const struct camera2_node *l = &s->node_group.leader;
+    const struct camera2_node *p = &s->node_group.capture[0];
+    const uint32_t *fps = s->shot.ctl.aa.aeTargetFpsRange;
+    if (s->invalid || s->setfile || s->shot.magicNumber != SHOT_MAGIC_NUMBER ||
+        s->shot.ctl.request.frameCount != request || s->shot.dm.request.frameCount ||
+        !fps[0] || fps[0] > fps[1] || fps[1] > 60 ||
+        l->vid != V31S || l->request != 1 || l->pixelformat != V4L2_PIX_FMT_SBGGR12 ||
+        p->vid != E850_31P || p->request != 1 || p->pixelformat != V4L2_PIX_FMT_SBGGR8 ||
+        memcmp(l->input.cropRegion, vga, sizeof(vga)) ||
+        memcmp(l->output.cropRegion, vga, sizeof(vga)) ||
+        memcmp(p->input.cropRegion, vga, sizeof(vga)) ||
+        memcmp(p->output.cropRegion, vga, sizeof(vga)))
+        return -EPROTO;
+    for (size_t i = 1; i < sizeof(s->node_group.capture) / sizeof(*p); ++i)
+        if (p[i].request || p[i].vid)
+            return -EPROTO;
+    return 0;
+}
+
 int e850_set_color(void *shot, size_t size, const struct e850_color *color)
 {
     if (!plane(shot, size) || !color)
@@ -403,7 +427,12 @@ int e850_finish_isp(int fd, struct e850_isp_slot *slots, unsigned count,
             return -errno;
         if (buf.flags & V4L2_BUF_FLAG_ERROR)
             return -EIO;
-        if (buf.index >= count || buf.length != 2)
+        if (buf.index >= count || buf.length != 2 ||
+            buf.type != V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE ||
+            buf.memory != V4L2_MEMORY_DMABUF ||
+            planes[0].length != E850_BA81 || planes[1].length != E850_META ||
+            planes[0].data_offset || planes[1].data_offset ||
+            planes[0].bytesused != E850_BA81 || planes[1].bytesused != E850_META)
             return -EPROTO;
         struct e850_isp_slot *p = &slots[buf.index];
         if (!p->request || !p->frame || p->returned ||
