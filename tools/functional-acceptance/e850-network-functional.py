@@ -297,9 +297,9 @@ def ident(path):
     data = path.read_bytes()
     return [len(data), hashlib.sha256(data).hexdigest()]
 
-def linked():
+def platform_ready():
     need(hashlib.sha256(read('/proc/sys/kernel/random/boot_id').encode()).hexdigest() == BOOT_SHA, 'boot')
-    need(os.uname().release == REL and read('/sys/class/net/wlan0/carrier') == '1', 'link')
+    need(os.uname().release == REL, 'kernel')
     need(read('/sys/devices/system/cpu/online') == '0-7', 'cpu')
     need(read('/proc/sys/kernel/tainted') == '12288', 'taint')
     need(read('/sys/block/mmcblk0boot0/force_ro') == '1', 'boot0')
@@ -309,6 +309,10 @@ def linked():
     check_services()
     env_after()
     no_usb_mounts()
+
+def linked():
+    platform_ready()
+    need(read('/sys/class/net/wlan0/carrier') == '1', 'link')
 
 def initial():
     need(roles() == dict(state='b_peripheral', id='1', b_sess='1', retry_disable='0'), 'role')
@@ -434,17 +438,110 @@ def position_monitor(mon, *, anchor=None):
             return
     raise RuntimeError('history_timeout')
 
+def lan_cursor(mon):
+    """New stream after RAM boot. Require exact raw overlap with startup."""
+    need(BOOT_SHA=='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0','lan_boot')
+    path=P('/usr/local/libexec/e850-wlan-boot.py')
+    code=path.read_bytes()
+    need(hashlib.sha256(code).hexdigest()=='374038a9966d5b42fe1f5d97d1258d058c829a622e11785509c63901eb385e14','health_version')
+    h={'__name__':'usb_health','__file__':str(path)}
+    exec(compile(code,str(path),'exec'),h)
+    raw=P('/run/e850-platform-startup.kmsg').read_bytes()
+    need(hashlib.sha256(raw).hexdigest()=='9fa2c3b03a9c3eb6c285d15a1d6408a2136ddb5093bc2adc231b069d8f3347a7','archive')
+    need(h['root_healthy']() and not h['STORAGE_FAULT'].search(raw),'storage')
+    rows=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',raw)[1:]
+    need(1248<len(rows)<2164 and b''.join(rows)==raw,'archive range')
+    need(h['early_storage_event'](rows[1248],b''.join(rows[:1248]),raw),'storage_history')
+    for n,b in enumerate(rows):
+        need(int(b.split(b',')[1])==n and (n==1248 or
+             (int(b.split(b',')[0])%8>2 and not FAULT.search(b.partition(b';')[2]))),'startup_fault')
+    first=True
+    seen=[]
+    until=time.monotonic()+6
+    while time.monotonic()<until:
+        rec=os.read(mon.fd,65536)
+        level,n,stamp=map(int,rec.split(b',',3)[:3])
+        if first:
+            need(0<=n<len(rows),'no_live_overlap')
+            first=False
+        else:
+            need(n==mon.last+1,'gap')
+        mon.last=n
+        if n<len(rows):
+            need(rec==rows[n],'archive_overlap')
+        else:
+            body=rec.partition(b';')[2]
+            need(not FAULT.search(body) and not h['STORAGE_FAULT'].search(body),'prior_fault')
+            if level%8<=2:
+                need(2164<=n<=2264 and level==0 and h['WLBT_APM_PROGRESS'].fullmatch(body.removesuffix(b'\n')),'diagnostic')
+                seen.append(n)
+            rows.append(rec)
+        if n==2346:
+            need(len(seen)==75 and seen[0]==2164 and seen[-1]==2264,'progress')
+            need(hashlib.sha256(b''.join(rows[283:])).hexdigest()=='bd07d8fc556ec69f367d4613bc051513f2cea04669a1dfabb3169af47d19ed65','prior_stream')
+            mon.drain()
+            print('OBS=cursor:2346:'+str(mon.last),flush=True)
+            return h
+    raise RuntimeError('cursor_timeout')
+
 def run_trial():
     mon = KernelMonitor()
     try:
-        position_monitor(mon)
+        if BOOT_SHA=='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0':
+            lan_cursor(mon)
+        else:
+            position_monitor(mon)
         cycle(mon)
     finally:
         mon.close()
 '''
 
 
-def usb_trial(boot_sha, token, proof):
+LAN_AUTH = r'''
+def resume_auth():
+    mon=KernelMonitor()
+    try:
+        h=lan_cursor(mon)
+        platform_ready()
+        initial()
+        need(read(UDC)=='configured','acm')
+        def unit(n):
+            return subprocess.check_output(['systemctl','show','-p','ActiveState','--value',n],text=True,timeout=3).strip()
+        service='wpa_supplicant@wlan0.service'
+        need(unit(service)=='inactive' and unit('e850-wifi.service')=='failed' and
+             unit('systemd-networkd.service')=='active','unit')
+        log=subprocess.check_output(['journalctl','-b','-u','e850-wifi','-o','cat','--no-pager'],text=True,timeout=5)
+        need([l for l in log.splitlines() if l.startswith('WLAN_BOOT_STOP')]==['WLAN_BOOT_STOP thermal state LITTLE0'],'reason')
+        need(file_mode(P('/etc/wpa_supplicant/wpa_supplicant-wlan0.conf'),0o600),'profile')
+        dhcp=P('/etc/systemd/network/20-wlan0.network')
+        need(file_mode(dhcp,0o644) and digest(dhcp)==h['DHCP_SHA'],'dhcp')
+        iface=P('/sys/class/net/wlan0')
+        need(read(iface/'flags')=='0x1003' and read(iface/'carrier')=='0' and
+             read('/sys/module/scsc_mx/parameters/disable_recovery_handling')=='1','interface')
+        need(all(live(n) for n in h['MODULES']),'drivers')
+        ctl,=list(P('/proc/driver').glob('mxman_ctrl*/mx_panic'))
+        need(file_mode(ctl,0o600),'panic')
+        h['firmware']()
+        reg=command(['/usr/sbin/iw','reg','get'],mon)
+        need('country 00: DFS-UNSET' in reg and '(2402 - 2472 @ 40), (N/A, 20), (N/A)' in reg,'regulatory')
+        phy=(iface/'phy80211').resolve(strict=True).name
+        need(re.fullmatch(r'phy[0-9]+',phy),'phy')
+        freq=command(['/usr/sbin/iw','phy',phy,'info'],mon)
+        need([s.strip() for s in freq.splitlines() if '2412 MHz' in s]==['* 2412 MHz [1] (20.0 dBm)'],'channel')
+        for i in range(4):
+            temps()
+            mon.drain()
+            time.sleep(.5)
+        temps()
+        need(h['root_healthy'](),'storage')
+        print('OBS=auth_ready',flush=True)
+        command(['systemctl','--no-block','start',service],mon)
+        print('OBS=auth_requested',flush=True)
+    finally:
+        mon.close()
+'''
+
+def usb_trial(boot_sha, token, proof, *, auth_only=False):
     """Assemble the reviewed one-boot worker. No device I/O on the host."""
     need(all(re.fullmatch('[a-f0-9]{64}', s) for s in (boot_sha, proof))
          and re.fullmatch('[a-f0-9]{12}', token), 'Invalid trial parameters')
@@ -469,7 +566,12 @@ FAULT=re.compile(FAULT.pattern+rb'|OTG SM: cannot|cannot add xhci|failed to turn
     src += COMMON[:COMMON.index('def wait_arm')]
     src += USB[:USB.index('def eth_interfaces')] + USB[USB.index('def usb_ports'):USB.index('def checksum')]
     src += USB[USB.index('def no_usb_mounts'):USB.index('def host_phase')] + USB_TRIAL
-    src += "\nif __name__=='__main__': run_trial()\n"
+    if auth_only:
+        src=src[:src.index('def cmd(mon,')] + src[src.index('def env_after('):src.index('def filejson(')] + src[src.index('def enum('):src.index('def usb_ports(')] + src[src.index('def no_usb_mounts('):src.index('def detached(')] + src[src.index('def lan_cursor('):src.index('def run_trial(')]
+        src+=LAN_AUTH+"\nif __name__=='__main__': resume_auth()\n"
+        need(not any(op in src for op in ('insmod','role_write','cycle(','loadone(')), 'auth operation scope')
+    else:
+        src += "\nif __name__=='__main__': run_trial()\n"
     compile(src, 'usb-trial', 'exec')
     return src.encode()
 

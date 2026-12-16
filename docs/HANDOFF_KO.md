@@ -1,6 +1,12 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:43 KST)
+## 현재 재개 지점 (2026-12-16 11:54 KST)
+
+- [무선 인증 재개](archive/20261216-lan-wlan_KO.md) e850-platform-obs-d4279defe763.json, 71285d4dbb25. 드라이버와 PHY 활성 확인, 인증 전 열 보호 중단. 모듈·역할·파일을 유지하며 인증만 재개한다. 보존 로그와 새 부팅을 혼용하지 않는다.
+
+- e850-platform-obs-01ff9e568aa5.json에서 LDO24 vdd_lan enabled, 77개 일치. e850-platform-obs-7c13b1a3da79.json에서 환경 동일, WLAN_BOOT_STOP thermal state LITTLE0. SSH 불가. COM12와 UART 유지, USB 역할 변경 보류. 모듈 재적재 없이 열 보호·PHY·로그 확인.
+
+- c7ddc6f e850-lan-boot-072dc99768. PREBOOT_PASS → 정상 재부팅 및 RAM DT 변경 → LAN_NATIVE. 새 Linux 진입. 과거 boot ID 작업 재실행 금지. LDO24 및 WLAN·로그 상태 확인 후 별도 허브 시험 판단.
 
 - 8e2b14d e850-lan-boot-9c072a51ed. 부팅 파일 및 백업 검사 통과, 30초 후 42/46/44°C로 전환 전 중단. e850-platform-obs-3a625b80bde0.json에서 유휴 39~42°C 확인. [열 상태 확인 후 수정](archive/20261216-lan9514_KO.md). WSL 회귀 통과. 기존 30초, 44°C 유지. 실기기 재개 전.
 
