@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 14:21 KST)
+## 현재 재개 지점 (2026-12-16 14:33 KST)
+
+- 0325be2 이후 [임시 부팅 제어기](archive/20261216-acm-ep0_KO.md) acm_ram_trial의 YMODEM → CRC → booti → UART 순서 검사를 PTY에서 통합했다. R143. 실제 보드에는 보내지 않았다. 관리자 연결과 정상 재부팅이 먼저다. 이번 부팅의 EP0 실패는 J1 재연결 이전에 발생했다. 물리 손상 원인은 확인되지 않았다.
+
+- 현재 부팅에서 e850-wlan-gui-rjyj347v.txt로 [영상 경로](archive/20261215-camera-access_KO.md) 12개 포함 28개 R/W 확인. e850-wlan-gui-g_u3m7cq.txt에서 12개 이름 일치, XOpenDisplay 800×600×24 확인. 기존 카메라 앱의 system-uncached DMA 힙은 0600으로 일반 계정 접근 불가.
 
 - **실보드 설치 보류**. e850-wlan-gui-mxdr2s_0.txt에서 같은 부팅의 SSH와 GUI 연결 유지, COM12 부재, UART Linux 로그인 비활성, 정상 재부팅 권한 거부를 확인했다. 보드 전원과 현재 세션 유지. 수정본 자동 설치 작업은 실행 중이지 않다.
 

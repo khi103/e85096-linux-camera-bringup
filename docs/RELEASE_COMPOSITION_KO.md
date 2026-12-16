@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+원격 화면은 일반 계정으로 Xvnc :90에 인증해 800×600, 깊이 24를 확인했다. [영상 장치 12개와 DMA 메모리](archive/20261216-acm-ep0_KO.md)의 권한은 서로 다르다. 현재 촬영용 system-uncached는 0600이다. 제한된 촬영 프로세스와 일반 계정의 GUI 사이에 영상 전달이 필요하다. ACM 후보 전송용 lrzsz와 PTY 시험은 WSL 실험 도구다.
+
 [최초 USB Host 실측](archive/20261216-usb-trial_KO.md)은 루트만 확인했다. [LDO24 수정](archive/20261216-lan9514_KO.md)을 저장 DT ca0efc62…에 RAM에서만 적용한 뒤 [USB Host 실측](archive/20261216-usb-window_KO.md)에서 DWC3 → xhci_exynos → USB2 → LAN9514 → 내장 Ethernet USB 기능을 확인했다. ACM 복귀까지 통과했다. 31347f05…와 580035fc…는 미설치다. [시험 부팅](archive/20261216-lan-wlan_KO.md) 당시 무선 인증 재개 후 SSH로 접속했다. [다음 RAM 시험](archive/20261216-wlan-thermal_KO.md)에서 자동 연결을 확인했다. 첫 중단 시점의 실제 온도는 미상이다.
 
 [무선 기동 코드](archive/20261216-wlan-thermal_KO.md)는 verified-wlbt-apm-progress → verified-storage-history → verified-storage-progress → thermal-evidence 순서로 패치를 적용한다. 설치본 14450 B ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0, 백업 14252 B 374038a9…. 재부팅 전 44°C와 기동 중 55°C는 별개의 검사다.

@@ -1236,6 +1236,69 @@ def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None,lan_supply=Fa
     a.note('I2C_RAM_FDT_READBACK_PASS')
     return 'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'
 
+def acm_payload(candidate):
+    """Validate the trial and sender before requesting an orderly transition."""
+    import zlib
+    data=checked(candidate,'1c6834b90bb7bace8beca6cce618a870cc8e51b482af44863642d46a67d8335a',0x2a3b00)
+    need(len(data)==0x2a3b00 and zlib.crc32(data)==0xeaf927fa,'ACM RAM image')
+    checked(Path('/usr/bin/sb'),'1d1f2165a179d99bb273a4d401ce6cf2eb5beb2dac3046688e7c173b116b2c5d',1024*1024)
+    return data
+
+def acm_loady(a,fd,candidate):
+    """Only after uart_gate, original image CRCs and volatile FDT readback."""
+    import termios
+    data=acm_payload(candidate)
+    size=len(data)
+    attrs=termios.tcgetattr(fd)
+    blocking=os.get_blocking(fd)
+    need(attrs[4:6]==[termios.B115200]*2 and not attrs[3] & (termios.ICANON|termios.ECHO),'ACM UART mode')
+    with tempfile.TemporaryDirectory() as directory:
+        image=Path(directory)/'acm-initramfs.cpio.gz'
+        with image.open('xb') as f:need(f.write(data)==size,'short trial file')
+        a.send(fd,'loady 0x8c300000\r')
+        banner=a.read_uart(fd,12,lambda t:'bps...\n' in t)
+        need(re.fullmatch(r'(?:=> )?loady 0x8c300000\n## Ready for binary \(ymodem\) download to 0x8C300000 at 115200 bps\.\.\.\nC*',banner),'ACM loady banner')
+        # U-Boot repeats the initial C until the sender starts. Never issue
+        # a second loady, blind Enter, or booti after a partial transfer.
+        try:
+            os.set_blocking(fd,True)
+            proc=subprocess.run(['/usr/bin/sb','-b','-k','-q',image.name],cwd=directory,
+                                stdin=fd,stdout=fd,stderr=subprocess.PIPE,timeout=600,
+                                env={'PATH':'/usr/bin:/bin','LC_ALL':'C'})
+            if proc.stderr:a.note(proc.stderr.decode('ascii','replace'))
+            need(proc.returncode==0,'ACM YMODEM sender')
+        finally:
+            os.set_blocking(fd,blocking)
+            termios.tcsetattr(fd,termios.TCSANOW,attrs)
+    tail=a.read_uart(fd,30,lambda t:t.endswith('\n=> '))
+    receipt=re.fullmatch(r'\n?C*## Total Size *= 0x([0-9A-Fa-f]{8}) = ([0-9]+) Bytes\n## Start Addr *= 0x8C300000\n=> ',tail)
+    need(receipt and int(receipt[1],16)==int(receipt[2])==size,'ACM loady receipt')
+    a.check_crc(a.command(fd,f'crc32 8c300000 {size:x}'),0x8c300000,size,'eaf927fa')
+    return f'booti 0x80000000 0x8c300000:{size:#x} 0x8c000000'
+
+def acm_uart_order(text):
+    markers=('OTG peripheral idle before ACM','ACM gadget bound','VBUS on for',
+             '__dwc3_gadget_start +++','__dwc3_gadget_start ---')
+    need('failed to enable ep0' not in text,'ACM EP0 failure')
+    positions=[text.find(s) for s in markers]
+    need(min(positions)>=0 and positions==sorted(positions),'ACM startup order')
+
+def acm_ram_trial(m,a,fd,new,resume,integration,plan,candidate):
+    """Fresh U-Boot prompt from the guarded wait_reboot caller only.
+    No CLI, reset or saveenv. Native, ACM and full kmsg checks remain separate.
+    """
+    acm_payload(candidate)
+    m.uart_gate(a,fd,new)
+    original=i2c_loaded(a,fd,resume,integration,plan,new,pair='ports',lan_supply=True)
+    need(original=='booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000','ACM original profile')
+    cmd=acm_loady(a,fd,candidate)
+    need(cmd=='booti 0x80000000 0x8c300000:0x2a3b00 0x8c000000','ACM trial length')
+    a.send(fd,cmd+'\r')
+    text=a.read_uart(fd,240,lambda v:m.kernel_end(v,'boot'))
+    m.kernel_ok(text)
+    acm_uart_order(text)
+    a.note('ACM_UART_ORDER_ONLY; native console and full kernel log pending')
+
 def i2c_review(resume):
     lines=[]
     def mock(line):
