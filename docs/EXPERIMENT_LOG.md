@@ -4502,3 +4502,16 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - 5fcdaa6 e850-platform-obs-426038198e05.json 8572ef1d53042ac1527e13633cf58bbe1dbe3cfa423a4ecab5ecbaba30fecaf5. 22/22, armed_wait. /run/e850-usb-426038198e05/worker.py 20487 B 617d474d0baeaf1c00dc0cb22839170c0616dd0e3dd84cd63c31cb30eeee67fc. 600초 한도. FTDI 확인. SSH 상태 점검 셸 길이 1646. 분리 확인 전 신호 전달 없음.
 
 - 대기 중 Windows SSH rc0 COMPLETE=yes, UDC=configured ROLE=active USB=1:0 IDS=0. [전달과 복귀 스크립트](archive/20261216-lan-wlan_KO.md) 셸 구문·인코딩, PowerShell scriptblock parse, 길이 1646, 전달 payload 1004, 읽기 2156. 문서 발췌 경계가 잘려 생긴 호스트 IndentationError는 실제 닫는 PY까지 복원해 해결. 신호 미전달, 사용자 J1 분리 확인 대기.
+
+- 11:59 KST 사용자가 J1 분리를 직접 확인했다. 8e91309의 이번 부팅·작업 426038198e05 전용 전달과 복귀 조회를 사용한다. FTDI 상태와 Windows ACM 두 번 미검출, 활성 작업과 부팅 및 UDC 재검사 조건은 유지한다.
+
+- Windows 신호 경로 rc3 응답 불일치. 신호 재전송 없음. SSH e850-usb-read-3u45ap4p.txt 56443e64c316784f123f41360efae2d489c4e2b51c6b5120e3f4ce0b3e4b2f52, UDC configured, ROLE active, USB 1:0, 역할 변경 0, 43/42/41°C. 전달 파일 유무와 3개 UDC 표본 확인 셸 구문·인코딩 길이 2424 통과.
+
+- e850-usb-read-wvmepxji.txt 6ca2e1e17fdccb038cb7a71cf3bd8af6d94fb174fd3b4da8ee9c76bfeb319665. Windows COM12 미검출, SSH UDC configured 4개, ROLE active USB 1:0 IDS 0, ticket_absent, 41/41/40°C. USB 전환 없음. 사용자에게 다시 연결 가능 안내. Windows 일치 시에만 COM12 현재 상태 조회 COUNT 1 MAX 702 bash -n 통과.
+
+- 12:01 재연결 확인. e850-platform-obs-1c964012b562.json 13b5e3e2a46f962cfe19a533be822f6634acf42fbf0f00098a42801aaf118a29, COM12 1/1, b_peripheral 1:1 configured, USB 하위 0, xHCI 적재 없음, Wi-Fi carrier 1, e850-access active, ext4 0, 43/42/41°C. 다음 연결 감지 근거를 위해 커널 이벤트와 진단 파일 존재 여부만 조회. COUNT 2 MAX 718 bash -n 통과. DWC3 레지스터 쓰기 없음.
+
+- e850-platform-obs-b5da4c4e8e8b.json 4c2152bb44530667f1d9a9e177115cb0cba72f79b1ac54b91d0c8820192b95a9. 2/2. 두 runtime_status active, rolewrites 0, debugfs link_state 존재. 선별 로그에서 CONFIGURED 두 번. DISCONNECTED는 선별 구간에 없다. drivers/usb/dwc3/debugfs.c의 dwc3_link_state_show가 GSTS의 장치 모드 확인 후 DSTS를 읽는다. 두 장치 active와 b_peripheral 확인 후 debugfs 연결 상태만 읽는다. COUNT 1 MAX 826 bash -n 통과.
+
+- e850-platform-obs-04b23e78027e.json 818f4acbd6dc457f2f53aa282c60853deeda135b12d22c9ff54c35a446faf3e6. 1/1 high-speed configured On, 대기 상태, 역할 쓰기 0, 신호 없음. [연결 관측과 원인 분석](archive/20261216-lan-wlan_KO.md). R132. e850-network-functional.py 08771aade1a476ab3e5644ee172f9099c6b16a16801c46386be21e6aa185f553, 새 작업 21416 B, 압축 왕복·22개 MAX 863, 토폴로지와 신호 검증, 링크 6개 및 무선 재개 회귀 통과. 새 작업 전송 전.
+- thermal-evidence.patch b0f2eef0c3d2e36277bc2367fa88bac9585716e65cb7e4780bf1df8fe9524af5. 실제 설치본에 적용한 WSL 후보 14450 B ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0. R130에 따라 센서 영역·온도·모드·단계 기록. 가상 경로 치환 오류 수정 후 3단계×7조건 판정 동일. 서비스 미설치.

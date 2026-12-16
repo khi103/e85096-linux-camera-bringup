@@ -648,3 +648,312 @@ if sys.argv[2]=='live':
   print(Path(log.name).name,hashlib.sha256(p.stdout).hexdigest())
 PY
 ```
+
+## J1 분리 후 장치 설정 유지
+
+2026-12-16 12:01 KST. 8e91309의 위 명령에서 분리 확인 뒤 전달 모드를 detached로 지정했다. Windows에 COM12가 없고 전달 파일도 없었으나 보드는 configured를 유지했다. rc3, 실제 역할 변경 0회. 뒤이어 같은 읽기 명령을 live로 실행했다. 호스트 전환 자체가 실행되지 않았다. 재연결 뒤 COM12, b_peripheral, 별도 무선 접근이 유지됐다. 예전 분리에서 default였다는 사실로 이번 연결 상태를 결정할 수 없다.
+
+Samsung 5.10 drivers/usb/dwc3/gadget.c의 dwc3_gadget_disconnect_interrupt와 dwc3_gadget_reset_interrupt는 각각 NOTATTACHED 및 기본 상태로 가는 경로다. dwc3_gadget_suspend_interrupt는 링크 상태를 바꿔도 UDC 설정 상태가 남을 수 있다. 이번 분리 중 실제 DSTS는 미측정이다. debugfs.c의 dwc3_link_state_show는 장치 모드에서 DSTS를 읽고 debug.h의 dwc3_gadget_hs_link_string으로 표시한다. 두 runtime_status와 장치 역할을 확인하고 읽기만 한다. Suspend나 Disconnected라는 문자열 하나로 실제 케이블 분리와 전원 상태를 확정하지 않는다.
+
+[기존 제어기](../../tools/functional-acceptance/e850-network-functional.py)의 대기 구간에서만 UDC와 link_state 변화를 묶어 저장한다. 대기할 때의 시작값은 configured와 On이다. 사용자 분리 확인, Windows 부재, FTDI, SSH, 같은 부팅과 1회 신호, 기존 UDC와 역할 검사는 유지한다.
+
+### 신호 파일과 UDC 대조
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+unit=e850-usb-426038198e05
+f=/run/$unit.status
+test -r "$f"
+if test -e /dev/shm/$unit;then token_status=present;else token_status=absent;fi
+echo UDC=$(tr ' ' _ </sys/class/udc/13600000.dwc3/state)
+echo ROLE=$(systemctl show -p ActiveState --value "$unit")
+echo USB=$(grep -cx USB_READY "$f" || true):$(grep -cx USB_RESTORED "$f" || true)
+echo IDS=$(grep -c '^ROLE_WRITE ' "$f" || true)
+echo LOG=ticket_$token_status
+for i in 1 2 3; do echo LOG=udc_$(tr ' ' _ </sys/class/udc/13600000.dwc3/state);sleep 1;done
+for d in /sys/bus/usb/devices/*;do
+ test -r "$d/idVendor" || continue
+ echo DEV=$(basename "$d"):$(cat "$d/idVendor"):$(cat "$d/idProduct")
+done
+for t in /sys/class/thermal/thermal_zone*/temp;do test ! -r "$t" || echo TEMP=$(cat "$t");done
+grep -E '^(ROLE_WRITE |USB_CURSOR |COMMAND_RC=|HOLD:|USB_ENUM )' "$f"|cut -c1-75|tr -c 'a-zA-Z0-9.=:,_\n-' '_'|sed 's/^/LOG=/'
+echo COMPLETE=yes
+'''
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+if sys.argv[2]=='live':
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(p,v) for p,v in zip(('UDC=[a-z_]+','ROLE=[a-z]+','USB=[01]:[01]','IDS=[0-4]'),out[1:5]))
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[5:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-usb-read-',suffix='.txt',delete=False) as log:
+  log.write(p.stdout)
+  print(Path(log.name).name,hashlib.sha256(p.stdout).hexdigest())
+PY
+```
+
+### 재연결 후 DWC3 관측 경로 확인
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;echo OBS=udc:$(cat /sys/class/udc/13600000.dwc3/state); for d in /sys/bus/platform/devices/{13600000.usb,13600000.dwc3};do echo OBS=rpm:$(basename \"$d\"):$(cat \"$d/power/runtime_status\");done;for p in /sys/kernel/debug/usb/*/link_state /sys/kernel/debug/13600000.dwc3/link_state;do test -e \"$p\" || continue; echo OBS=debug:$p;done; echo OBS=service:$(systemctl is-active e850-usb-426038198e05);echo OBS=rolewrites:$(grep -c '^ROLE_WRITE ' /run/e850-usb-426038198e05.status || true);echo OBS=done","set -eu;journalctl -b -k -o cat --no-pager|grep -Ei '(dwc3|gadget|android_work|g_serial|configfs|ttyGS0|USB_STATE).*(suspend|disconnect|connect|reset|resume|configur)'|tail -15|sed -E 's/[^a-zA-Z0-9_.:-]/_/g;s/^/OBS=msg:/'|cut -c1-150;echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 활성 장치 기준값
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu; d=/sys/bus/platform/devices/13600000; test \"$(cat $d.usb/power/runtime_status)\" = active; test \"$(cat $d.dwc3/power/runtime_status)\" = active; test \"$(cat $d.usb/state)\" = b_peripheral; t=/sys/class/udc/13600000.dwc3; p=/sys/kernel/debug/usb/13600000.dwc3/link_state;echo OBS=baseline:$(cat \"$t/current_speed\"):$(cat \"$t/state\"):$(tr ' ' _ <\"$p\");stat -c 'OBS=permissions:%a:%u:%g' \"$p\";echo OBS=wk:$(systemctl is-active e850-usb-426038198e05);echo OBS=markers:$(grep -c '^ROLE_WRITE ' /run/e850-usb-426038198e05.status || true):$(test ! -e /dev/shm/e850-usb-426038198e05 && echo absent);echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### USB 전환 및 관측 모의
+
+```bash
+python3 -I - pair dry <<'PY'
+import runpy,hashlib,json,tempfile,os,io,contextlib
+from pathlib import Path
+net=runpy.run_path('tools/functional-acceptance/e850-network-functional.py')
+key=b'a'*64
+src=net['usb_trial']('ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0','1'*12,hashlib.sha256(key).hexdigest())
+host={'__name__':'fixture'}
+exec(src,host)
+obs=json.loads((Path.home()/'.local/share/e850-evidence/e850-platform-obs-153a2d770af5.json').read_text())
+trace=[r.split(':')[2] for r in obs['details'] if r.startswith('change:')]
+assert trace==['configured','default','configured']
+rows=[dict(path=n,id=i,**{'class':c}) for n,i,c in [('usb1','1d6b:0002','09'),('1-1','0424:9514','09'),('1-1.4','300c:5801','ff')]]
+top=host['topology']
+assert top(rows)['candidate']==['1-1.4']
+assert not any(top(r)['candidate'] for r in [rows[1:],rows[::2],rows[:2],rows[:2]+[dict(rows[2],path='2-1.4')]])
+def test(scenario):
+ with tempfile.TemporaryDirectory() as d:
+  t=Path(d)/'proof'
+  t.write_bytes(key if scenario!='wrong' else b'b'*64)
+  t.chmod(0o600)
+  if scenario=='old':os.utime(t,(1,1))
+  events=[];state=['b_peripheral','1','1'];reads=iter(trace[:2]+[trace[2] if scenario=='reset' else 'default']*15)
+  def roles():return dict(zip(['state','id','b_sess','retry_disable'],state+['0']))
+  def read(p):
+   if p==host['UDC']:return next(reads)
+   return '1'
+  def write(mon,k,v):
+   events.append(k+v)
+   state[1 if k=='id' else 2]=v
+   state[0]='a_host' if state[1]=='0' else ('b_idle' if state[2]=='0' else 'b_peripheral')
+   return roles()
+  def noop(*args):pass
+  host.update(TICKET=t,STAGE=Path(d),linked=noop,link_sample=lambda:('configured','On'),guard=noop,pause=noop,module_file=noop,
+              read=read,roles=roles,role_write=write,live=lambda n:n!='xhci_exynos',
+              loadone=lambda *a:events.append('load'),no_usb_mounts=noop,
+              enum=lambda:rows if state[0]=='a_host' else [],bound=lambda: ['test'] if state[0]=='a_host' else [])
+  with contextlib.redirect_stdout(io.StringIO()) as out:
+   try:host['cycle'](None)
+   except RuntimeError as ex:
+    assert str(ex)=={'reset':'udc_changed','old':'ticket_age','wrong':'proof'}[scenario] and not events
+    return
+  assert scenario=='valid' and events==['load','b_sess0','id0','id1','b_sess1'] and 'USB_RESTORED' in out.getvalue()
+for scenario in ['wrong','old','reset','valid']:test(scenario)
+print('host fixture PASS')
+import types
+def check_link(runtime,raw):
+ a={'__name__':'check'}
+ exec(src,a)
+ reads=[]
+ def read(p):
+  reads.append(str(p))
+  if p==a['UDC']:return 'configured'
+  if str(p).endswith('runtime_status'):return runtime
+  return raw
+ a.update(read=read,roles=lambda:dict(state='b_peripheral',id='1',b_sess='1',retry_disable='0'))
+ link=a['link_sample']()
+ if runtime!='active':assert not any(k.endswith('/link_state') for k in reads)
+ try:a['detached'](None,link[0])
+ except RuntimeError as e:assert str(e)=='udc'
+ else:raise AssertionError('configured accepted')
+ return link
+for s in ('On','Disconnected','Suspend','Early Suspend','Sleep'):
+ assert check_link('active',s)==('configured',s)
+assert check_link('suspended','On')==('configured','runtime_inactive')
+print('link diagnostics PASS')
+PY
+```
+
+### Windows와 COM12 복귀 확인
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;cd /sys/bus/platform/devices/13600000.usb;echo OBS=role:$(cat state):$(cat id):$(cat b_sess):$(cat /sys/class/udc/13600000.dwc3/state); echo OBS=usb:$(find /sys/bus/usb/devices/ -maxdepth 1 -type l|wc -l):$(grep -c ^xhci_exynos /proc/modules || true); echo OBS=ext4:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=wifi:$(cat /sys/class/net/wlan0/carrier):$(systemctl is-active e850-access);echo OBS=temps:$(cat /sys/class/thermal/thermal_zone*/temp|tr '\\n' _);echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 온도 근거 패치 및 비교
+
+[열 보호 기록 변경](../../tools/functional-acceptance/wlan-boot/thermal-evidence.patch)은 현재 설치본 374038a9…에만 적용하는 호스트 후보이다. 시작 전·PHY 확인 후·저장소 검증 후 단계와 온도 및 모드를 기록한다. 5°C 미만, 10°C 고정값, 55°C 이상, 보호 비활성 및 센서 부족 중단은 유지한다. 부팅 시 서비스 자동 재시작이나 알림 무시를 추가하지 않았다. 서비스 해시가 고정된 배포 경로에 바로 덮어쓰지 않는다.
+
+```bash
+python3 -I - pair dry <<'PY'
+import runpy,hashlib,tempfile,subprocess,types,os,re
+from pathlib import Path
+a=runpy.run_path('tools/boot-stabilization/e850-ov-functional-trial.py')['tmu_worker']()
+path=Path('tools/functional-acceptance/wlan-boot/verified-storage-progress.patch')
+with tempfile.TemporaryDirectory() as loc:
+ p=Path(loc)/'e850-wlan-boot.py';p.write_bytes(a)
+ subprocess.run(['patch','--batch','--fuzz=0',str(p)],input=path.read_bytes(),check=True)
+ b=p.read_bytes()
+assert hashlib.sha256(b).hexdigest()=='374038a9966d5b42fe1f5d97d1258d058c829a622e11785509c63901eb385e14'
+from unittest.mock import patch
+import io,contextlib
+with tempfile.TemporaryDirectory() as loc:
+ p=Path(loc)/'e850-wlan-boot.py'
+ p.write_bytes(b)
+ subprocess.run(['patch','--batch','--fuzz=0',str(p)],input=Path('tools/functional-acceptance/wlan-boot/thermal-evidence.patch').read_bytes(),check=True)
+ fixed=p.read_bytes()
+print(len(fixed),hashlib.sha256(fixed).hexdigest())
+def run(src,value,mode='enabled',missing=False,phase='after_phy'):
+ g={'__name__':'fixture'}
+ exec(src,g)
+ with tempfile.TemporaryDirectory() as loc:
+  root=Path(loc)
+  for i,n in enumerate(('LITTLE0','LITTLE1','G3D')[:2 if missing else 3]):
+   z=root/('thermal_zone'+str(i));z.mkdir()
+   for k,v in {'type':n+'_THERMAL','mode':mode if not i else 'enabled','temp':str(value if not i else 41000)}.items():
+    (z/k).write_text(v)
+  g['Path']=lambda p:root if str(p)=='/sys/class/thermal' else Path(p)
+  out=io.StringIO()
+  with contextlib.redirect_stderr(out):
+   try:g['temperature'](*([phase] if src==fixed else []))
+   except RuntimeError as e:return str(e),out.getvalue()
+  return 'ok',out.getvalue()
+for phase in ('before_modules','after_phy','after_storage'):
+ for args in [(44000,),(54999,),(55000,),(10000,),(4999,),(42000,'disabled'),(42000,'enabled',True)]:
+  old,_=run(b,*args)
+  new,log=run(fixed,*args,phase=phase)
+  assert old==new and (new=='ok')==(len(args)==1 and args[0] in (44000,54999))
+  assert 'phase='+phase+' zone=LITTLE0 milli_c='+str(args[0]) in log
+ assert fixed.count(("temperature('"+phase+"')").encode())==1
+print('21 thermal comparisons PASS')
+PY
+```

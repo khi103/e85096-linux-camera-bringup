@@ -334,6 +334,19 @@ def topology(rows):
     return dict(roots=roots, hubs=hubs, children=children,
                 candidate=[x['path'] for x in children if x['id'] == '300c:5801'])
 
+def link_sample():
+    # The controller may suspend without resetting the gadget's saved state.
+    # Only sample in active peripheral mode. This never authorizes a role change.
+    role = roles()
+    need(role == dict(state='b_peripheral', id='1', b_sess='1', retry_disable='0'), 'sampling_role')
+    udc = read(UDC)
+    core = P('/sys/bus/platform/devices/13600000.dwc3')
+    if not all(read(dev/'power/runtime_status') == 'active' for dev in (ROLE,core)):
+        return udc, 'runtime_inactive'
+    status = read('/sys/kernel/debug/usb/13600000.dwc3/link_state')
+    need(re.fullmatch('[A-Za-z ]{1,32}',status), 'link_state_format')
+    return udc, status
+
 def cycle(mon):
     linked()
     initial()
@@ -341,11 +354,18 @@ def cycle(mon):
     module_file('xhci_exynos')
     need(all(live(n) for n in MODS['xhci_exynos']['depends']), 'dependencies')
     guard(mon)
+    sample = link_sample()
+    need(sample == ('configured','On'), 'initial_link')
+    print('USB_LINK', *sample, flush=True)
     print('USB_READY', flush=True)
     deadline = time.monotonic() + 600
     while not os.path.lexists(TICKET):
         need(time.monotonic() < deadline, 'expired')
         pause(mon, .5)
+        current = link_sample()
+        if current != sample:
+            print('USB_LINK', *current, flush=True)
+            sample = current
     need(time.monotonic() < deadline, 'expired')
     meta = TICKET.lstat()
     need(stat.S_ISREG(meta.st_mode) and meta.st_uid >= 1000 and meta.st_nlink == 1

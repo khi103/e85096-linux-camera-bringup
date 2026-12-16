@@ -1,0 +1,19 @@
+--- a/e850-wlan-boot.py
++++ b/e850-wlan-boot.py
+@@ -198 +198 @@
+-def temperature():
++def temperature(phase='manual'):
+@@ -204 +204,3 @@
+-            require(name not in seen and read(zone / 'mode') == 'enabled' and
++            mode = read(zone / 'mode')
++            print(f'WLAN_THERMAL phase={phase} zone={name} milli_c={value} mode={mode}', file=sys.stderr, flush=True)
++            require(name not in seen and mode == 'enabled' and
+@@ -256 +258 @@
+-    temperature()
++    temperature('before_modules')
+@@ -283 +285 @@
+-    temperature()
++    temperature('after_phy')
+@@ -294 +296 @@
+-        temperature()
++        temperature('after_storage')

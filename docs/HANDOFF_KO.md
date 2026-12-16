@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:58 KST)
+## 현재 재개 지점 (2026-12-16 12:03 KST)
 
-- 5fcdaa6 [USB 시험 준비](archive/20261216-lan-wlan_KO.md) e850-platform-obs-426038198e05.json 22/22. PC SSH rc0, UDC=configured ROLE=active USB=1:0 IDS=0. 작업자에게 PC 쪽 J1만 분리 요청. UART(FTDI)와 DC 유지. 600초 유효 작업 426038198e05만 해당. 만료 시 이전 신호 금지. 분리 확인 전에는 호스트 전환 금지. 분리 확인 후 Windows ACM 부재, FTDI와 SSH, 동일 부팅·작업·커서 검증 후에만 8초 시험 및 장치 역할 복귀.
+- [J1 재연결 및 원인 대조](archive/20261216-lan-wlan_KO.md). 작업자 분리 후 Windows COM12 부재, UDC configured 유지. 426038198e05 신호 파일 없음, 역할 변경 0회, 이 작업에는 전달 금지. e850-platform-obs-1c964012b562.json으로 COM12와 원격 접근 복귀 확인. 04b23e78027e에서 high-speed configured On. 다음 작업은 대기 중 링크와 UDC를 동시 관측한다. 역할 변경 전 새 물리 확인이 필요하다. WLAN 온도 기록 패치는 호스트 21건만 통과했다.
 - c7ddc6f [RAM 시험](archive/20261216-lan9514_KO.md) e850-lan-boot-072dc99768에서 LDO24 vdd_lan enabled 3300000 µV, dwmmc2 소비자 없음. 저장 DT와 환경은 그대로다. R127~R129의 부팅 전 중단은 해소됐다. 이전 부팅 명령을 재사용하지 않는다.
 - 새 부팅에서 e850-wifi의 LITTLE0 열 검사 중단. 당시 수치 미기록. [인증 및 복귀 실측](archive/20261216-lan-wlan_KO.md) 51882d1 e850-platform-obs-637f3760a987.json, c4e589442e5e.json. 센서·로그·PHY 재검사 후 기존 모듈로 인증 재개, IPv4, DNS, Tailscale과 PC SSH 명령 성공. 이번 부팅은 자동 연결 합격이 아니다. 기존 실패 기록 유지. R130/R131 참조.
 - 첫 [USB Host 실측](archive/20261216-usb-trial_KO.md)은 xHCI, USB2 포트 하나, COM12 복귀 성공, 루트 외 0개. [사진](REPORT_EVIDENCE_KO.md)으로 GH877A REV2.0 U16 실장 확인. USB2 하위 허브와 NPU 인식은 미확인. LDO30·GPG1[6]은 변경하지 않았다.
