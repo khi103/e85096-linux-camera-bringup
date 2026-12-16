@@ -1,31 +1,11 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:57 KST)
+## 현재 재개 지점 (2026-12-16 11:58 KST)
 
-- c7ddc6f RAM의 LDO24 적용 후 **Wi-Fi와 PC SSH 복구 실측**. 51882d1 e850-platform-obs-c4e589442e5e.json. 이번 부팅은 온도 중단 후 인증만 재개했다. 저장된 기본 프로필과 구분한다. [같은 부팅의 USB 작업](archive/20261216-lan-wlan_KO.md)은 J1 분리 전 일회 준비 단계다. UART와 DC 유지. 독립 POWER는 마지막.
-
-- 51882d1 e850-platform-obs-637f3760a987.json 17/17. 인증 서비스 active, carrier 1. 무선 재개 완료. 새 부팅 자동 연결 미통과. 기존 원격 접근 복귀 확인 중.
-
-- 30eee6a e850-platform-obs-e00d3040b3ba.json. prior_stream에서 인증 전 중단. e850-platform-obs-7380fcaabe4c.json에서 284 시작 유일 일치. 0~2346 및 284~2346 동시 검증으로 수정. 인증 전이다.
-
-- [무선 인증 재개](archive/20261216-lan-wlan_KO.md) e850-platform-obs-d4279defe763.json, 71285d4dbb25. 드라이버와 PHY 활성 확인, 인증 전 열 보호 중단. 모듈·역할·파일을 유지하며 인증만 재개한다. 보존 로그와 새 부팅을 혼용하지 않는다.
-
-- e850-platform-obs-01ff9e568aa5.json에서 LDO24 vdd_lan enabled, 77개 일치. e850-platform-obs-7c13b1a3da79.json에서 환경 동일, WLAN_BOOT_STOP thermal state LITTLE0. SSH 불가. COM12와 UART 유지, USB 역할 변경 보류. 모듈 재적재 없이 열 보호·PHY·로그 확인.
-
-- c7ddc6f e850-lan-boot-072dc99768. PREBOOT_PASS → 정상 재부팅 및 RAM DT 변경 → LAN_NATIVE. 새 Linux 진입. 과거 boot ID 작업 재실행 금지. LDO24 및 WLAN·로그 상태 확인 후 별도 허브 시험 판단.
-
-- 8e2b14d e850-lan-boot-9c072a51ed. 부팅 파일 및 백업 검사 통과, 30초 후 42/46/44°C로 전환 전 중단. e850-platform-obs-3a625b80bde0.json에서 유휴 39~42°C 확인. [열 상태 확인 후 수정](archive/20261216-lan9514_KO.md). WSL 회귀 통과. 기존 30초, 44°C 유지. 실기기 재개 전.
-
-- 8f165af e850-lan-boot-18c03aa7a2. USB_CURSOR 4795 5278 75 및 STAGED 122개 통과 후 Boot file differs. e850-platform-obs-dade23f5dab1.json에서 실제 세 파일 정상 확인. BOOT_FILES의 이전 initramfs 해시만 수정. [R129 최종 명령](archive/20261216-lan9514_KO.md)에서만 재개.
-
-- 3bac987 e850-lan-boot-2a88f9e2c1. 이전 USB 커서에서 unexpected_history_gap. 재부팅 전 중단. e850-platform-obs-94a3c8d07bdd.json 3961–5258 확인. [R128 수정 명령](archive/20261216-lan9514_KO.md)으로 4795·4920 원본과 저널 검증 후에만 전환한다.
-
-- 7f93987 이후 e850-platform-obs-57ccd3ecc48f.json에서 기존 77개+기존 USB 시험의 xhci_exynos 확인. [1회 시험 명령](archive/20261216-lan9514_KO.md)과 R127 회귀 통과. 122개 파일·온도·역할·복구·저널 검사를 모두 통과한 경우에만 RAM DT 시험. 새 기동 후 LDO24와 eMMC, Wi-Fi, 온도부터 확인한다.
-
-- deb136d 이후 [RAM 시험 준비](archive/20261216-lan9514_KO.md). e850-platform-obs-6f988c3b2d8e.json에서 eMMC dwmmc0, dwmmc2 카드 없음. UART 명령 재생 및 DT 대조 통과. 현재 xhci_exynos 포함 78개, 기존 77개 전제와 과거 로그 경계를 먼저 대조한다. 재부팅 전이다. 보존본 e850-itmon-boot-36d83e31d5.
-
-- e2cb046 이후 [USB Host 시험](archive/20261216-usb-trial_KO.md)에서 xHCI 바인딩, USB2 포트 1개, 장치 모드 및 COM12 복귀 실측. e850-platform-obs-2d79517d1051.json. USB2/3 루트 이외 장치 0. [사진](REPORT_EVIDENCE_KO.md)에서 REV2.0 U16 실장 확인. 이전 일회성 확인은 재사용하지 않는다.
-- [LAN9514 전원](archive/20261216-lan9514_KO.md) e850-platform-obs-fdc43be810bc.json. LDO24가 dwmmc2의 vmmc로 연결되고 비활성 상태다. WSL e850-inactive-lan9514-tlm3dd1x의 ports.dtb 31347f05…와 mode1.dtb 580035fc… 호스트 대조 통과. 기존 설정을 유지하고 먼저 ports만 별도 기동 검토. 현재 파일에 덮어쓰지 않는다. NPU 전원과 GPG1[6]의 리셋 조건 별도 확인.
+- 5fcdaa6 [USB 시험 준비](archive/20261216-lan-wlan_KO.md) e850-platform-obs-426038198e05.json 22/22. PC SSH rc0, UDC=configured ROLE=active USB=1:0 IDS=0. 작업자에게 PC 쪽 J1만 분리 요청. UART(FTDI)와 DC 유지. 600초 유효 작업 426038198e05만 해당. 만료 시 이전 신호 금지. 분리 확인 전에는 호스트 전환 금지. 분리 확인 후 Windows ACM 부재, FTDI와 SSH, 동일 부팅·작업·커서 검증 후에만 8초 시험 및 장치 역할 복귀.
+- c7ddc6f [RAM 시험](archive/20261216-lan9514_KO.md) e850-lan-boot-072dc99768에서 LDO24 vdd_lan enabled 3300000 µV, dwmmc2 소비자 없음. 저장 DT와 환경은 그대로다. R127~R129의 부팅 전 중단은 해소됐다. 이전 부팅 명령을 재사용하지 않는다.
+- 새 부팅에서 e850-wifi의 LITTLE0 열 검사 중단. 당시 수치 미기록. [인증 및 복귀 실측](archive/20261216-lan-wlan_KO.md) 51882d1 e850-platform-obs-637f3760a987.json, c4e589442e5e.json. 센서·로그·PHY 재검사 후 기존 모듈로 인증 재개, IPv4, DNS, Tailscale과 PC SSH 명령 성공. 이번 부팅은 자동 연결 합격이 아니다. 기존 실패 기록 유지. R130/R131 참조.
+- 첫 [USB Host 실측](archive/20261216-usb-trial_KO.md)은 xHCI, USB2 포트 하나, COM12 복귀 성공, 루트 외 0개. [사진](REPORT_EVIDENCE_KO.md)으로 GH877A REV2.0 U16 실장 확인. USB2 하위 허브와 NPU 인식은 미확인. LDO30·GPG1[6]은 변경하지 않았다.
 
 - [J1 실측](archive/20261216-usb-route_KO.md). 분리·복귀 시 configured/default/configured, b_peripheral과 DAT=0 유지. e850-platform-obs-153a2d770af5.json. SW1 변경 금지. default 단독으로 Host 전환 금지. 독립 SSH·FTDI와 물리 분리 및 Windows 미연결 확인을 함께 사용한다.
 - [OV5647 통합 후보](archive/20261216-ov-pair_KO.md) e850-inactive-ov-pair-lbx9kuo2. 활성 DT의 DVFS·ITMON 유지, 새 CIS에서 FIMC-IS 직접 심벌 5개와 커널 13개 일치. 보드 미설치. 호환 튜닝 및 DDK·RTA 제약 유지.

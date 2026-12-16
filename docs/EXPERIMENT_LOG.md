@@ -4498,3 +4498,7 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - 51882d1 e850-platform-obs-637f3760a987.json 8cd11e2a569e1d37daa5e43d14acd114459e2e0071f15973a349211ad303fd4a. 비공개 worker 14193 B 12b259209e0c64b8a1301f24a8cb22698522d0cc227bb65ef42e4a7a60797b9f. 실기기 17/17, cursor 2346→2352, auth_ready, auth_requested, wpa active, carrier 1. 인증 정상. 신규 boot 자동 성공과는 구분한다. COM12 COUNT 2 MAX 874, bash -n 통과. 기존 전용 DNS·Tailscale·SSH 경로 기동 및 PC 실제 접속 확인.
 
 - e850-platform-obs-c4e589442e5e.json d253dc8b1b556888af8abf548d916544fd5a9777f88970aecd530e4615c87546. COM12 2/2. wlan0 up, carrier 1, IPv4, DNS와 Tailscale active, TX 오류 0, 42/42/41°C. Windows 인증 SSH에서 e850-access active, 새 부팅 해시·ACM·WLAN 확인, rc0 COMPLETE=yes. 이번 부팅의 무선 자동 기동 실패를 유지한다. [USB 준비](archive/20261216-lan-wlan_KO.md) 새 부팅 ID를 사용한 기존 J1 세 상태와 토폴로지 및 신호 음성 시험 통과, 압축 왕복, COUNT 22 MAX 863 bash -n 통과. 물리 확인 전 역할 변경 금지.
+
+- 5fcdaa6 e850-platform-obs-426038198e05.json 8572ef1d53042ac1527e13633cf58bbe1dbe3cfa423a4ecab5ecbaba30fecaf5. 22/22, armed_wait. /run/e850-usb-426038198e05/worker.py 20487 B 617d474d0baeaf1c00dc0cb22839170c0616dd0e3dd84cd63c31cb30eeee67fc. 600초 한도. FTDI 확인. SSH 상태 점검 셸 길이 1646. 분리 확인 전 신호 전달 없음.
+
+- 대기 중 Windows SSH rc0 COMPLETE=yes, UDC=configured ROLE=active USB=1:0 IDS=0. [전달과 복귀 스크립트](archive/20261216-lan-wlan_KO.md) 셸 구문·인코딩, PowerShell scriptblock parse, 길이 1646, 전달 payload 1004, 읽기 2156. 문서 발췌 경계가 잘려 생긴 호스트 IndentationError는 실제 닫는 PY까지 복원해 해결. 신호 미전달, 사용자 J1 분리 확인 대기.
