@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
+
 [현장 복구 준비](archive/20261216-reset-prep_KO.md)에서 현재 보드의 Image-r3·ov5647.dtb·trial-initramfs.cpio.gz 원본을 SSH로 읽어 WSL 산출물과 일치함을 확인했다. USB 동기화 후보는 별도 보존한다. 개발 PC의 관리자 확인 옵션은 GUI 기동과 분리했고 설치본 교체는 하지 않았다.
 
 개발용 [FTDI 복구 제어기](archive/20261216-acm-ep0_KO.md)는 WSL 호스트에서만 사용한다. [실제 복구](archive/20261216-reset-prep_KO.md)에서 YMODEM 및 RAM CRC, COM12 root, SSH sudo, 원격 GUI 재연결을 확인했다. 정상 배포본과 실제 보드의 저장된 부팅 구성은 그대로다.

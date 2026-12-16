@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 15:55 KST)
+## 현재 재개 지점 (2026-12-16 15:57 KST)
+
+- 8289f33 이후 사용자 범위 변경. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
 - c157a68 이후 [복구 부팅 로그 판독](archive/20261216-reset-prep_KO.md). seq 0–2416에서 카메라 -11은 코어·센서 준비 전 28건, 준비 후 0건. OV5647 결합 1970. 별도 vendor DT -22, regdb 조회 및 ECT 전력계수 문제는 유지. ISP 데이터와 카메라 DVFS 실측은 여전히 필요하다.
 
@@ -53,20 +55,14 @@
 - **실측**. I²C8 자식 7개, 메타데이터 경로·심벌·참조 정상, modalias 오류 0. OV5647 결합. e850-debug-kinfo.service enabled, 요청 1회, 두 장치 결합, 지연 0. 77/77 Live, systemd 실패 0, 온도 41/41/40°C enabled, ext4 오류 0. HDMI 123/123, 쓰기 115, HPD false. 물리 출력은 이번에 관측하지 않았다.
 - **이전 일반 부팅의 원격 기록**. 20:30:06 수동 복구 실측은 [증거 목록](REPORT_EVIDENCE_KO.md)에 보존했다.
 - **ITMON 복구 사본**. [재포장](archive/20261215-itmon-fit_KO.md), [20개 파일 대조](archive/20261215-itmon-pair_KO.md). WSL /tmp/e850-itmon-pair-7bnqyoow/current 및 candidate 보존. CPUIdle은 cpuidle.off=1 유지.
-- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·DVS·NPU 제외. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
+- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·Bluetooth·NPU 제외, DVS 보류. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 제한 RAW10 및 과거 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
 - **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 호환 DDK·RTA 및 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
 - **안전**. COM12 ACM과 FTDI 복구 유지. 직접 POWER 조작이 필요 없는 프로젝트 작업은 2026-12-16 사용자 상시 승인 적용. 새 시험·정상 복귀·검증본 적용에 중복 질문 금지. 실제 보호 조건과 복구본 유지, 강제 언로드·saveenv·원시 MMC 쓰기 금지. [실험](EXPERIMENT_LOG.md), [증거](REPORT_EVIDENCE_KO.md), [신규 보드 절차](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md).
 
-## 통합 Blocker/Fix Matrix (STEP48)
+## 기능별 검증 현황
 
-NPU 활용 검토 (사용자 요청): SPR5801S1(U18)는 단순 불필요 장치로 제외하지 않는다. 기존 USB Host/Ethernet 통합 검증에 실제 실장/USB enumeration 확인을 포함(동일 GTI SPR5801S의 타 보드 SDK 문서상 VID:PID 300c:5801). Firefly GTI SDK 문서에 Linux aarch64 및 USB userspace 접근 사례 존재; E850-96에서 실제 호환성/SDK 접근 권한/모델 지원은 미확인. OV5647/DVS 캡처와 CPU baseline 확보 후, 지원 시 CNN inference offload와 CPU 대비 latency/throughput/power 비교를 프로젝트 활용 목표로 포함. GRU 등 모든 연산이 NPU에서 지원된다고 가정하지 않음. 새 독립 실험, 무조건적인 커널 드라이버 개발, 펌웨어/SDK 임의 설치나 현재 STEP49 변경 금지. 미실장/지원 불가 시 근거 기록, 기존 필수 기능 완료를 막지 않음.
-
-**필수 기능/의존성 기준 (사용자 확정):** 교수님 제공 과제/강의자료와 pinned reference 및 실제 모듈 의존성으로 REQUIRED FUNCTION / REQUIRED DEPENDENCY / NOT REQUIRED 또는 NOT ESTABLISHED 구분. 불필요한 모듈은 비활성 유지. Audio/microSD/MFC/GDC/scaler/NPU 등은 실제 필요성이 확인될 때만 작업; 기존 합의된 주요 기능은 유지. 전체 하드웨어 목록은 자동 활성화 목록이 아님. 통합 실행 프로그램 내부 검증 및 안전 STOP 사용. NPU evidence: WinLink Hardware User Manual v1.12 p.6 lists GTI NPU U18, official 96Boards product description includes NPU, and official schematic sheet 16 identifies SPR5801S / U18 (SPR5801S1). This is a separate board-design component, not proof of a populated/usable NPU on the student's physical board. NPU is an explicit conditional project acceleration opportunity; include non-invasive enumeration in the USB host acceptance batch, and assess SDK/model compatibility before any separate activation. Course source lookup in this turn did not retrieve the original lecture HTML; do not claim complete course review.
-
-**보드 전체 inventory (official manual + actual STEP48):** S612 Wi-Fi/BT, LAN9514 Ethernet, USB-A×2/Micro-B, microSD, audio/ASoC, MFC/ISP/GDC/scaler, expansion I/O, PMIC/RTC/watchdog/LED/buttons. Actual CONFIG_USB_USBNET=y, CONFIG_USB_NET_SMSC95XX not set → review/enable SMSC95XX in next coordinated candidate; no standalone build or interruption of STEP49. USB host/device mutually exclusive per manual; host/Ethernet mode gate needs independent UART/recovery. GTI NPU U18 listed in official design; student board population/driver/SDK not established; conditional acceleration goal above. Integrate only project-required hardware and dependencies into the same peripheral test batch, not a new serial audit. See EXPERIMENT_LOG.
-
-**주변장치 acceptance 명확화:** STEP49 이후 기존 주변장치 통합 검증 범위에 실제 실장/지원되는 Wi-Fi(AP scan/connect/IP/data), Bluetooth(controller/discovery/pairing/data), USB Host(물리 포트별 enumeration/data) 및 USB Device(ACM/지원 Gadget)를 명시적으로 포함. RTC, GPIO/I2C/SPI/UART, watchdog/PMIC는 실제 지원 및 기존 증거에 따라 필요한 기능/안전 검증을 포함하되, 임의의 미지원 기능이나 별도 연구 목표를 추가하지 않는다. 기존 PASS 재시험은 상태/의존성 변경 또는 최종 통합 재현에 필요할 때만 수행. 한 주변장치 통합 검증으로 묶고, STEP49 host build preserved; STEP50 host prep only, runtime gates unchanged. 모두 실측 PASS와 미지원/미실장/미검증을 구분한다.
+필수 기능과 공통 의존성, 선택 장치를 구분한다. 이전 장치 목록과 실험 이력은 [실험 기록](EXPERIMENT_LOG.md) 및 8289f33에 보존했다. 배포 제한 및 안전 조건은 그대로 유지한다.
 
 | 기능 | Evidence / blocker | 다음 조치 / acceptance | 상태 |
 | --- | --- | --- | --- |
@@ -74,12 +70,12 @@ NPU 활용 검토 (사용자 요청): SPR5801S1(U18)는 단순 불필요 장치�
 | TMU | LITTLE0·1·G3D 온도, step_wise 각 8개 연결 | 전력 모델과 임계 온도 보호 동작 미실측 | 온도 실측 통과 |
 | CPUFreq/DVFS | schedutil 정책 2개·각 12개 OPP, PMIC 설정 변화 | 물리 전압은 미계측 | 제한 부하 전환 실측 통과 |
 | CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
-| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 드롭과 이전 단절 원인, 대용량 송신, USB Host·Bluetooth, 마지막 독립 POWER | 부분 확인 |
+| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 드롭과 이전 단절 원인, 대용량 송신, USB Host, 마지막 독립 POWER | 부분 확인 |
 | OV5647 | 1번 센서 결합, 기존 2×4 RAW 및 유한 소프트웨어 컬러 | shot mismatch, 연속 수신 및 GUI | 연속 동작 보류 |
 | 하드웨어 ISP | fimc_is 적재, 3AA 입력 수정은 호스트 후보, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 색·순번·영상 출력 및 카메라 DVFS 확인 | 필수 미통과 |
 | HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
-| DVS | is_cis_s5krc1s missing from actual graph; reference CN4 overlay exclusive with OV5647 | DVS modules/DT HOST PASS, approved sensor swap/event capture | HOST PASS; runtime HOLD |
+| DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |
 
 STEP49 design: separate EMS provider setup from publishing scheduler hooks; allow necessary provider dependencies without using uninitialized energy states; only enable policy-dependent hooks after valid policy tables and reviewed task/rq state; fail closed on initialization/OPP/partial-hook errors, no disabling thermal protection. A host-build candidate now implements the readiness design; runtime correctness remains unverified. STEP48 private ZIP and pinned reference were used for the integrated build candidate; see latest EXPERIMENT_LOG. Existing partial source selection is not exhaustive, firmware inventory/runtime probe still unverified. STEP51 offline preparation completed. STEP52 installation verified, resume actual trial under current state-based safety conditions; no automatic background work. No repeat build or transfer.
 

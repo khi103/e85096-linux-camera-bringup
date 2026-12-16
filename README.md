@@ -1,5 +1,7 @@
 # E850-96 Linux·카메라 구축
 
+이번 프로젝트는 OV5647 영상 구현을 먼저 검증하고 센서를 교체한 뒤 DVS를 검증합니다. Bluetooth, NPU, 보드의 Ethernet은 최종 검증에서 제외합니다. 유선 PC에서 Wi-Fi 보드를 원격 제어하는 구성은 유지합니다.
+
 설치된 U-Boot에서 WinLink E850-96의 Debian 12 ARM64 시스템을 구축하고 프로젝트에 필요한 주변장치와 OV5647·DVS 센서를 검증합니다. 개발 환경은 Windows 11과 WSL2 Ubuntu 24.04입니다.
 
 ## 처음 시작하는 분
