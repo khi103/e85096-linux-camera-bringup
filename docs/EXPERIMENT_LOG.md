@@ -4525,3 +4525,23 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - c046931 e850-platform-obs-3768a1692ab1.json c26068be6753c7d635cab83d8c77a8d7186b9d6923d312d24e1899f4c9efcbf9, 24/24 old_expired armed_wait. worker 22012 B 9f18a7e3eb93c17735f9d429110d368d9540b8a4b61a3f60468b632f6cf0b3ce. 다음은 SSH만으로 상태와 새 링크 표식 확인, 전달은 dry. 과거 분리 확인 무효.
 
 - e850-usb-read-hat15h8a.txt 82b3fa4463aff6a77069b39583a519a512e9d1144524c8cbf411ed004e4533b6. SSH rc0 UDC configured ROLE active USB 1:0 IDS 0 ticket_absent, 41/41/41°C. USB_ARCHIVE_BRIDGE 443–477 원본 대조 통과. USB_LINK configured On. 전달 dry scriptblock과 1004 B payload, SSH 읽기 길이 2464/2156. 실제 링크 진단을 위해 사용자 J1 분리 요청.
+
+## 2026-12-16 13:14 KST — J1 분리 확인 수신
+
+- ca51801. 사용자가 J1 분리를 확인했다. 준비 시각으로부터 600초가 지났으므로 해당 신호를 보내지 않는다. 기존 Windows와 SSH 읽기 경로로 현재 상태와 관측 기록만 확인한다.
+
+- Windows ACM_ABSENT, e850-usb-read-tkzp18q6.txt b6f96f6df5966df594f70a47a4c188eb976782892fa68b5ab2a72061f870c802. 같은 부팅 SSH rc0, ROLE failed USB 1:0 IDS 0 ticket_absent. UDC configured 4회, 세 영역 39°C. USB_LINK configured On은 작업 종료 전 마지막 표식이다. 현재 링크와 역할, 다른 복구 경로 유무만 확인한다. SSH 셸 구문·인코딩 길이 3364 통과.
+
+- 첫 SSH 세부 조회 rc1 stderr 383 B, 유효한 응답 없음. 실제 장치 상태로 추정하지 않는다. 읽을 수 없는 속성을 unavailable로 분리하고 활성·장치 모드가 확인된 경우만 링크 읽기, 길이 3704 검토 완료.
+
+- e850-usb-read-iie5lwu7.txt 43857058fa93064c018efeed7e5a192f1d499bb0059ec1a77d2ee3a6b282a5e9. SSH rc0, 양쪽 runtime_status active, serial-getty@ttySAC0 inactive, state/id/b_sess 비루트 조회 불가. 링크 읽기는 수행하지 않았다. 기존 비대화식 sudo 읽기 권한 유무와 state 접근 모드만 대조, 길이 3916 셸 검토 완료.
+
+- e850-usb-read-aoixc2i4.txt d6fe737f1c79af174d6e1cff52156fa3d7dfc6f6827af64b025a2bf6357d8c10. state 0440 root:root, SSH 계정 비대화식 sudo로 읽을 수 없음. 만료 작업의 역할 쓰기 0, 신호 없음. 사용자가 J1 재연결 확인. COM12 3개 MAX 741 bash -n, 기존 경로의 종료 상태와 UDC·로그 경계 확인.
+
+- e850-platform-obs-c94ac9e7378a.json 5f22b157fadcfb5473c3bfb7d273e22894c799b29d3d0583f19bef2ec96d0a00 3/3. 이전 작업 expired, 신호 없음, 역할 쓰기 0. high-speed configured On, 41/40/39°C. 기동 원본 범위의 442→812와 812→1043 두 번의 과거 EPIPE 때문에 기존 단일 구간 보충 방법 사용 불가. 같은 부팅의 독립 journal과 보존 원본 행별 시각·등급·본문 대조 가능성만 조회. COM12 1개 MAX 883 구문 통과.
+
+- e850-platform-obs-6873bf2a369e.json e3e372b08ba086287ec46f9b6e12097164dbf85b694f27bab691ab9b465e3826. 기동 원본 1997행과 저널 앞부분 단순 비교 80개 불일치, 최초 92번. 저널 0~2346 해시 7e4661a24db9a0f7b5f3184637cefa826bb52abfe50b7ce8c1a37200df486395. 기존 줄바꿈 표기 변환 및 필요한 범위의 일치 여부 조회. COUNT 1 MAX 828 bash -n 통과.
+
+- e850-platform-obs-7e8fdc49395e.json 8a815663a90bc4b3c44e3f2a32aace8c1bfd7f6423af168a34af9140834249cf. 줄바꿈 변환 뒤에도 80건, 442 이후 67건 불일치. 추가 조회는 종류와 범위별 건수만 확인하며 원본은 변경하지 않는다. COUNT 1 MAX 907 bash -n 통과.
+
+- e850-platform-obs-662b356df5dd.json 868e8acaaa2733cde088ac96907d5b3a48530296984c9a2a59688adfd437f44b. 442~1150의 709개 행 완전 일치, 이후 67행 본문 차이. [R133 근거 및 명령](archive/20261216-usb-window_KO.md). e850-network-functional.py 92e337452402e228d12c5a21bc1275d9e96f7b54dd97fd289761d57fdd12f2fa. 호스트 대역 3개 통과, 경계 훼손·추가 EPIPE 등 11개 거부, 기존 역할·신호·인증 회귀 통과. 이전 작업 만료 검증 후 새 준비 경로 24개 MAX 863 bash -n 압축 왕복 통과. 실제 전환 전.

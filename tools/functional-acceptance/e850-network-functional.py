@@ -458,6 +458,38 @@ def position_monitor(mon, *, anchor=None):
             return
     raise RuntimeError('history_timeout')
 
+def lan_history_window(mon, rows):
+    # This independently preserved boot window has two known ring overruns.
+    # Require journal and raw startup agreement on the entire window, including
+    # the intermediate record. Never consume a gap in the new live stream.
+    raw=subprocess.check_output(['journalctl','-b','-k','--no-pager','-o','json'],timeout=6)
+    data=[json.loads(line) for line in raw.splitlines()[:2347]]
+    fields=[[v['_SOURCE_MONOTONIC_TIMESTAMP'],v['PRIORITY'],v['MESSAGE']] for v in data]
+    need(hashlib.sha256(json.dumps(fields,separators=(',',':')).encode()).hexdigest()=='7e4661a24db9a0f7b5f3184637cefa826bb52abfe50b7ce8c1a37200df486395','journal_identity')
+    for i in range(442,1151):
+        hdr,_,body=rows[i].partition(b';')
+        level,n,stamp=map(int,hdr.split(b',')[:3])
+        need(n==i and [str(stamp),str(level%8),body.split(b'\n',1)[0].decode()]==fields[i],'journal_overlap')
+    verify_lan_window(mon,rows)
+
+def verify_lan_window(mon,rows):
+    rec=os.read(mon.fd,65536)
+    need(rec==rows[442],'window_start')
+    for left in (442,812):
+        try:
+            os.read(mon.fd,65536)
+        except BrokenPipeError:
+            pass
+        else:
+            raise RuntimeError('window_changed')
+        rec=os.read(mon.fd,65536)
+        right=int(rec.split(b',',2)[1])
+        need((right==812 if left==442 else 1043<=right<=1150) and rows[right]==rec,'window_boundary')
+        print('USB_ARCHIVE_WINDOW',left+1,right-1,flush=True)
+    for i in range(right+1,1151):
+        need(os.read(mon.fd,65536)==rows[i],'window_tail')
+    mon.last=1150
+
 def lan_cursor(mon):
     """New stream after RAM boot. Require exact raw overlap with startup."""
     need(BOOT_SHA=='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0','lan_boot')
@@ -475,30 +507,13 @@ def lan_cursor(mon):
     for n,b in enumerate(rows):
         need(int(b.split(b',')[1])==n and (n==1248 or
              (int(b.split(b',')[0])%8>2 and not FAULT.search(b.partition(b';')[2]))),'startup_fault')
-    first=True
-    archive_end=len(rows)-1
-    bridged=False
+    lan_history_window(mon,rows)
     seen=[]
     until=time.monotonic()+6
     while time.monotonic()<until:
-        try:
-            rec=os.read(mon.fd,65536)
-        except BrokenPipeError:
-            # R75. The previous live record has already matched rows[mon.last].
-            need(not first and not bridged and 0<=mon.last<len(rows) and
-                 mon.last<archive_end, 'left_boundary')
-            rec=os.read(mon.fd,65536)
-            right=int(rec.split(b',',2)[1])
-            need(mon.last+1<right<=archive_end and rows[right]==rec,'right_boundary')
-            print('USB_ARCHIVE_BRIDGE',mon.last+1,right-1,flush=True)
-            bridged=True
-            mon.last=right-1
+        rec=os.read(mon.fd,65536)
         level,n,stamp=map(int,rec.split(b',',3)[:3])
-        if first:
-            need(0<=n<len(rows),'no_live_overlap')
-            first=False
-        else:
-            need(n==mon.last+1,'gap')
+        need(n==mon.last+1,'gap')
         mon.last=n
         if n<len(rows):
             need(rec==rows[n],'archive_overlap')
@@ -601,7 +616,7 @@ FAULT=re.compile(FAULT.pattern+rb'|OTG SM: cannot|cannot add xhci|failed to turn
     src += USB[:USB.index('def eth_interfaces')] + USB[USB.index('def usb_ports'):USB.index('def checksum')]
     src += USB[USB.index('def no_usb_mounts'):USB.index('def host_phase')] + USB_TRIAL
     if auth_only:
-        src=src[:src.index('def cmd(mon,')] + src[src.index('def env_after('):src.index('def filejson(')] + src[src.index('def enum('):src.index('def usb_ports(')] + src[src.index('def no_usb_mounts('):src.index('def detached(')] + src[src.index('def lan_cursor('):src.index('def run_trial(')]
+        src=src[:src.index('def cmd(mon,')] + src[src.index('def env_after('):src.index('def filejson(')] + src[src.index('def enum('):src.index('def usb_ports(')] + src[src.index('def no_usb_mounts('):src.index('def detached(')] + src[src.index('def lan_history_window('):src.index('def run_trial(')]
         src+=LAN_AUTH+"\nif __name__=='__main__': resume_auth()\n"
         need(not any(op in src for op in ('insmod','role_write','cycle(','loadone(')), 'auth operation scope')
     else:

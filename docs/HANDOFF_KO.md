@@ -1,6 +1,12 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 12:10 KST)
+## 현재 재개 지점 (2026-12-16 13:21 KST)
+
+- ca51801 이후 [연결 감시 재개](archive/20261216-usb-window_KO.md). e850-platform-obs-662b356df5dd.json에서 442~1150의 709행 일치. 해당 부팅의 R133 검증 후에만 재개한다. 이전 물리 확인과 신호 재사용 금지.
+
+- e850-platform-obs-c94ac9e7378a.json. COM12와 configured On 복귀. 과거 EPIPE 두 구간. 단일 보충을 반복하지 않고 보존 원본과 독립 저널 대조 중.
+
+- 사용자 J1 분리 확인 시 기존 작업 3768a1692ab1은 600초 경과, 신호 없음. SSH에서 USB 역할 파일 0440 root 전용 확인. 재연결 확인 수신. 역할 변경 0, 새 분리 확인 필요.
 
 - c046931. [작업 3768a1692ab1](archive/20261216-lan-wlan_KO.md) 24/24 old_expired armed_wait. e850-usb-read-hat15h8a.txt에서 SSH, UDC configured On, 전달 파일 없음과 역할 쓰기 0회 확인. 사용자에게 이번 작업의 J1만 분리 요청. 만료·상태 변화 시 신호 전달 금지.
 
