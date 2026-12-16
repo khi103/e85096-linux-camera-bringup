@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 14:12 KST)
+## 현재 재개 지점 (2026-12-16 14:20 KST)
+
+- **비밀번호 미설정 확인**. 399bbad 이후 사용자 확인과 초기 rootfs 계정 생성 코드가 일치한다. 추가 보드 관리 계정은 확인되지 않았다. [후보 전송](archive/20261216-acm-ep0_KO.md)은 WSL 모의 YMODEM에서 전체 바이트 일치. 안전한 정상 재부팅 경로와 U-Boot 실제 수신 검증이 남았다. 재부팅 전까지 현재 보드의 원격 세션을 보존한다. 기존 부팅 명령의 길이 0x2a2f38을 후보에 사용하지 않는다.
 
 - **현재 작동**. 9628a85의 [정상 재부팅과 RAM vdd_lan](archive/20261216-wlan-thermal_KO.md) e850-lan-thermal-1a2495799e. 부팅 당시 41/42/42°C, 77 Live, 실패 서비스 0. e850-wifi 31.401523~34.973996초 성공, DHCP, 유선 PC SSH와 Xfce·VNC 세션 연결. 뷰어는 기존 실행기로 다시 열었다. e850-wlan-gui-pzlxujih.txt, [화면 증거](REPORT_EVIDENCE_KO.md). 부팅 당시 Wi-Fi 검사별 정확한 온도는 관리자 저널 미확보다.
 - **현재 막힌 작업**. [COM12 제어 통신](archive/20261216-acm-ep0_KO.md). e850-otg-startup-yka9da75.kmsg의 EP0 OUT 오류 945·1678번. UDC not attached. J1 5초 재연결 후에도 없음. 다시 분리하거나 Windows의 다른 포트 오류를 조작하지 않는다. FTDI는 UART 부팅 로그 경로이며 Linux ttySAC0 getty는 inactive다.

@@ -4622,3 +4622,8 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - e850-acm-f90b919464f0 보드 tmpfs로 전송, 대상 SHA 확인. 전체 역방향 읽기 45초 만료. R139에서 재전송 없이 해당 파일만 읽는다. 부팅 파일 변경 없음.
 
 - 14:12 KST [보드 RAM 대조](archive/20261216-acm-ep0_KO.md) e850-acm-f90b919464f0.json 750df8d07d2148afb6cf92aaa29587b4e10b90341708f8ccf4d05e09c806fd61. 동일 부팅, 모드 0600, /dev/shm/e850-acm-f90b919464f0 전체 2767616 B를 SSH로 다시 읽어 WSL 후보와 바이트 일치. 첫 역방향 제한 시간 만료 뒤 재송신 없이 완료했다. eMMC 설치와 보드 수정본 실행은 미실시. ttyGS0 관리자 연결 불가, 별도 보드 관리 수단 확인 대기. 21개 문서 블록 SHA256·셸·Python 문법, 링크 확인. 사용자에게 PC의 다른 USB 포트가 없으므로 반복 요청하지 않는다.
+
+### 2026-12-16 14:20 KST — 관리자 로그인 및 비활성 ACM 후보 전송 검토
+
+- 399bbad 이후 사용자가 별도 비밀번호 미설정을 확인했다. 초기 rootfs 생성 스크립트의 계정 생성 방식, 이전 실측 L과 sudo 비대화식 거부에 부합한다. 비밀번호 입력·변경, USB 역할 전환, 재부팅 및 저장 환경 변경은 하지 않았다.
+- [WSL 전송 실험](archive/20261216-acm-ep0_KO.md). stage1-base-success-20261130-204638-6iMt8s.log SHA256 347bb44229e389353ab8e6db21ab0c7d902bb176eabf92ff2ee5dda961385ad4. 기존 실측과 새 길이 합성 예, 속도·주소·길이·프롬프트 등 반례 7개를 구분했다. R141의 단일 PTY 시간 초과 후 lrzsz 0.12.21rc 독립 PTY 송수신 종료 코드 0/0. 2767616 B, SHA256 1c6834b90bb7bace8beca6cce618a870cc8e51b482af44863642d46a67d8335a, CRC32 eaf927fa 일치. 보드 U-Boot로 실제 송신하지 않았다. 관리자 권한과 안전한 정상 재부팅 경로 미확보로 실제 적용 보류.

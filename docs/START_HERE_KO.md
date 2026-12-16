@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+[초기 계정 생성](../tools/debian-rootfs/e850-build-debian-rootfs.sh)에서 일반 계정에 기본 비밀번호를 설정하지 않는다. 등록한 SSH 키로 원격 로그인한다. WSL 비밀번호로 보드의 sudo를 인증할 수 없다. 최초 설치에서 USB 관리 콘솔이 동작할 때 별도 관리·복구 수단을 마련하고 실제 사용 가능 여부를 검증한다. 현재 학생 보드에서 이중 관리 경로는 미검증이다. [COM12 실패 시 확인할 항목](archive/20261216-acm-ep0_KO.md)을 참고한다.
+
 REV2.0에서 [U16 전원 확인](archive/20261216-lan9514_KO.md)을 먼저 읽는다. LDO24와 USB PHY 전원은 별개다. RAM에서 vdd_lan을 적용한 뒤 [Host 확인](archive/20261216-usb-window_KO.md)에서 USB 2.0 루트 → 0424:9514 → 0424:ec00 순서로 열거됐다. 이후 정상 재부팅에서 [Wi-Fi 자동 연결과 유선 PC의 원격 화면](archive/20261216-wlan-thermal_KO.md)을 확인했다. 같은 부팅에 [ACM 제어 통신 오류](archive/20261216-acm-ep0_KO.md)가 있어 수정 후보는 기본 설치에 포함하지 않는다.
 
 설치·복구 콘솔은 [J1 Micro USB와 별도 UART](archive/20261216-usb-route_KO.md)를 구분한다. USB Host 확인을 위해 부팅 스위치 SW1을 바꾸지 않는다. ACM과 내부 허브는 같은 신호 경로를 공유한다. J1 분리만으로 Linux의 Host 역할 전환을 보장할 수 없다.
