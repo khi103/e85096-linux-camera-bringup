@@ -130,6 +130,16 @@ if ($VerifyAdmin) {
     if ($LASTEXITCODE -ne 0) { throw "SSH administrator check failed ($LASTEXITCODE)" }
     return
 }
+function Get-E850DesktopLookup {
+    # SSH and the desktop start independently. Wait inside the one authenticated
+    # session for the desktop's Type=notify readiness, not just the password file.
+    return 'set -eu; u=$(id -un); n=0; ' +
+        'while :; do state=$(systemctl show -p ActiveState --value e850-desktop@$u.service); ' +
+        'case $state in active) break;; inactive|activating) test $n -lt 20 || exit 51;; *) exit 52;; esac; ' +
+        'n=$((n+1)); sleep 1; done; ' +
+        'p=/run/e850-desktop-$u/vncpasswd; test -f $p && test ! -L $p && test -O $p || exit 53; ' +
+        'exec base64 -w0 $p'
+}
 function Invoke-E850View {
     $tunnel = $null
     $window = $null
@@ -158,12 +168,12 @@ function Invoke-E850View {
             $opts.CreateNoWindow = $true
             $opts.RedirectStandardOutput = $true
             $opts.RedirectStandardError = $true
-            $opts.Arguments = '-T -F "' + $cfg + '" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ConnectionAttempts=1 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 e850 "base64 -w0 /run/e850-desktop-$(id -un)/vncpasswd"'
+            $opts.Arguments = '-T -F "' + $cfg + '" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ConnectionAttempts=1 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 e850 "' + (Get-E850DesktopLookup) + '"'
             if (!$lookup.Start()) { throw "SSH lookup failed to start" }
             $lookupStarted = $true
             $outputTask = $lookup.StandardOutput.ReadToEndAsync()
             $errorTask = $lookup.StandardError.ReadToEndAsync()
-            if (!$lookup.WaitForExit(25000)) {
+            if (!$lookup.WaitForExit(35000)) {
                 Write-E850State "lookup=timeout"
                 throw "Desktop service did not answer"
             }

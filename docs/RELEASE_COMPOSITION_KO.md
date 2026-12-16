@@ -4,7 +4,7 @@
 
 카메라 서비스 tools/desktop/e850-camera.py의 SHA256은 287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9이다. 기존 앱은 c4ca9b9c…다. 커널과 DT는 동일하다. 이 구현에는 DT의 exynos_is@14440000/is_dvfs/table0/front_preview_cam과 interactive devfreq, /dev/cam_throughput이 필요하다. 단일 전면 프리뷰의 CAM 요청만 적용한다. ISP와 INT·MIF 시나리오 전체는 활성화하지 않는다. 주파수 정책 변경 앱은 기본 부팅을 확인한 뒤 설치했으며 다음 독립 기동에서 서비스 시작을 확인한다.
 
-Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](../tools/desktop/Open-E850.ps1)가 필요하다. [시작프로그램 등록 원리](archive/20261216-live-desktop_KO.md)에서 사용한 파일의 새 버전은 [146c1d5a…](archive/20261216-cam-request_KO.md)이다. 등록된 바로가기는 Open-E850-Auto.ps1을 -AutoConnect로 호출한다. 이전 버전의 해시가 고정된 실험 명령을 새 버전에 그대로 실행하지 않는다. 창을 직접 닫으면 같은 온라인 상태에서 즉시 다시 열지 않는다. 자동 대기는 이미 설정한 인증과 보드의 온라인 상태를 전제로 한다.
+Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](../tools/desktop/Open-E850.ps1)가 필요하다. [시작프로그램 등록 원리](archive/20261216-live-desktop_KO.md)에서 사용한 파일의 새 버전은 [5bbf2897…](archive/20261216-power-ready_KO.md)이다. PC는 켜진 상태에서 Windows에 로그인해 있어야 하고 유선 인터넷을 사용할 수 있다. 보드와 같은 무선망 접속이나 수동 터미널 실행은 필요하지 않다. 양쪽에서 사전 등록된 Tailscale 경로가 열려 있어야 한다. SSH 연결 후 실행기가 데스크톱 서비스의 준비를 기다린다. 등록된 바로가기는 Open-E850-Auto.ps1을 -AutoConnect로 호출한다. 이전 버전의 해시가 고정된 실험 명령을 새 버전에 그대로 실행하지 않는다. 창을 직접 닫으면 같은 온라인 상태에서 즉시 다시 열지 않는다. 자동 대기는 이미 설정한 인증과 보드의 온라인 상태를 전제로 한다.
 
 [USB PHY·초기 온도 통합 후보](archive/20261216-phy-cooling_KO.md)는 WSL 보관본이다. 41a7ed22…의 초기 31번 모듈은 207656 B 9a4e5f1f…다. 아래 실측 버전의 모듈은 206392 B d6e09893…이다. 실제 부팅을 확인하기 전에는 배포 기본 구성으로 사용하지 않는다.
 
@@ -90,7 +90,7 @@ sudo journalctl -b -u "e850-camera@$user.service" --no-pager
 [주파수 표 보정과 조립](archive/20261216-opp-dvfs_KO.md)에 [정책 생성 순서](../tools/boot-stabilization/exynos-acme-policy-ready.patch)와 [도메인 초기값](../tools/boot-stabilization/exynos-acme-domain-init.patch) 수정을 차례로 적용했다. [ITMON](archive/20261215-itmon-activation_KO.md)과 카메라 표를 유지하고 OV 전용 DT에서 연결되지 않은 센서 0·2만 비활성화했다. 파일 20개 해시 목록의 SHA256은 87b84228ebbc9577797dbd0fc6955ee438d7be608c87a5527980e156ad5fc1ce다.
 
 - 위 표의 직전 20개는 현재 /boot/e850-ov-ready-30f86673에 있다. /boot/e850-r3-tmu-trial에는 문서 상단의 OV 구성이 있다. /boot/e850-ports-test는 [직전 OPP](archive/20261216-opp-live_KO.md) b4367574…·10367fc8…이다. /boot/e850-opp-test는 그 이전 ITMON 2dec5959…·ffdfc0a2…이다. 최초 구성은 .next-itmon에 유지한다. /boot/e850-dm-test에는 차이 파일 6개만 남아 부팅할 수 없다. 서로 다른 버전의 DTB와 initramfs를 조합하지 않는다.
-- [WLAN 기동 프로그램](archive/20261215-wlan-live_KO.md) 374038a9…와 [Windows 실행기](../tools/desktop/Open-E850.ps1) 0198dab5…는 당시 버전이다. 현재 관측한 WLAN은 07632eaf…, PC 자동 실행기는 146c1d5a…다. 기존 Wi-Fi 프로필과 PC별 인증이 필요하다. [무선 장애와 복귀](archive/20261216-wlan-watchdog_KO.md)를 참조한다. 독립 전원 복귀 시험은 남아 있다.
+- [WLAN 기동 프로그램](archive/20261215-wlan-live_KO.md) 374038a9…와 [Windows 실행기](../tools/desktop/Open-E850.ps1) 0198dab5…는 당시 버전이다. 현재 관측한 WLAN은 07632eaf…, PC 자동 실행기는 5bbf2897…다. 기존 Wi-Fi 프로필과 PC별 인증이 필요하다. [무선 장애와 복귀](archive/20261216-wlan-watchdog_KO.md)를 참조한다. 독립 전원 복귀 시험은 남아 있다.
 - OV5647의 실기기 ISP 기동은 19:06에 범위에서 제외했다. [공급 원본](archive/20261215-isp-source_KO.md), [입력과 메모리 검사](archive/20261215-isp-bounds_KO.md), [처리 블록별 튜닝 표](archive/20261216-isp-layout_KO.md)를 참조한다. 마지막 두 변경은 호스트에서 검증했다. Android 10과 13 라이브러리를 혼용하지 않는다.
 
 [DVFS 공통 패치 적용 순서](archive/20261215-dvfs-index_KO.md)는 기존 ISP 로더 보호, OV5647에만 CSI 순서 수정, 공통 인덱스 보호 순서다. DVS와 OV5647의 fimc-is.ko는 각각 빌드한다. 실기기 적용 전 후보로 구분하며 ITMON 시험에 포함하지 않는다.
