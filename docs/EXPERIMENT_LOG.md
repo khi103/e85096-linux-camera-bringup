@@ -4929,3 +4929,11 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 20:06 KST. Windows INSTALL_OK, 146c1d5a…와 이전 bb2c6f03… 백업 둘 다 SHA 확인. 시작 바로가기 Match=True, VPN Running, 기존 자동 VNC 한 세션 응답. 활성 프로세스는 이미 실행 중인 이전 버전이다. 수정된 실행기의 Windows 신규 로그인·실제 재접속은 아직 미검증. 새 독립 전원 시험 전 기존 세션·잠금 종료를 확인하고 중복 없이 갱신본을 대기시켜야 한다. 전원 차단·POWER·RESET 조작 없음. [CAM 정책과 시험](archive/20261216-cam-request_KO.md).
 
 20:07 KST. 배포한 두 파일과 Git 소스 SHA256 일치, 신규 문서 실행 블록 10개 SHA256·bash -n·내장 Python 구문 검사 완료. 과거 기록 3943행의 Python 호출을 인라인 코드로 표기했다. 동일 오탐 방지를 위해 본문 링크 검사에서 fenced 및 인라인 코드를 모두 제외한다.
+
+## 2026-12-16 20:15 KST — E850 초기 부팅 경로와 전원 분리 전 준비
+
+14f5cc0 원격 일치 확인. [실행 기록·산출물·복구 조건](archive/20261216-early-ov_KO.md). 현재 설치한 bf3c887b…의 USB helper bcba37af…에서 --setup-only의 종료가 호스트 설정 대기보다 앞선다. e850-default-start-4vzfrxob와 일치하는 [초기 모듈 48개](../initramfs/ov5647/early-modules.tsv) SHA256 8d5cee6986a1918a96c8be92458d355e2fce77bf7b8dc5504cb9adc02ab0f79e. modinfo와 실제 순서·의존성을 확인했다. 물리적 독립 POWER는 미실시다.
+
+초기 core.sh에서 CPU 2개, 70000 m°C 미만의 기존 실험 기준을 확인했다. 세 센서, 76000 m°C 미만, 대체값 10000 제외로 수정. 원본 123ee2558fb2a016087a553992491448b9ec5a9bf9e3dc5a94065656a32f76d4, 소스 dffcbba53a2ebefc8eadecc466ae0a13892196d782693e6d3aef995ada87688c, 패치 eb06773cfc3c9119427bfaf08b9d9d636ab9b860ddedbf506f3d0700268a0b6d. ARM64 BusyBox sh를 QEMU로 실행하고 파일시스템은 대역을 썼다. 실제 두 CPU 온도 표본과 합성 G3D 표본 등 22개 통과. 1개 항목 변경, WSL e850-early-ov-edrqir5b/trial-initramfs.cpio.gz b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643, 2764600 B. 여유 2160 KiB로 추가 배치하지 않았다. 실제 초기 G3D 유효성·기동 미검증, 복구 원본과 기동 중인 보드 불변. Library 연동 없음.
+
+정상 종료 제어기 현재 부팅용 WSL 메모리 컴파일 14165 B b92009f2d8b1cd245f64518e66e0039a9fe46d3d238a06370339b0ce29a718c8, 수신부 570925fec92cccc9e6c6068d532bf2b68926bc7b975f7f5eecb7e408ad05c297. 실제 과거 UART 로그와 6개 반례 통과. 이번 작업에서 제어기 전송, 정상 종료, RESET과 전원 전환 없음. R181과 R176 보완 반영.

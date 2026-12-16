@@ -8,6 +8,8 @@ Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](.
 
 ### 기본 부팅 확인 순서
 
+[초기 RAM 모듈 목록](../initramfs/ov5647/early-modules.tsv)의 order 열은 이 보드에서 실제로 적재한 순서이며 depends 열은 먼저 필요한 모듈이다. 신규 빌드에서는 WSL Ubuntu에서 해당 모듈 파일에 `modinfo -F vermagic 파일명.ko`와 `modinfo -F depends 파일명.ko`를 실행해 부팅 커널과의 일치 및 선행 의존성을 확인한다. [초기 USB 구성과 온도 검사](archive/20261216-early-ov_KO.md)에서 실기기 저장본과 후보를 구분한다. boot 파일의 76°C 후보는 아직 실습용 기본 설치 절차에 포함하지 않는다.
+
 이 보드는 U-Boot가 eMMC p24의 /boot/Image-r3 및 /boot/e850-r3-tmu-trial 아래의 ov5647.dtb와 trial-initramfs.cpio.gz를 읽는다. 새 보드에서는 U-Boot 콘솔에서 `printenv bootcmd e850_kernel e850_dtb e850_initrd e850_fdt`로 실제 장치와 경로, 길이 검사를 먼저 읽는다. 아래의 실험 보드 전용 명령 묶음은 신규 설치기가 아니다.
 
 이미 설치한 보드에서 정상 기동 후 Linux 셸로 확인한다.

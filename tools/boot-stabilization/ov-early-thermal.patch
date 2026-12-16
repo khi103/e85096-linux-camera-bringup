@@ -1,0 +1,36 @@
+--- a/e850-r3-core/core.sh
++++ b/e850-r3-core/core.sh
+@@ -1,4 +1,4 @@
+ #!/bin/busybox sh
+-# Executed only in explicitly selected one-time trial initramfs, before MMC load.
++# E850 early core initialization before MMC. Requires e850.core_test=1.
+ set -eu
+ BB=/bin/busybox
+@@ -40,17 +40,22 @@
+ }
+ thermal(){
+-    seen0=0; seen1=0
++    seen0=0; seen1=0; seen_g3d=0
+     for z in /sys/class/thermal/thermal_zone*; do
+-        [ -f "$z/type" ] || continue
++        [ -f "$z/type" ] || fail thermal_type
+         t=$(cat "$z/type")
+-        case "$t" in LITTLE0|LITTLE0_THERMAL) seen0=$((seen0+1));; LITTLE1|LITTLE1_THERMAL) seen1=$((seen1+1));; *) continue;; esac
++        case "$t" in
++            LITTLE0|LITTLE0_THERMAL) seen0=$((seen0+1));;
++            LITTLE1|LITTLE1_THERMAL) seen1=$((seen1+1));;
++            G3D|G3D_THERMAL) seen_g3d=$((seen_g3d+1));;
++            *) fail thermal_unexpected_zone;;
++        esac
+         [ "$(cat "$z/mode")" = enabled ] || fail thermal_disabled_$t
+         v=$(cat "$z/temp") || fail thermal_read_$t
+         case "$v" in ''|*[!0-9]*) fail thermal_value_$t;; esac
+-        [ "$v" -ge 5000 ] && [ "$v" -lt 70000 ] || fail thermal_limit_$t
++        [ "$v" -ge 5000 ] && [ "$v" -ne 10000 ] && [ "$v" -lt 76000 ] || fail thermal_limit_$t
+         say "TEMP $t $v"
+         for f in "$z"/trip_point_*_temp; do [ -f "$f" ] && say "TRIP $t ${f##*/} $(cat "$f")"; done
+     done
+-    [ "$seen0" -eq 1 ] && [ "$seen1" -eq 1 ] || fail thermal_zone_count
++    [ "$seen0" -eq 1 ] && [ "$seen1" -eq 1 ] && [ "$seen_g3d" -eq 1 ] || fail thermal_zone_count
+     check_log
+ }

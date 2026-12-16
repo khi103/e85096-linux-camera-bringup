@@ -20,6 +20,10 @@ Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](.
 
 [부팅 후보의 크기와 저장 공간](archive/20261216-ov-boot-fit_KO.md)을 대조한다. 기존 U-Boot 환경은 DT 0x27684, initramfs 0x2a2f38을 검사한다. 이 값은 해당 보드의 저장 설정이다. 새 보드에서는 본인의 환경과 실제 파일 크기를 먼저 대조한다. 설치 전 보드 Linux 셸에서 `df -Pk /boot`로 ext4 여유를 확인한다. 이 보드는 APT의 서명된 목록을 유지하면서 압축 인덱스를 사용해 256 MiB 이상의 여유를 확보했다.
 
+### 초기 RAM의 모듈과 검사 버전
+
+[저장본의 48개 모듈](../initramfs/ov5647/early-modules.tsv)은 실제 적재 순서다. 1–34는 보드 공통 전원·클럭·버스와 USB 제어기 의존성, 35–37은 USB 알림과 VBUS, 38–42는 QoS 추적·EMS·TMU·DM·ACME, 43–47은 eMMC, 48은 RTC다. Debian의 전체 77개와 합산하지 않는다. [기동 기록과 검증 절차](archive/20261216-early-ov_KO.md)의 저장본에는 과거 CPU 2개 70°C 검사가 남았다. [새 core.sh](../initramfs/ov5647/e850-r3-core/core.sh)는 호스트 검증 후보이며 보드에 설치되지 않았다. b6609ba6…와 현재 기본 bf3c887b…를 혼용하지 않는다.
+
 ## OV5647 사용자 앱
 
 검증된 커널과 4225e64c… / 4796ad7d… 모듈, Debian Xfce, python3-numpy, python3-tk와 e850-platform.service를 전제로 한다. 신규 설치는 대상 Linux에서 저장소 최상단을 열고 일반 데스크톱 계정으로 실행한다. 기존 설치에 덮어쓰지 않는다. 소스의 NOTES에는 모듈 ELF note의 SHA256이 들어 있다. 새 빌드의 ABI·메타데이터와 실측을 확인한 뒤 해당 빌드에 맞춰야 한다. 학생 보드의 고유 ID가 아니다.
@@ -69,13 +73,13 @@ sudo journalctl -b -u "e850-camera@$user.service" --no-pager
 
 [무선 기동 코드](archive/20261216-wlan-thermal_KO.md)는 verified-wlbt-apm-progress → verified-storage-history → verified-storage-progress → thermal-evidence 순서로 패치를 적용한다. 설치본 14450 B ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0, 백업 14252 B 374038a9…. 재부팅 전 44°C와 기동 중 55°C는 별개의 검사다.
 
-[ACM 순서 수정](archive/20261216-acm-ep0_KO.md)은 기존 f58a2acd…에서 bin/stage1-usb에 usb-wait-otg.patch와 usb-wait-probe.patch를 차례로 적용한다. 최신 후보는 2767853 B, 0x2a3bed, CRC32 217d1497, SHA256 41d7abe4ef1a0d2b9c9d0de5ea2e8b98da5fd746e87d77fc268cf3fe2e7fcab2. 새 initramfs는 RAM 부팅과 USB 실측을 통과했고 현재 저장 경로는 2764600 B로 유지한다. 이전 임시 후보 2767616 B도 별도 보존한다.
+[ACM 순서 수정](archive/20261216-acm-ep0_KO.md)은 기존 f58a2acd…에서 bin/stage1-usb에 usb-wait-otg.patch와 usb-wait-probe.patch를 차례로 적용한다. 당시 후보는 2767853 B, 0x2a3bed, CRC32 217d1497, SHA256 41d7abe4ef1a0d2b9c9d0de5ea2e8b98da5fd746e87d77fc268cf3fe2e7fcab2. 새 initramfs는 RAM 부팅과 USB 실측을 통과했고 현재 저장 경로는 2764600 B로 유지한다. 이전 임시 후보 2767616 B도 별도 보존한다.
 
 [현재 카메라 후보](archive/20261216-ov-pair_KO.md)는 3AA와 CIS, 모드 DT를 함께 보관한다. [USB](archive/20261216-usb-route_KO.md)는 DWC3 dual-role과 xhci_exynos 모듈을 사용한다. 직접 의존 모듈은 dwc3_exynos_usb, phy_exynos_usbdrd_super, exynos_cpupm이다. J1의 ACM과 내부 허브는 같은 경로를 사용하므로 동시 구동하지 않는다.
 
 2026-12-16 갱신. [일반 부팅 및 복구 기록](archive/20261216-dm-ready_KO.md) 기준이다. 원본 증거와 제한된 소스·펌웨어는 공개하지 않는다. [1296×972 모드 보정](archive/20261216-ov5647-mode1_KO.md)의 DTB e925b82c…와 CIS 737f4e00…는 비활성 후보로 별도 보존했다. 아래 기본 부팅 파일에는 포함하지 않았다.
 
-| 일반 부팅 파일 | 바이트 | SHA256 |
+| 교환 전 일반 부팅 파일 (현재 복구본) | 바이트 | SHA256 |
 |---|---:|---|
 | ov5647.dtb | 161412 | ca0efc62d1850f6a51edc82bdaa49778d5615fc28c793c778acf0fe0794d6feb |
 | trial-initramfs.cpio.gz | 2764600 | f58a2acdd16b3ae77880ceb083e8f8eba4bcdd84f11427d087ce6824bb25a855 |
@@ -83,8 +87,8 @@ sudo journalctl -b -u "e850-camera@$user.service" --no-pager
 
 [주파수 표 보정과 조립](archive/20261216-opp-dvfs_KO.md)에 [정책 생성 순서](../tools/boot-stabilization/exynos-acme-policy-ready.patch)와 [도메인 초기값](../tools/boot-stabilization/exynos-acme-domain-init.patch) 수정을 차례로 적용했다. [ITMON](archive/20261215-itmon-activation_KO.md)과 카메라 표를 유지하고 OV 전용 DT에서 연결되지 않은 센서 0·2만 비활성화했다. 파일 20개 해시 목록의 SHA256은 87b84228ebbc9577797dbd0fc6955ee438d7be608c87a5527980e156ad5fc1ce다.
 
-- /boot/e850-r3-tmu-trial이 현재 구성이다. /boot/e850-ports-test는 [직전 OPP](archive/20261216-opp-live_KO.md) b4367574…·10367fc8…이다. /boot/e850-opp-test는 그 이전 ITMON 2dec5959…·ffdfc0a2…이다. 최초 구성은 .next-itmon에 유지한다. /boot/e850-dm-test에는 차이 파일 6개만 남아 부팅할 수 없다. 서로 다른 버전의 DTB와 initramfs를 조합하지 않는다.
-- [WLAN 기동 프로그램](archive/20261215-wlan-live_KO.md) 374038a9…와 [Windows 실행기](../tools/desktop/Open-E850.ps1) 0198dab5…를 사용한다. 기존 Wi-Fi 프로필과 PC별 인증이 필요하다. [무선 장애와 복귀](archive/20261216-wlan-watchdog_KO.md)를 참조한다. 독립 전원 복귀 시험은 남아 있다.
+- 위 표의 직전 20개는 현재 /boot/e850-ov-ready-30f86673에 있다. /boot/e850-r3-tmu-trial에는 문서 상단의 OV 구성이 있다. /boot/e850-ports-test는 [직전 OPP](archive/20261216-opp-live_KO.md) b4367574…·10367fc8…이다. /boot/e850-opp-test는 그 이전 ITMON 2dec5959…·ffdfc0a2…이다. 최초 구성은 .next-itmon에 유지한다. /boot/e850-dm-test에는 차이 파일 6개만 남아 부팅할 수 없다. 서로 다른 버전의 DTB와 initramfs를 조합하지 않는다.
+- [WLAN 기동 프로그램](archive/20261215-wlan-live_KO.md) 374038a9…와 [Windows 실행기](../tools/desktop/Open-E850.ps1) 0198dab5…는 당시 버전이다. 현재 관측한 WLAN은 07632eaf…, PC 자동 실행기는 146c1d5a…다. 기존 Wi-Fi 프로필과 PC별 인증이 필요하다. [무선 장애와 복귀](archive/20261216-wlan-watchdog_KO.md)를 참조한다. 독립 전원 복귀 시험은 남아 있다.
 - OV5647의 실기기 ISP 기동은 19:06에 범위에서 제외했다. [공급 원본](archive/20261215-isp-source_KO.md), [입력과 메모리 검사](archive/20261215-isp-bounds_KO.md), [처리 블록별 튜닝 표](archive/20261216-isp-layout_KO.md)를 참조한다. 마지막 두 변경은 호스트에서 검증했다. Android 10과 13 라이브러리를 혼용하지 않는다.
 
 [DVFS 공통 패치 적용 순서](archive/20261215-dvfs-index_KO.md)는 기존 ISP 로더 보호, OV5647에만 CSI 순서 수정, 공통 인덱스 보호 순서다. DVS와 OV5647의 fimc-is.ko는 각각 빌드한다. 실기기 적용 전 후보로 구분하며 ITMON 시험에 포함하지 않는다.
