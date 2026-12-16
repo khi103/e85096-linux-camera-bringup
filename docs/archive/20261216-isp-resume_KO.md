@@ -563,3 +563,82 @@ import subprocess
 subprocess.run(['bash','-eu'],input=t+'\n',text=True,check=True)
 PY
 ```
+
+### 23:40 KST · ARM64 일반 사용자 실행 결과
+
+55aa01b에서 libe850-isp-dma.so를 보드 임시 디렉터리에 생성하고 해시를 다시 대조했다. CPU가 e850_31s를 실행해 리더와 캡처 vid, 요청 번호, magic 위치 및 짧은 메타데이터 거부를 확인했다. video102 존재. 일반 계정에 system-uncached RW가 없어 anonymous 메모리를 사용했다. 46→45°C, ISP 절전 유지, 임시 폴더 제거 확인. WSL 비공개 e850-isp-arm-aaidbo91.json 124 B SHA256 786a0414e348c5cb7b9d6f1d48fc5d87d0186a510ca0362fc3b7cd0a44f1eeb1. Library 미연결. 다음은 기존 카메라 생산자 계정에서 실제 세 물리 할당 크기를 따로 검증한다. 일반 사용자에게 장치 권한을 추가하지 않는다.
+
+### 할당 형식과 거부 조건 모의
+
+WSL Ubuntu · SHA256 `635e3823c8102ecd65cf6c5fc6475ccfe59a3d979c92d9e0cf8ab2d8f8c24dcb`
+
+```bash
+python3 -I - <<'PY'
+import os,fcntl,struct
+from unittest.mock import patch
+code="import fcntl as f,os,mmap,struct as s;h=os.open(\"/dev/dma_heap/system-uncached\",os.O_RDWR|os.O_NOFOLLOW);a=[51200,307200,460800];d=[s.unpack(\"QIIQ\",f.ioctl(h,0xc0184800,s.pack(\"QIIQ\",(n+4095)&~4095,0,os.O_RDWR|os.O_CLOEXEC,0)))[1] for n in a];os.close(h);assert len(set(d))==3;b=[mmap.mmap(i,n) for i,n in zip(d,a)];[os.close(i) for i in d];[s.pack_into(\"I\",m,len(m)-4,len(m)) for m in b];assert [s.unpack_from(\"I\",m,len(m)-4)[0] for m in b]==a;[m.close() for m in b];print(\"OBS=DMA3_OK\")"
+def alloc(h,op,data):
+ n,fd,flags,mode=struct.unpack("QIIQ",data)
+ assert h>=0 and op==0xc0184800 and flags==os.O_CLOEXEC|os.O_RDWR and fd==mode==0
+ assert n in (53248,307200,462848)
+ fd=os.memfd_create('test')
+ os.ftruncate(fd,n)
+ return struct.pack("QIIQ",n,fd,flags,mode)
+for mock in (alloc,PermissionError()):
+ h=os.open('/dev/null',os.O_RDWR)
+ with patch('os.open',return_value=h),patch('fcntl.ioctl',side_effect=mock):
+  try:exec(code,{})
+  except PermissionError:
+   assert mock!=alloc
+   os.close(h)
+   print('DENIED_STOP')
+  else:assert mock==alloc
+PY
+```
+
+### COM12에서 세 DMA-BUF 동시 할당과 해제
+
+WSL Ubuntu · SHA256 `0e2e2419953777c808d017b774962fe9fc219b25e9f8c242435e25b9d9a8588f`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","for n in 14430000.exynos_is 14410000.is_sensor1;do test \"$(cat /sys/bus/platform/devices/$n/power/runtime_status)\" = suspended || exit 21; done;test \"$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs)\" = 1 && test \"$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)\" -gt 65536 || exit 22;echo OBS=CAM_IDLE","timeout 5 python3 -I -c 'import fcntl as f,os,mmap,struct as s;h=os.open(\"/dev/dma_heap/system-uncached\",os.O_RDWR|os.O_NOFOLLOW);a=[51200,307200,460800];d=[s.unpack(\"QIIQ\",f.ioctl(h,0xc0184800,s.pack(\"QIIQ\",(n+4095)&~4095,0,os.O_RDWR|os.O_CLOEXEC,0)))[1] for n in a];os.close(h);assert len(set(d))==3;b=[mmap.mmap(i,n) for i,n in zip(d,a)];[os.close(i) for i in d];[s.pack_into(\"I\",m,len(m)-4,len(m)) for m in b];assert [s.unpack_from(\"I\",m,len(m)-4)[0] for m in b]==a;[m.close() for m in b];print(\"OBS=DMA3_OK\")'","for n in 14430000.exynos_is 14410000.is_sensor1;do test \"$(cat /sys/bus/platform/devices/$n/power/runtime_status)\" = suspended || exit 21; done;echo OBS=CAM_IDLE_END","test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_END"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if res['details']!=['THERMAL_OK','CAM_IDLE','DMA3_OK','CAM_IDLE_END','THERMAL_END']:sys.exit(2)
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
