@@ -1,12 +1,13 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 17:32 KST)
+## 현재 재개 지점 (2026-12-16 18:01 KST)
 
+- 01995d6 이후 [하드웨어 ISP 입력 배치](archive/20261216-isp-runtime_KO.md). [공통 실험 기준](archive/20261216-thermal-policy_KO.md) 보드 6개 파일 76°C 적용. 공식 DDK·RTA 분리 설치 완료. 전용 setfile 미확보, 센서 교체 및 POWER 금지. 포크 7339eea1… 기반 NumPy/LUT 연속 Xfce 표시를 독립적으로 진행한다. 스냅숏 재시험 금지.
 - e7d9697 이후 [Xfce 카메라와 ISP](archive/20261216-ov-xfce_KO.md). 실제 센서 스냅숏 표시. 공식 N23 튜너 활성 경로와 별도 setfile 명령은 생성 기능 없음. 프레임 ABI 일치. 현재 SS1의 경고 3쌍과 4장 DMA 시각을 대조했다.
 - d3164f3 이후 [보드 적용](archive/20261216-isp-trial_KO.md). 정상 재부팅 1회 사용 완료, d654d922…에서 새 OV5647 모듈 실기동 및 QUERYCAP 3/3. Wi-Fi 인증·SSH·VNC·COM12 복구, HDMI 브리지 초기화. RAM 시험 상태 유지, 추가 재부팅·POWER 없음.
 - [단일 OV5647 연결](archive/20261216-isp-front_KO.md) 시험 모듈 4225e64c…와 CIS 737f4e00…의 빌드 ID가 실행 중인 모듈과 일치한다. DT e925b82c…, RAM initramfs 2e12cdfa… 2768766 B. 전면 프로필 1666, CIS 결합 1955, vendor -22 재현 0. en_dvfs=1과 mode1 30은 설정값이다.
 - Wi-Fi 초기 PHY 직후 56°C로 중단. 냉각 후 EAP·DHCP·원격 접속 복구. 최초 e850-wifi 실패 기록 유지. 6fb25c8e… 설치, .before-phy-30854ca3aada 백업. 다음 부팅에서 자동 연결 검증 필요. HDMI 시험용 RAM 설정으로 초기화 PASS, HPD false. 현재 e850-isp-boot-r4e7i08i, e850-isp-profile-vbysdjr6.txt, 커널 0–2444, 3개 close 0, Xfce e850-isp-xfce-vijsfvpa.png. 이전 [기동 전 검사](archive/20261216-isp-ready_KO.md) 참고.
-- Debian에서 확인한 경로에 세 입력이 없다. [DDK·RTA 원본](archive/20261215-isp-source_KO.md)과 [OV5647용 튜닝·보정 사양](archive/20261216-isp-tuning_KO.md)을 구분한다. 호환 입력을 확보하기 전에는 EOS를 보내지 않는다. 입력 확보 뒤 유한 프레임의 순번·색상·DVFS·정리·원격 표시를 검증한다. 독립 POWER는 마지막이다.
+- Debian의 활성 펌웨어 경로에는 세 입력이 없다. 두 라이브러리는 위 별도 경로에 있다. [DDK·RTA 원본](archive/20261215-isp-source_KO.md)과 [OV5647용 튜닝·보정 사양](archive/20261216-isp-tuning_KO.md)을 구분한다. 호환 입력을 확보하기 전에는 EOS를 보내지 않는다. 입력 확보 뒤 유한 프레임의 순번·색상·DVFS·정리·원격 표시를 검증한다. 독립 POWER는 마지막이다.
 
 - 8289f33 이후 사용자 범위 변경. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
@@ -15,7 +16,7 @@
 - 27341cc 이후 [RESET 1회 및 실제 관리자 복구](archive/20261216-reset-prep_KO.md). 승인된 1회 사용 완료. 추가 전원 전환 금지. WSL e850-ftdi-reset-17r5libt, RAM 후보 41d7abe4… 2767853 B, CRC 217d1497. UART boot 및 실제 COM12 UID 0, configured high-speed. 커널 0–2416 연속, EP0 실패·재시도·ext4 오류 0. USB 초기화 순서 실기기 1회 통과. 이전 복구 부팅 해시 a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a.
 - 이전 복구 부팅 e850-platform-obs-38980808daa1.json 및 e850-platform-obs-cf09da9bcdd9.json. Wi-Fi 자동 연결, 77개, 실패 서비스 0, 43/40/39°C. PC에서 키 기반 SSH, 기존 실행기로 뷰어와 터널 재연결. 사용자가 COM12에서 보드 전용 암호 설정, 일반 계정 상태 P와 SSH sudo UID 0 확인. 비밀 입력은 사용자 개인 콘솔에서만 한다. PuTTY가 COM12를 점유할 수 있다. 닫기 전에 상태를 확인하고 SSH를 기본으로 사용한다. FTDI는 U-Boot 복구용이고 Linux ttySAC0 로그인은 비활성이다.
 - eMMC 기본 부팅 파일은 그대로다. RAM 후보를 저장본 위에 단순 복사하지 않는다. 환경의 0x2a2f38을 0x2a3bed와 혼용하지 않는다. 현재 RAM 시험 길이는 0x2a3f7e다. 영구 적용은 미완료다. 독립 POWER 시험은 여전히 마지막이다. 기존 부팅 파일 3개는 e850-pre-recovery-ai2ce9e8.zip에 보존했다. 새 경로 전환 전에는 재부팅 시 원본으로 돌아간다.
-- 현재 온도 정책과 44°C 여유 기준의 적용 범위는 [실측](archive/20261216-reset-prep_KO.md)을 따른다. 보드 Wi-Fi 기동 중 55°C 조건과 TMU는 변경하지 않았다.
+- 과거 [복구 부팅의 온도 기준](archive/20261216-reset-prep_KO.md)은 76°C 공통 기준으로 대체했다.
 
 - 02f29c2 이후 [NV12 출력 시험](archive/20261216-nv12-view_KO.md). e850-nv12-fp64iyt7.json에서 시작 조건 미충족, R145 적용 후 e850-nv12-uzdsvbmr.json에서 실제 보드 18프레임 처리, PC 배색 3개와 PNG 검증. 입력은 합성 NV12, 앱 임시 실행 후 정리. 센서·하드웨어 ISP·카메라 DVFS·실시간 속도 검증은 남았다.
 

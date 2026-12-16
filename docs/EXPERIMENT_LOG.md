@@ -4779,3 +4779,19 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 17:29 KST. 일반 사용자 창 SNAPSHOT_READY. e850-ov-gui-w461butj/screen.png 257811 B d6ec7fb1d77d2073d9377e7dcb32e3f0e8ddfb4b0b525ba50eeff6c8016f2118. 전용 폴더 glob으로 원본 조회 실패 후 권한 유지 및 4개 파일명 명시. burst.raw 3072000 B e7ff7998eb424a3cad5682ed3ad99318a417ec07b0524195044f91c21e66d02b. 전송 해시 4/4 일치. [실행 기록](archive/20261216-ov-xfce_KO.md).
 
 17:32 KST. 공식 AArch64 헤더 독립 컴파일과 실제 모듈 DWARF의 주요 배치 일치. after.kmsg c03391b4…, 0~2624 원본 바이트 일치. SS1 3개의 forward 차이와 정확히 한 프레임 앞선 FEND 보류, DMA 4쌍, 종료 정상. 공개 튜너 명령 2개의 실제 구현은 로그 후 종료. 소프트웨어 표시와 ISP 구분. [실행 기록](archive/20261216-ov-xfce_KO.md).
+
+17:40 KST. 사용자 지정에 따라 추가 RAW·GUI 시험 중단, 실행 0회. R166 명시적 파일명 및 기존 SSH·ACM 전송 사용. DDK·RTA 분리 설치를 위한 WSL 파이프 8078032 B, 호스트 입력 2개와 크기·내용 오류 4건, 관리자 명령 7개 길이 최대 917 B 모의 확인. 대상에는 아직 미실행. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+17:41 KST. 실제 SSH 0, DDK·RTA 모두 원본 해시 일치. e850-platform-obs-e918b2ed2451.json SHA256 2dc4435319032751f690d088c021487f47488d3dacd27983f42c89301ff546f2. 관리자 코드 f52af7509becb0beda2edb25bffabebe6b8472c18ed3008a50bd5e3f584e0512. /opt 쓰기 전 custom_path로 중단. R167 기동 계획 일치 1, 불일치 4건 모의 확인. 기존 RAM 파일을 읽는 분기로 재개. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+17:42 KST. 기존 RAM 입력에서 COM12 7/7 RC0. /opt/e850-isp-fw-85a9df0 두 파일 합계 8078032 B, root 전용, fsync와 읽기 검증 일치, ISP_FW_HELD. e850-platform-obs-0caacb5c76f4.json SHA256 b9b236fe3438c444ddc7ba884a2c5f1b859781fc0821d6fa81148989fa9d91c3. 세 시점 최대 45°C. 카메라 유휴 유지. 펌웨어 탐색 경로 비활성. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+17:46 KST. 3AA ISP 버전 조회 오류 전달 수정과 빌드. 모의 정상 1·오류 15, ABI 기존 309와 새 strscpy 0xdd64e639, export 52. WSL e850-isp-version-twcQPTQ3. 공급자 블록 생성 사양 미확보. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+17:48 KST. SSH lsblk 및 findmnt에서 p12 super 3.5G, p24 userdata 54G 루트. 부팅 장치 재구성·새 마운트 없이 이름과 V2/V3 헤더 대조 준비. 기존 vendor_ranges·헤더 함수 재사용. 양성 3·음성 2, ACM 14개 최대 918 B, 대상 코드 e54a09d535125dab3d41f2f71444085c60eb76e9f0bd88d1908300e11883bae2. 실제 판독 전. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+17:50 KST. e850-platform-obs-d9e4fff6bda7.json aa28e57da40cbdbb337e1caa671bc16b33b261341740045d0da53d7b5b0a35bb. e850-isp-names-_ue55bkq.txt ae0b5d35ee5a967a91451d592259991319c20fe5ac01673d3c5e0c8594d031d7. ROOT_TOTAL 27456 0 0 3552, LP 1573912576+314572800, 51°C 이상 여유 기준에서 중단. 실제 최고치 미출력. 45/43/42°C 및 ext4 0 확인. 중복 루트 탐색 없이 읽기 간격과 47°C부터 대기 조정, 51°C 중단 유지. 14개 명령 길이 918 B 이내. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+17:58 KST. 현재 보드 vendor SHA256 083e38d1… 일치, 47°C. 이후 super 남은 구간 51°C 여유 기준 도달로 중단. e850-isp-names-dnnsga7u.txt a848910d8e8e2a34d9dd5cbd851209fe6d84743b2337d1cd906dcb4ff8522c1d. 포크 main e514a95 전체 138커밋. 사용자 요청으로 전체 실험 중단 76°C, 현물 TMU는 76/81/86 등 active 유지. 4개 실제 판정 함수 변경 전후 96건 모의 통과. [온도 변경](archive/20261216-thermal-policy_KO.md) 실제 적용 전 9개 명령, 최대 914 B. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+18:01 KST. LIMIT76:6 및 실행 온도 조회, 복구본과 최종 파일 해시 보존. [공통 기준](archive/20261216-thermal-policy_KO.md). 연속 진행 규칙을 AGENTS에 명시했다. 포크 main e514a95의 63.1/55.9 fps는 해당 HDMI 시험 수치이며 현재 보드의 원격 fps와 구분한다. [실행 기록](archive/20261216-isp-runtime_KO.md).

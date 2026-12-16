@@ -149,3 +149,7 @@ bd1271f [실측 구간과 코드](archive/20261216-opp-live_KO.md). Windows 유�
 ## [OV5647 Xfce 표시](archive/20261216-ov-xfce_KO.md)
 
 e850-ov-gui-w461butj/screen.png와 burst.raw, kernel.kmsg는 2026-12-16 17:27경 OV5647에서 Xfce까지 소프트웨어 색 변환 정지 화면 경로 증거다. 실시간 영상·ISP는 별도 검증하며 원본은 비공개 보관한다.
+
+## 2026-12-16 기동·카메라 구성 변경
+
+[보드에 반영한 76°C 공통 실험 기준](archive/20261216-thermal-policy_KO.md)과 [ISP의 분리 설치·출처·함수 시험](archive/20261216-isp-runtime_KO.md)을 적용 범위별로 구분한다. 기본·시험 부팅과 HDMI, Wi-Fi, 진단의 파일 변경 및 실온 조회를 확인했다. 다음 부팅의 동작은 미검증이다. 공식 DDK·RTA는 /opt/e850-isp-fw-85a9df0에 보관했다. OV5647 전용 세트파일 미확보로 ISP 출력은 미검증이다. 3AA 버전 조회 수정 모듈은 호스트 후보다.

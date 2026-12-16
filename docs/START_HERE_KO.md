@@ -627,3 +627,7 @@ Explicit INSPECT-ECT approval for one RAM-only staging + load of existing verifi
 ## [OV5647 Xfce 표시](archive/20261216-ov-xfce_KO.md)
 
 대상 Linux의 Xfce 터미널에서 보존한 640×480 BGGR10 원본에 `python3 -I e850-preview.py --raw-snapshot frame_3.raw`를 사용한다. 일반 사용자, Python 3와 Tk가 필요하다. Snapshot 창은 320×240 RGB를 2배로 보여 준다. Escape로 닫는다. 이 명령 자체는 촬영하지 않는다.
+
+## 2026-12-16 기동·카메라 구성 변경
+
+[보드에 반영한 76°C 공통 실험 기준](archive/20261216-thermal-policy_KO.md)과 [ISP의 분리 설치·출처·함수 시험](archive/20261216-isp-runtime_KO.md)을 적용 범위별로 구분한다. 기본·시험 부팅과 HDMI, Wi-Fi, 진단의 파일 변경 및 실온 조회를 확인했다. 다음 부팅의 동작은 미검증이다. 공식 DDK·RTA는 /opt/e850-isp-fw-85a9df0에 보관했다. OV5647 전용 세트파일 미확보로 ISP 출력은 미검증이다. 3AA 버전 조회 수정 모듈은 호스트 후보다.

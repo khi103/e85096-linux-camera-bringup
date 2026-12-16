@@ -227,3 +227,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 ## [OV5647 Xfce 표시](archive/20261216-ov-xfce_KO.md)
 
 기존 e850-preview.py에 BGGR10 정지 화면을 추가했다. NV12 입력 모드는 유지한다. Exynos3830 공식 사용자 메타데이터와 모듈의 주요 배치가 일치한다. 카메라 ISP 튜닝과 영상 검증은 미완료다.
+
+## 2026-12-16 기동·카메라 구성 변경
+
+[보드에 반영한 76°C 공통 실험 기준](archive/20261216-thermal-policy_KO.md)과 [ISP의 분리 설치·출처·함수 시험](archive/20261216-isp-runtime_KO.md)을 적용 범위별로 구분한다. 기본·시험 부팅과 HDMI, Wi-Fi, 진단의 파일 변경 및 실온 조회를 확인했다. 다음 부팅의 동작은 미검증이다. 공식 DDK·RTA는 /opt/e850-isp-fw-85a9df0에 보관했다. OV5647 전용 세트파일 미확보로 ISP 출력은 미검증이다. 3AA 버전 조회 수정 모듈은 호스트 후보다.

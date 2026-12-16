@@ -1,0 +1,33 @@
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -2652 +2652 @@
+-	int position;
++	const char *ddk, *setfile;
+@@ -2653,0 +2654,12 @@
++
++	/* The 3AA node can be open before a sensor or tuning is bound. */
++	if (!device || !user_ptr)
++		return -EINVAL;
++	if (!test_bit(IS_ISCHAIN_OPEN, &device->state) ||
++	    !test_bit(IS_ISCHAIN_INIT, &device->state) ||
++	    IS_ERR_OR_NULL(device->sensor))
++		return -EAGAIN;
++	ddk = get_binary_version(IS_BIN_LIBRARY, IS_BIN_LIB_HINT_DDK);
++	setfile = get_binary_version(IS_BIN_SETFILE, device->sensor->position);
++	if (!ddk || !setfile || !ddk[0] || !setfile[0])
++		return -ENODATA;
+@@ -2662,3 +2674,2 @@
+-	strncpy(version_info->ddk_version, get_binary_version(IS_BIN_LIBRARY, IS_BIN_LIB_HINT_DDK), 60);
+-	position = device->sensor->position;
+-	strncpy(version_info->setfile_version, get_binary_version(IS_BIN_SETFILE, position), 60);
++	strscpy(version_info->ddk_version, ddk, sizeof(version_info->ddk_version));
++	strscpy(version_info->setfile_version, setfile, sizeof(version_info->setfile_version));
+@@ -2668 +2679,2 @@
+-	ret = copy_to_user(user_ptr, version_info, sizeof(struct ddk_setfile_ver));
++	if (copy_to_user(user_ptr, version_info, sizeof(*version_info)))
++		ret = -EFAULT;
+--- a/drivers/media/platform/exynos/camera/is-video-3aa.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aa.c
+@@ -826,0 +827,2 @@
++			if (ret)
++				goto p_err;
