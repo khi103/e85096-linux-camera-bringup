@@ -10,6 +10,8 @@
 
 [시험 부팅과 복구](archive/20261216-isp-trial_KO.md)는 개발 이력이다. 새 설치에서 Wi-Fi는 온도 기록 패치 뒤에 [PHY 기동 여유 패치](../tools/functional-acceptance/wlan-boot/phy-margin.patch)를 적용한 구성을 사용한다. 대상 Linux에서 `journalctl -b -u e850-wifi --no-pager`의 WLAN_DRIVER_READY와 실제 인증, DHCP, PC SSH와 VNC를 각각 확인한다. 최초 실패 뒤 수동 복구된 부팅은 자동 연결 통과에서 제외한다.
 
+[부팅 후보의 크기와 저장 공간](archive/20261216-ov-boot-fit_KO.md)을 대조한다. 기존 U-Boot 환경은 DT 0x27684, initramfs 0x2a2f38을 검사한다. 이 값은 해당 보드의 저장 설정이다. 새 보드에서는 본인의 환경과 실제 파일 크기를 먼저 대조한다. 설치 전 보드 Linux 셸에서 `df -Pk /boot`로 ext4 여유를 확인한다. 이 보드는 APT의 서명된 목록을 유지하면서 압축 인덱스를 사용해 256 MiB 이상의 여유를 확보했다.
+
 ## 새 보드에서 시작하기
 
 [실제 보드의 시험용 분리 설치](archive/20261216-isp-stage_KO.md)는 기존 기동 계획과 ABI를 확인하고 새 디렉터리에만 저장한다. 실행 중인 모듈의 교체나 영구 부팅 설정을 포함하지 않는다.

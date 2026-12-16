@@ -4,6 +4,8 @@
 
 최종 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 제외 근거](archive/20261216-isp-decision_KO.md)에 따라 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
 
+[부팅 후보의 크기와 저장 공간](archive/20261216-ov-boot-fit_KO.md)을 대조한다. 기존 U-Boot 환경은 DT 0x27684, initramfs 0x2a2f38을 검사한다. 이 값은 해당 보드의 저장 설정이다. 새 보드에서는 본인의 환경과 실제 파일 크기를 먼저 대조한다. 설치 전 보드 Linux 셸에서 `df -Pk /boot`로 ext4 여유를 확인한다. 이 보드는 APT의 서명된 목록을 유지하면서 압축 인덱스를 사용해 256 MiB 이상의 여유를 확보했다.
+
 ## OV5647 사용자 앱
 
 검증된 커널과 4225e64c… / 4796ad7d… 모듈, Debian Xfce, python3-numpy, python3-tk와 e850-platform.service를 전제로 한다. 신규 설치는 대상 Linux에서 저장소 최상단을 열고 일반 데스크톱 계정으로 실행한다. 기존 설치에 덮어쓰지 않는다. 소스의 NOTES에는 모듈 ELF note의 SHA256이 들어 있다. 새 빌드의 ABI·메타데이터와 실측을 확인한 뒤 해당 빌드에 맞춰야 한다. 학생 보드의 고유 ID가 아니다.

@@ -4863,3 +4863,23 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 19:13 KST. e850-last-kmsg-thx3354c 2097152 B 48900ca35abfe559fd2ffa66d532cc07c4c9ce66eaa4c5834f54874903d69572. e850-current-kmsg-w4fv9gun 158953 B f913e5785da972a67dda6c450f8db4da7f65796fe1becb88e907437f8b044098. 두 부팅 구별, #30 Kernel panic 1회(시작·끝), #31 ext4 저널 재생 완료. R175 원문 성공. dmesg 광역 3건은 별도 구분, COM12 2개 최대 895 B. [실행 기록](archive/20261216-isp-remaining_KO.md).
 
 19:16 KST. 1edba023eec2.json b51489e5560308a51496cbfe382104815a9702c2cf0bfcd42f929101cf545b50. 광역 6건은 debug: 문자열, 실제 FAULT 재생 정상. 42/41/40°C, ext4 오류 0, 실패 서비스 0, 센서 suspended. 실제 Image의 vmlinux 대조로 종료 경로 302개 중 인덱스 30의 NULL 확인. 사용자 하드웨어 ISP 종료 사유와 센서·렌즈 보정 입력 및 포맷 재구성의 한계를 [상세 기록](archive/20261216-isp-decision_KO.md)에 보존. 소프트웨어 영상·영구 부팅과 분리. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:21 KST. [기본 부팅용 크기 검증](archive/20261216-ov-boot-fit_KO.md) 2cebe47 이후 WSL 비활성 e850-inactive-ov-boot-d0pw7qqo. DT 30f86673… 길이 161412, 압축 파일 bf3c887b… 길이 2764600. 전체 노드 1037 및 CPIO 131개, 거부 6건. 보드 기동 미실측. WSL 복구 원본 직접 재확인, 실제 e850-vga-recovery-l31pi7fk/session.log 132649 B f86de9df2919a122d7b93bd6b6320bb938a2ea630683ba652a3a81399b1246bc. 새 부팅과 기존 부팅 경로 비교용 읽기 조회 5개 최대 802 B.
+
+19:22 KST. 8e1cff5aa5ec.json a7551129902a723f076ead3e77deb57cc674c273480eddfa10c1d527eebbfe50. 777초 42/41/41°C, ext4 0, VNC auto=True. /boot ca0efc62…·f58a2acd…와 /opt e925b82c…·5b69e5dd… 구분. 실제 플랫폼·HDMI 임시 바인드 확인. 6개 서비스 enabled active. 기존 설치 경로의 256 MiB 여유 미달. 디스크 및 직전 journal 읽기 4개 최대 752 B. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:23 KST. 0de5d3bb1d15.json 543134e83ce1d34a5a004fa86e90a0f60ba643ebf9d83b547a1561c6b1083c12. p24 영역 113184672섹터, df 3021608/2681660/166280 KiB. journal 175.9M, apt archives .deb 0개, 직전 저장 오류 검색 0. 자료 삭제나 파일시스템 확장 없음. 캐시 구분 조회 3개 최대 854 B. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:24 KST. a6541271d84c.json d5048546167a607dfc42a372314a5acad93d4047911cde7ebde5042cbec26fba. Debian apt 캐시 2개 71276979 B, 평문 목록 49434864 B. debugfs의 소유권 설정은 격리 WSL에서 지원하지 않아 내용 해시로만 대조했다. 원래 Packages.xz 8689464 B, 압축 해제 결과 c7c883a6…, 기존 InRelease와 일치. WSL apt 2.8.4에서 빈 목록과 구별, 실제 62662항목 49432067 B 73686239ea999e8be69a6f6a0dfaa03b0ce80e4b2307f1ce8fe179910d8ebe6e. SSH RAM 준비 본문 구문 확인. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:28 KST. 보드 apt 2.6.1 arm64. /dev/shm/e850-index-kzpcDhbn, Packages.xz 검증 및 실제 apt-helper 내용 일치. 두 목록의 dumpavail SHA256 dabc6c20cc2352f63e504702cb063a8bd526deed51f4ecb966f405999ad400e5. R177 보완 후 WSL 모의 5건 통과. 실제 코드 SHA256 27cff7e82fa80741a99af0bcd2c1666cf785a1800ee92a11b86656d1c067bfaf. 9개 명령 최대 912 B. 디스크 캐시 2개는 /run에 별도 사본을 보존하고 원본 목록과 일치할 때만 변경한다. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:28 KST. 181f5a345930.json be15252372ecf368121872fd0e7d2f5f56b50c2494a50301ff0b59766d06ad68. 실행 요청 9/9, 결과 확인 3개 최대 856 B. RAM 임시 기록을 별도로 확인한다. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:30 KST. b3f142ad54b1.json 48cbd47ac96f9d114ff2a6269ab4bd92dd2c51581ac9facf0ceeacc9836ad27d. SUCCESS, APT_MATCH 49432240, INDEX_READY 282300416. /run/e850-apt-saved-b4k77jbd에 캐시 두 개 보존. 1196초 45/44/43°C, 커널·저장 오류 0, VNC 자동 대기 부모 연결 유지. 2926012 B b64c957258d401faa117d20f7d8e70b0aa8adb613f24a8579a418562cfe8b5e1 호스트 대조와 SSH 구문 확인. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:31 KST. WSL 원본과 보드 RAM 2926012 B b64c9572… 일치. 기존 pair_write, pair_inventory 및 서비스 Monitor 재사용. 기존 디렉터리·원본 변경·잘린 입력·내용 변화·카메라 사용·여유 미달 거부, 단일 빈 경로 쓰기 통과. 실제 폴더와 모듈·열·이력 상태는 실기기로 확인한다. e76049e3ff87dc47b36c09141b831cc874c92049bc234993650a058cc95bdd6d 10개 최대 912 B. 비활성 새 경로만 사용한다. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:31 KST. 3d9e70a572a9.json c7b433a0edccbc566f1886745af96f45de927252339ca48afa0a31f647522737 실행 요청 10개 정상. 실제 결과 조회 COUNT 3 MAX 820. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:32 KST. f6918b77e736.json 1379945874cefba70a4af5d010aefce6a4d9b7ab98eb1b35182b61d67b854c02. 파싱 1998→2502, 실제 2개 검증, 최고 표본 50°C, 279367680 B 여유, 1414초 43/42/41°C, ext4 0, VNC auto=True. 원본 및 U-Boot 환경 불변. 비활성 파일은 부팅 성공이 아니다. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
