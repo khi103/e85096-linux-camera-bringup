@@ -18,7 +18,7 @@ Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](.
 
 기본 디렉터리에 20개 파일을 둔다. 동일 파일 14개, 새 부팅 파일 2개, CRC와 해시를 갱신한 명세 2개, DVS 보관용 XZ 2개다. 커널은 상위 /boot에 있다. 이전 20개 전체는 교환한 경로에 보존한다. 전원 인가 후 U-Boot → Linux → initramfs의 stage1-storage → Debian systemd → 플랫폼 모듈 및 서비스 순으로 진입한다. Wi-Fi 및 원격 접속 준비 뒤 Windows 대기 프로그램이 인증 터널과 뷰어를 연다. 별도 Xfce 세션과 카메라 서비스가 준비돼도 촬영은 아이콘으로만 시작한다. XZ 파일은 현재 OV 경로에서 읽지 않는다. DVS 전용 구성에는 원래 모듈의 해제 및 ABI 검증이 필요하다. 배포용 통합 이미지나 완성된 자동 설치기는 아직 없다.
 
-최종 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 제외 근거](archive/20261216-isp-decision_KO.md)에 따라 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
+현재 검증한 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 개발을 재개](archive/20261216-isp-resume_KO.md)했다. 기존 소프트웨어 경로에는 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
 
 [부팅 후보의 크기와 저장 공간](archive/20261216-ov-boot-fit_KO.md)을 대조한다. 기존 U-Boot 환경은 DT 0x27684, initramfs 0x2a2f38을 검사한다. 이 값은 해당 보드의 저장 설정이다. 새 보드에서는 본인의 환경과 실제 파일 크기를 먼저 대조한다. 설치 전 보드 Linux 셸에서 `df -Pk /boot`로 ext4 여유를 확인한다. 이 보드는 APT의 서명된 목록을 유지하면서 압축 인덱스를 사용해 256 MiB 이상의 여유를 확보했다.
 
@@ -93,7 +93,7 @@ sudo journalctl -b -u "e850-camera@$user.service" --no-pager
 
 - 위 표의 직전 20개는 현재 /boot/e850-ov-ready-30f86673에 있다. /boot/e850-r3-tmu-trial에는 문서 상단의 OV 구성이 있다. /boot/e850-ports-test는 [직전 OPP](archive/20261216-opp-live_KO.md) b4367574…·10367fc8…이다. /boot/e850-opp-test는 그 이전 ITMON 2dec5959…·ffdfc0a2…이다. 최초 구성은 .next-itmon에 유지한다. /boot/e850-dm-test에는 차이 파일 6개만 남아 부팅할 수 없다. 서로 다른 버전의 DTB와 initramfs를 조합하지 않는다.
 - [WLAN 기동 프로그램](archive/20261215-wlan-live_KO.md) 374038a9…와 [Windows 실행기](../tools/desktop/Open-E850.ps1) 0198dab5…는 당시 버전이다. 현재 관측한 WLAN은 07632eaf…, PC 자동 실행기는 5bbf2897…다. 기존 Wi-Fi 프로필과 PC별 인증이 필요하다. [무선 장애와 복귀](archive/20261216-wlan-watchdog_KO.md)를 참조한다. 독립 전원 복귀 시험은 남아 있다.
-- OV5647의 실기기 ISP 기동은 19:06에 범위에서 제외했다. [공급 원본](archive/20261215-isp-source_KO.md), [입력과 메모리 검사](archive/20261215-isp-bounds_KO.md), [처리 블록별 튜닝 표](archive/20261216-isp-layout_KO.md)를 참조한다. 마지막 두 변경은 호스트에서 검증했다. Android 10과 13 라이브러리를 혼용하지 않는다.
+- OV5647의 실기기 ISP 기동은 23:20에 개발을 재개했으며 아직 검증하지 않았다. [공급 원본](archive/20261215-isp-source_KO.md), [입력과 메모리 검사](archive/20261215-isp-bounds_KO.md), [처리 블록별 튜닝 표](archive/20261216-isp-layout_KO.md)를 참조한다. 마지막 두 변경은 호스트에서 검증했다. Android 10과 13 라이브러리를 혼용하지 않는다.
 
 [DVFS 공통 패치 적용 순서](archive/20261215-dvfs-index_KO.md)는 기존 ISP 로더 보호, OV5647에만 CSI 순서 수정, 공통 인덱스 보호 순서다. DVS와 OV5647의 fimc-is.ko는 각각 빌드한다. 실기기 적용 전 후보로 구분하며 ITMON 시험에 포함하지 않는다.
 

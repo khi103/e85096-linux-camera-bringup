@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 23:07 KST)
+## 현재 재개 지점 (2026-12-16 23:20 KST)
+
+- e1913d3 이후 [하드웨어 ISP 개발 재개](archive/20261216-isp-resume_KO.md). 기존 소프트웨어 프리뷰 유지. 다음은 WSL에서 실제 모듈의 3AA 입력과 MCSC 출력 구조를 대조하고 OV5647 튜닝 생성 가능성을 확인한다. 현장 부재, 보드 전환 금지.
 
 - HDMI의 GPA2[4] 내부 풀다운 확인, 원인은 미확정. 변경 DT b37780f6…는 임시 비교용으로 보류한다. [EMS 표](archive/20261216-ems-opp.csv) 두 정책 24/24 OPP 대응. DTM 보정표가 없으므로 계수 이식 금지. 현장 복구 가능 전에는 기존 연결 유지.
 
@@ -21,7 +23,7 @@
 - 초기 검사 적용과 실측을 마친 뒤 독립 POWER 시험 직전에 유휴·열·저장·복구·FTDI 수신을 다시 확인한다. 지금은 동작 상태를 유지한다. 이전 1회 RESET 승인을 재사용하지 않는다. 종료 완료 전에 케이블 분리나 전원 조작을 안내하지 않는다.
 - Windows 현재 로그인에 떠 있는 프로그램은 교체 전 버전의 마지막 세션이다. 독립 시험 시 기존 대기 프로그램 종료·잠금 해제 확인 뒤 신버전 대기 1개를 보장한다. 새 로그인 자동 시작 실측은 별도다. 기존 부팅 경로를 다시 교환하지 않는다. FTDI와 USB가 없을 때 재부팅 결과는 원격 SSH로 검증한다.
 - 일반 부팅에서 U-Boot 저장 환경 SHA256 01b99e84… 유지. 기본 DT 30f86673…와 initramfs bf3c887b…는 /boot/e850-r3-tmu-trial에 있다. 직전 20개 복구본은 /boot/e850-ov-ready-30f86673이다. 이전 [커널 패닉 분석](archive/20261216-isp-remaining_KO.md)에서 포인터 손상의 최초 원인은 미상이다. 동일 대용량 탐색 금지.
-- 19:06 사용자 변경. [OV5647 하드웨어 ISP 제외와 공학적 근거](archive/20261216-isp-decision_KO.md). 하단 ISP 관련 내용은 모두 과거 이력이다. 센서·CSI·DMA·NumPy/LUT·Xfce 아이콘 경로를 유지한다.
+- 19:06 사용자 변경. [OV5647 하드웨어 ISP 제외와 공학적 근거](archive/20261216-isp-decision_KO.md). 23:20 개발 재개 전의 이력이다. 센서·CSI·DMA·NumPy/LUT·Xfce 아이콘 경로를 유지한다.
 
 ## 이전 단계별 기록
 
@@ -93,7 +95,7 @@
 - **ITMON 복구 사본**. [재포장](archive/20261215-itmon-fit_KO.md), [20개 파일 대조](archive/20261215-itmon-pair_KO.md). WSL /tmp/e850-itmon-pair-7bnqyoow/current 및 candidate 보존. CPUIdle은 cpuidle.off=1 유지.
 - 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. 카메라 DVFS 잔여. 이더넷·Bluetooth·NPU 제외, DVS 보류. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 당시에는 제한 RAW10 및 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
-- **남은 작업**. 카메라 DVFS와 영구 적용은 [ISP 종료](archive/20261216-isp-decision_KO.md)와 구분한다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
+- **남은 작업**. 카메라 DVFS와 영구 적용은 [이전 ISP 보류](archive/20261216-isp-decision_KO.md)와 구분한다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
 - **안전**. COM12 ACM과 FTDI 복구 유지. 직접 POWER 조작이 필요 없는 프로젝트 작업은 2026-12-16 사용자 상시 승인 적용. 새 시험·정상 복귀·검증본 적용에 중복 질문 금지. 실제 보호 조건과 복구본 유지, 강제 언로드·saveenv·원시 MMC 쓰기 금지. [실험](EXPERIMENT_LOG.md), [증거](REPORT_EVIDENCE_KO.md), [신규 보드 절차](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md).
 
 ## 기능별 검증 현황
@@ -109,7 +111,7 @@
 | USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 송신 큐 패치 대역 통과. 실제 단절 개선, 독립 POWER 미검증 | 부분 확인 |
 | OV5647 | 일반 부팅에서 137 DMA, Xfce 132회, 종료 및 대기 확인 | 독립 기동과 장기 안정성 | 실시간 소프트웨어 컬러 통과 |
 | 카메라 DVFS | 650000 → 670000 → 650000 kHz, 35개 프리뷰 표본 | 주파수 보고값과 물리 계측 구분 | CAM 요청 및 복귀 실측 통과 |
-| 하드웨어 ISP | [개발 결과와 제외 근거](archive/20261216-isp-decision_KO.md) | 기존 출처와 패치 보존, 추가 파일 검색 중지 | 사용자 결정으로 제외 |
+| 하드웨어 ISP | [개발 재개](archive/20261216-isp-resume_KO.md) | OV5647 튜닝과 프레임 처리 필요 | 실기기 미검증 |
 | HDMI | 브리지 115회 쓰기, 실물 RGB와 tty1 표시 | HPD 불일치 원인 미확정. GPA2[4] 풀다운 변경 후보는 실물 미적용 | 실물 출력 통과, 감지 미해결 |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |

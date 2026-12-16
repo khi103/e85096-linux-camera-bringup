@@ -4991,3 +4991,7 @@ bf8e6ae 이후 21:38 KST [초기 USB·RTC 출처, 제어기 대역과 패닉](ar
 23:03 KST [HPD와 전력 계수](archive/20261216-fcq-hpd_KO.md). COM12 4개 최대 915 B 사전 검사 후 4/4 rc0. e850-platform-obs-64d07d89cf69.json 2643509609d923a6bd1ecf21bc82ef304d0cf6998a1b87105622d7ff1ffc4f50, GPA2[4] 입력 DAT=0 PUD=1 미점유, 부팅 당시 HPD 0/0, 115회 쓰기. WLAN 프로그램 07632eaf… 실기기 재대조, Wi-Fi와 접근 및 GUI 4개 서비스 활성. HDMI 시험용 DT 소스 ae0f7ea9… 변경은 PUD 한 핀뿐, 정규화 7줄 추가, 반례 4개 통과. 실물 전환 없음. Android 10·13 열 관리 입력 대조. EMS 에너지 표와 24개 OPP 대응 확인을 위해 조회 준비 COUNT 4 MAX 727.
 
 23:05 KST. [회로·출처·모델 대조](archive/20261216-fcq-hpd_KO.md)의 38935406…에서 실기기 설치본과 별도 후보의 기준 일치 확인. PDF 판독기 pypdfium2 4.30.0 f1f78d21…은 임시 WSL에서만 사용했다. HDMI 비교 14493239… DTBO 540f5cbc…, 별도 DTB b37780f6218eba60410ed9e9c277e8601cff5ed32e4726356f97243a80b4c7a7. erd850 f571d4f3…의 열 관련 12+2개 파일에서 해당 DTM 표 못 찾음. COM12 04be058c… 4/4 rc0 e850-platform-obs-d616bcaf784d.json 538da80e979815f405aa2a473e743dc1952b4b87f82050fb9556ced69d838277. 세 영역 step_wise. WSL a2d2f0b4… [24행](archive/20261216-ems-opp.csv) 538 B 58c8b14f186dee95671face9f2d48f68cf4fb45f2134b317f192b409460330a0. 24/24 현재 OPP 대응, 모델 값이며 물리 전력 계측은 아니다. 실기기 설정·전원·링크 유지. 원본은 WSL에 비공개 보관, Library 연동 없음.
+
+## 2026-12-16 23:20 KST · OV5647 하드웨어 ISP 개발 재개
+
+e1913d3에서 사용자 요청을 반영했다. [이전 제외 사유와 재개 조건](archive/20261216-isp-resume_KO.md). 헤더 생성과 센서별 보정은 구분한다. 보드 변경이나 PASS 재시험 없음.

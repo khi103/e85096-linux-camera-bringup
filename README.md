@@ -17,7 +17,7 @@
 
 [USB 초기화 동기화 및 관리자 복구](docs/archive/20261216-reset-prep_KO.md)를 학생 보드의 RAM 부팅에서 확인했습니다. USB ACM과 키 기반 SSH에서 관리자 명령을 실행했습니다. 기존 eMMC의 기본 부팅 파일은 보존했습니다.
 
-[OV5647 카메라 앱](docs/archive/20261216-camera-service_KO.md)은 시험 부팅에서 Xfce 아이콘으로 실행하고 창을 닫아 촬영을 끝냅니다. 소프트웨어 컬러 화면이 초당 약 20회 갱신됐습니다. 기본 부팅 후 [CAM 주파수 전환 시험](docs/archive/20261216-cam-request_KO.md)에서 7.255초 동안 137장을 수신하고 132회 표시했습니다. [하드웨어 ISP 제외 사유](docs/archive/20261216-isp-decision_KO.md)와 [커널 패닉·복구](docs/archive/20261216-isp-remaining_KO.md)는 별도로 기록했습니다.
+[OV5647 카메라 앱](docs/archive/20261216-camera-service_KO.md)은 시험 부팅에서 Xfce 아이콘으로 실행하고 창을 닫아 촬영을 끝냅니다. 소프트웨어 컬러 화면이 초당 약 20회 갱신됐습니다. 기본 부팅 후 [CAM 주파수 전환 시험](docs/archive/20261216-cam-request_KO.md)에서 7.255초 동안 137장을 수신하고 132회 표시했습니다. [하드웨어 ISP 개발 재개와 미해결 조건](docs/archive/20261216-isp-resume_KO.md), [커널 패닉·복구](docs/archive/20261216-isp-remaining_KO.md)는 별도로 기록했습니다.
 
 [OV5647 구성을 기본 부팅 경로에 적용](docs/archive/20261216-ov-fit-trial_KO.md)한 뒤 정상 재부팅했습니다. UART로 명령을 보내지 않아도 Debian과 Wi-Fi가 기동하고 로그인된 유선 Windows PC에서 원격 Xfce 뷰어가 자동으로 연결됐습니다. 카메라는 사용자가 바탕화면 아이콘을 눌러 시작합니다. USB와 UART는 관측용으로 연결된 상태였습니다. 독립 DC 전원에서 POWER 한 번으로 원격 제어까지 복귀하는 시험, 새 PC 로그인, DVS 이벤트와 별도 보드의 독립 재현은 남아 있습니다. [최신 인수인계](docs/HANDOFF_KO.md)에서 진행 상황을 확인할 수 있습니다.
 

@@ -29,7 +29,7 @@ cat /sys/devices/system/cpu/online
 
 교실에서 사용한 계정은 e850이다. 인스턴스 이름은 실제 설치 계정에 맞춘다. 이 보드의 결과는 mmcblk0p24 ext4, active 여섯 줄, 1, 0-7이었다. PC에서 Windows 로그인과 기존 Tailscale 인증·자동 대기 설정이 필요하다. Xfce가 보이면 바탕화면 아이콘으로 촬영을 시작하고 창을 닫아 종료한다. VNC 연결만으로 촬영 성공을 판정하지 않는다.
 
-최종 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 제외 근거](archive/20261216-isp-decision_KO.md)에 따라 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
+현재 검증한 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 개발을 재개](archive/20261216-isp-resume_KO.md)했다. 기존 소프트웨어 경로에는 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
 
 원격 Xfce에서 **OV5647 Camera**를 더블클릭한다. LIVE 번호가 올라가고 영상이 변하면 정상이다. 창의 X나 Esc로 닫는다. 카메라는 로그인할 때 자동으로 켜지지 않는다. 오류창이 남으면 닫고 서비스 기록을 확인한다. [설치 경로](RELEASE_COMPOSITION_KO.md#ov5647-사용자-앱)를 참고한다.
 
