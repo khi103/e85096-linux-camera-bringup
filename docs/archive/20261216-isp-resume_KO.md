@@ -865,3 +865,60 @@ PY
 aarch64-linux-gnu-gcc -I"$d" -std=gnu11 -Wall -Wextra -Werror -O2 -fPIC -shared -Wl,-z,defs,-z,relro,-z,now e850-isp-frame.c e850-nv12.c -o "$d/libe850-isp-full.so"
 sha256sum e850-isp-frame.[ch] "$d/libe850-isp-full.so"
 ```
+
+## 23:53 KST · 다른 센서와 MCSC 설정을 조합할 때 검출되는 오류
+
+9749502에서 [기존 조립 함수](20261216-isp-pack_KO.md)와 4225e64c… 빌드 소스의 e850_setfile_layout, parse_setfile_header, parse_setfile_info를 사용했다. 장치와 커널 주변 자료형은 대역이다. [공식 예시](20261215-isp-source_KO.md) 중 바이트가 서로 다른 두 파일과 학생 MCSC 결과만 사용했다. 5E9와 GM1SP가 동일한 사례는 둘 사이의 파일 공유 사례다. OV5647에 공동 사용이 가능한지는 확인되지 않았다.
+
+| 3AA·ISP 데이터 / 해당 시나리오 표 | MCSC / VRA·꼬리 | WSL 형식 검사, 656956 B 조합 SHA256 |
+|---|---|---|
+| 4H5YC / 4H5YC | 학생 / 4H5YC | 통과 024496d05fe895590e20495b4cfd13c76d239cf14f73b68f993e0e0afbe38719 |
+| 5E9 / 5E9 | 학생 / 4H5YC | 통과 feb1c3f79649c7b57433ce3ddeccd28815afcfe41c1e4d388a50ebf310a3012a |
+| 5E9 / 4H5YC | 학생 / 4H5YC | 통과 ec4093689b7d30d0bcfa2c9590f451d5fd93961596b707a3e7737eaca6c40c23 |
+
+세 번째는 의도적으로 다른 표를 넣었다. 시나리오 4, 6, 7, 8, 12, 27, 37, 43에서 선택이 바뀌어도 두 인덱스가 범위 안이면 구조 검사에서 구분할 수 없다. 이 차이가 VGA 프리뷰에 해당한다고 단정하지 않는다. MCSC 크기를 0xffffffff로 바꾼 대조군은 범위 검사에서 거부됐다. 모든 조합은 메모리에서만 만들고 폐기했다. 원본 꼬리는 다시 계산하지 않았다. DDK의 내부 검사, 실제 로딩과 화질은 시험하지 않았다.
+
+hardware/is-hw-control.c의 SETFILE_DESIGN_BIT_3AA_ISP와 set_hw_slots_bit는 3AA와 ISP에 같은 표를 연결한다. 예시의 327440 B 두 항목을 각각 3AA 전용·ISP 전용으로 해석해 교체할 근거가 없다. [CIS 기준](20261216-isp-input_KO.md) OV5647은 BGGR이고 비교 센서들은 GRBG다. [다른 플랫폼의 OV5647 설정](https://github.com/raspberrypi/libcamera/blob/670581c2f85fed5b4596bc19275748a7b8316579/src/ipa/rpi/vc4/data/ov5647.json)은 의미와 단위가 대응되는 항목만 참고할 수 있다. 호환을 입증하려면 센서·렌즈·모드에 맞는 3AA·ISP 데이터와 선택표 또는 해당 필드 규격과 생성 절차가 필요하다. 대체품을 적용하려면 공급자가 이 조합의 호환성을 명시했거나 같은 근거를 확보해야 한다.
+
+### 타 센서 시나리오 표와 출력 블록의 교차 조합
+
+WSL Ubuntu · SHA256 `81fde932f1b53dda9019ad89d7fbac1ab58dbabed3a9be6332a49aa5c64150bc`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path
+import hashlib,struct,subprocess,tempfile
+p=Path('docs/archive/20261216-isp-pack_KO.md').read_bytes()
+sha=lambda b:hashlib.sha256(b).hexdigest()
+assert sha(p)=='d7064612d7d63136938836f46c3c2436e8c498ba56602f4e23f15a9348e7c51a'
+s=p.decode().split("python3 -I - live <<'PY'\n",1)[1]
+s=s[:s.index('maps=[[0]')]+s[s.index("code=r'''"):s.index('with tempfile.TemporaryDirectory()')]
+s=s.replace('e850-ispcals-QTUwxQWm','e850-isp-front-i16d0uQH')
+exec(compile(s,'pack-9749502','exec'))
+path='/tmp/e850-reference-3vsi871c/device_samsung_erd850'
+ref='b15a82a94da414496f2ff2d283e368f9d4c008bd:firmware/camera/setfile_'
+def source(sensor,digest):
+ b=subprocess.check_output(['git','-C',path,'show',ref+sensor+'.bin'])
+ assert sha(b)==digest
+ return [struct.unpack_from('<70I',b,28+i*280) for i in range(3)],[b[920+o:920+o+n] for o,n in struct.iter_unpack('<II',b[880:920])],b[-64:]
+a,x,t=source('4h5yc','9427d5eaab95ee22898f535069f1b10fa3006f072f0eec313be965c949539f26')
+b,y,_=source('5e9','cc0a4868315151bf0f42a5501a5a4812289afe58c9ed3812357db96be980fd0a')
+m=Path('/tmp/e850-mcsc-profile-nkYNPSUd/output.mcsc').read_bytes()
+assert sha(m)=='d4b27e5fd984c93751093d65dd04809846b237bdc07b937552cd8c5781cd4a79'
+cases=[('4h5yc+student',a,x[:2]+[m]+x[3:]),('5e9+student+4h5yc',[b[0],*a[1:]],y[:2]+[m]+x[3:]),('wrong_map',a,y[:2]+[m]+x[3:])]
+print('scenario conflict',[i for i in range(70) if a[0][i]!=b[0][i]])
+with tempfile.TemporaryDirectory() as tmp:
+ exe=tmp+'/parse'
+ code=code.replace('assert(!e850_setfile_layout(&bin));','if(e850_setfile_layout(&bin)){free(b);return 42;}')
+ subprocess.run(['cc','-x','c','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie','-o',exe,'-'],input=code.encode(),check=True)
+ for label,rows,parts in cases:
+  blob=pack(rows,parts,t)
+  assert len(blob)==656956 and blob[655800:656772]==m
+  subprocess.run([exe],input=blob,check=True)
+  print(label,'LAYOUT_ONLY',sha(blob))
+ bad=bytearray(blob)
+ struct.pack_into('<I',bad,900,0xffffffff)
+ assert subprocess.run([exe],input=bad).returncode==42
+ print('oversized MCSC rejected')
+PY
+```
