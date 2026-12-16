@@ -1,6 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 15:57 KST)
+## 현재 재개 지점 (2026-12-16 16:11 KST)
+
+- 3481f92 이후 [ISP 실제 조회와 전원 요청 전 검사](archive/20261216-isp-ready_KO.md). ID 219/219, video130·110·170 QUERYCAP 응답, 종료 후 suspended. COM12·원격 연결 유지. WSL e850-inactive-ov-power-7accbnld의 7f5273e8… 모듈은 호스트 23건·ABI 통과, 미설치. 이전 후보를 유지한다.
+- Debian에서 확인한 경로에 세 입력이 없다. [DDK·RTA 원본](archive/20261215-isp-source_KO.md)과 [OV5647용 튜닝·보정 사양](archive/20261216-isp-tuning_KO.md)을 구분한다. 호환 입력을 확보하기 전에는 EOS를 보내지 않는다. 입력 확보 뒤 유한 프레임의 순번·색상·DVFS·정리·원격 표시를 검증한다. 독립 POWER는 마지막이다.
 
 - 8289f33 이후 사용자 범위 변경. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
@@ -72,7 +75,7 @@
 | CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
 | USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 드롭과 이전 단절 원인, 대용량 송신, USB Host, 마지막 독립 POWER | 부분 확인 |
 | OV5647 | 1번 센서 결합, 기존 2×4 RAW 및 유한 소프트웨어 컬러 | shot mismatch, 연속 수신 및 GUI | 연속 동작 보류 |
-| 하드웨어 ISP | fimc_is 적재, 3AA 입력 수정은 호스트 후보, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 색·순번·영상 출력 및 카메라 DVFS 확인 | 필수 미통과 |
+| 하드웨어 ISP | 3AA·ISP·MCSC 기능 비트 응답, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 색·순번·영상 출력 및 카메라 DVFS 확인 | 필수 미통과 |
 | HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |

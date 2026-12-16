@@ -1,0 +1,65 @@
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -50,0 +51 @@
++#include "is-interface-library.h"
+@@ -2860,0 +2862,55 @@
++/* Only the single-front E850 OV5647 profile has this input contract.
++ * Check before opening the device manager or requesting power and BTS.
++ * Do not retain a borrowed firmware pointer or replace the load-time checks.
++ */
++static int e850_ov5647_isp_inputs(struct is_device_ischain *device)
++{
++#if IS_ENABLED(CONFIG_CAMERA_CIS_OV5647_OBJ) && defined(USE_ONE_BINARY) && \
++	defined(USE_RTA_BINARY) && defined(USE_CDH_BINARY) && \
++	!defined(USE_TZ_CONTROLLED_MEM_ATTRIBUTE) && !defined(CAMERA_FW_LOADING_FROM)
++	struct is_core *core = platform_get_drvdata(device->pdev);
++	struct is_vender_specific *priv;
++	struct is_binary bin;
++	int ret;
++	unsigned int i;
++	static const struct {
++		const char *path;
++		const char *name;
++		size_t min_bytes;
++		size_t max_bytes;
++	} inputs[] = {
++		{ IS_SETFILE_SDCARD_PATH, "setfile_ov5647.bin", 1, SETFILE_SIZE },
++		{ IS_ISP_LIB_SDCARD_PATH, IS_ISP_LIB, CDH_SIZE + CAMERA_BINARY_DDK_DATA_OFFSET + 1,
++		  CDH_SIZE + VRA_LIB_SIZE + DDK_LIB_SIZE },
++		{ IS_ISP_LIB_SDCARD_PATH, IS_RTA_LIB, CAMERA_BINARY_RTA_DATA_OFFSET + 1, RTA_LIB_SIZE },
++	};
++
++	if (!core || !core->vender.private_data)
++		return -ENODEV;
++	priv = core->vender.private_data;
++	if (priv->front_sensor_id != SENSOR_NAME_OV5647 || priv->rear_sensor_id ||
++	    priv->rear2_sensor_id || priv->rear3_sensor_id ||
++	    priv->rear4_sensor_id || priv->front2_sensor_id)
++		return 0;
++
++	for (i = 0; i < ARRAY_SIZE(inputs); i++) {
++		setup_binary_loader(&bin, 3, -EAGAIN, NULL, NULL);
++		ret = request_binary(&bin, inputs[i].path, inputs[i].name, &device->pdev->dev);
++		if (!ret) {
++			if (!bin.data || bin.size < inputs[i].min_bytes)
++				ret = -EINVAL;
++			else if (bin.size > inputs[i].max_bytes)
++				ret = -EFBIG;
++			else if (!i)
++				ret = e850_setfile_layout(&bin);
++			release_binary(&bin);
++		}
++		if (ret) {
++			merr("ISP input %s unavailable before power (%d)", device, inputs[i].name, ret);
++			return ret;
++		}
++	}
++#endif
++	return 0;
++}
++
+@@ -2872,0 +2929,4 @@
++
++	ret = e850_ov5647_isp_inputs(device);
++	if (ret)
++		return ret;

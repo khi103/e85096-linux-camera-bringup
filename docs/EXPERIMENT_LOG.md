@@ -4683,3 +4683,25 @@ c820bf2 이후 [원본 해시·코드·실행 결과와 현장 복구 절차](ar
 ### 2026-12-16 15:57 KST — 사용자 검증 범위 변경
 
 8289f33 이후 Bluetooth, NPU와 보드 Ethernet을 최종 범위에서 제외했다. 공유 WLBT·USB 의존성과 복구 연결 및 과거 결과를 보존한다. DVS는 OV5647 영상 검증을 먼저 마친 후 별도 센서 교체까지 보류한다. 이 변경으로 보드 모듈을 제거하거나 부팅 설정을 바꾸지 않았다.
+
+### 2026-12-16 16:03 KST — OV5647 하드웨어 ISP
+
+e850-isp-ready-kp6dj040.txt 750 B SHA256 24ce20c7f06c15367a6de1987bea41fa09b351e554eb375e41d20c22b87ce5f6. 보드 펌웨어 검색 경로와 전면 센서, 실제 video 부모, DVFS 설정 확인. 전원 및 BTS 요청 뒤 바이너리 읽기 실패가 가능한 경로를 확인했다. 후속 QUERYCAP은 동일 SSH 전송, sh -n, Python 컴파일, Base64 왕복과 8000자 미만 확인. 센서 전원·스트림·EOS 제어 없음. 실행 전. [코드와 근거](archive/20261216-isp-ready_KO.md).
+
+### 2026-12-16 16:04 KST — OV5647 하드웨어 ISP
+
+video130은 0x84202002/0x04202002를 반환했다. v4l2-ioctl.c 1116–1117에 따른 R152 판정 수정, 양성 2·음성 128 통과. 기존 출력에 없는 문자열 일치와 실제 프레임은 미판정. SSH 후속 명령 dry 길이 8000 미만. [코드와 근거](archive/20261216-isp-ready_KO.md).
+
+### 2026-12-16 16:06 KST — OV5647 하드웨어 ISP
+
+e850-isp-caps-jj9ae424.txt 488 B SHA256 4f0ec5fbcbe9d3245cf09d82bfc934a3f2e7b840c00a2a1327c447b4c505fe20. 3AA OUTPUT 및 MCSC CAPTURE 응답과 종료 후 suspended, taint 12288, COM12·원격 연결 유지 확인. ISP 전원 전 검사 패치 git apply --check 및 재사용한 빌드의 bash -n 통과. 보드 적용 전. [코드와 근거](archive/20261216-isp-ready_KO.md).
+
+16:06 KST R153. /tmp/e850-isp-power-ZdNdhXcT에서 패치 적용 후 재적용 가능성 검사로 make 이전 중단. 추가만 하는 패치에 대해 순방향과 역방향 --check가 모두 0이었다. 검사 오류를 분리하고 실제 적용 1회만 유지했다. 결과 소스 SHA256 31d515808b6999d72b9772c3988d9395eb4faeaeb42acb4d5e424f71badbdd53. 재개 시 별도 원본·결과 검증을 사용한다.
+
+16:07 KST R114. LTO·LD 완료 후 MCSC만 빌드하던 명령의 경고 검사로 후처리 중단. 이전 동일 파일 f7c1bdb3… 빌드 40e21c21… 확인. isplayout 비교 함수를 재사용해 재빌드 없이 ABI와 전원 전 검사 코드 포함 여부를 확인한다.
+
+### 2026-12-16 16:08 KST — OV5647 하드웨어 ISP
+
+5개 진단 일대일 일치. LD 원본 949d2509…, 배포 후보 7f5273e8…, 심벌 309/52. R154 수정 후 WSL에서 추출한 실제 함수와 모의 파일 로더의 23건 통과. 실제 센서용 펌웨어는 실행하지 않았다. 조합 저장 전 CIS 5+13, 음성 10과 DT 219·setfile 이름 확인. [코드와 근거](archive/20261216-isp-ready_KO.md).
+
+16:11 KST. WSL e850-inactive-ov-power-7accbnld/manifest.json b811784b40c1731a17cefcc93509d6ba0e471271a991b5a8815ba5bc34c035ec 및 3개 파일 재열람 일치. Library 미연결. [ISP 근거](archive/20261216-isp-ready_KO.md)에서 공개 생성 도구 추가 조회는 미확보. 실제 영상 처리 미실행. 기존 kmsg 1673–1684와 DT 대조 결과 chain_config는 0을 기록했고, 전면 ID가 존재하나 미사용 5개 센서와 비활성 OIS·조리개 인덱스 조회가 -22였다. 마지막 aperture_sensor_index의 오류가 is_vender_dt 결과가 됐다. 튜닝 부족과는 구분한다.
