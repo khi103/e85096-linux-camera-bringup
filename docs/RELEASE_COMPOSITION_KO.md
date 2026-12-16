@@ -22,7 +22,7 @@ Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](.
 
 ### 초기 RAM의 모듈과 검사 버전
 
-[저장본의 48개 모듈](../initramfs/ov5647/early-modules.tsv)은 실제 적재 순서다. 1–34는 보드 공통 전원·클럭·버스와 USB 제어기 의존성, 35–37은 USB 알림과 VBUS, 38–42는 QoS 추적·EMS·TMU·DM·ACME, 43–47은 eMMC, 48은 RTC다. Debian의 전체 77개와 합산하지 않는다. [기동 기록과 검증 절차](archive/20261216-early-ov_KO.md)의 저장본에는 과거 CPU 2개 70°C 검사가 남았다. [새 core.sh](../initramfs/ov5647/e850-r3-core/core.sh)는 호스트 검증 후보이며 보드에 설치되지 않았다. b6609ba6…와 현재 기본 bf3c887b…를 혼용하지 않는다.
+[저장본의 48개 모듈](../initramfs/ov5647/early-modules.tsv)은 실제 적재 순서다. 1–34는 보드 공통 전원·클럭·버스와 USB 제어기 의존성, 35–37은 USB 알림과 VBUS, 38–42는 QoS 추적·EMS·TMU·DM·ACME, 43–47은 eMMC, 48은 RTC다. Debian의 전체 77개와 합산하지 않는다. [기동 기록과 검증 절차](archive/20261216-early-ov_KO.md)의 저장본에는 과거 CPU 2개 70°C 검사가 남았다. [새 core.sh](../initramfs/ov5647/e850-r3-core/core.sh)를 포함한 [20개 구성](archive/20261216-ov-reserve_KO.md)은 /boot/e850-early-b6609ba6에 비활성 배치했다. 세 센서 76°C 검사와 실제 부팅은 아직 현장 검증 전이다. b6609ba6…와 현재 기본 bf3c887b…를 혼용하지 않는다.
 
 ## OV5647 사용자 앱
 

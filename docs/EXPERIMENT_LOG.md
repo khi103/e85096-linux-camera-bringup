@@ -4941,3 +4941,23 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 ## 2026-12-16 20:22 KST — OV 초기 검사 후보의 일회 RAM 경로 검증
 
 1b12ec5 이후 [WSL 명령·입력·결과와 한계](archive/20261216-early-ov_KO.md). R143 가상 UART 전송 b763020b0ba5d7f2788cafdfa4fef0b0c9b858d267d96e4110a5d4b24e6caa39. 2764600 B 후보 8a763079 전송 대역 통과, 같은 크기 저장본과 전송 반례 9개·기동 순서 반례 5개 거부. R182 기존 UART 기록 재생 4bceeca90ba441fd4efcd42d6d917c2b697719f30acd5f0123e0079e277b3a0f. CRC 구분자와 임시 변수명 판독 수정 후 65개 명령 일치, CRC 변경 3건 거부. 저장 환경과 실제 보드 불변. 실물 부팅과 사용자 POWER 미실시.
+
+## 2026-12-16 20:25 KST — OV 부팅 후보 저장 여유
+
+f6d624e 이후 SSH 이전 프로그램을 재사용해 [부팅 파일과 여유](archive/20261216-ov-reserve_KO.md)를 확인했다. WSL 35d5c5088eafa7c52254d60a356d5fc630334f51ec8098cedf63d99c3bd8e941, 결과 e850-reserve-t0nw86z6 031c742707bca3aa64794a4b6a0a06045625755cd8108f761f473c7358b74d56. 온도 G3D/LITTLE0/LITTLE1 40/43/42°C, ext4 오류 0, free 270630912 B. 일반 계정으로 /opt의 대상 비공개 폴더는 확인 불가. 기존 ACM 관찰기 읽기 명령 4건 최대 757 B 구문·표식 검사 통과.
+
+20:27 KST COM12 4건 RC0, 온도 42/41/40°C. e850-platform-obs-282413f0fdc8.json 3ba0031d86410e260c58886575cc52db02feb1abf78b8a2e3a90b3f1b6dd18af. 명령 467f59ad03963ec3654d1a732642dbb7b1c938a5d2eb98c3404e7331c5ddf7a8. WSL 후보 조립 3b96b1f03e7c1a797b0912b795f3b0ef76cfb23282efe559d90020e2630b26b1, 파일 20개와 복구 입력 대조. e850-early-pair-ct54k0_e, target.json 63c60098…. WSL 보관 전용, Library 사용 불가. [상세](archive/20261216-ov-reserve_KO.md).
+
+20:29 KST COM12 읽기 4건 RC0, e850-platform-obs-1c4868610c1c.json b5e40f933c2f6aa07c01da0def8ccfed6cf42150b58bb440a51b59b58226919c. 온도 42/42/40°C. 097318298ac06b61373784c72f9a48b0eaca5c9b41e1d6c334c170ba01b7beb4. 구 ISP 시험본은 authorized 파일이 존재하므로 보존한다. /opt/e850-ov-csi-test와 /opt/e850-residual-trial/ov5647 두 개의 비활성 OV 전용 모듈로 한정한다. 500baeb534db7181d580038fdf50e02b19d20bbde3c6c1ad14b361d85700e466. Windows 및 WSL의 실제 원본과 XZ 해제 결과 일치, 합계 2599200 B 801ae4c402a5e9bb05f2b57f3cf54a19e321585038ef6dca4dd66beec8faa8be. 현재 initramfs와 후보에서 두 시험 경로 참조 0건. 보드 변경 전에도 authorized 부재와 설치 경로·사용 여부를 대조한다.
+
+20:32 KST SSH 전송 405d366e… RAM_ONLY. WSL 대역 d267d16ae1c7d1fc7e59177a6dd17e9bf0b0501d85d2a95c45d6082074306221. R183 최초 문자열 오류(적용 전 명령 beefba5f…, 대상 968af35a…) 수정 후 여섯 대역 통과. 기존 ACM 제어기 1aac97a6… 11개 명령 최대 926 B, 대상 1a89c65ccb49cb8d2e788f5dbf02f7dadb9b9135ceb3f5e78e777dd3ff9e65a0. 실제 저장 처리는 별도로 관측한다.
+
+20:32 KST [비활성 두 파일의 보드 압축 보관과 복원 조건](archive/20261216-ov-reserve_KO.md) 실제 완료. e850-platform-obs-b08db70d4af6.json a082160b60a31391b772b84f4cc7997c60a7da4634cf07c2d9957955492f4ab8, 조회 명령 c2c2d6e44f166b4439b98386933d039b6bd46e9c44c8a9f3d6b0be9e140ed778, e850-platform-obs-ce1245c7060b.json c8f12edf49f3db976e39bb8a35a7ddd33c03afc215e2e47386684d93d71ca568. 3193까지 연속 확인, 50°C, 256 MiB 제외 14872576 B 확보. 활성 파일·복구본 불변.
+
+20:35 KST [변경 4개와 20개 후보 대역](archive/20261216-ov-reserve_KO.md). SSH e4c19b1b… 2771287 B 30ab5a0be868dc784cfc8b4a4a47ada2da6aa36df87e7db57a0ef5c88666d2e2 RAM_ONLY. 적용 명령 75abd69d…, 대상 cf02da748592ddd0068cd8615fccfbc1e7893927d5dc1238f2249033e8c1e8b4, 15개 최대 927 B. 대역 badf7e7f520dc0e4a71a54bc33d722977f19883a7177825c4409c5d96c82f06a. R183 대역 바인딩 보완 후 공간 경계·기존 경로·원본 변조·변경 파일 변조·정상 조립 5건 통과. 기동 경로 교환이나 재부팅은 포함하지 않는다.
+
+20:35 KST 비활성 배치 확인. e850-platform-obs-f3a2fc477bb1.json b0b3403ccf917fdb2c5b968c621af57edbcf31a1f2b9a8aa39038522ed4f2e44, 후속 조회 4bec076157ffd54f967b09fbfb735d71c882a2a437dded2bf519437634ff72e0, e850-platform-obs-8b70ae56b0b1.json 02d26372779134096b298f98ab488abf1b7b9c4b3eb91da44554a4fd1933437e. HISTORY_OK 3251, INACTIVE_20_OK 3251 50000 3244032, Deactivated successfully. 후보와 기본 구성 각 20개 검증 및 이전 복구본 20개 존재와 initramfs 확인. 42/42/41°C. 시스템 running, 플랫폼·Wi-Fi·Xfce·카메라 서비스 active. /boot/e850-early-b6609ba6 비활성. 저장 환경 및 기본 경로 불변.
+
+20:36 KST 기존 FTDI의 별도 경로 65개 명령 재생 276ae5e03a6c9c2de1a751bfc88cd4b794e2fca3b72ae8cd3a7f4d59183a569f. 실제 이전 UART 자료에 새 경로와 후보 CRC를 대입한 대역 통과. 같은 길이의 기존 initramfs 응답과 파일별 CRC 오류 3건 거부. 실제 재부팅, FTDI 송신, 기본 파일 교환과 전원 조작 미실시.
+
+R176 시작 펜스 개수 판정 보완 후 보관 14개 명령의 SHA256, bash 구문, Python 컴파일과 문서 참조를 확인했다. 보드 실행과 분리한 검사다.
