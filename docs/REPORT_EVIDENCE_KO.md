@@ -1,6 +1,10 @@
 # 최종 실습 가이드의 기능 검증 증거
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP·CAM 주파수 전환·기본 부팅 전환·Windows 로그인 대기 단독 연결·독립 POWER는 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP는 [기술적 근거와 사용자 결정](archive/20261216-isp-decision_KO.md)에 따라 제외한다. 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+
+### 정상 재부팅 후 자동 연결 근거
+
+[일반 재부팅과 자동 복귀](archive/20261216-ov-fit-trial_KO.md)의 WSL 비공개 e850-ov-autoboot-lvizg2ls/session.log는 1784b5c의 수신 전용 제어기로 수집한 U-Boot·커널·systemd 인계 기록이다. e850-platform-obs-c6c81a8c44d5.json에는 새 기본 파일과 복구 파일 해시, 부팅 57초 시점의 상태가 있다. 같은 실행의 Windows 프로세스·연결 판정은 실험 로그에 별도로 기록했다. e850-default-start-4vzfrxob는 인증 SSH로 받은 기동 기록이다. 독립 POWER 시에는 케이블이 보이는 보드 전체와 로그인된 유선 PC 화면, 아이콘 실행 전후 및 종료 상태를 함께 기록한다. 이번에는 독립 전원이나 새 영상 촬영을 시험하지 않았다.
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 

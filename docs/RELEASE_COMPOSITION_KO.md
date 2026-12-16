@@ -1,6 +1,16 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. 별도 UART 선택 없는 기본 부팅, 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+
+### 정상 부팅을 실측한 OV5647 구성
+
+| 입력 | 크기(B) | SHA256 |
+| --- | ---: | --- |
+| Image-r3 | 46926148 | 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1 |
+| ov5647.dtb | 161412 | 30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af |
+| trial-initramfs.cpio.gz | 2764600 | bf3c887b6f5b3d5e1639eab38826e15fcb5ba4c10cdb48e2754e2d2175683356 |
+
+기본 디렉터리에 20개 파일을 둔다. 동일 파일 14개, 새 부팅 파일 2개, CRC와 해시를 갱신한 명세 2개, DVS 보관용 XZ 2개다. 커널은 상위 /boot에 있다. 이전 20개 전체는 교환한 경로에 보존한다. 전원 인가 후 U-Boot → Linux → initramfs의 stage1-storage → Debian systemd → 플랫폼 모듈 및 서비스 순으로 진입한다. Wi-Fi 및 원격 접속 준비 뒤 Windows 대기 프로그램이 인증 터널과 뷰어를 연다. 별도 Xfce 세션과 카메라 서비스가 준비돼도 촬영은 아이콘으로만 시작한다. XZ 파일은 현재 OV 경로에서 읽지 않는다. DVS 전용 구성에는 원래 모듈의 해제 및 ABI 검증이 필요하다. 배포용 통합 이미지나 완성된 자동 설치기는 아직 없다.
 
 최종 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 제외 근거](archive/20261216-isp-decision_KO.md)에 따라 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
 

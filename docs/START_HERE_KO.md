@@ -1,6 +1,21 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. 별도 UART 선택 없는 기본 부팅, 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+
+### 기본 부팅 확인 순서
+
+이 보드는 U-Boot가 eMMC p24의 /boot/Image-r3 및 /boot/e850-r3-tmu-trial 아래의 ov5647.dtb와 trial-initramfs.cpio.gz를 읽는다. 새 보드에서는 U-Boot 콘솔에서 `printenv bootcmd e850_kernel e850_dtb e850_initrd e850_fdt`로 실제 장치와 경로, 길이 검사를 먼저 읽는다. 아래의 실험 보드 전용 명령 묶음은 신규 설치기가 아니다.
+
+이미 설치한 보드에서 정상 기동 후 Linux 셸로 확인한다.
+
+```sh
+findmnt -nro SOURCE,FSTYPE /
+systemctl is-active e850-platform e850-wifi e850-access e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850
+cat /sys/class/net/wlan0/carrier
+cat /sys/devices/system/cpu/online
+```
+
+교실에서 사용한 계정은 e850이다. 인스턴스 이름은 실제 설치 계정에 맞춘다. 이 보드의 결과는 mmcblk0p24 ext4, active 여섯 줄, 1, 0-7이었다. PC에서 Windows 로그인과 기존 Tailscale 인증·자동 대기 설정이 필요하다. Xfce가 보이면 바탕화면 아이콘으로 촬영을 시작하고 창을 닫아 종료한다. VNC 연결만으로 촬영 성공을 판정하지 않는다.
 
 최종 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 제외 근거](archive/20261216-isp-decision_KO.md)에 따라 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
 

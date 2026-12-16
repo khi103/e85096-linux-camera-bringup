@@ -1443,3 +1443,111 @@ PY
 기존 기본 경로는 /boot/e850-r3-tmu-trial, 별도 후보 경로는 /boot/e850-ov-ready-30f86673이다. 교환 후에는 후자가 직전 20개 전체의 복구 경로가 된다. 파일 SHA256을 기준으로 현재 방향을 판정한다. 교환 로그가 끊기거나 재부팅이 실패하면 반복 실행하지 않는다. U-Boot의 기존 환경 및 커널을 유지한다. 이전 환경의 DT·initramfs를 쓰려면 실제 프롬프트와 저장 환경을 확인한 뒤 기존 FTDI 절차에서 직전 구성의 경로와 CRC 2572fbf2, aab39030을 함께 사용한다. 이때 새 DT의 LDO24 검사를 그대로 적용하지 않는다. 경로 불일치, 커널·저장 오류, 냉각·복구 불확실 시 전환하지 않는다. 정상 복구된 Linux에서 두 디렉터리의 해시 전체와 부팅 환경, 유휴 상태를 재검사하고 반대 방향의 교환은 별도로 검토한다. WSL에서만 역교환을 검증했다. 실제 보드 복구를 위해 되돌리는 시험을 하지 않는다.
 
 DVS용 XZ는 보존용이다. 별도 DVS 프로필에서는 XZ를 풀어 원래 길이와 SHA256을 검증한 뒤 그 프로필의 ABI와 결합을 검토한다. OV 부팅에서 적재하지 않는다. 기존 boot-identity.json 및 trial-boot-plan.json은 과거 시험의 명세이고 주소·크기·CRC와 해시를 대조하는 데 사용한다. 옛 시험용 부팅 인자를 현재 환경에 덧붙이지 않는다.
+
+### 기본 자동 기동 후 서비스와 양쪽 DT·initramfs 및 환경 해시 확인
+
+WSL Ubuntu · SHA256 `e568dadf8232b25c0ae05899f1e6cc50142c356d7e0ba09435358afe30462f67`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='9f5f3ace3319f2dfee7798d132fefdb63d1694055d45017960f4a6163d51df82'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr \" \" .);echo OBS=STORAGE:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=FAULT:$(dmesg|grep -Eic 'I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|\\bBUG:|Oops:|Unable to handle|soft lockup|Out of memory');echo OBS=STATUS:$(systemctl is-system-running);echo OBS=PM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status)","test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=BOOT:$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64); echo OBS=START:$(sha256sum /run/e850-platform-startup.kmsg|cut -c1-64); echo OBS=FAIL:$(systemctl --failed --no-legend|wc -l);echo OBS=MODULES:$(wc -l </proc/modules);echo OBS=LINK:$(cat /sys/class/net/wlan0/carrier);echo OBS=REPLAY:$(dmesg|grep -ci 'recovery complete');echo OBS=LAN:$(tr -d '\\0' </proc/device-tree/acpm_mfd_bus@11A50000/s2mpu12mfd@1f/regulators/LDO24/regulator-name)","for f in /etc/systemd/system/e850-platform.service /opt/e850-hdmi-init/startup.py; do echo OBS=LIVE:$(findmnt -M \"$f\" -nro FSROOT);done;for u in e850-platform e850-wifi e850-access e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850;do echo OBS=UNIT:$u:$(systemctl is-enabled $u):$(systemctl is-active $u);done","echo OBS=ROOT:$(findmnt -nro SOURCE,FSTYPE /|tr \" \" .);echo OBS=CAM:$(cat /sys/class/devfreq/17000040.devfreq_cam/cur_freq);echo OBS=CPU:$(cat /sys/devices/system/cpu/online);echo OBS=MODE:$(cat /sys/class/thermal/thermal_zone*/mode|xargs|tr \" \" .);echo OBS=FRESH:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=FREE:$(df -Pk /boot |awk 'END{print $4}');echo OBS=JOURNALS:$(journalctl --list-boots --no-pager|wc -l)","test \"$(cat /sys/block/mmcblk0boot1/force_ro)\" = 1 || exit 39;echo OBS=ENV:$(head -c131072 /dev/mmcblk0boot1|sha256sum|cut -c1-64);for f in /boot/e850-r3-tmu-trial/{ov5647.dtb,trial-initramfs.cpio.gz} /boot/e850-ov-ready-30f86673/{ov5647.dtb,trial-initramfs.cpio.gz};do echo OBS=FILE:$f:$(sha256sum \"$f\"|cut -c1-64);done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}'
+```
+
+### 자동 부팅의 수신 기록 식별
+
+WSL Ubuntu · SHA256 `4fd81c4871c2683ef4b0e375f434529d837097e276c8acbe27a3a8d05d48a097`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - <<'PY'
+from pathlib import Path
+import hashlib,re
+p=Path.home()/'.local/share/e850-evidence/e850-ov-autoboot-lvizg2ls'
+for name in ['session.log','progress.log']:
+ b=(p/name).read_bytes()
+ print(name,len(b),hashlib.sha256(b).hexdigest())
+t=(p/'session.log').read_bytes().decode(errors='replace').replace('\r','')
+for k in ['U-Boot 2026','Hit any key','=> ','46926148 bytes read','161412 bytes read','2764600 bytes read','Starting kernel ...','Linux version ','Kernel command line: ','Root identity matched: /dev/mmcblk0p24','Handing PID1 to /sbin/init (systemd)','USB_STATE=CONFIGURED','Kernel panic','E850_BOOT_LOAD_FAILED','E850_CORE STOP','ACM gadget bound','wlbt:']:
+ print(k,t.count(k))
+PY
+```
+
+### 새 기본 자동 기동의 SSH 원본 보존
+
+WSL Ubuntu · SHA256 `9579578539be6f14caea40f40aab602c8eec2ea3065322125ac7feff1e54f424`
+
+```bash
+python3 -I - read <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-retrieve-err-',delete=False) as f:
+   f.write(r.stderr);print(P(f.name).name)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+boot='31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819'
+import gzip
+data=gzip.decompress(ssh('set -eu;test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+';gzip -1c /run/e850-platform-startup.kmsg'))
+import re
+assert hashlib.sha256(data).hexdigest()=='c453ae6799482732f66f4e4b22ce42a60b635a0ee5e5f02297bb1ac9cdb8e8be'
+seq=[int(x) for x in re.findall(rb'(?m)^\d+,(\d+),\d+,[^;\n]+;',data)]
+assert 0<len(data)<8388608 and seq==list(range(len(seq)))
+print('SSH_NEW',seq[-1],len(data))
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-default-start-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name)
+PY
+```
