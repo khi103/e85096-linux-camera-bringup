@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:31 KST)
+## 현재 재개 지점 (2026-12-16 11:34 KST)
+
+- 3bac987 e850-lan-boot-2a88f9e2c1. 이전 USB 커서에서 unexpected_history_gap. 재부팅 전 중단. e850-platform-obs-94a3c8d07bdd.json 3961–5258 확인. [R128 수정 명령](archive/20261216-lan9514_KO.md)으로 4795·4920 원본과 저널 검증 후에만 전환한다.
 
 - 7f93987 이후 e850-platform-obs-57ccd3ecc48f.json에서 기존 77개+기존 USB 시험의 xhci_exynos 확인. [1회 시험 명령](archive/20261216-lan9514_KO.md)과 R127 회귀 통과. 122개 파일·온도·역할·복구·저널 검사를 모두 통과한 경우에만 RAM DT 시험. 새 기동 후 LDO24와 eMMC, Wi-Fi, 온도부터 확인한다.
 

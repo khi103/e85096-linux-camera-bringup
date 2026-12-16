@@ -379,7 +379,7 @@ def cycle(mon):
     guard(mon)
     print('USB_RESTORED', flush=True)
 
-def position_monitor(mon):
+def position_monitor(mon, *, anchor=None):
     # This historical journal snapshot only authorizes the start cursor of
     # a new observation. No gap can be repaired during the trial.
     need(BOOT_SHA == 'f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846', 'unreviewed_boot')
@@ -415,10 +415,14 @@ def position_monitor(mon):
         try:
             rec = os.read(mon.fd,65536)
         except BrokenPipeError:
-            need(last == 812 and not lost, 'unexpected_history_gap')
+            need(not lost and (last == 812 or (last is None and anchor is not None)), 'unexpected_history_gap')
             lost = True
             continue
         level,n,stamp = map(int,rec.split(b',',3)[:3])
+        if anchor is not None and last is None:
+            need(n == 0 or 3664 <= n < 4795, 'history_start')
+        if anchor is not None and n == 4795:
+            need(hashlib.sha256(rec).hexdigest() == anchor, 'history_anchor')
         need(0 <= n <= 4795 and (last is None or n == last+1 or
              (lost and last == 812 and 3664 <= n < 4795)), 'history_boundary')
         need((stamp,level % 8) == tuple(map(int,fields[n][:2])), 'history_mismatch')

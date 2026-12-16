@@ -1048,7 +1048,7 @@ def start_lan_cursor(mon):
         need(not re.search(FAULT,msg,re.I) or re.search(BENIGN,msg),'prior event '+str(i))
     mon.out.close()
     mon.out=(STAGE/'after-4795.kmsg').open('xb')
-    usb['position_monitor'](mon)
+    usb['position_monitor'](mon,anchor='22f5e780381cb00613bf948742586f1587655d8d21f108c4a798bc7b891d0daa')
     need(mon.last>=4920,'USB restoration history')
 """
 
@@ -1064,7 +1064,14 @@ def lan_guard(f,ctx,boot,hdsha):
     src=f.once(src,"need(self.seen and read('/proc/sys/kernel/random/boot_id')",
                "need(self.last is not None and self.last>=4795 and read('/proc/sys/kernel/random/boot_id')")
     health=f.once(ITMON_HEALTH,"len(read('/proc/modules').splitlines())==77","lan_idle()")
-    body=LAN_CHECK+health+'TRIAL=True\n'+ITMON_POST
+    network=Path(__file__).resolve().parents[1]/'functional-acceptance/e850-network-functional.py'
+    import runpy
+    trial=runpy.run_path(str(network))['USB_TRIAL']
+    cursor=trial[trial.index('def position_monitor('):trial.index('def run_trial(')]
+    need('def ' not in cursor[4:] and 'history_anchor' in cursor,'USB cursor source')
+    body=LAN_CHECK+'\nexec('+repr(cursor)+',usb)\n'+health+'TRIAL=True\n'+ITMON_POST
+    src=f.once(src,"need(n>4795 and self.last==n,'cursor')",
+               "need(n>4795 and (n!=4920 or hashlib.sha256(b).hexdigest()=='840f6addbdf48bad61c3687af37bb3f55486e08b960bf397de5542c08766569d'),'cursor')")
     body+="need(opt and bound and lines==[1,1],'ITMON binding')\n"
     src=f.once(src,'state();mon=Monitor()\n',body+'state();mon=Monitor()\n')
     src=f.once(src,'    mon.drain();need(ident(log)','    start_lan_cursor(mon);mon.drain();need(ident(log)')

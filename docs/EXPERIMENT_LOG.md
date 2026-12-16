@@ -4458,3 +4458,10 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-57ccd3ecc48f.json SHA256 19ed53931bae41d21763c2c27656e81440af35d61424b80757b16b5b81b6066d, COM12 1/1 rc=0. FTDI 노드 확인, ttyGS0, configured, taint 12288. 이전 76개+debug_snapshot_debug_kinfo의 정렬한 이름과 상태 해시 a7f8b8d9cc3721d0f0c21e527270902cb3891d8792306757fe58fd599be835d4, 추가 xhci_exynos. 이전 작업 SHA256 확인.
 - [실행 코드와 회귀 시험](archive/20261216-lan9514_KO.md). e850-ov-functional-trial.py a39606b5bd6b36c7f3fe522e4a2b1605fb5c01beb1a036a82ea2bd07ef227727. 기존 설치 검토의 교환 후 122개 목록을 재사용했다. 검사 35840 B 7c0bc06b2a1e227cdc0db3c5dc551560b37805a31a6eea5974847216474b261a. WSL LAN_GUARD_FIXTURES_PASS, 모듈 부재·대체, 부팅 변경, 로그 유실·순번 누락·I/O·SError·긴급 메시지 거부, 기존 허브 진단 통과. R127 전압 표기 수정과 네 반례, 전체 DT 재대조 통과. 실기기 적용 전이다.
+
+## 2026-12-16 11:34 KST — LAN 시험 부팅 전 관측 경계 불일치
+
+- 3bac987 실기기 e850-lan-boot-2a88f9e2c1. ITMON_OBSERVED 1 1 1 1 이후 position_monitor unexpected_history_gap, AUTONOMOUS_RC=1. 보드 재부팅과 RAM DT 변경 모두 미실행. session.log 34697 B dae8f872c0d15666e04d5e641867fbfe893071d962ff5c1b4f64c08bb4fbf7fb, progress.log 34505 B b77baa9c6f868c8e51b2151aae927836c2baf9920f18dd1af81a75b2ecfcb123. 저장된 이전 커서 밖의 EPIPE 위치와 기준점의 존속 여부만 조회. COM12 COUNT 1 MAX 696 bash -n 통과.
+
+- e850-platform-obs-94a3c8d07bdd.json 5639f6c83f47cce07a21361791fc8a09789273ee76d5d5d83b3ca533d7323147. 재조회 시 3961–5258 연속. 이전 첫 EPIPE의 정확한 좌측 번호는 미확인. 기동 원본과 검토한 4796개 저널, 남아 있는 4795·4920 원본 해시를 함께 요구하도록 공통 position_monitor와 LAN 검사 변경. 실시간 EPIPE는 허용하지 않는다.
+- [R128 코드와 명령](archive/20261216-lan9514_KO.md). e850-network-functional.py f584c6c57838fbd5fe52fe6a604b295c4e16d5c22a8c118ebfafe700e711cf8d, e850-ov-functional-trial.py a717717d71b800736df31787ada85d0701f7895876561ae2903b2dda97fdc900. 관측 시작 9개 및 거부 8개, WSL 39173 B 5250eaf8bf4f3159170f168f65eb95b520c9aa9fd616fd4b3f36935cc0e0ef68, 모의 객체 잔류 KeyError 수정 후 LAN_GUARD_FIXTURES_PASS, ENDPOINT_NEGATIVE_PASS. 수정 후 전환 미실행.
