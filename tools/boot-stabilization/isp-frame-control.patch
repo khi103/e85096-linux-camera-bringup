@@ -1,0 +1,50 @@
+--- a/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c
++++ b/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c
+@@ -666 +666,12 @@
+-	return 0;
++	/* Only these callers cancel before dispatching a rejected shot. */
++	switch (hw_ip->id) {
++	case DEV_HW_3AA0:
++	case DEV_HW_3AA1:
++	case DEV_HW_3AA2:
++	case DEV_HW_3AA3:
++	case DEV_HW_ISP0:
++	case DEV_HW_ISP1:
++		return ret;
++	default:
++		return 0;
++	}
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c
+@@ -552,0 +553,5 @@
++	if (frame->shot && !frame->shot->ctl.aa.aeTargetFpsRange[0]) {
++		mserr_hw("zero minimum target fps", instance, hw_ip);
++		return -EINVAL;
++	}
++
+@@ -793,2 +798,4 @@
+-		if (ret)
+-			mserr_hw("set_ctrl fail", instance, hw_ip);
++		if (ret) {
++			mserr_hw("set_ctrl fail (%d)", instance, hw_ip, ret);
++			goto restore_dma;
++		}
+@@ -810,0 +818 @@
++restore_dma:
+@@ -816 +824,2 @@
+-	set_bit(HW_CONFIG, &hw_ip->state);
++	if (!ret)
++		set_bit(HW_CONFIG, &hw_ip->state);
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c
+@@ -754,2 +754,4 @@
+-		if (ret)
+-			mserr_hw("set_ctrl fail", instance, hw_ip);
++		if (ret) {
++			mserr_hw("set_ctrl fail (%d)", instance, hw_ip, ret);
++			return ret;
++		}
+@@ -792 +794,2 @@
+-	set_bit(HW_CONFIG, &hw_ip->state);
++	if (!ret)
++		set_bit(HW_CONFIG, &hw_ip->state);
