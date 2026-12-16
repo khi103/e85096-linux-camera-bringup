@@ -4715,3 +4715,21 @@ e850-isp-caps-jj9ae424.txt 488 B SHA256 4f0ec5fbcbe9d3245cf09d82bfc934a3f2e7b840
 is-dt.o와 is-vender.o만 증분 컴파일. ABI 309/52, 경고 0. 기존 DT와 후보 DT별 20건 UBSan 통과, CIS 5+13·음성 10 통과. [소스와 시험](archive/20261216-isp-front_KO.md)에서 ASan·UBSan 및 비활성 저장을 연속 처리한다. [코드와 근거](archive/20261216-isp-ready_KO.md).
 
 16:16 KST. [전면 단일 카메라 프로필](archive/20261216-isp-front_KO.md) ASan·UBSan 40건 통과. e850-inactive-ov-front-akh5f5vz/manifest.json b47a6a346347e9b8822be6badb621cdc934b117d78cb15299261a1d0d4f8bbec 재열람 일치. 개인 WSL, Library 미연결. 전원 요청 전 검사를 포함한 4225e64c… 모듈 후보이며 보드의 -22 해소는 아직 미판정이다. 전원 전환과 튜닝 파일 실행 없음.
+
+### 2026-12-16 16:19 KST — 실제 보드의 ISP 배치 전제
+
+a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-isp-trial-check-wj2t01ln.txt SHA256 a5df268d29b835ee61ca15db75db0ae70a53dbede174ca33d5baba070a644c51. fimc_is Live 1, is_cis_ov5647 Live 0, 기동용 cfc40669… 모듈과 422772c6… 계획. 44/42/40°C, 실패 서비스 0, sudo -n id 종료 1. 기존 SSH는 동작하고 COM12는 PuTTY 사용 중이다. 서비스가 실제 쓰는 기동 코드와 계획을 함께 대조한다.
+
+16:21 KST. e850-isp-current-73jfogef 원본 3개 보존. 호스트 조합 7879735 B d886cde5ecfc10c50018bff66652518fee267d0c22c2ffcbcaf189c202df4fbc, 변경 2개, 기동 계획 02df8dcb…. 모듈 의존성, 명령 4833자와 내장 Python 컴파일 확인. 실제 SSH와 FTDI를 직전 확인했고 전송은 기존 엄격한 호스트 키 확인을 재사용한다. [코드 및 결과](archive/20261216-isp-stage_KO.md).
+
+16:22 KST. 실제 SSH RC0, stderr 0, STAGED d886cde5ecfc10c50018bff66652518fee267d0c22c2ffcbcaf189c202df4fbc, FILES_OK 21 NO_LOAD. 02df8dcbfa70c883f1d5afce8496e54f80a47ce7bc22f9bc2345fe0043d1260b 계획의 21개 파일과 원래 서비스, 스냅샷, 기동 인자, 현재 DT 검사 통과. 실사용 모듈 교체 전. [코드 및 결과](archive/20261216-isp-stage_KO.md).
+
+16:24 KST. CPIO 131개 중 stage1-storage만 변경. systemd-analyze verify 종료 0, QEMU BusyBox 구문과 해시 일치·불일치·심볼릭 링크 검증. 실제 bind mount는 미실행. 생성한 initramfs 2768766 B 2e12cdfa42aa4e3ebee64667e0901cfe7dad16fcf3c06ef234d64caf9bd51139, CRC32 1c3f3b8f. 추가 전송의 첫 로컬 dry 호출에서 모드 인수가 빠져 송신 전 중단했다. 진입점 인수 수정 후 통과. 저장 서비스 파일은 변경하지 않는다. [코드 및 결과](archive/20261216-isp-stage_KO.md).
+
+16:26 KST. 추가 전송 OV_ONCE_2_FILES_OK. R155 수정. 관리자 배치 코드 58f11dfd95528d1b734410f87fa7eaeecaacac4f064dc1d3078acb9b6e16e763, cmd 4078자, 호스트 7파일·음성 3건, 인수와 압축 왕복 확인. 로컬 SSH 창에서 사용자만 sudo 인증하고 비밀은 수집하지 않는다. [코드 및 결과](archive/20261216-isp-stage_KO.md).
+
+16:29 KST. 최초 창의 비밀 입력과 종료 원인은 미확인이다. 비실행 인수 SHA 일치. 실제 기존 모듈 링크 수 2로 이전 검사가 반드시 중단될 조건을 찾았다. R156 호스트 5건 통과. 새 스크립트 48c1199d8337e6f6d20f2a1157e195f26b0bd6aa0d3fc8858582a434d9f9c424. 수정본은 READY 이전에는 SSH를 시작하지 않는다. [코드 및 결과](archive/20261216-isp-stage_KO.md).
+
+16:30 KST. R157. SSH 진입 전 Windows 창 생성에서 액세스 거부. 기존 방식으로 복귀해 [실행기](../tools/boot-stabilization/Stage-E850Isp.ps1) 2d004dee35c1f710ab1d954e7e4934eaa44866b538062daff56655f32e3bb02c, [배치 코드](../tools/boot-stabilization/e850-isp-stage.py) 48c1199d8337e6f6d20f2a1157e195f26b0bd6aa0d3fc8858582a434d9f9c424 확인. 코드 전송 후 보드 SHA 일치. [코드 및 결과](archive/20261216-isp-stage_KO.md).
+
+16:31 KST. 일반 WSL과 Windows -File 경로에서 사용자가 로컬 입력한 뒤 SSH_RC=0. 기존 기동 코드의 관리자 state(False), dt_preflight, files 21 및 baseline 통과. 별도 SSH로 root:root 0700 디렉터리, 서비스 active와 ext4 오류 0 확인. 설치 완료와 실제 적재를 구분한다. [코드 및 결과](archive/20261216-isp-stage_KO.md).

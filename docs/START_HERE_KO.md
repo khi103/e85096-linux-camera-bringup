@@ -4,6 +4,8 @@
 
 ## 새 보드에서 시작하기
 
+[실제 보드의 시험용 분리 설치](archive/20261216-isp-stage_KO.md)는 기존 기동 계획과 ABI를 확인하고 새 디렉터리에만 저장한다. 실행 중인 모듈의 교체나 영구 부팅 설정을 포함하지 않는다.
+
 [단일 OV5647 연결](archive/20261216-isp-front_KO.md)에서는 DT의 sensor_id와 vender/front_sensor_id가 모두 219인지, position이 1인지 확인한다. 이 값은 센서 종류와 전면 위치를 뜻한다. 새 보드의 장치 주소나 고유 식별자로 사용하지 않는다.
 
 [OV5647 하드웨어 ISP 준비 조건](archive/20261216-isp-ready_KO.md)을 먼저 확인한다. 전면 센서와 모듈 ID, DT의 setfile_name, 현재 커널의 펌웨어 검색 경로를 확인한다. 장치 번호는 새 보드의 /sys/class/video4linux에서 이름과 부모로 찾는다. QUERYCAP 응답만으로 촬영 성공을 판정하지 않는다. 호환 입력이 없는 경우 영상 처리 시작 제어를 보내지 않는다.
