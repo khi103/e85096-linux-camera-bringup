@@ -4545,3 +4545,7 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - e850-platform-obs-7e8fdc49395e.json 8a815663a90bc4b3c44e3f2a32aace8c1bfd7f6423af168a34af9140834249cf. 줄바꿈 변환 뒤에도 80건, 442 이후 67건 불일치. 추가 조회는 종류와 범위별 건수만 확인하며 원본은 변경하지 않는다. COUNT 1 MAX 907 bash -n 통과.
 
 - e850-platform-obs-662b356df5dd.json 868e8acaaa2733cde088ac96907d5b3a48530296984c9a2a59688adfd437f44b. 442~1150의 709개 행 완전 일치, 이후 67행 본문 차이. [R133 근거 및 명령](archive/20261216-usb-window_KO.md). e850-network-functional.py 92e337452402e228d12c5a21bc1275d9e96f7b54dd97fd289761d57fdd12f2fa. 호스트 대역 3개 통과, 경계 훼손·추가 EPIPE 등 11개 거부, 기존 역할·신호·인증 회귀 통과. 이전 작업 만료 검증 후 새 준비 경로 24개 MAX 863 bash -n 압축 왕복 통과. 실제 전환 전.
+
+- 1fe5035 e850-platform-obs-998bbea16f4e.json c26068be6753c7d635cab83d8c77a8d7186b9d6923d312d24e1899f4c9efcbf9 24/24 old_expired armed_wait. 요약은 이전 작업과 동일하지만 실제 임시 작업은 998bbea16f4e, 22915 B 5a956f4887083e523591d8173d4986e66c7c747fa6b5db22acb1fd852a4df54a. 독립 SSH 조회 전용. 신호는 dry만 확인한다.
+
+- e850-usb-read-y3uhvkb7.txt bfd63b84c2bb61ee3bcdc76a5914c434254ee4db40adc7bbbd988ee516439098. 실제 443~811, 813~1067 보존 원본 검증 통과. 40/40/40°C, SSH rc0 UDC configured·On, ROLE active, READY 1, 변경 0회, ticket_absent. 전달 dry PowerShell 구문 및 1004 B, SSH 읽기 2464/2156 확인. 사용자에게 새 분리 요청.
