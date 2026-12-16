@@ -1040,3 +1040,38 @@ foreach($pr in $pp){"HasWindow="+($pr.MainWindowHandle -ne 0); "Title="+($pr.Mai
 "Viewer="+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.MainWindowHandle -ne 0}).Count
 "Links="+@(Get-NetTCPConnection -RemoteAddress 127.0.0.1 -RemotePort 15990 -State Established -ErrorAction SilentlyContinue).Count
 ```
+
+### 복구 부팅에서 준비 전후의 카메라 오류 구분
+
+WSL Ubuntu · SHA256 `236bd5fe71b548a6ce6d6337ea415fbbe194edd228e678c666cc6717c9e70217`
+
+```bash
+python3 -I - <<'PY'
+import re,hashlib
+from pathlib import Path
+d=Path.home()/'.local/share/e850-evidence'
+def read(n,h):
+ b=(d/n).read_bytes()
+ assert hashlib.sha256(b).hexdigest()==h
+ z=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+ assert b''.join(z)==b
+ return {int(l.split(b',')[1]):l for l in z}
+a=read('e850-reset-start-0i1a9fs6.kmsg','bf211e4108c5d2af10faf1ead4a1d442a4ea97a4fcf3b2f13cfc67153f6b9850')
+b=read('e850-reset-live-esrkuvgg.kmsg','c16072a298c0528ecaa2e3da95846c05108407de93c7a0ea53ca7802b5c79f6e')
+assert all(a[i]==b[i] for i in a.keys()&b.keys())
+a.update(b)
+assert list(a)==list(range(2417))
+def select(v):return [n for n,b in a.items() if v in b]
+core,=select(b'E850_CAMERA_CORE_READY')
+sensor,=select(b'E850_CAMERA_SENSOR_READY')
+cis,=select(b'OV5647 bound to sensor')
+ids=select(b'is_resource_open is fail(-11)')
+print('core,sensor,cis',core,sensor,cis,'before core',len([n for n in ids if n<core]),'before sensor',len([n for n in ids if core<n<sensor]),'later',len([n for n in ids if n>=sensor]))
+for term in [b'failed to read out thermal zone',b'Failed to get power coeff from ECT',b'Failed to read regdb freq_ranges',b'is_vender_dt is fail',b'failed to register cpuidle driver',b'ITMON probe',b'itmon_probe',b'itmon probed',b'failed to enable ep0',b'EXT4-fs error']:
+ print(term,select(term))
+PY
+```
+
+c157a68 이후 실측 범위는 seq 0–2416이다. is_resource_open의 -11은 코어 준비 1925 이전 23건, 센서 준비 1952 이전 추가 5건, 그 이후 0건이다. r3-residual-ov5647의 drivers/media/platform/exynos/camera/is-resourcemgr.c 1618–1631에서 두 준비 조건에 대해 -EAGAIN을 반환한다. OV5647 결합은 1970이다. 이 구간에서 준비 후 같은 오류의 지속은 확인되지 않았다. 정상 프레임을 입증하는 자료는 아니다. 별도 1673–1684의 chain 및 vendor DT 속성 -22는 실제 적용 모드별 영향 확인이 필요하다.
+
+TMU 초기 읽기 실패 6건은 959–1005, ECT 냉각 전력계수 조회 실패 2건은 1078·1091이다. 이후 활성 상태와 실제 온도, 냉각 연결을 확인했다. 2314의 regdb 조회 실패 시 r3의 drivers/net/wireless/scsc/mgt.c 893–902에 펌웨어 국가 목록 조회 분기가 있다. 연결 성공과 regdb 파서 문제를 구분한다. 247의 cpuidle은 기존 cpuidle.off=1 구성과 함께 해석한다. 별도 ABOX 음원 파일과 CP 모뎀 진단은 현재 과제 범위의 독립 시험 대상이 아니다. 어떤 오류도 일괄 무시하지 않는다.

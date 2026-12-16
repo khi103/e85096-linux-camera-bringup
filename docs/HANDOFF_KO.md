@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 15:52 KST)
+## 현재 재개 지점 (2026-12-16 15:55 KST)
+
+- c157a68 이후 [복구 부팅 로그 판독](archive/20261216-reset-prep_KO.md). seq 0–2416에서 카메라 -11은 코어·센서 준비 전 28건, 준비 후 0건. OV5647 결합 1970. 별도 vendor DT -22, regdb 조회 및 ECT 전력계수 문제는 유지. ISP 데이터와 카메라 DVFS 실측은 여전히 필요하다.
 
 - 27341cc 이후 [RESET 1회 및 실제 관리자 복구](archive/20261216-reset-prep_KO.md). 승인된 1회 사용 완료. 추가 전원 전환 금지. WSL e850-ftdi-reset-17r5libt, RAM 후보 41d7abe4… 2767853 B, CRC 217d1497. UART boot 및 실제 COM12 UID 0, configured high-speed. 커널 0–2416 연속, EP0 실패·재시도·ext4 오류 0. USB 초기화 순서 실기기 1회 통과. 이번 부팅 해시 a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a.
 - e850-platform-obs-38980808daa1.json 및 e850-platform-obs-cf09da9bcdd9.json. Wi-Fi 자동 연결, 77개, 실패 서비스 0, 43/40/39°C. PC에서 키 기반 SSH, 기존 실행기로 뷰어와 터널 재연결. 사용자가 COM12에서 보드 전용 암호 설정, 일반 계정 상태 P와 SSH sudo UID 0 확인. 비밀 입력은 사용자 개인 콘솔에서만 한다. PuTTY가 COM12를 점유할 수 있다. 닫기 전에 상태를 확인하고 SSH를 기본으로 사용한다. FTDI는 U-Boot 복구용이고 Linux ttySAC0 로그인은 비활성이다.
