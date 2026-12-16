@@ -2,6 +2,8 @@
 
 ## 현재 재개 지점 (2026-12-16 13:47 KST)
 
+- a855022의 문서 추출 때 닫는 표시 한 글자가 남아 Bash 구문 검사가 실패했다. 대상 실행 전 종결 행 기준으로 수정하고 해시를 다시 계산했다. R137. 재부팅 준비 코드는 [수정본](archive/20261216-wlan-thermal_KO.md) 기준이다.
+
 - e850-platform-obs-1c324cced365.json daccecc7423445c184a97acab4124df67679df59b53cd321134111d12e03e057. 설치본과 복구본 해시, 78개 모듈, TX 오류와 시간 초과 0, deferred 0. [현재 부팅 한정 RAM 재검증](archive/20261216-wlan-thermal_KO.md) WSL 준비 완료. 새 부팅 결과 전까지 이력 재실행 금지.
 
 - 22ce9eb. e850-wlan-worker-6ce75c188649.json 480b552f572fb1475f060b0b342c7feb5a414ac59fd13096842d3fd1a9011227. COM12 21/21, WLAN_REPAIR=UPDATED. 기동 코드 ae18863c…, 백업 .before-thermal-6ce75c188649 374038a9…. 재시작 없음. 다음은 기존 RAM 설정에서 자동 기동 및 실제 온도 확인.

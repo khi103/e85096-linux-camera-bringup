@@ -4591,3 +4591,5 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-1c324cced365.json daccecc7423445c184a97acab4124df67679df59b53cd321134111d12e03e057. 설치본과 복구본 해시, 78개 모듈, TX 오류와 시간 초과 0, deferred 0. [현재 부팅 한정 RAM 재검증](archive/20261216-wlan-thermal_KO.md) WSL 준비 완료. 새 부팅 결과 전까지 이력 재실행 금지.
 - R136. e850-ov-functional-trial.py c5e63e5d67bb5f99cae61c35a6e878322a84dff5804ebb1318de7e7bc26ef000. WSL 검증 본문 41838 B ebfd5af0027c956e18723b3fe7d11624ae14a550e9eb00fdd067f86d5071e6bb. 이전 코드 09d0ecc6…. 실제 실패 5개와 추가 실패·변조·역할 쓰기·다른 Wi-Fi 원인 반례, 온도·로그·모듈 회귀 통과. 기존 복구 키트는 전체 eMMC 이미지를 포함하지 않는다. 정상 재부팅 한 번, UART RAM 변경, 현재 저장 프로필 보존. 독립 POWER 시험 아님.
+
+- a855022의 문서 추출 때 닫는 표시 한 글자가 남아 Bash 구문 검사가 실패했다. 대상 실행 전 종결 행 기준으로 수정하고 해시를 다시 계산했다. R137. 재부팅 준비 코드는 [수정본](archive/20261216-wlan-thermal_KO.md) 기준이다.

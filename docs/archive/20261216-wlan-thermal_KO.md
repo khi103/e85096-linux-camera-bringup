@@ -222,7 +222,7 @@ PY
 
 ### 현재 부팅에 한정한 정상 재부팅과 RAM DT 적용
 
-WSL Ubuntu · SHA256 `843bff4b5e84e67fefe353fb452f8280b9f699af304061e80773cbe2ee5d9061`
+WSL Ubuntu · SHA256 `4b06827cc33665cef2a0da50d09fd48795c06174e2238f466829893ae66de6fa`
 
 ```bash
 wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'PY'
@@ -368,5 +368,4 @@ with (result/'session.log').open('xb') as log,(result/'progress.log').open('x') 
  f.jwrite(result/'restored-boot.json',{'boot':fresh,'args':expected})
  print('LAN_NATIVE',sha(fresh.encode()),file=console,flush=True)
 PY
-`
 ```
