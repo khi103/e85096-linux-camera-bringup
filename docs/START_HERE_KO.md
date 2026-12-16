@@ -10,6 +10,8 @@ Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](.
 
 ### 기본 부팅 확인 순서
 
+[초기 USB 복구 모듈 소스와 빌드](../modules/e850-vbus/README_KO.md)는 이 저장소에 포함했다. [초기 파일 대조](archive/20261216-independent-boot_KO.md)에 따라 VBUS는 디버그 정보 제거본을 사용하고 RTC는 커널 빌드의 drivers/rtc/rtc-s2mpu12.ko를 그대로 bin/e850-rtc-s2mpu12.ko로 넣는다. 기존 r3 커널 생성 트리를 사용한 모듈 검증이다. 신규 PC에서의 전체 커널 빌드와 무케이블 POWER 검증은 남아 있다.
+
 [초기 RAM 모듈 목록](../initramfs/ov5647/early-modules.tsv)의 order 열은 이 보드에서 실제로 적재한 순서이며 depends 열은 먼저 필요한 모듈이다. 신규 빌드에서는 WSL Ubuntu에서 해당 모듈 파일에 `modinfo -F vermagic 파일명.ko`와 `modinfo -F depends 파일명.ko`를 실행해 부팅 커널과의 일치 및 선행 의존성을 확인한다. [초기 USB 구성과 온도 검사](archive/20261216-early-ov_KO.md)에서 실기기 저장본과 후보를 구분한다. [76°C 초기 검사 후보](archive/20261216-ov-reserve_KO.md)는 보드에 별도로 저장한 실험용이다. 실제 기동 전에는 기본 설치에서 제외한다. 기존 실험 폴더의 XZ 보관 작업은 이 보드의 공간을 확보한 이력으로, 새 보드에 필요하지 않다.
 
 이 보드는 U-Boot가 eMMC p24의 /boot/Image-r3 및 /boot/e850-r3-tmu-trial 아래의 ov5647.dtb와 trial-initramfs.cpio.gz를 읽는다. 새 보드에서는 U-Boot 콘솔에서 `printenv bootcmd e850_kernel e850_dtb e850_initrd e850_fdt`로 실제 장치와 경로, 길이 검사를 먼저 읽는다. 아래의 실험 보드 전용 명령 묶음은 신규 설치기가 아니다.
