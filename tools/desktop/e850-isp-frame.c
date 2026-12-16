@@ -131,6 +131,63 @@ int e850_capture_info(enum e850_role role, const struct v4l2_buffer *b,
     return 0;
 }
 
+static int stream_queue(int fd, enum e850_queue_id id, unsigned long op)
+{
+    enum v4l2_buf_type type = id == E850_Q_SS1 || id == E850_Q_I0S
+        ? V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE : V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
+    return ioctl(fd, op, &type) < 0 ? -errno : 0;
+}
+
+int e850_stop_queues(struct e850_streams *q)
+{
+    if (!q || !q->attempted)
+        return -EINVAL;
+    int first = 0;
+    for (int i = E850_Q_COUNT - 1; i >= 0; --i) {
+        unsigned bit = 1u << i;
+        if (!(q->active & bit))
+            continue;
+        /* Preserve every failure. Never retry a transition on an unknown fd. */
+        if (!q->stopped)
+            q->stop_error[i] = stream_queue(q->fd[i], i, VIDIOC_STREAMOFF);
+        if (!q->stop_error[i])
+            q->active &= ~bit;
+        else if (!first)
+            first = q->stop_error[i];
+    }
+    q->stopped = 1;
+    return first;
+}
+
+int e850_start_queues(struct e850_streams *q, int ss1, int vc0, int p31,
+                      int i0s, int m0p)
+{
+    const int fds[E850_Q_COUNT] = {m0p, i0s, p31, vc0, ss1};
+    if (!q)
+        return -EINVAL;
+    if (q->attempted || q->active || q->stopped)
+        return -EBUSY;
+    for (int i = 0; i < E850_Q_COUNT; ++i) {
+        if (fds[i] < 0)
+            return -EBADF;
+        for (int j = 0; j < i; ++j)
+            if (fds[i] == fds[j])
+                return -EINVAL;
+    }
+    memcpy(q->fd, fds, sizeof(fds));
+    q->attempted = 1;
+    for (int i = 0; i < E850_Q_COUNT; ++i) {
+        int rc = stream_queue(q->fd[i], i, VIDIOC_STREAMON);
+        if (rc) {
+            /* Report the original failure even when rollback also fails. */
+            e850_stop_queues(q);
+            return rc;
+        }
+        q->active |= 1u << i;
+    }
+    return 0;
+}
+
 int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format)
 {
     if (!plane(shot, size) || !request ||

@@ -17,6 +17,22 @@ enum {
 enum e850_role { E850_31P = 22, E850_I0S = 30, E850_M0P = 70 };
 int e850_set_format(int fd, enum e850_role role);
 
+/* N23 front preview. 31S and M0S use OTF, not additional DMA queues.
+ * One zero-initialized state per set of configured, allocated, open fds.
+ * Keep the fds valid through stop. Sensor control and QBUF are separate.
+ * Stop the sensor and drain the outstanding work before normal teardown.
+ * Any nonzero stop_error leaves ownership unresolved until device close. */
+enum e850_queue_id { E850_Q_M0P, E850_Q_I0S, E850_Q_31P, E850_Q_VC0,
+                     E850_Q_SS1, E850_Q_COUNT };
+struct e850_streams {
+    int fd[E850_Q_COUNT];
+    int stop_error[E850_Q_COUNT];
+    unsigned active, attempted, stopped;
+};
+int e850_start_queues(struct e850_streams *q, int ss1, int vc0, int p31,
+                      int i0s, int m0p);
+int e850_stop_queues(struct e850_streams *q);
+
 /* Feed the result of DQBUF together with the original mapped CAPTURE pair.
  * The capture index and the paired leader index need not be identical. */
 struct v4l2_buffer;
