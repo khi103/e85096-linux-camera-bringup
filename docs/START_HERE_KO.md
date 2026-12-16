@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+설치·복구 콘솔은 [J1 Micro USB와 별도 UART](archive/20261216-usb-route_KO.md)를 구분한다. USB Host 확인을 위해 부팅 스위치 SW1을 바꾸지 않는다. ACM과 내부 허브는 같은 신호 경로를 공유한다. J1 분리만으로 Linux의 Host 역할 전환을 보장할 수 없다.
+
 OV5647 입력은 [CIS와 3AA의 색 배열 및 크기 조건](archive/20261216-isp-input_KO.md)을 확인한다. 후보는 OTF 입력을 BGGR로 맞추고 전체 DMA 입력 높이에 실제 높이를 사용한다. 이 변경의 보드 적용은 아직 검증 전이다. 설치 전 다른 센서의 ISP 파일을 복사하지 않는다.
 
 ISP 자료를 준비할 때 [적용 대상과 제외한 파일](archive/20261216-isp-obte_KO.md)을 대조한다. 보드 Linux 셸에서 `ls -ld /sys/class/misc/is_simmian /dev/is_simmian`으로 등록과 권한을 확인할 수 있다. 이 진단 장치에 접근하기 위해 권한을 완화할 필요는 없다. 초기 튜닝 파일은 별도로 확보해야 한다.

@@ -4410,3 +4410,14 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - 5c35e8f 기준. [회로도 15–16쪽](https://www.96boards.org/documentation/consumer/e850-96b/hardware-docs/files/e850-96b-schematics.pdf#page=15)의 LAN9514와 U18 사이 USBDP5_D 및 USBDM5_D를 대조했다. 기존 일반 계정 SSH 전송의 부팅·ACL 확인 유지. R108·R116·R119 적용, sh -n, 인코딩 왕복, 명령 2070자. 루트 허브 없음과 모의 USB 장치 2건 수용, 수 불일치·필드 손실·종료값·완료 누락 거부. USB 역할 변경 없이 등록 상태만 확인한다.
 - [실행 이력](archive/20261216-usb-role_KO.md) SHA256 e6c81a6d5618789fa35ef5aaba79f8158df685f3360598be0c592ef7ad2f2513. 같은 부팅 SSH_RC=0, stderr 0 B, USB=0:0, IDS=none, UDC=configured, ROLE=none. USB 장치 모드에서 Host 루트 허브가 없으므로 개별 NPU 고장 또는 미실장 여부를 판정할 수 없다.
+
+## 2026-12-16 10:45 KST — USB 신호 선택과 Host 준비
+
+- f61bb67. [회로·드라이버 대조 및 실제 호출 경로](archive/20261216-usb-route_KO.md). 매뉴얼의 SW1 설명을 시험 지시로 사용하지 않는다. R108·R116·R119 적용. 이전 ab2216.zip SHA256·CRC와 b_peripheral/configured/1/1 확인. 기존 cold-observe.load → exchange → PowerShell COM12 → 대상 셸에서 동일 부팅 확인을 유지한다. dry 3줄 최대 668 B, bash -n과 정상·변형 레이블 및 마커 고유성 확인. 연결 상태에서 GPA0[0]과 적재·의존성·온도·파일 해시만 확인한다.
+- 실측 e850-platform-obs-1fc7d0a817b5.json SHA256 c7f21565ed6737bc011b93b1013611587782455a6726afb9c8fbacf90604da1e, 3/3 RC0. b_peripheral 1/1, e850_vbus·dwc3_exynos_usb 적재, xhci_exynos 미적재, 42/40/39°C. 모듈 검색 경로의 xhci 2e68c2fc…, fimc_is 4c173c92…, CIS 19f28b78…. R122로 PIN/MUX 미확인. 실제 디렉터리명 및 0/1/2개 대역 확인, 변경분 dry 2줄 최대 631 B. 핀과 현재 직접 의존성·카메라 적재 상태만 보완한다.
+- e850-platform-obs-0b88597079e8.json SHA256 883f81a4748b38edd3c4e7034687fe496f426218f5b9719ecd423bd131878435. 2/2 RC0. UDC configured, GPA0[0] CON=0 DAT=0 PUD=1 DRV=0, MUX/GPIO UNCLAIMED. xHCI 직접 의존 3개와 fimc_is·is_cis_ov5647 live. WSL 외부 장치 조회 0403:6001 ftdi_sio, usbipd Attached, Windows ACM 1개. 사용자 입력이나 전원 조작 없음.
+- 동일 부팅 SSH 1386자 및 기존 COM12의 일시 관찰 명령 820 B. R123 대역 개행 수정 후 실제 sh -n 및 한 행·빈 파일·두 행 시험 통과. SSH와 FTDI 소유 확인 성공 때만 J1 분리 신호 관찰을 준비한다. sysfs 쓰기 없음.
+- SSH RC0, stderr 0, FTDI 소유 충돌 없음. e850-platform-obs-848c9d69a178.json 534f1db361e2c310ed6d599360fcbf556189fe483b8d95be77165cb7697b264f. /run/e850-route-848c9d69a178 기록 시작 확인. 사용자 J1 분리 후 재연결 보고. 기존 경로로 상태가 변한 행과 연속성을 확인한다. dry COUNT 2 MAX 593, 공백 있는 UDC 대역과 핀 DAT·순번 누락 거부 확인.
+- WSL에서 현재 DT와 후보의 1바이트 차이, 표 237속성 유지, 수정한 CIS의 FIMC-IS 직접 심벌 5개와 커널 13개 일치 및 CRC 변조·누락 반례 10개 거부. 비활성 파일 세 개만 묶고 부팅 파일을 교체하지 않는다.
+- [J1 관찰 및 결과](archive/20261216-usb-route_KO.md) SHA256 18cc71c518916a116845d8019e955ca4b81854c8744e88a250cf41ab4e7b5d21. e850-platform-obs-153a2d770af5.json 9f62346d6742cb3a43f66a21548c8805f46c2cc9f5260f90e0ee68fd52221fe5, RC0 2/2. 132개 중 1/43/63에서 configured/default/configured, b_peripheral과 DAT=0 유지. COM12 복귀, 41/41/40°C, WLAN carrier 1, 실패 서비스 0. R124. 실제 Host 전환 없음.
+- [카메라 입력 통합](archive/20261216-ov-pair_KO.md) SHA256 5a12983e834fd0c406d43df43c136e833227df15ee3d8c74955e6b8c8c99e516. e850-inactive-ov-pair-lbx9kuo2, manifest.json 77ca205e004d05842ccf594061c6ee2bc4ec70e95ba4ca51d674341b2c9c3885. 3개 파일 보존 후 해시 일치. 설치·기능 검증 전이다. 비공개 관찰 결과와 후보는 WSL 보존, Library 도구 미제공.

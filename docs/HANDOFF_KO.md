@@ -1,6 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 10:36 KST)
+## 현재 재개 지점 (2026-12-16 10:55 KST)
+
+- f61bb67 이후 [J1 실측](archive/20261216-usb-route_KO.md). 분리·복귀 시 configured/default/configured, b_peripheral과 DAT=0 유지. COM12 복귀. e850-platform-obs-153a2d770af5.json. SW1 변경 금지. default 단독으로 Host 전환 금지. 독립 SSH·FTDI와 물리 분리 및 Windows 미연결 확인을 함께 사용해야 한다. 실제 Host 전환 전이다.
+- [OV5647 통합 후보](archive/20261216-ov-pair_KO.md) e850-inactive-ov-pair-lbx9kuo2. 활성 DT의 DVFS·ITMON 유지, 새 CIS에서 FIMC-IS 직접 심벌 5개와 커널 13개 일치. 보드 미설치. 호환 튜닝 및 DDK·RTA 제약 유지.
 
 - 5c35e8f 이후 [USB 상태 실측](archive/20261216-usb-role_KO.md). UDC configured, USB 루트 허브 0개, Linux USB 장치 0개. NPU는 현재 보이지 않는다. 실장 여부는 USB Host 통합 시험에서 LAN9514 하위 장치와 함께 확인한다. 역할·전원 변경 없음. ISP 우선순위 유지.
 
