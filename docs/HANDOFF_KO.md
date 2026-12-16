@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 10:33 KST)
+## 현재 재개 지점 (2026-12-16 10:36 KST)
+
+- 5c35e8f 이후 [USB 상태 실측](archive/20261216-usb-role_KO.md). UDC configured, USB 루트 허브 0개, Linux USB 장치 0개. NPU는 현재 보이지 않는다. 실장 여부는 USB Host 통합 시험에서 LAN9514 하위 장치와 함께 확인한다. 역할·전원 변경 없음. ISP 우선순위 유지.
 
 - f5d09de 이후 [ISP 항목 비교와 3AA 입력 수정](archive/20261216-isp-input_KO.md). OV5647의 OTF 입력 BGGR 및 DMA 높이 수정본 호스트 48건과 두 프로필 빌드·ABI 통과. WSL e850-inactive-3aa-v6gcmjce, OV fbe1f8d7…, DVS a35aaf0d… 미설치. 밝기 두 필드만으로 OV5647용 내부 데이터 생성은 불가하다. 호환 입력 확보 후 색 표적·실제 순번과 QoS를 확인한다. 현재 부팅 26466초에 TX 시간 초과·송신 오류 0, 드롭 3건, 실패 서비스 0. 기존 단절 원인은 미확정이다.
 

@@ -4405,3 +4405,8 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - 원격 단절 이후의 추가 송신 정체를 확인하려고 R119의 일반 계정 SSH와 같은 부팅 검사를 유지했다. R108·R116에 따라 이전 큐 71개 시간 초과 2건 및 0건 형식과 필드 누락·잘못된 키·종료 코드·완료 표시 누락 대역을 검사했다. parser PASS 1899. 대용량 송신이나 무선 재연결 유발 없이 커널 누적값과 실패 서비스 수만 읽는다.
 - 수정본 함수 48개 조합 대조 성공. 두 프로필의 실제 .cmd에서 Clang 전처리로 센서 219의 OTF 분기, 전체 입력 높이와 MCSC 밝기 필드 사용 확인. 가져온 심벌 309개 및 내보낸 심벌 52개 일치. WSL 개인 경로 e850-inactive-3aa-v6gcmjce에 모듈과 로그 4개 보존, 재해시 일치. Library 연동 도구 미제공. [실험 코드와 결과](archive/20261216-isp-input_KO.md) SHA256 4d8dafae3401b217ad6ed0611636db38fc180299d3ffae86dfa68a8930de49dd. R121 수정 후 링크 후보 9개에서 로컬 경로 존재 및 Bash·Python 구문 확인.
 - 10:30 KST 비루트 SSH 관찰. 동일 부팅 26466초, WLAN carrier 1, TX 큐 71개 시간 초과 합계 0, 송신 오류 0, 드롭 3, 송신 16420505 B, carrier_changes 1. 실패 서비스 0, taint 12288. 기존 부팅에서 관측된 시간 초과 2건과 구분한다. 실제 드롭 원인과 이전 원격 단절 원인은 미확정이다. 부하·재시작·설치 없이 확인했다.
+
+## 2026-12-16 10:36 KST — 현재 USB 역할에서 NPU 인식 여부
+
+- 5c35e8f 기준. [회로도 15–16쪽](https://www.96boards.org/documentation/consumer/e850-96b/hardware-docs/files/e850-96b-schematics.pdf#page=15)의 LAN9514와 U18 사이 USBDP5_D 및 USBDM5_D를 대조했다. 기존 일반 계정 SSH 전송의 부팅·ACL 확인 유지. R108·R116·R119 적용, sh -n, 인코딩 왕복, 명령 2070자. 루트 허브 없음과 모의 USB 장치 2건 수용, 수 불일치·필드 손실·종료값·완료 누락 거부. USB 역할 변경 없이 등록 상태만 확인한다.
+- [실행 이력](archive/20261216-usb-role_KO.md) SHA256 e6c81a6d5618789fa35ef5aaba79f8158df685f3360598be0c592ef7ad2f2513. 같은 부팅 SSH_RC=0, stderr 0 B, USB=0:0, IDS=none, UDC=configured, ROLE=none. USB 장치 모드에서 Host 루트 허브가 없으므로 개별 NPU 고장 또는 미실장 여부를 판정할 수 없다.
