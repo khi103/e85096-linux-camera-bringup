@@ -4515,3 +4515,5 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-04b23e78027e.json 818f4acbd6dc457f2f53aa282c60853deeda135b12d22c9ff54c35a446faf3e6. 1/1 high-speed configured On, 대기 상태, 역할 쓰기 0, 신호 없음. [연결 관측과 원인 분석](archive/20261216-lan-wlan_KO.md). R132. e850-network-functional.py 08771aade1a476ab3e5644ee172f9099c6b16a16801c46386be21e6aa185f553, 새 작업 21416 B, 압축 왕복·22개 MAX 863, 토폴로지와 신호 검증, 링크 6개 및 무선 재개 회귀 통과. 새 작업 전송 전.
 - thermal-evidence.patch b0f2eef0c3d2e36277bc2367fa88bac9585716e65cb7e4780bf1df8fe9524af5. 실제 설치본에 적용한 WSL 후보 14450 B ae18863c08ab5258ca82a6e94f43a6fe15aa69054e0137fb4f2d6212427747a0. R130에 따라 센서 영역·온도·모드·단계 기록. 가상 경로 치환 오류 수정 후 3단계×7조건 판정 동일. 서비스 미설치.
+
+- e05501e. [같은 부팅 준비 조건](archive/20261216-lan-wlan_KO.md). 이전 임시 작업의 해시·신호 부재·시간 만료 및 역할 변경 0회를 검사한다. COM12 23개, 최대 863 B bash -n과 압축 왕복, SSH 조회 길이 2440 통과. 이전 시험은 호스트 전환 전에 차단되어 이번 부팅에서 미실행 상태다.
