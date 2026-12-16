@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:34 KST)
+## 현재 재개 지점 (2026-12-16 11:39 KST)
+
+- 8f165af e850-lan-boot-18c03aa7a2. USB_CURSOR 4795 5278 75 및 STAGED 122개 통과 후 Boot file differs. e850-platform-obs-dade23f5dab1.json에서 실제 세 파일 정상 확인. BOOT_FILES의 이전 initramfs 해시만 수정. [R129 최종 명령](archive/20261216-lan9514_KO.md)에서만 재개.
 
 - 3bac987 e850-lan-boot-2a88f9e2c1. 이전 USB 커서에서 unexpected_history_gap. 재부팅 전 중단. e850-platform-obs-94a3c8d07bdd.json 3961–5258 확인. [R128 수정 명령](archive/20261216-lan9514_KO.md)으로 4795·4920 원본과 저널 검증 후에만 전환한다.
 

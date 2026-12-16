@@ -1052,6 +1052,22 @@ def start_lan_cursor(mon):
     need(mon.last>=4920,'USB restoration history')
 """
 
+def ports_after_exchange(profile,manifest):
+    """Rebind only the initramfs after the verified OPP/ports exchange."""
+    files=[dict(row) for row in profile['boot_files']]
+    need(len(files)==len({r['target_path'] for r in files})==3,'boot inventory')
+    name='trial-initramfs.cpio.gz'
+    path=str(Path(I2C_DTB).parent/name)
+    old=[2764600,'10367fc880f347643dc58dcec1817af975d9a92b20f7eb007c1b2ab153ad22c2']
+    new=[2764600,'f58a2acdd16b3ae77880ceb083e8f8eba4bcdd84f11427d087ce6824bb25a855']
+    row,=[r for r in files if r['target_path']==path]
+    need([row['bytes'],row['sha256']]==old and manifest[PORT_DIR+'/'+name]==old and
+         manifest[path]==new,'OPP/ports initramfs pair')
+    row['bytes'],row['sha256']=new
+    need(all(manifest.get(r['target_path'],[r['bytes'],r['sha256']])==[r['bytes'],r['sha256']]
+             for r in files),'boot manifest disagreement')
+    return dict(profile,boot_files=files)
+
 def lan_guard(f,ctx,boot,hdsha):
     prefix=[158520,'9714a51b29f5ea2f4123c993515f258700d8cc6686b7ac5cd8180b33f68e20ff']
     need(sha(boot.encode())=='f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','LAN trial boot')
@@ -2181,7 +2197,8 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
         note('TMU_BOOT_REVIEW_PASS '+sha(src)+' '+str(len(src)))
         if ports_install:
             # Reuse the validated post-exchange file inventory for RAM trials.
-            return f,ctx,hdsha
+            after=ports_after_exchange(prof,combined)
+            return f,((t,r,cold,prep,integration,r15,after,plan,combined,packet,k),promote,ins,x,mf,new,env),hdsha
         return
     result=private/(('e850-itmon-boot-' if itmon or pair_trial else 'e850-platform-boot-' if persist or wlan else 'e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
     note('PRIVATE '+result.name)

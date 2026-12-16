@@ -4465,3 +4465,9 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-94a3c8d07bdd.json 5639f6c83f47cce07a21361791fc8a09789273ee76d5d5d83b3ca533d7323147. 재조회 시 3961–5258 연속. 이전 첫 EPIPE의 정확한 좌측 번호는 미확인. 기동 원본과 검토한 4796개 저널, 남아 있는 4795·4920 원본 해시를 함께 요구하도록 공통 position_monitor와 LAN 검사 변경. 실시간 EPIPE는 허용하지 않는다.
 - [R128 코드와 명령](archive/20261216-lan9514_KO.md). e850-network-functional.py f584c6c57838fbd5fe52fe6a604b295c4e16d5c22a8c118ebfafe700e711cf8d, e850-ov-functional-trial.py a717717d71b800736df31787ada85d0701f7895876561ae2903b2dda97fdc900. 관측 시작 9개 및 거부 8개, WSL 39173 B 5250eaf8bf4f3159170f168f65eb95b520c9aa9fd616fd4b3f36935cc0e0ef68, 모의 객체 잔류 KeyError 수정 후 LAN_GUARD_FIXTURES_PASS, ENDPOINT_NEGATIVE_PASS. 수정 후 전환 미실행.
+
+## 2026-12-16 11:39 KST — USB 관측 통과 후 부팅 파일 검사 불일치
+
+- 8f165af e850-lan-boot-18c03aa7a2 progress.log 36316 B 65fb21f371753683fa63f8655648a2c86b072bbfff7a227b0a76e6f74c065e72, session.log 36516 B ef98dd0a2d5ad2c5d54b985bf9be0e0e08f0c79a29d133a160dd3587fe0a9da1. ITMON_OBSERVED 1 1 1 1, USB_CURSOR 4795 5278 75, STAGED 122개 통과 후 Boot file differs에서 중단. 재부팅 없음. 기존 입력과 실제 검사 코드의 두 목록, 현 파일 SHA256만 대조한다. 읽기 전용 COUNT 1 MAX 829 bash -n 통과.
+
+- e850-platform-obs-dade23f5dab1.json SHA256 12fffdcf0c680ab40639ce83f0e9966356ccc49461fe740bec60248bd0fc7719. 실제 initramfs f58a2acd…는 교환 후 보존본과 일치. 검사의 과거 OPP 10367fc8…만 불일치. R129. [기존 제어기 수정과 WSL 시험](archive/20261216-lan9514_KO.md) e850-ov-functional-trial.py ac3b5a12644cba6c483da8ee3f2719a785a2b1af15f30197863ff78bb67fe6d0. 신규 검사 39173 B 2f5797d200f35fb7bcb2f2134252a2930eb8d7715cff2b8d539ebd339b121a36. WSL에서 이전 실행 코드 전체와 단일 항목 차이, 복구 입력 재대조, 양쪽 불일치와 중복 적용 거부 및 R128 회귀 통과. 실제 파일 변경 없음.
