@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 14:59 KST)
+## 현재 재개 지점 (2026-12-16 15:03 KST)
+
+- 0363dbb 이후 [USB 초기화 완료 동기화](archive/20261216-acm-ep0_KO.md) 추가. 실제 exynos-dwc3 결합과 읽기 성공, COM12 없음. SSH와 GUI 유지. 실보드 부팅 전이다.
 
 - 3917a72 이후 [Windows 경로와 두 UART 원본](archive/20261216-acm-ep0_KO.md). HS01 문제 코드 43은 별도 기록. Host 시험에서 Device로 돌아온 뒤 COM12는 HS11에 13:38 등장하고 13:54 제거됐다. 두 부팅의 RAM 전원·파일 명령 10개 일치. 실패 부팅에서 ACM이 gadget 등록보다 207 ms 앞섰다. 부팅 판정 보강과 PTY만 검증했다. 케이블 재연결을 반복하지 않는다.
 
@@ -21,7 +23,7 @@
 - **현재 작동**. 9628a85의 [정상 재부팅과 RAM vdd_lan](archive/20261216-wlan-thermal_KO.md) e850-lan-thermal-1a2495799e. 부팅 당시 41/42/42°C, 77 Live, 실패 서비스 0. e850-wifi 31.401523~34.973996초 성공, DHCP, 유선 PC SSH와 Xfce·VNC 세션 연결. 뷰어는 기존 실행기로 다시 열었다. e850-wlan-gui-pzlxujih.txt, [화면 증거](REPORT_EVIDENCE_KO.md). 부팅 당시 Wi-Fi 검사별 정확한 온도는 관리자 저널 미확보다.
 - **현재 막힌 작업**. [COM12 제어 통신](archive/20261216-acm-ep0_KO.md). e850-otg-startup-yka9da75.kmsg의 EP0 OUT 오류 945·1678번. UDC not attached. J1 5초 재연결 후에도 없음. 다시 분리하거나 Windows의 다른 포트 오류를 조작하지 않는다. FTDI는 UART 부팅 로그 경로이며 Linux ttySAC0 getty는 inactive다.
 - **관리 경로**. 보드 로그인 계정은 키 기반이고 암호 상태 L이다. sudo -n 불가, logind CanReboot 거부. 보드용 별도 관리 수단이 확인되기 전에는 일반 사용자 연결 유지. WSL root와 구별한다. 새 부팅은 UART와 SSH로 확인했으나 기존 COM12의 전체 저장 장치 맵과 환경 재검증은 남았다. DC 차단·강제 재설정·POWER 시험 금지.
-- **현재 후보**. e850-inactive-acm-mam79tc8/acm-initramfs.cpio.gz, 1c6834b9…, 0x2a3b00, CRC eaf927fa. b_idle 확인 뒤 ACM을 연결한다. ARM64 BusyBox 모의 13건, 131개 중 단일 파일 변경. /dev/shm/e850-acm-f90b919464f0에 비활성 복사 후 2767616 B 전체 대조 통과. 설치하지 않았다. 다음은 관리 콘솔 확보 후 동일 부팅 해시·원본과 후보·열 보호·저장소·UART·복구본을 검증하고 별도 시험 경로로 적용하는 것이다. 임시 파일은 재부팅 시 사라진다.
+- **현재 후보**. WSL e850-inactive-acm-9erl1mou/acm-initramfs.cpio.gz, 41d7abe4…, 0x2a3bed, CRC 217d1497. ARM64 BusyBox 모의 18건과 PTY 통과. 보드 /dev/shm의 이전 후보 1c6834b9…를 사용하지 않는다. 관리 콘솔 확보 후 같은 부팅의 원본·후보·열 보호·저장소·UART·복구본을 확인하고 별도 시험한다.
 - **기준 보존**. 저장 DT ca0efc62…, initramfs f58a2acd…, U-Boot 환경 불변. 31347f05… 및 580035fc… DT는 미설치, RAM에서만 LDO24를 3.3 V vdd_lan으로 사용했다. WLAN 기동 파일은 ae18863c…로 변경, .before-thermal-6ce75c188649 원본 보존. 과거 부팅 식별자·고정 해시가 있는 명령을 새 부팅에 재실행하지 않는다.
 - **USB Host 실측**. 11efaf7 기반 [f364a46ae03d](archive/20261216-usb-window_KO.md)에서 LAN9514 0424:9514와 내장 Ethernet USB 기능 0424:ec00 열거, Device와 COM12 복귀 통과. e850-usb-read-c5224kat.txt, e850-platform-obs-6a2bc95d50c8.json. 그때의 [LDO24 변경](archive/20261216-lan9514_KO.md) 이전에는 루트만 확인했다. Ethernet 통신·외부 포트 미검증. 300c:5801 미관측, LDO30과 5801_RSTn 변경 없음.
 - 실측 원본은 WSL 비공개 보관, ChatGPT Library 미연결. [실험 기록](EXPERIMENT_LOG.md)에서 각 실행별 해시와 중단 과정 확인. 기존 PASS를 반복하지 않는다. 독립 POWER는 마지막이다.

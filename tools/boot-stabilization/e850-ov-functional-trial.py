@@ -1239,8 +1239,8 @@ def i2c_loaded(a,fd,resume,prof,plan,saved,*,itmon=False,pair=None,lan_supply=Fa
 def acm_payload(candidate):
     """Validate the trial and sender before requesting an orderly transition."""
     import zlib
-    data=checked(candidate,'1c6834b90bb7bace8beca6cce618a870cc8e51b482af44863642d46a67d8335a',0x2a3b00)
-    need(len(data)==0x2a3b00 and zlib.crc32(data)==0xeaf927fa,'ACM RAM image')
+    data=checked(candidate,'41d7abe4ef1a0d2b9c9d0de5ea2e8b98da5fd746e87d77fc268cf3fe2e7fcab2',0x2a3bed)
+    need(len(data)==0x2a3bed and zlib.crc32(data)==0x217d1497,'ACM RAM image')
     checked(Path('/usr/bin/sb'),'1d1f2165a179d99bb273a4d401ce6cf2eb5beb2dac3046688e7c173b116b2c5d',1024*1024)
     return data
 
@@ -1273,18 +1273,18 @@ def acm_loady(a,fd,candidate):
     tail=a.read_uart(fd,30,lambda t:t.endswith('\n=> '))
     receipt=re.fullmatch(r'\n?C*## Total Size *= 0x([0-9A-Fa-f]{8}) = ([0-9]+) Bytes\n## Start Addr *= 0x8C300000\n=> ',tail)
     need(receipt and int(receipt[1],16)==int(receipt[2])==size,'ACM loady receipt')
-    a.check_crc(a.command(fd,f'crc32 8c300000 {size:x}'),0x8c300000,size,'eaf927fa')
+    a.check_crc(a.command(fd,f'crc32 8c300000 {size:x}'),0x8c300000,size,'217d1497')
     return f'booti 0x80000000 0x8c300000:{size:#x} 0x8c000000'
 
 def acm_uart_order(text):
-    markers=('OTG peripheral idle before ACM','ACM gadget bound','VBUS on for',
+    markers=('Exynos OTG probe synchronized','OTG peripheral idle before ACM','ACM gadget bound','VBUS on for',
              '__dwc3_gadget_start +++','__dwc3_gadget_start ---')
     need('failed to enable ep0' not in text,'ACM EP0 failure')
     positions=[text.find(s) for s in markers]
     need(min(positions)>=0 and positions==sorted(positions),'ACM startup order')
     # dwc3_otg_start can reach B_IDLE before otg_set_peripheral runs.
     # Require independent registration evidence before the first UDC bind.
-    before=text[:positions[1]]
+    before=text[:positions[0]]
     need(before.count('Binding gadget dwc3-gadget')==1 and
          'Unbinding gadget' not in before,'ACM before peripheral registration')
 
@@ -1297,7 +1297,7 @@ def acm_ram_trial(m,a,fd,new,resume,integration,plan,candidate):
     original=i2c_loaded(a,fd,resume,integration,plan,new,pair='ports',lan_supply=True)
     need(original=='booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000','ACM original profile')
     cmd=acm_loady(a,fd,candidate)
-    need(cmd=='booti 0x80000000 0x8c300000:0x2a3b00 0x8c000000','ACM trial length')
+    need(cmd=='booti 0x80000000 0x8c300000:0x2a3bed 0x8c000000','ACM trial length')
     a.send(fd,cmd+'\r')
     text=a.read_uart(fd,240,lambda v:m.kernel_end(v,'boot'))
     m.kernel_ok(text)

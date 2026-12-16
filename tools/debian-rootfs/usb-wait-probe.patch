@@ -1,0 +1,17 @@
+--- a/bin/stage1-usb
++++ b/bin/stage1-usb
+@@ -103,6 +103,14 @@
+                 state=$($BB cat "$OTG/state") || fail "Cannot read OTG state"
+                 case "$state" in
+                     b_idle)
++                        # On the pinned 5.10 platform bus this read takes the
++                        # same device lock as probe. B_IDLE alone may precede
++                        # otg_set_peripheral. Never write driver_override.
++                        $BB timeout 3 "$BB" cat "$OTG/driver_override" >/dev/null ||
++                            fail "Cannot synchronize Exynos OTG probe"
++                        [ "$($BB readlink -f "$OTG/driver")" = /sys/bus/platform/drivers/exynos-dwc3 ] ||
++                            fail "Exynos OTG driver not bound"
++                        log "Exynos OTG probe synchronized"
+                         [ "$($BB cat "$OTG/id")" = 1 ] &&
+                         [ "$($BB cat "$OTG/b_sess")" = 0 ] &&
+                         [ "$($BB cat "$OTG/state")" = b_idle ] ||

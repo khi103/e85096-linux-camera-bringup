@@ -20,6 +20,8 @@ python3 -I e850-preview.py --range narrow < input-640x480.nv12
 
 ### 센서와 관리자 준비
 
+[USB 초기화 순서](archive/20261216-acm-ep0_KO.md)를 진단할 때 Windows의 COM 번호와 물리 포트 위치를 함께 확인한다. 이 보드에서는 HS11과 별도 HS01 오류를 구분했다. 새 보드에서는 고유 번호를 다시 확인한다. USB 초기화 동기화 수정본은 실기기 시험 전이므로 일반 부팅에 설치하지 않는다.
+
 OV5647 하드웨어 ISP를 사용할 때는 [튜닝 입력과 실제 출력 검증](archive/20261216-isp-mcsc-frame_KO.md)을 먼저 확인한다. DISABLE_SETFILE은 기본 색 보정값을 생성하는 설정으로 확인되지 않았다. 다른 센서의 튜닝을 이름만 바꾸어 적용하지 않는다.
 
 설치할 때 [관리 콘솔과 원격 계정](archive/20261216-acm-ep0_KO.md)의 역할을 구분한다. SSH로 로그인한 보드에서 `id`, `passwd -S`, `test -r /dev/dma_heap/system-uncached && test -w /dev/dma_heap/system-uncached && echo DMA_ACCESS`로 실행 주체와 메모리 접근을 확인한다. 비밀번호 상태 L인 계정은 빈 암호로 sudo를 사용할 수 없다. 원격 관리 수단을 따로 검증하기 전에는 USB 복구 경로를 보존한다.
