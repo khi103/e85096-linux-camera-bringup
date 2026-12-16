@@ -1,8 +1,9 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 23:41 KST)
+## 현재 재개 지점 (2026-12-16 23:45 KST)
 
-- e1913d3 이후 [하드웨어 ISP 개발 재개](archive/20261216-isp-resume_KO.md). 기존 소프트웨어 프리뷰 유지. 9ab77e6 이후 실제 빌드 2종과 공식 제품이 선택하는 exynos3830 메타데이터 위치 일치. 31P → I0S → M0P 메타데이터 합성 시험 48장 통과. 1c247ce 후 SSH에서 31S·31P·I0S·M0S·M0P 노드 권한 확인. I0S 큐 모의 8개 통과. 55aa01b 이후 ARM64 일반 메모리 메타데이터 확인. 다음은 COM12에서 실제 할당 크기 확인. OV5647 튜닝 미확보. 현장 부재, 보드 전환 금지.
+- [ISP 개발 재개와 실행 기록](archive/20261216-isp-resume_KO.md). e1913d3 → 384ace7 제품 HAL·ABI 대조, 9951e18 I0S 큐 구현, 55aa01b 보드 ARM64 일반 메모리 실행, 9a088b2 세 DMA-BUF 할당·CPU 접근·회수 실측. 실제 ISP 영상·큐 미검증.
+- WSL Ubuntu에서 `python3 -I tools/boot-stabilization/e850-mcsc.py output.mcsc`로 972 B d4b27e5f… 출력 블록을 생성했다. 설치 금지. 다음 입력은 OV5647 센서·렌즈·VGA에 맞는 3AA/ISP 보정과 시나리오 매핑 또는 [공급처 생성 절차](archive/20261216-isp-tuning_KO.md)다. 미확보 상태에서 펌웨어 활성화 금지. 현장 부재, 기존 아이콘과 연결 유지.
 
 - HDMI의 GPA2[4] 내부 풀다운 확인, 원인은 미확정. 변경 DT b37780f6…는 임시 비교용으로 보류한다. [EMS 표](archive/20261216-ems-opp.csv) 두 정책 24/24 OPP 대응. DTM 보정표가 없으므로 계수 이식 금지. 현장 복구 가능 전에는 기존 연결 유지.
 

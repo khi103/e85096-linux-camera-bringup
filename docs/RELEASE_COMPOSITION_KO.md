@@ -18,7 +18,9 @@ Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](.
 
 기본 디렉터리에 20개 파일을 둔다. 동일 파일 14개, 새 부팅 파일 2개, CRC와 해시를 갱신한 명세 2개, DVS 보관용 XZ 2개다. 커널은 상위 /boot에 있다. 이전 20개 전체는 교환한 경로에 보존한다. 전원 인가 후 U-Boot → Linux → initramfs의 stage1-storage → Debian systemd → 플랫폼 모듈 및 서비스 순으로 진입한다. Wi-Fi 및 원격 접속 준비 뒤 Windows 대기 프로그램이 인증 터널과 뷰어를 연다. 별도 Xfce 세션과 카메라 서비스가 준비돼도 촬영은 아이콘으로만 시작한다. XZ 파일은 현재 OV 경로에서 읽지 않는다. DVS 전용 구성에는 원래 모듈의 해제 및 ABI 검증이 필요하다. 배포용 통합 이미지나 완성된 자동 설치기는 아직 없다.
 
-현재 검증한 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 개발을 재개](archive/20261216-isp-resume_KO.md)했다. 기존 소프트웨어 경로에는 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
+현재 검증한 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 개발을 재개](archive/20261216-isp-resume_KO.md)했다. 기존 소프트웨어 프리뷰에는 DDK·RTA·OV5647용 ISP 튜닝 파일이 필요하지 않다. FIMC-IS와 센서 모듈은 계속 필요하다.
+
+[MCSC 출력 설정 생성기](../tools/boot-stabilization/e850-mcsc.py)의 972 B 결과와 [프레임 전달 코드](../tools/desktop/e850-isp-frame.c)는 개발용이다. 3AA·ISP의 OV5647용 보정 데이터가 없으므로 신규 보드 설치 목록에서 제외한다.
 
 [부팅 후보의 크기와 저장 공간](archive/20261216-ov-boot-fit_KO.md)을 대조한다. 기존 U-Boot 환경은 DT 0x27684, initramfs 0x2a2f38을 검사한다. 이 값은 해당 보드의 저장 설정이다. 새 보드에서는 본인의 환경과 실제 파일 크기를 먼저 대조한다. 설치 전 보드 Linux 셸에서 `df -Pk /boot`로 ext4 여유를 확인한다. 이 보드는 APT의 서명된 목록을 유지하면서 압축 인덱스를 사용해 256 MiB 이상의 여유를 확보했다.
 

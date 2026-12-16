@@ -642,3 +642,138 @@ if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
 PY
 
 ```
+
+### 23:42 KST · 세 DMA-BUF 동시 할당과 회수
+
+9a088b2, 기존 COM12 ACM 관리자 세션에서 5단계 모두 rc=0. THERMAL_OK → CAM_IDLE → DMA3_OK → CAM_IDLE_END → THERMAL_END. system-uncached에서 51200 B(메타데이터), 307200 B(BA81), 460800 B(NV12)를 각각 4096 B 경계로 올려 할당했다. 세 fd가 다르고, 동시 매핑 후 각 논리 길이의 마지막 4바이트를 CPU로 쓰고 읽어 일치했다. fd와 매핑을 모두 닫았다. 실제 장치가 프레임을 기록한 증거는 아니다. WSL 비공개 e850-platform-obs-c0458dc07225.json 329 B SHA256 151cda13139ca1e2ee8781070b1e4755392ca319546f7393cab98b1df80a5a90. Library 연결 없음.
+
+## 23:45 KST · 직접 생성할 수 있는 MCSC 출력 설정
+
+[학생 작성 생성기](../../tools/boot-stabilization/e850-mcsc.py)는 Python 3 표준 라이브러리만 사용한다. WSL Ubuntu의 저장소 최상위에서 새 파일 경로로 실행한다. 특정 PC의 빌드 폴더와 다른 센서의 바이너리를 입력으로 쓰지 않는다.
+
+```console
+python3 -I tools/boot-stabilization/e850-mcsc.py output.mcsc
+MCSC_V820 972 d4b27e5fd984c93751093d65dd04809846b237bdc07b937552cd8c5781cd4a79
+```
+
+이 출력은 PABLO v8.20.0의 **MCSC 블록 하나**다. 펌웨어로 설치하지 않는다. 3AA·ISP의 센서·렌즈 보정이나 V3 컨테이너, DDK·RTA 호환성을 제공하지 않는다. 파일 경로 중복이나 .bin 확장자는 거부한다. 생성기 SHA256 f2b0464e71dd619f91ac1670fa9f04d064432979ed0b56fbb2972d1a6c19f9a0.
+
+| 오프셋 | 구성과 근거 |
+|---|---|
+| 0 | is-hw-chain.h에 정의된 버전 0x14027434 |
+| 4, 28 | 8비트 전체·제한 범위의 밝기, 대비, 색차. is_hw_bchs_range 기본값 |
+| 600 | is_hw_bchs_clamp의 Y·C 상하한. 제한 범위에서 Y 16…235, C 16…240 |
+| 632 | get_scaler_coef_ver1에서 adjust_coef=false인 경우에 대응하는 7개 필터 선택값 |
+| 52…599, 660…971 | ABI에 필요한 공간이다. 대상 is-hw-chain.c가 DJAG·CAC·TDNR 미지원으로 선언하므로 사용하지 않는 필드는 0으로 둔다. 다른 버전에 이 값을 강제하지 않는다. |
+
+Samsung Electronics의 GPL-2.0 커널 기본값을 따랐다. 교수님 소스의 RAW 표시와 독립적으로 작성했다. 실제 모듈의 DWARF와 구간을 대조한 뒤 벤더 함수의 레지스터 접근만 호스트 대역으로 바꿔 두 색 범위와 필터 경계 앞·해당·뒤 21건의 결과를 비교했다. 모두 일치했다. 공식 세 예시와 전체 범위, 상하한, 필터 부분이 일치했다. 제한 범위는 각 2바이트, 미사용 구간은 각각 141·65바이트가 달랐다. 전체 블록을 그대로 재현했다는 뜻은 아니다.
+
+실제 M0P 사용 시 is-subdev-mcsp.c는 V4L2_QUANTIZATION_FULL_RANGE를 명시한 경우만 전체 범위를 선택한다. 전체 범위에 맞춰 e850-preview.py --range full을 사용한다. NV12 한 영상 평면 내에서 Y 다음 UV 위치는 640×480이다. 메타데이터는 별도 평면이다. 이 선택은 개발 후보이며 아직 실제 색상표와 대조하지 않았다.
+
+### 학생 블록 생성 및 커널 함수와 비교
+
+WSL Ubuntu · SHA256 `c689bea00223d4130c3272b3e6f9946e2b819314e9438009621a8e6569ae453b`
+
+```bash
+set -eu
+d=$(mktemp -d /tmp/e850-mcsc-profile-XXXXXXXX)
+echo "$d"
+src=tools/boot-stabilization/e850-mcsc.py
+python3 -I "$src" "$d/output.mcsc"
+if python3 -I "$src" "$d/output.mcsc" 2>"$d/exists"; then exit 2; fi
+grep -q FileExistsError "$d/exists"
+if python3 -I "$src" "$d/setfile_ov5647.bin" 2>"$d/name"; then exit 3; fi
+test ! -e "$d/setfile_ov5647.bin"
+sha256sum "$src"
+cd /tmp/e850-isp-front-i16d0uQH/ov5647-xchoe938/drivers/media/platform/exynos/camera
+pahole -C hw_mcsc_setfile fimc-is.ko > "$d/layout"
+python3 -I - "$d" <<'PY'
+import sys,re
+from pathlib import Path as P
+d=P(sys.argv[1])
+layout=(d/'layout').read_text()
+for field,offset,size in [('setfile_version',0,4),('sc_base',4,48),('djag',52,548),('sc_bchs',600,32),('sc_coef',632,28),('djag_wb',660,16),('cac',676,296)]:
+ assert re.search(r'\b'+field+r'(?:\[\d+\])?;\s+/\*\s*'+str(offset)+r'\s+'+str(size)+r'\s*\*/',layout),field
+assert 'size: 972,' in layout
+def extract(text,start):
+ p=text.index(start)
+ return text[p:text.index('\n}',p)+2]
+drv=P('hardware/is-hw-mcscaler-v3.c').read_text()
+hdr=P('hardware/is-hw-mcscaler-v3.h').read_text()
+api=P('hardware/api/is-hw-api-mcscaler-v8_20-v8_21.c').read_text()
+ah=P('hardware/api/is-hw-api-mcscaler-v3.h').read_text()
+chain=P('ischain/is-v8_20_0')
+cfg=(chain/'is-config.h').read_text()
+assert not re.search(r'^#define\s+(ENABLE_10BIT_MCSC|USE_YUV_RANGE_BY_ISP)\b',cfg,re.M)
+for feature in ['cac','tdnr','djag']:
+ values=re.findall(r'cap->'+feature+r'\s*=\s*(\w+);',(chain/'is-hw-chain.c').read_text())
+ assert values and set(values)=={'MCSC_CAP_NOT_SUPPORT'}
+with (d/'defaults.c').open('x') as f:
+ def emit(x):print(x,file=f)
+ emit('''#include <assert.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#define __iomem
+#define dbg_hw(...)
+#define SCALER_OUTPUT_YUV_RANGE_FULL 0
+typedef uint32_t u32;
+static u32 range[6], clamp[4];
+#define is_scaler_set_b_c(p,id,a,b) do{range[0]=a;range[1]=b;}while(0)
+#define is_scaler_set_h_s(p,id,a,b,c,d) memcpy(range+2,(u32[]){a,b,c,d},16)
+#define is_scaler_set_bchs_clamp(p,id,a,b,c,d) memcpy(clamp,(u32[]){a,b,c,d},16)''')
+ emit(next(line for line in (chain/'is-hw-chain.h').read_text().splitlines() if line.startswith('#define MCSC_SETFILE_VERSION')))
+ for prefix in ['struct scaler_bchs_clamp_cfg {','struct scaler_coef_cfg {']:emit(extract(hdr,prefix)+';')
+ emit(extract(ah,'enum mcsc_filter_coeff {')+';')
+ for line in ah.splitlines():
+  if line.startswith('#define RATIO_X'):emit(line)
+ for name in ['void is_hw_bchs_range(', 'void is_hw_bchs_clamp(']:emit(extract(drv,name))
+ for name in ['u32 get_scaler_coef_ver1(', 'u32 get_scaler_coef_ver2(']:emit(extract(api,name))
+ emit('''int main(int argc,char **argv){
+  u32 data[243];
+  FILE *fp=fopen(argv[1],"rb");
+  assert(fp && fread(data,1,972,fp)==972 && fgetc(fp)==EOF);
+  fclose(fp);
+  assert(data[0]==MCSC_SETFILE_VERSION);
+  for(int y=0;y<2;++y){
+   is_hw_bchs_range(NULL,0,y);
+   is_hw_bchs_clamp(NULL,0,y,NULL);
+   assert(!memcmp(range,data+1+6*y,24) && !memcmp(clamp,data+150+4*y,16));
+  }
+  struct scaler_coef_cfg c;
+  memcpy(&c,data+158,sizeof(c));
+  u32 ratios[]={RATIO_X8_8,RATIO_X7_8,RATIO_X6_8,RATIO_X5_8,RATIO_X4_8,RATIO_X3_8,RATIO_X2_8};
+  for(int i=0;i<7;++i)for(int j=-1;j<=1;++j){
+   u32 r=ratios[i]+j;
+   assert(get_scaler_coef_ver1(r,false)==get_scaler_coef_ver2(r,&c));
+  }
+  for(int i=13;i<150;++i)assert(data[i]==0);
+  for(int i=165;i<243;++i)assert(data[i]==0);
+  puts("MCSC_DEFAULTS_OK ranges=2 ratios=21");
+}''')
+PY
+gcc -std=gnu11 -Wall -Werror -O2 -fsanitize=undefined "$d/defaults.c" -o "$d/defaults"
+"$d/defaults" "$d/output.mcsc"
+```
+
+### 공식 원본과 MCSC 필드별 비교
+
+WSL Ubuntu · SHA256 `da1457e026d4c3277b86429ee7a186ab2e7f2945f2c2a46ae7b9cdd2746bad1b`
+
+```bash
+python3 -I - <<'PY'
+import struct,subprocess
+from pathlib import Path
+d=Path('/tmp/e850-mcsc-profile-nkYNPSUd/output.mcsc').read_bytes()
+assert len(d)==972
+for name in ('4h5yc','5e9','gm1sp'):
+ b=subprocess.check_output(['git','-C','/tmp/e850-reference-3vsi871c/device_samsung_erd850','show','b15a82a94da414496f2ff2d283e368f9d4c008bd:firmware/camera/setfile_'+name+'.bin'])
+ assert len(b)==656956 and struct.unpack_from('<I',b,24)[0]==920
+ off,size=struct.unpack_from('<II',b,920-3*8)
+ assert size==972 and off==327440*2
+ block=b[920+off:920+off+size]
+ assert block[:4]==d[:4]
+ print(name,[(key,sum(x!=y for x,y in zip(d[a:z],block[a:z]))) for key,a,z in [('full',4,28),('narrow',28,52),('clamp',600,632),('coef',632,660),('unused1',52,600),('unused2',660,972)]])
+PY
+```
