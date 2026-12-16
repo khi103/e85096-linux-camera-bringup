@@ -4556,3 +4556,16 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - e850-platform-obs-61e2dae0fa08.json 6c4ab7d8ba7bb3fd71307bb14b07d9544dbc95c8fcba7c8bca3a9fd89a42678e. COM12 1/1. e850stage1 acm.usb0, getty active. 실제 On → Suspend → addressed On → configured On. Wi-Fi와 e850-access 유지. [장치 세션 종료와 Host 전환 분리](archive/20261216-usb-window_KO.md). 기존 전환은 configured 거부를 유지하고 새 경로에서는 독립된 세션 종료 뒤 실제 not attached를 요구한다. R134.
 - e850-network-functional.py e72be1fe416347d717d66e0e945a28fab3d0e6f21879a18a6c22a83fdfd02636. 실제 이전 상태와 신규 흐름 모의 9개(정상, On, 도중 복귀, 잘못된 첫 신호, 이른 두 번째 신호, 재사용, 만료, 설정 유지, 신호 미수신 복귀), 과거 링크·신호·인증 회귀 통과. 새 준비 25110 B COUNT 26 MAX 863, PowerShell 두 경로 scriptblock·SSH payload 1100/1144 B, 상태 조회 2520자 확인. 실측 전.
+
+- 19646a7. e850-platform-obs-be5b98f4562f.json 4bc141f194f38fb9b472588853055dfc0a5ecddf7ebece5489ec1641b1412cd8. 이전 만료 확인. 새 준비 25/26 window_boundary. 신호 전 단계. 기존 읽기 전용 관측으로 실제 경계를 확인한다.
+
+- e850-platform-obs-8f042f1b589f.json 9adac4b097218a5abe56858d25665d3da9eebec700a52099c804cde323df5c20. 실제 442→812→1166, 끝 2823. 1150을 넘어선 이력의 본문 차이를 문자 코드로만 집계한다. WSL dry 1/932.
+
+- e850-platform-obs-bfb1d9a3e2b9.json ea4da164055f0df6f0710eb365d6cac0b30a11023882b817be07576f13579115. 차이가 주로 12자. SYSLOG_IDENTIFIER와 SYSLOG_PID 재결합 가설 확인 전. WSL dry 1/955.
+
+- e850-platform-obs-0dd3c0a50b6d.json 811b461b20e49e20a988242f1381c25cc39f386efef2f7c306f030b9cd6cedc7. 저널 분리 필드 결합 후 1218·1219·1222만 차이. 발신 헤더 길이와 일치 여부 확인. WSL dry 1/793.
+
+- e850-platform-obs-be0c079ba5da.json 5378e79a8a01257f0589839b849589b9c48c6eb17fb58b99b68382edfdd9e058. 남은 세 행은 systemd[1] 헤더 뒤 3자 차이. kmsg 역슬래시 표기 가설 대조. WSL dry 1/756.
+
+- e850-platform-obs-bd4b77e3d40a.json 1916ab2c63ed33d56e13ac97c2f4a54dab392b5962aaf0ff7ee420099949fa6a. 세 행 모두 역슬래시 복원 일치. [R135 재개](archive/20261216-usb-window_KO.md) 전. 역할 변경 없음.
+- e850-network-functional.py e4e50e146c11533e37c3aa68c3b1df5407f0536d1558d1fe2def0087872a6c11. 5개 정상 경계와 11개 거부, 2단계 9건 통과. 모의 시험 추출 때 Bash 첫 행 포함으로 WSL SyntaxError 후 본문만 추출해 재검증. 준비 25756 B 26행 최대 863. 이력 대조 실패 시 역할 변경 금지.

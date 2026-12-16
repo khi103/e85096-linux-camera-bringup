@@ -662,3 +662,323 @@ print(rc,res['steps'],*res['details'],sep='\n')
 if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
 PY
 ```
+
+## 원본 1996번까지 저널을 대조한 뒤 USB 관측 재개
+
+### 현재 경계
+
+WSL Ubuntu · SHA256 `ca9be6cb4b8bbb10489d44325cd0e3405f1d96e09d3d78c7057dae461624b3b3`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["python3 -I -c 'exec(\"import os,hashlib,time\\nf=os.open(\\\"/dev/kmsg\\\",os.O_RDONLY|os.O_NONBLOCK)\\nos.lseek(f,0,0)\\nlast=-1;gap=0\\nfor _ in range(18000):\\n try:b=os.read(f,65536)\\n except BrokenPipeError:print(\\\"OBS=gap:\\\",last,sep=\\\"\\\");gap+=1;continue\\n except BlockingIOError:break\\n n=int(b.split(b\\\",\\\",2)[1])\\n if n!=last+1 or n in (0,812,4795,4920):print(\\\"OBS=anchor:\\\",n,\\\":\\\",hashlib.sha256(b).hexdigest(),sep=\\\"\\\")\\n last=n\\nprint(\\\"OBS=end:\\\",last,\\\":\\\",gap,sep=\\\"\\\")\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 차이 문자
+
+WSL Ubuntu · SHA256 `6291cc477867b51216cb249577a7c2a2c9ac51f524e20a292038f06e82df7910`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["python3 -I -c 'exec(\"import json,hashlib,re,subprocess\\nr=open(\\\"/run/e850-platform-startup.kmsg\\\",\\\"rb\\\").read()\\na=re.findall(rb\\\"(?m)^(\\\\d+),(\\\\d+),(\\\\d+),[^;]+;([^\\\\n]*)\\\",r)\\nj=[json.loads(l) for l in subprocess.check_output([\\\"journalctl\\\",\\\"-b\\\",\\\"-k\\\",\\\"--no-pager\\\",\\\"-o\\\",\\\"json\\\"]).splitlines()]\\nf=[[i[\\\"_SOURCE_MONOTONIC_TIMESTAMP\\\"],i[\\\"PRIORITY\\\"],i[\\\"MESSAGE\\\"]] for i in j]\\nfrom collections import Counter\\nc=Counter()\\nfor l,n,t,m in a[442:]:\\n z=m.decode()\\n y=f[int(n)][2]\\n if z==y:continue\\n i=next((i for i,(u,v) in enumerate(zip(z,y)) if u!=v),min(len(z),len(y)))\\n c[(ord((z+\\\" \\\")[i]),ord((y+\\\" \\\")[i]),len(z)-len(y))]+=1\\nfor k,v in c.most_common(12):print(\\\"OBS=diff\\\",*k,v,sep=\\\":\\\")\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 발신자 복원
+
+WSL Ubuntu · SHA256 `c2a2f5cc0216472fc366c58336f2cb1c2f987c094f5c5819b548c74ae1e4e5fb`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["python3 -I -c 'exec(\"import json,hashlib,re,subprocess\\nr=open(\\\"/run/e850-platform-startup.kmsg\\\",\\\"rb\\\").read()\\na=re.findall(rb\\\"(?m)^(\\\\d+),(\\\\d+),(\\\\d+),[^;]+;([^\\\\n]*)\\\",r)\\nj=[json.loads(l) for l in subprocess.check_output([\\\"journalctl\\\",\\\"-b\\\",\\\"-k\\\",\\\"--no-pager\\\",\\\"-o\\\",\\\"json\\\"]).splitlines()]\\nbad=[]\\nfor l,n,t,m in a[442:]:\\n d=j[int(n)]\\n y=d[\\\"MESSAGE\\\"]\\n if m.decode()==y:continue\\n if m.decode()!=d.get(\\\"SYSLOG_IDENTIFIER\\\",\\\"\\\")+\\\"[\\\"+d.get(\\\"SYSLOG_PID\\\",\\\"\\\")+\\\"]: \\\"+y:bad.append(int(n))\\nprint(\\\"OBS=bad\\\",len(bad),*bad[:12],sep=\\\":\\\")\\nprint(\\\"OBS=p\\\",hashlib.sha256(json.dumps([[d.get(\\\"SYSLOG_IDENTIFIER\\\"),d.get(\\\"SYSLOG_PID\\\")]for d in j[:2347]],separators=(\\\",\\\",\\\":\\\")).encode()).hexdigest(),sep=\\\":\\\")\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 헤더 대조
+
+WSL Ubuntu · SHA256 `d2bde4c024e7f106329367b3c310dc359b4010d356bbfe9c4cdfa83f3bdd6c90`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["python3 -I -c 'exec(\"import json,hashlib,re,subprocess\\nr=open(\\\"/run/e850-platform-startup.kmsg\\\",\\\"rb\\\").read()\\na=re.findall(rb\\\"(?m)^(\\\\d+),(\\\\d+),(\\\\d+),[^;]+;([^\\\\n]*)\\\",r)\\nj=[json.loads(l) for l in subprocess.check_output([\\\"journalctl\\\",\\\"-b\\\",\\\"-k\\\",\\\"--no-pager\\\",\\\"-o\\\",\\\"json\\\"]).splitlines()]\\nfor i in (1218,1219,1222):\\n d=j[i]\\n m=a[i][3].decode()\\n y=d[\\\"MESSAGE\\\"]\\n z=d.get(\\\"SYSLOG_IDENTIFIER\\\",\\\"\\\")+\\\"[\\\"+d.get(\\\"SYSLOG_PID\\\",\\\"\\\")+\\\"]: \\\"\\n print(\\\"OBS=diff\\\",i,int(m.startswith(z)),int(m.endswith(y)),len(z),len(m)-len(y),*map(ord,m[:15]),sep=\\\":\\\")\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 역슬래시 변환 대조
+
+WSL Ubuntu · SHA256 `5a2aaea439767feed1bd5271aec0ffe3d61ecd343f13ada6bb0d73aec5c1bf4f`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["python3 -I -c 'exec(\"import json,hashlib,re,subprocess\\nr=open(\\\"/run/e850-platform-startup.kmsg\\\",\\\"rb\\\").read()\\na=re.findall(rb\\\"(?m)^(\\\\d+),(\\\\d+),(\\\\d+),[^;]+;([^\\\\n]*)\\\",r)\\nj=[json.loads(l) for l in subprocess.check_output([\\\"journalctl\\\",\\\"-b\\\",\\\"-k\\\",\\\"--no-pager\\\",\\\"-o\\\",\\\"json\\\"]).splitlines()]\\nfor i in (1218,1219,1222):\\n m=a[i][3].decode()[12:]\\n y=j[i][\\\"MESSAGE\\\"]\\n k=next(k for k in range(len(y)) if y[k]!=m[k])\\n print(\\\"OBS=diff\\\",i,int(m==y.replace(chr(92),chr(92)+\\\"x5c\\\")),ord(y[k]),*map(ord,m[k:k+4]),sep=\\\":\\\")\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 경계 회귀
+
+WSL Ubuntu · SHA256 `f1b6b0a8bec986aa206f138fb34d842d221f573460359e4f6c5aeee37388ff03`
+
+```bash
+python3 -I - pair dry <<'PY'
+import types,hashlib,runpy,io,contextlib
+net=runpy.run_path('tools/functional-acceptance/e850-network-functional.py')
+src=net['usb_trial']('ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0','a'*12,'b'*64)
+g={'__name__':'check'}
+exec(src,g)
+rows=[('6,%d,1,-;row\n'%i).encode() for i in range(1997)]
+def check(events):
+ def consume(fd,n):
+  v=events.pop(0)
+  if v is None:raise BrokenPipeError()
+  return v
+ g['os']=types.SimpleNamespace(read=consume)
+ mon=types.SimpleNamespace(fd=-1,last=-1)
+ with contextlib.redirect_stdout(io.StringIO()):
+  g['verify_lan_window'](mon,rows)
+ assert not events and mon.last==1996
+def good(n):return [rows[442],None,rows[812],None,*rows[n:1997]]
+for n in [1043,1047,1150,1166,1996]:check(good(n))
+for i,v in [(0,None),(0,rows[441]),(1,rows[443]),(2,rows[812]+b'x'),(2,rows[813]),(3,rows[813]),(4,rows[1042]),(4,b'6,1997,1,-;row\n'),(4,rows[1043]+b'x'),(5,None),(-1,rows[1151])]:
+ s=good(1043);s[i]=v
+ try:check(s)
+ except (RuntimeError,BrokenPipeError):continue
+ raise AssertionError(i)
+print('historical window PASS')
+
+
+PY
+```
+
+### 준비
+
+WSL Ubuntu · SHA256 `bb42792d77614040b3a40bbce8490d7762b8923f07f12796950799fad5adc7df`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+import gzip,base64
+net=runpy.run_path('tools/functional-acceptance/e850-network-functional.py')
+secret=secrets.token_hex(32).encode()
+key2=secrets.token_hex(32).encode()
+assert key2!=secret
+src=net['usb_trial'](boot,token,hashlib.sha256(secret).hexdigest(),host_proof=hashlib.sha256(key2).hexdigest())
+assert secret not in src and key2 not in src
+h=hashlib.sha256(src).hexdigest()
+enc=base64.b64encode(gzip.compress(src,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(enc))==src
+stage='/run/e850-usb-'+token
+status=stage+'.status'
+extra=["set -eu;unit=e850-usb-be5b98f4562f;test ! -e /dev/shm/$unit;test ! -e /dev/shm/$unit-host; ! grep -qx USB_READY /run/$unit.status; test \"$(sha256sum /run/$unit/worker.py|cut -c1-64)\" = c0346304745dd5e56ef2f721cac14c0a67d8064639efed8255f3c5720fc0eeae; test -z \"$(grep '^ROLE_WRITE ' /run/$unit.status || true)\"; test \"$(systemctl show --value -p ActiveState $unit)\" = failed; grep -qx 'RuntimeError: window_boundary' /run/$unit/error;u=e850-usb-998bbea16f4e;test ! -e /dev/shm/$u;test \"$(systemctl show --value -p ActiveState $u)\" = failed;test -f /run/$u.status;test -z \"$(grep '^ROLE_WRITE ' /run/$u.status || true)\";echo OBS=old_failed_no_signal",f'test "$(id -u)" = 0 && test "$(findmnt -n -o FSTYPE /run)" = tmpfs && test "$(findmnt -n -o FSTYPE /dev/shm)" = tmpfs && test ! -e {status} && test ! -e /dev/shm/e850-usb-{token} && mkdir -m 0700 {stage}']
+extra += ["printf %s '"+enc[i:i+600]+"' >> "+stage+"/src" for i in range(0,len(enc),600)]
+extra += [f"set -eu;cd {stage};base64 -d src|gzip -d > worker.py; echo '{h}  worker.py'|sha256sum -c -;systemd-run --quiet --unit=e850-usb-{token} -p Type=exec -p Restart=no -p StandardOutput=file:{status} -p StandardError=file:{stage}/error /usr/bin/python3 -I {stage}/worker.py",
+f"set -eu; for i in 1 2 3 4 5;do if grep -qx USB_READY {status};then echo OBS=armed_wait;exit 0;fi;sleep 1;done; tail -1 {stage}/error|tr -cd 'a-zA-Z0-9. _:\\n-'|tr ' ' _|sed 's/^/OBS=error:/';exit 30"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('TOKEN',token,'worker',len(src),h,flush=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+info=set(subprocess.check_output(['udevadm','info','--query=property','--name=/dev/ttyUSB0'],text=True).splitlines())
+assert {'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=info
+busy=subprocess.run(['fuser','/dev/ttyUSB0'],capture_output=True)
+assert busy.returncode==1 and not busy.stdout and not busy.stderr
+private=Path.home()/'.local/share/e850-evidence'/('e850-usb-'+token)
+private.mkdir(mode=0o700)
+with (private/'host').open('xb') as f:f.write(key2)
+with (private/'key').open('xb') as f:f.write(secret)
+(private/'worker.py').write_bytes(src)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```

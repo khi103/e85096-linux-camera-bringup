@@ -518,10 +518,21 @@ def lan_history_window(mon, rows):
     data=[json.loads(line) for line in raw.splitlines()[:2347]]
     fields=[[v['_SOURCE_MONOTONIC_TIMESTAMP'],v['PRIORITY'],v['MESSAGE']] for v in data]
     need(hashlib.sha256(json.dumps(fields,separators=(',',':')).encode()).hexdigest()=='7e4661a24db9a0f7b5f3184637cefa826bb52abfe50b7ce8c1a37200df486395','journal_identity')
-    for i in range(442,1151):
+    senders=[[d.get('SYSLOG_IDENTIFIER'),d.get('SYSLOG_PID')] for d in data]
+    need(hashlib.sha256(json.dumps(senders,separators=(',',':')).encode()).hexdigest()=='e54bdf36211cd547de9ea5fba5d3df737fbb83d4c48487f96c885433f9102d7e','journal_senders')
+    need(len(rows)==1997,'archive_size')
+    for i in range(442,len(rows)):
         hdr,_,body=rows[i].partition(b';')
         level,n,stamp=map(int,hdr.split(b',')[:3])
-        need(n==i and [str(stamp),str(level%8),body.split(b'\n',1)[0].decode()]==fields[i],'journal_overlap')
+        actual=body.split(b'\n',1)[0].decode()
+        expected=fields[i][2]
+        if actual!=expected and i>1150:
+            ident,pid=senders[i]
+            need(ident and pid,'journal_sender')
+            if i in (1218,1219,1222):
+                expected=expected.replace('\\','\\x5c')
+            expected=ident+'['+pid+']: '+expected
+        need(n==i and [str(stamp),str(level%8),actual]==fields[i][:2]+[expected],'journal_overlap')
     verify_lan_window(mon,rows)
 
 def verify_lan_window(mon,rows):
@@ -536,11 +547,11 @@ def verify_lan_window(mon,rows):
             raise RuntimeError('window_changed')
         rec=os.read(mon.fd,65536)
         right=int(rec.split(b',',2)[1])
-        need((right==812 if left==442 else 1043<=right<=1150) and rows[right]==rec,'window_boundary')
+        need((right==812 if left==442 else 1043<=right<len(rows)) and rows[right]==rec,'window_boundary')
         print('USB_ARCHIVE_WINDOW',left+1,right-1,flush=True)
-    for i in range(right+1,1151):
+    for i in range(right+1,len(rows)):
         need(os.read(mon.fd,65536)==rows[i],'window_tail')
-    mon.last=1150
+    mon.last=len(rows)-1
 
 def lan_cursor(mon):
     """New stream after RAM boot. Require exact raw overlap with startup."""
