@@ -4627,3 +4627,5 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 
 - 399bbad 이후 사용자가 별도 비밀번호 미설정을 확인했다. 초기 rootfs 생성 스크립트의 계정 생성 방식, 이전 실측 L과 sudo 비대화식 거부에 부합한다. 비밀번호 입력·변경, USB 역할 전환, 재부팅 및 저장 환경 변경은 하지 않았다.
 - [WSL 전송 실험](archive/20261216-acm-ep0_KO.md). stage1-base-success-20261130-204638-6iMt8s.log SHA256 347bb44229e389353ab8e6db21ab0c7d902bb176eabf92ff2ee5dda961385ad4. 기존 실측과 새 길이 합성 예, 속도·주소·길이·프롬프트 등 반례 7개를 구분했다. R141의 단일 PTY 시간 초과 후 lrzsz 0.12.21rc 독립 PTY 송수신 종료 코드 0/0. 2767616 B, SHA256 1c6834b90bb7bace8beca6cce618a870cc8e51b482af44863642d46a67d8335a, CRC32 eaf927fa 일치. 보드 U-Boot로 실제 송신하지 않았다. 관리자 권한과 안전한 정상 재부팅 경로 미확보로 실제 적용 보류.
+
+- 14:21 KST 8c6892c 기준 [기존 시스템 관리 경로 조회](archive/20261216-acm-ep0_KO.md) e850-wlan-gui-mxdr2s_0.txt SHA256 ca8b6d12c68bfd6e253fe22055d59323175ff7da05623e905e086b830560a2cc. Windows COM12=False, 실제 WSL ttyUSB0 존재, ttySAC0 getty inactive, UDC not attached, logind 거부. SSH RC0, Wi-Fi와 원격 서비스 active, 뷰어·터널·GUI 소켓 각 1, 온도 43/42/41°C, ext4 오류 0. 변경 및 전환 없음.
