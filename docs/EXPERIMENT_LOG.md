@@ -4883,3 +4883,11 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 19:31 KST. 3d9e70a572a9.json c7b433a0edccbc566f1886745af96f45de927252339ca48afa0a31f647522737 실행 요청 10개 정상. 실제 결과 조회 COUNT 3 MAX 820. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
 
 19:32 KST. f6918b77e736.json 1379945874cefba70a4af5d010aefce6a4d9b7ab98eb1b35182b61d67b854c02. 파싱 1998→2502, 실제 2개 검증, 최고 표본 50°C, 279367680 B 여유, 1414초 43/42/41°C, ext4 0, VNC auto=True. 원본 및 U-Boot 환경 불변. 비활성 파일은 부팅 성공이 아니다. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:33 KST. 5aadfea. 기존 WSL ports에서 DT·initramfs를 제외한 상대 경로와 길이 18개 SHA256 6311dee954852410f32d74335f05fc500a8bea285736958b1293fe68cb6843de. 설치본 대조 및 세션 유휴 상태 읽기 3개 최대 882 B. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-boot-fit_KO.md).
+
+19:35 KST. 2612350142ad.json e7b38a2efca439555a31eeda4a58d4c83e3abfc4f2ac237805c68a6ef7b58902. 다른 tty, 작업, inhibitor, 사용 앱, 지연 probe 모두 0, 77개, ttyGS0만 확인했다. 기존 18개 공통의 상대 경로·크기 일치, 내용 해시와 구분. 1999개 기동 레코드 및 7개 재생 통과. 1766df6687470ecd63a09cb7991302b32f2ea775c9c2c58c850d43dfc952c020 check만 요청. 13개 최대 917 B. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-fit-trial_KO.md).
+
+19:35 KST. 8e179baf1b25.json efa8e487545110edd629e2f5c7d58b197c774c9a3c37598bdd55e4b3277b128b, 실행 요청만 13/13. 조회 COUNT 3 MAX 820 [WSL 후보와 실제 부팅 파일](archive/20261216-ov-fit-trial_KO.md).
+
+19:39 KST. 07a71ad54650.json 79278a94361a7ca172f103dab7840236d94cbaee365168d42847eeb88c08d4f7. 실제 check 반환 PREBOOT_CHECK_OK_2525_47000, 1661초, 3회 최고 47°C, ext4 0, 여유 272820 KiB, WLAN 1, 카메라 대기. 범용 관찰기의 STOP 필드와 별개로 원본 명령 RC와 marker로 판정한다. FTDI와 COM12 OK, 뷰어 1, PuTTY 0. R178 대역 수정 후 명령 28개 및 CRC 오류 3개·소스 불일치 2개 확인. COM12 dry 1개 671 B. 정상 재부팅은 아직 요청 전. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-fit-trial_KO.md).

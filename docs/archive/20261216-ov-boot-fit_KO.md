@@ -1152,3 +1152,48 @@ eMMC 파티션 p24의 크기는 113184672 섹터다. 이번 보드의 ext4 파�
 | trial-initramfs.cpio.gz | 2764600 | f004e89e | bf3c887b6f5b3d5e1639eab38826e15fcb5ba4c10cdb48e2754e2d2175683356 |
 
 **별도 경로에는 두 파일만 있다.** 기존 /boot/e850-r3-tmu-trial의 나머지 파일들을 생략한 채로 디렉터리 전체를 교환하면 안 된다. 이전 20개 구성의 설치 명령을 그대로 사용하지 않는다. 기존 경로에서 필요한 의존성과 이전 버전의 전체 복구 방법을 대조한 뒤 새 구성을 선택한다. 부팅 시 이 DT에는 이미 vdd_lan 설정이 있으므로 기존 RAM 변경 명령은 반복하지 않는다.
+
+### 기동 전 대화형 세션·작업과 기존 의존 파일 확인
+
+WSL Ubuntu · SHA256 `cdc72bd78206cf42cba36fb69cde9062986964cc41c73b78ed2f9d1c9b10f9a2`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='fa6b82417d02eff4e32cc9af2d3f792e386720ccab97ec5d74c6aa701906df0a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=TTY:$(who|awk '{if($2==\"ttyGS0\")n++;else other++}END{print n+0\".\"other+0}');echo OBS=JOBS:$(systemctl list-jobs --no-legend --no-pager|wc -l);echo OBS=BLOCK:$(systemd-inhibit --list --no-legend --no-pager|wc -l);echo OBS=BUSY:$(ps -eo comm=|grep -Ecx 'mousepad|nano|vi|vim|emacs|gedit|code|firefox|chromium|libreoffice|make|apt|apt-get|dpkg|rsync|scp|sftp-server|dd|mkfs.ext4|fsck|e850-preview');echo OBS=DEV:$(cat /sys/kernel/debug/devices_deferred|wc -l);echo OBS=MEM:$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)","d=/boot/e850-r3-tmu-trial;echo OBS=ORIG:$(find \"$d\" -type f|wc -l);echo OBS=SUPPORT:$(cd \"$d\" && find . -type f ! -name ov5647.dtb ! -name trial-initramfs.cpio.gz -printf \"%P:%s\\n\" | LC_ALL=C sort |sha256sum|cut -c1-64); echo OBS=ENVRO:$(cat /sys/block/mmcblk0boot1/force_ro);echo OBS=MOD:$(wc -l </proc/modules);echo OBS=APPS:$(systemctl is-active e850-xfce@e850):$(systemctl is-active e850-access);echo OBS=BOOT:$(cut -d. -f1 /proc/uptime);echo OBS=THERM:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr ' ' .)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
