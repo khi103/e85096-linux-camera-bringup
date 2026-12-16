@@ -2,7 +2,7 @@
 
 ## 새 보드에서 시작하기
 
-REV2.0에서 [U16 전원 확인](archive/20261216-lan9514_KO.md)을 먼저 읽는다. LDO24와 USB PHY 전원은 별개다. 후보 DTB는 실기기 합격 전까지 기본 설치에 포함하지 않는다.
+REV2.0에서 [U16 전원 확인](archive/20261216-lan9514_KO.md)을 먼저 읽는다. LDO24와 USB PHY 전원은 별개다. RAM 시험에서 vdd_lan 활성화와 [무선 복구](archive/20261216-lan-wlan_KO.md)를 확인했다. 허브 열거와 자동 기동을 함께 확인하기 전까지 후보 DTB는 기본 설치에 포함하지 않는다.
 
 설치·복구 콘솔은 [J1 Micro USB와 별도 UART](archive/20261216-usb-route_KO.md)를 구분한다. USB Host 확인을 위해 부팅 스위치 SW1을 바꾸지 않는다. ACM과 내부 허브는 같은 신호 경로를 공유한다. J1 분리만으로 Linux의 Host 역할 전환을 보장할 수 없다.
 

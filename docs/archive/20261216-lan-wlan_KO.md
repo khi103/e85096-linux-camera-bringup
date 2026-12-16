@@ -338,3 +338,140 @@ print(rc,res['steps'],*res['details'],sep='\n')
 if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
 PY
 ```
+
+### 인증 후 원격 복구
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+extra=["set -eu;test \"$(cat /sys/class/net/wlan0/carrier)\" = 1;test \"$(cat /sys/class/net/wlan0/operstate)\" = up;systemctl is-active --quiet wpa_supplicant@wlan0.service;test -n \"$(ip -o -4 addr show dev wlan0 scope global)\";test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0; test \"$(cat /sys/class/udc/13600000.dwc3/state)\" = configured;echo OBS=wifi_up;test \"$(sha256sum /usr/local/libexec/e850-wlan-boot.py|cut -c1-64)\" = 374038a9966d5b42fe1f5d97d1258d058c829a622e11785509c63901eb385e14;python3 -I -c 'import runpy;runpy.run_path(\"/usr/local/libexec/e850-wlan-boot.py\")[\"temperature\"]()';systemctl --no-block start e850-access.service;echo OBS=access_request","set -eu;for i in 1 2 3 4 5 6;do systemctl is-active --quiet e850-access.service && break;sleep 1;done; for u in e850-remote-dns e850-tailscaled e850-access;do echo OBS=$u:$(systemctl is-active $u);done;echo OBS=tx:$(cat /sys/class/net/wlan0/statistics/tx_errors);echo OBS=temps:$(cat /sys/class/thermal/thermal_zone*/temp|tr '\\n' _);echo OBS=done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+```bash
+python3 -I - live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured
+systemctl is-active --quiet e850-access.service
+
+echo COMPLETE=yes
+'''
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE)=[a-z0-9_:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+print('length',len(' '.join(args)),flush=True)
+if sys.argv[1]=='live':
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ print('rc',p.returncode,'stderr',len(p.stderr),'out',p.stdout[:100])
+ assert not p.returncode and not p.stderr and p.stdout.splitlines()==[b'SSH_RC=0',b'COMPLETE=yes']
+PY
+```
+
+기존 [USB 전환](20261216-usb-trial_KO.md)의 모의 시험과 준비 명령에만 이번 새 부팅 해시를 대입했다. 서명 값은 실행마다 새로 생성한다. 실제 전환은 아직 수행하지 않았다. J1의 PC 쪽 USB만 분리됐다는 작업자 확인과 Windows 미인식, FTDI 및 동일 부팅 SSH 연결이 모두 요구된다. 이전 작업의 대기 상태나 키는 재사용하지 않는다.
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' || exit 23; '
+import gzip,base64
+net=runpy.run_path('tools/functional-acceptance/e850-network-functional.py')
+secret=secrets.token_hex(32).encode()
+src=net['usb_trial'](boot,token,hashlib.sha256(secret).hexdigest())
+assert secret not in src
+h=hashlib.sha256(src).hexdigest()
+enc=base64.b64encode(gzip.compress(src,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(enc))==src
+stage='/run/e850-usb-'+token
+status=stage+'.status'
+extra=[f'test "$(id -u)" = 0 && test "$(findmnt -n -o FSTYPE /run)" = tmpfs && test "$(findmnt -n -o FSTYPE /dev/shm)" = tmpfs && test ! -e {status} && test ! -e /dev/shm/e850-usb-{token} && mkdir -m 0700 {stage}']
+extra += ["printf %s '"+enc[i:i+600]+"' >> "+stage+"/src" for i in range(0,len(enc),600)]
+extra += [f"set -eu;cd {stage};base64 -d src|gzip -d > worker.py; echo '{h}  worker.py'|sha256sum -c -;systemd-run --quiet --unit=e850-usb-{token} -p Type=exec -p Restart=no -p StandardOutput=file:{status} -p StandardError=file:{stage}/error /usr/bin/python3 -I {stage}/worker.py",
+f"set -eu; for i in 1 2 3 4 5;do if grep -qx USB_READY {status};then echo OBS=armed_wait;exit 0;fi;sleep 1;done; tail -1 {stage}/error|tr -cd 'a-zA-Z0-9. _:\\n-'|tr ' ' _|sed 's/^/OBS=error:/';exit 30"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('TOKEN',token,'worker',len(src),h,flush=True)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+info=set(subprocess.check_output(['udevadm','info','--query=property','--name=/dev/ttyUSB0'],text=True).splitlines())
+assert {'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=info
+busy=subprocess.run(['fuser','/dev/ttyUSB0'],capture_output=True)
+assert busy.returncode==1 and not busy.stdout and not busy.stderr
+private=Path.home()/'.local/share/e850-evidence'/('e850-usb-'+token)
+private.mkdir(mode=0o700)
+with (private/'key').open('xb') as f:f.write(secret)
+(private/'worker.py').write_bytes(src)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```

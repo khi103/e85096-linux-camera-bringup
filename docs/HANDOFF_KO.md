@@ -1,6 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:55 KST)
+## 현재 재개 지점 (2026-12-16 11:57 KST)
+
+- c7ddc6f RAM의 LDO24 적용 후 **Wi-Fi와 PC SSH 복구 실측**. 51882d1 e850-platform-obs-c4e589442e5e.json. 이번 부팅은 온도 중단 후 인증만 재개했다. 저장된 기본 프로필과 구분한다. [같은 부팅의 USB 작업](archive/20261216-lan-wlan_KO.md)은 J1 분리 전 일회 준비 단계다. UART와 DC 유지. 독립 POWER는 마지막.
+
+- 51882d1 e850-platform-obs-637f3760a987.json 17/17. 인증 서비스 active, carrier 1. 무선 재개 완료. 새 부팅 자동 연결 미통과. 기존 원격 접근 복귀 확인 중.
 
 - 30eee6a e850-platform-obs-e00d3040b3ba.json. prior_stream에서 인증 전 중단. e850-platform-obs-7380fcaabe4c.json에서 284 시작 유일 일치. 0~2346 및 284~2346 동시 검증으로 수정. 인증 전이다.
 
