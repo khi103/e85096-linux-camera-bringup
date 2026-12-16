@@ -1,7 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 18:01 KST)
+## 현재 재개 지점 (2026-12-16 18:03 KST)
 
+- 최종 인수 조건은 DC와 센서만 연결한 보드에서 POWER 한 번으로 Debian·Wi-Fi·SSH·Xfce·프리뷰가 시작되고, 로그인한 유선 PC에 인증된 터널과 뷰어가 자동으로 열려 GUI와 실제 움직이는 컬러 영상이 보이는 것이다. HDMI·USB·UART 및 PC 수동 실행 없이 원격 제어·파일 전송·일시 단절 후 복귀까지 확인한다. 첫 설정은 별도다. 이 전체 동작은 아직 미검증이다.
 - 01995d6 이후 [하드웨어 ISP 입력 배치](archive/20261216-isp-runtime_KO.md). [공통 실험 기준](archive/20261216-thermal-policy_KO.md) 보드 6개 파일 76°C 적용. 공식 DDK·RTA 분리 설치 완료. 전용 setfile 미확보, 센서 교체 및 POWER 금지. 포크 7339eea1… 기반 NumPy/LUT 연속 Xfce 표시를 독립적으로 진행한다. 스냅숏 재시험 금지.
 - e7d9697 이후 [Xfce 카메라와 ISP](archive/20261216-ov-xfce_KO.md). 실제 센서 스냅숏 표시. 공식 N23 튜너 활성 경로와 별도 setfile 명령은 생성 기능 없음. 프레임 ABI 일치. 현재 SS1의 경고 3쌍과 4장 DMA 시각을 대조했다.
 - d3164f3 이후 [보드 적용](archive/20261216-isp-trial_KO.md). 정상 재부팅 1회 사용 완료, d654d922…에서 새 OV5647 모듈 실기동 및 QUERYCAP 3/3. Wi-Fi 인증·SSH·VNC·COM12 복구, HDMI 브리지 초기화. RAM 시험 상태 유지, 추가 재부팅·POWER 없음.

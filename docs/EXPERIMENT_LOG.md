@@ -4795,3 +4795,5 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 17:58 KST. 현재 보드 vendor SHA256 083e38d1… 일치, 47°C. 이후 super 남은 구간 51°C 여유 기준 도달로 중단. e850-isp-names-dnnsga7u.txt a848910d8e8e2a34d9dd5cbd851209fe6d84743b2337d1cd906dcb4ff8522c1d. 포크 main e514a95 전체 138커밋. 사용자 요청으로 전체 실험 중단 76°C, 현물 TMU는 76/81/86 등 active 유지. 4개 실제 판정 함수 변경 전후 96건 모의 통과. [온도 변경](archive/20261216-thermal-policy_KO.md) 실제 적용 전 9개 명령, 최대 914 B. [실행 기록](archive/20261216-isp-runtime_KO.md).
 
 18:01 KST. LIMIT76:6 및 실행 온도 조회, 복구본과 최종 파일 해시 보존. [공통 기준](archive/20261216-thermal-policy_KO.md). 연속 진행 규칙을 AGENTS에 명시했다. 포크 main e514a95의 63.1/55.9 fps는 해당 HDMI 시험 수치이며 현재 보드의 원격 fps와 구분한다. [실행 기록](archive/20261216-isp-runtime_KO.md).
+
+18:03 KST. f6239dc 이후 사용자 확인으로 PC 쪽 자동 표시까지 AGENTS에 명시했다. 최종 인수 조건은 DC와 센서만 연결한 보드에서 POWER 한 번으로 Debian·Wi-Fi·SSH·Xfce·프리뷰가 시작되고, 로그인한 유선 PC에 인증된 터널과 뷰어가 자동으로 열려 GUI와 실제 움직이는 컬러 영상이 보이는 것이다. HDMI·USB·UART 및 PC 수동 실행 없이 원격 제어·파일 전송·일시 단절 후 복귀까지 확인한다. 첫 설정은 별도다. 이 전체 동작은 아직 미검증이다.

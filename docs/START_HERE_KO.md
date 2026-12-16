@@ -631,3 +631,7 @@ Explicit INSPECT-ECT approval for one RAM-only staging + load of existing verifi
 ## 2026-12-16 기동·카메라 구성 변경
 
 [보드에 반영한 76°C 공통 실험 기준](archive/20261216-thermal-policy_KO.md)과 [ISP의 분리 설치·출처·함수 시험](archive/20261216-isp-runtime_KO.md)을 적용 범위별로 구분한다. 기본·시험 부팅과 HDMI, Wi-Fi, 진단의 파일 변경 및 실온 조회를 확인했다. 다음 부팅의 동작은 미검증이다. 공식 DDK·RTA는 /opt/e850-isp-fw-85a9df0에 보관했다. OV5647 전용 세트파일 미확보로 ISP 출력은 미검증이다. 3AA 버전 조회 수정 모듈은 호스트 후보다.
+
+## 최종 동작 기준
+
+최종 인수 조건은 DC와 센서만 연결한 보드에서 POWER 한 번으로 Debian·Wi-Fi·SSH·Xfce·프리뷰가 시작되고, 로그인한 유선 PC에 인증된 터널과 뷰어가 자동으로 열려 GUI와 실제 움직이는 컬러 영상이 보이는 것이다. HDMI·USB·UART 및 PC 수동 실행 없이 원격 제어·파일 전송·일시 단절 후 복귀까지 확인한다. 첫 설정은 별도다. 이 전체 동작은 아직 미검증이다.
