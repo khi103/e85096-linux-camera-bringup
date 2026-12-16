@@ -4651,3 +4651,7 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - 15:08 KST 6906e95 이후 [관리 경로 실측](archive/20261216-acm-ep0_KO.md). 기존 SSH 3736자, e850-usb-probe-q428sr8j.txt caa182cec9f4c2be604c06d284f0fc3954b525713ef8a0d8fce914e097327554. CanPowerOff·CanReboot 거부, soft_connect·b_sess 쓰기 불가. 입력 이벤트 1개, KEY_POWER 미관측. SSH 강제 PTY 할당 613자 e850-admin-pty-yt856icn.txt 6f2ddd80886e1be54a80dedd20775eabf26e5e58cf11a642552ead7548fc291d. PTY_OK, SUDO_GROUP, PASSWORD_LOCKED, SUDO_UNAVAILABLE. 두 조회 RC0, 비공개 WSL 보관. USB 하드웨어 고장으로 분류할 근거 없음. 보드 변경 없음.
 
 - 15:10 KST 4c14ecf 이후 [동일한 USB helper의 분기 대조](archive/20261216-acm-ep0_KO.md). 정상 때 UDC 조회 구간 1020.143 ms, 실패 때 16.986 ms. 실패 때 ACM 바인딩이 등록 표식보다 207.171 ms 먼저였고 setup complete 후 83.128 ms에 EP0 오류가 기록됐다. 이전 1초 대기는 장치 이름이 없을 때만 수행된다. probe 동기화 후보 유지. 원인 확정 및 새 보드 실험은 아직 수행 전이다.
+
+### 2026-12-16 15:15 KST — FTDI 연결과 UART 로그인 구분
+
+82bb22a 이후 [조회 명령과 원본 해시](archive/20261216-acm-ep0_KO.md). R148에서 전송 전 구문 오류를 검출하고 수정했다. 전송 길이 3592·3864·3688·3760자, 세 번째는 결과 미확보, 나머지는 SSH 종료 0. FTDI 연결, uart0 활성 및 설치 모듈과 WSL 파일 일치를 확인했다. 드라이버 미결합, 장치 노드 없음, getty masked로 Linux 로그인 불가. USB 관리 연결은 미복구다. 다음 정상 재부팅 전에 독립적인 관리 권한을 실측해야 한다.

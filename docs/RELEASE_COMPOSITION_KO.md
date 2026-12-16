@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[UART 실측](archive/20261216-acm-ep0_KO.md)에서 uart0(0x13820000, 115200) 초기 출력과 Linux의 직렬 로그인 구성을 분리했다. CONFIG_SERIAL_EXYNOS=m, exynos-cpupm에 의존하는 exynos_tty.ko는 설치만 됐다. 자동 적재 차단과 ttySAC0 로그인 마스킹을 유지했다. 개발용 USB ACM은 ttyGS0을 사용한다.
+
 [원격 영상 표시](archive/20261216-nv12-view_KO.md)에는 Python 3, python3-tk, e850-preview.py와 같은 디렉터리의 ARM64 e850-nv12.so, 일반 계정의 X 인증이 필요하다. 입력은 BT.601 NV12 640×480, 460800 B/프레임으로 한정한다. 실제 시험은 임시 폴더에서 실행했다. 아직 영구 설치 및 실시간 카메라 입력 연결 전이다.
 
 [ISP 출력 수정](archive/20261216-isp-mcsc-frame_KO.md)은 기존 3AA 수정 이후 isp-mcsc-frame.patch를 적용하는 개발 후보이다. 새 OV 모듈 63389c39…와 CIS 737f4e00…, DT e925b82c… 조합의 호스트 ABI를 확인했다. 저장된 일반 부팅 구성에 포함하지 않았다.
