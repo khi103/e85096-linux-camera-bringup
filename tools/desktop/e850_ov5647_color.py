@@ -1,9 +1,12 @@
-"""Build a fixed-illuminant OV5647 frame request from a pinned upstream profile."""
+"""OV5647 color requests and offline review of one matched MCSC buffer."""
 
 import ctypes
 import hashlib
 import json
+import os
 from pathlib import Path
+import stat
+import time
 
 
 SOURCE_SHA256 = '9a0026dd6159e3c3752c54f6b0613a12beab4a42b9eee16fb22f66edabd61817'
@@ -39,3 +42,109 @@ def reference_color(source, kelvin):
     coeff = _interpolate([(m['ct'], m['ccm']) for m in ccms], kelvin)
     return Color(tuple(round(x * 1_000_000) for x in coeff),
                  (1.0 / red, 1.0, 1.0, 1.0 / blue))
+
+
+def review_output(directory, observation, render, *, source):
+    """Review one matched M0P result with e850-preview.convert_frame(..., False).
+
+    Outside the capture loop. Keep even blank images for diagnosis. File
+    integrity and image properties alone do not establish ISP operation.
+    """
+    if source not in ('synthetic', 'camera'):
+        raise ValueError('missing acquisition source')
+    if any(observation[k] != 0 for k in ('capture_error', 'stop_error', 'save_error')):
+        raise ValueError('incomplete observation')
+    for key in ('request', 'frame'):
+        if type(observation[key]) is not int or not 0 < observation[key] < 2**32:
+            raise ValueError('invalid counter')
+    root = (os.dup(directory) if isinstance(directory, int)
+            else os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY))
+    try:
+        st = os.fstat(root)
+        if st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != 0o700:
+            raise PermissionError('private observation directory required')
+        fd = os.open('m0p.nv12', os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=root)
+        with os.fdopen(fd, 'rb') as f:
+            st = os.fstat(fd)
+            if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid()
+                    or stat.S_IMODE(st.st_mode) != 0o600 or st.st_size != 460800):
+                raise ValueError('unexpected output file')
+            raw = f.read(460801)
+        if len(raw) != 460800:
+            raise ValueError('invalid NV12 extent')
+        y, u, v = raw[:307200], raw[307200::2], raw[307201::2]
+        stats = dict(y_min=min(y), y_max=max(y), y_mean=sum(y) // len(y),
+                     u_mean=sum(u) // len(u), v_mean=sum(v) // len(v))
+        if any(observation[k] != n for k, n in stats.items()):
+            raise ValueError('observation and saved frame differ')
+        ppm = render(raw)
+        header = b'P6\n640 480\n255\n'
+        if not ppm.startswith(header) or len(ppm) != len(header) + 921600:
+            raise ValueError('invalid full-range display buffer')
+        report = dict(stats, source=source, request=observation['request'],
+                      peak_mc=observation.get('peak_mc'),
+                      frame=observation['frame'], format='NV12 full-range 640x480',
+                      flat_y=stats['y_min'] == stats['y_max'],
+                      neutral_uv=u.count(128) == v.count(128) == len(u),
+                      all_zero=not any(raw), black_y=y.count(0), white_y=y.count(255),
+                      nv12_sha256=hashlib.sha256(raw).hexdigest(),
+                      ppm_sha256=hashlib.sha256(ppm).hexdigest())
+        for name, data in (('m0p.ppm', ppm),
+                           ('review.json', (json.dumps(report, sort_keys=True) + '\n').encode())):
+            fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                         0o600, dir_fd=root)
+            with os.fdopen(fd, 'wb') as f:
+                f.write(data)
+        return report
+    finally:
+        os.close(root)
+
+
+class Observation(ctypes.Structure):
+    _fields_ = ([(k, ctypes.c_int) for k in
+                 ('peak_mc', 'capture_error', 'stop_error', 'save_error')]
+                + [(k, ctypes.c_uint32) for k in
+                   ('request', 'frame', 'y_min', 'y_max', 'y_mean', 'u_mean', 'v_mean')])
+
+
+def collect_and_review(lib, session, trial, request, deadline_ns, monitor, render,
+                       directory, *, source):
+    """The caller owns configured session/trial pointers, monitor and cleanup.
+
+    monitor() checks health and returns peak millidegrees from all zones.
+    Never reopen or repeat a failed request. Preserve the first monitor error.
+    """
+    if source not in ('synthetic', 'camera') or not callable(monitor) or not callable(render):
+        raise ValueError('missing observation inputs')
+    if (type(request) is not int or not 0 < request < 2**32
+            or type(deadline_ns) is not int or not time.monotonic_ns() < deadline_ns < 2**64):
+        raise ValueError('invalid request or deadline')
+    errors = []
+
+    @ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
+    def check(_):
+        try:
+            mc = monitor()
+            if type(mc) is not int or not 0 <= mc < 2**31:
+                raise ValueError('invalid monitor result')
+            return mc
+        except BaseException as exc:
+            errors.append(exc)
+            return -5  # EIO. ctypes must not swallow monitor exceptions.
+
+    collect = lib.e850_collect_one
+    collect.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint64,
+                        type(check), ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(Observation)]
+    collect.restype = ctypes.c_int
+    result = Observation()
+    root = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+    try:
+        if set(os.listdir(root)).intersection(('m0p.ppm', 'review.json')):
+            raise FileExistsError('prior observation')
+        rc = collect(session, trial, request, deadline_ns, check, None, root, ctypes.byref(result))
+        values = {k: getattr(result, k) for k, _ in Observation._fields_}
+        if rc or errors:
+            raise OSError(-rc, str(values)) from (errors[0] if errors else None)
+        return review_output(root, values, render, source=source)
+    finally:
+        os.close(root)

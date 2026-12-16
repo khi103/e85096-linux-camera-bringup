@@ -29,6 +29,7 @@ struct e850_trial {
     unsigned request, returned;
     uint32_t leader_flags;
     const uint8_t *nv12;
+    uint32_t frame;
 };
 int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request);
 /* Caller enforces temperature, driver health and monotonic deadline on
@@ -37,4 +38,19 @@ int e850_advance(struct e850_session *s, struct e850_trial *t);
 /* Call on all exits after begin, including errors. Close devices before
  * releasing mappings. Check sensor_stop_error and streams.stop_error. */
 int e850_end(struct e850_session *s);
+
+/* One experimental request on a fresh configured session. check() must
+ * monitor the kernel log and all protected zones and return the maximum
+ * millidegrees C or a negative error. deadline_ns is absolute CLOCK_MONOTONIC.
+ * The caller owns the private directory, device fds and DMA-BUF mappings
+ * until return. Close devices before releasing buffers even on failure. */
+struct e850_observation {
+    int peak_mc, capture_error, stop_error, save_error;
+    uint32_t request, frame;
+    unsigned y_min, y_max, y_mean, u_mean, v_mean;
+};
+int e850_collect_one(struct e850_session *s, struct e850_trial *t,
+                     uint32_t request, uint64_t deadline_ns,
+                     int (*check)(void *), void *ctx, int dirfd,
+                     struct e850_observation *result);
 #endif

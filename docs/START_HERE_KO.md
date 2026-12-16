@@ -38,6 +38,8 @@ cat /sys/devices/system/cpu/online
 
 [센서 조회 수정](archive/20261217-ov5647-limits_KO.md)은 타이밍 수정 이후의 별도 CIS 후보 c46d27f2…다. 부팅용 파일에는 포함하지 않았다. 보드 DT 대조는 완료했고 커널 적용과 ISP 영상은 미검증이다. 실험용 31S 요청의 수동 노출·WDR 충돌 검사도 설치 앱과 분리한다.
 
+[ISP 자동 수집 실험](archive/20261217-isp-observation_KO.md)의 m0p.nv12, m0p.ppm, review.json은 합성 입력으로 검증한 비공개 진단 출력이다. 현행 설치 앱에서는 사용하지 않는다.
+
 원격 Xfce에서 **OV5647 Camera**를 더블클릭한다. LIVE 번호가 올라가고 영상이 변하면 정상이다. 창의 X나 Esc로 닫는다. 카메라는 로그인할 때 자동으로 켜지지 않는다. 오류창이 남으면 닫고 서비스 기록을 확인한다. [설치 경로](RELEASE_COMPOSITION_KO.md#ov5647-사용자-앱)를 참고한다.
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.

@@ -2,10 +2,13 @@
 #include "e850-isp-session.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
+#include <linux/dma-buf.h>
 #include <linux/videodev2.h>
 
 enum { EOS = 58, HAL = 902, SENSOR_SIZE = 69, SETFILE = 51, SENSOR_STREAM = 14 };
@@ -201,7 +204,7 @@ static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t re
     const unsigned lengths[] = {E850_RAW10, E850_BA81, E850_NV12};
     int fd[6];
     const void *ptr[6];
-    if (t->returned || t->request || t->nv12)
+    if (t->returned || t->request || t->nv12 || t->frame)
         return -EBUSY;
     for (unsigned i = 0; i < 3; ++i) {
         const struct e850_pair *p = pairs[i];
@@ -321,6 +324,7 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
     }
     s->failed_node = I0S;
     s->failed_op = VIDIOC_DQBUF;
+    uint32_t frame = t->slot.frame; /* finish clears the matched slot */
     int rc = e850_finish_isp(s->fd[I0S], &t->slot, 1, &t->output, &t->nv12);
     if (rc == -EAGAIN)
         return rc;
@@ -328,5 +332,133 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
         return abort_trial(s, rc);
     s->failed_op = 0;
     s->failed_node = E850_NODES;
+    t->frame = frame;
     return 0;
+}
+
+static int observe(int (*check)(void *), void *ctx, uint64_t deadline,
+                   struct e850_observation *r)
+{
+    int mc = check(ctx);
+    if (mc < 0)
+        return mc;
+    if (mc > r->peak_mc)
+        r->peak_mc = mc;
+    if (mc < 5000 || mc == 10000)
+        return -ENODATA;
+    if (mc >= 76000)
+        return -ERANGE;
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now))
+        return -errno;
+    uint64_t ns = (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+    return ns >= deadline ? -ETIMEDOUT : 0;
+}
+
+static int copy_output(const struct e850_trial *t, uint8_t *dst)
+{
+    if (!t->frame || t->nv12 != t->m0p.image || t->output.used != E850_NV12)
+        return -EPROTO;
+    struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START };
+    if (ioctl(t->m0p.image_fd, DMA_BUF_IOCTL_SYNC, &sync) < 0)
+        return -errno;
+    memcpy(dst, t->nv12, E850_NV12);
+    sync.flags = DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END;
+    return ioctl(t->m0p.image_fd, DMA_BUF_IOCTL_SYNC, &sync) < 0 ? -errno : 0;
+}
+
+static void measure(const uint8_t *p, struct e850_observation *r)
+{
+    unsigned y = 0, u = 0, v = 0;
+    r->y_min = 255;
+    for (unsigned i = 0; i < E850_BA81; ++i) {
+        if (p[i] < r->y_min)
+            r->y_min = p[i];
+        if (p[i] > r->y_max)
+            r->y_max = p[i];
+        y += p[i];
+    }
+    for (unsigned i = E850_BA81; i < E850_NV12; i += 2) {
+        u += p[i];
+        v += p[i + 1];
+    }
+    r->y_mean = y / E850_BA81;
+    r->u_mean = u / (E850_BA81 / 4);
+    r->v_mean = v / (E850_BA81 / 4);
+}
+
+/* Never overwrite a prior observation. A partial write has no final name. */
+static int save_output(int dirfd, const uint8_t *p)
+{
+    const char *tmp = ".m0p.part";
+    int fd = openat(dirfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0)
+        return -errno;
+    ssize_t n = write(fd, p, E850_NV12);
+    int rc = n < 0 ? -errno : n == E850_NV12 ? 0 : -EIO;
+    if (!rc && fsync(fd))
+        rc = -errno;
+    if (close(fd) && !rc)
+        rc = -errno;
+    if (!rc && linkat(dirfd, tmp, dirfd, "m0p.nv12", 0))
+        rc = -errno;
+    if (unlinkat(dirfd, tmp, 0) && !rc)
+        rc = -errno;
+    return rc;
+}
+
+int e850_collect_one(struct e850_session *s, struct e850_trial *t,
+                     uint32_t request, uint64_t deadline_ns,
+                     int (*check)(void *), void *ctx, int dirfd,
+                     struct e850_observation *r)
+{
+    if (!r)
+        return -EINVAL;
+    *r = (struct e850_observation){ .request = request };
+    if (!s || !t || !check || !deadline_ns || dirfd < 0 || !s->configured)
+        return r->capture_error = -EINVAL;
+    if (s->started || s->ended)
+        return r->capture_error = -EBUSY;
+    struct stat st;
+    if (fstat(dirfd, &st))
+        return r->save_error = -errno;
+    if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0777) != 0700)
+        return r->save_error = -EACCES;
+    const char *names[] = {"m0p.nv12", ".m0p.part"};
+    for (unsigned i = 0; i < 2; ++i) {
+        if (!fstatat(dirfd, names[i], &st, AT_SYMLINK_NOFOLLOW))
+            return r->save_error = -EEXIST;
+        if (errno != ENOENT)
+            return r->save_error = -errno;
+    }
+    uint8_t *copy = malloc(E850_NV12);
+    if (!copy)
+        return r->capture_error = -ENOMEM;
+    int rc = observe(check, ctx, deadline_ns, r);
+    if (!rc)
+        rc = e850_begin(s, t, request);
+    while (!rc) {
+        rc = observe(check, ctx, deadline_ns, r);
+        if (rc)
+            break;
+        rc = e850_advance(s, t);
+        if (rc != -EAGAIN)
+            break;
+        const struct timespec wait = { .tv_nsec = 1000000 };
+        rc = nanosleep(&wait, NULL) ? -errno : 0;
+    }
+    if (!rc)
+        rc = copy_output(t, copy);
+    if (s->started)
+        r->stop_error = e850_end(s);
+    if (!rc)
+        rc = observe(check, ctx, deadline_ns, r);
+    r->capture_error = rc;
+    if (!rc && !r->stop_error) {
+        r->frame = t->frame;
+        measure(copy, r);
+        r->save_error = save_output(dirfd, copy);
+    }
+    free(copy);
+    return rc ? rc : r->stop_error ? r->stop_error : r->save_error;
 }
