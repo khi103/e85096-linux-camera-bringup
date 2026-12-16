@@ -155,3 +155,7 @@ e850-ov-gui-w461butj/screen.png와 burst.raw, kernel.kmsg는 2026-12-16 17:27경
 ## 2026-12-16 기동·카메라 구성 변경
 
 [보드에 반영한 76°C 공통 실험 기준](archive/20261216-thermal-policy_KO.md)과 [ISP의 분리 설치·출처·함수 시험](archive/20261216-isp-runtime_KO.md)을 적용 범위별로 구분한다. 기본·시험 부팅과 HDMI, Wi-Fi, 진단의 파일 변경 및 실온 조회를 확인했다. 다음 부팅의 동작은 미검증이다. 공식 DDK·RTA는 /opt/e850-isp-fw-85a9df0에 보관했다. OV5647 전용 세트파일 미확보로 ISP 출력은 미검증이다. 3AA 버전 조회 수정 모듈은 호스트 후보다.
+
+## 2026-12-16 19:09 KST 자동 원격 연결과 패닉 기록
+
+[실측과 코드](archive/20261216-isp-remaining_KO.md). a1d33d8 기반, 4796ad7d 일회 선택. 로그인 중인 Windows 대기 프로그램이 새 부팅 후 뷰어를 열었다. 자동 프로세스 부모와 연결 1개, 사용자 서비스와 PM은 9e9ad1373a4e·1edba023eec2로 대조했다. 복구 이전/이후 커널 원문은 WSL 비공개 e850-last-kmsg-thx3354c, e850-current-kmsg-w4fv9gun이다. 보고서에는 식별자를 제외한 호출 계층과 복구 시각을 쓴다. 독립 POWER 및 PC 신규 로그인, 장기 안정성은 별도다. [하드웨어 ISP 제외와 실시간 컬러의 증거](archive/20261216-isp-decision_KO.md)를 구분한다.

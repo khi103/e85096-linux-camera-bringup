@@ -1,9 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 19:04 KST)
+## 현재 재개 지점 (2026-12-16 19:16 KST)
 
-- 30698c8 이후 [남은 ISP 입력과 CAM 정책](archive/20261216-isp-remaining_KO.md). heartbeat 정지, COM12 OPEN IOException, VPN·SSH 무응답. 자동 대기 복구. RESET과 UART 부팅은 실행 미확인, 송신 금지 수신만 준비. 복구 직후 /proc/last_kmsg 및 ext4 우선. 검색 반복 금지.
-- 89303d3 이후 [아이콘과 카메라 서비스](archive/20261216-camera-service_KO.md). OV5647 소프트웨어 실시간 아이콘 설치·반복 실행·정리 통과. 45cd40f3… 시험 부팅에서만 검증. 연결 단절 후 서비스와 뷰어의 현재 상태는 미확인. 등록 후 다음 부팅·CAM 전환·ISP·독립 POWER는 별도다.
+- 30698c8 이후 [남은 ISP 입력과 CAM 정책](archive/20261216-isp-remaining_KO.md). a1d33d8 뒤 RESET 복구 완료. #30 패닉의 직접 원인 확인, 포인터 손상 원인 미상. #31 fa6b8241… Wi-Fi·SSH·자동 뷰어·ACM 정상, 카메라 대기. 하드웨어 ISP 제외. 기존 부팅 파일 보존. 저장 프로필 전환 전 메모리 안정성 및 복구 경로 확인.
+- 19:06 사용자 변경. [OV5647 하드웨어 ISP 제외와 공학적 근거](archive/20261216-isp-decision_KO.md). 하단 ISP 관련 내용은 모두 과거 이력이다. 센서·CSI·DMA·NumPy/LUT·Xfce 아이콘 경로를 유지한다.
+- 89303d3 이후 [아이콘과 카메라 서비스](archive/20261216-camera-service_KO.md). OV5647 소프트웨어 실시간 아이콘 설치·반복 실행·정리 통과. 45cd40f3… 시험 부팅에서 촬영 검증. 등록 후 복구 부팅에서 두 서비스 활성. CAM 전환·영구 적용·독립 POWER는 별도다.
 - 3f6166b 이후 [OV5647 첫 프레임](archive/20261216-vga-start_KO.md). 6a44cc2 이후 45cd40f3…에서 VGA 25초 521 DMA, Xfce 512회 표시, 종료·PM 정상. 기존 Windows 수동 실행기가 자동 재접속. 아이콘 재실행 결과는 위 항목에 기록했다.
 - 84aed1c 이후 [원격 바탕화면과 카메라](archive/20261216-live-desktop_KO.md). Windows 로그인 대기 설치, Xfce 첫 실측 222 DMA, 약 20.56 fps 표시. 다음 두 번은 첫 프레임에서 실패. 같은 조건 재시도 금지. VGA의 0x0100 시작 시점 수정 결과는 위 항목에 기록했다.
 - 보드에 DC 전원과 센서만 연결하고 POWER를 한 번 누르면 Debian·Wi-Fi·SSH·Xfce가 기동하고, 로그인된 유선 실습 PC에서 인증 터널과 뷰어가 자동으로 열려 보드 바탕화면이 나타나야 한다. HDMI·USB·UART, PC 접속 명령 및 뷰어 수동 실행 없이 접속해야 한다. 카메라는 자동으로 켜지지 않는다. 원격 Xfce 바탕화면의 카메라 아이콘을 사용자가 누를 때만 실시간 컬러 프리뷰를 시작한다. 창을 닫으면 촬영을 종료하고 자원을 해제한다. 실제 원격 제어·파일 전송과 일시 단절 후 재접속도 확인한다. 최초 인증 설정은 별도다. 전체 동작은 미검증이다.
@@ -45,13 +46,13 @@
 
 - 2d0222d 이후 [공개 OV5647 JSON](https://github.com/raspberrypi/libcamera/blob/670581c2f85fed5b4596bc19275748a7b8316579/src/ipa/rpi/vc4/data/ov5647.json)의 target은 bcm2835로 확인했다. Exynos 850용 setfile로 직접 사용할 수 없다. [실험 기록](EXPERIMENT_LOG.md)에 원본 해시와 취득·문의 경로를 남겼다.
 
-- f62f6c9 이후 **OV5647 하드웨어 ISP 우선**. [연결·튜닝 처리·공급처 확인 사양](archive/20261216-isp-tuning_KO.md). video130 → 14430000.exynos_is, 센서와 그룹 2 확인. 3AA·ISP, MCSC 및 보정 패치는 호스트 시험과 증분 빌드 통과. 최종 WSL e850-inactive-ispcal-ffs8lr3z의 OV da1e9560…, DVS 8cb42e3e… 모두 미설치다. ZIP 160개와 공식 이력에서도 OV5647 모듈·렌즈용 튜닝을 확보하지 못했다. 우선 지원 튜닝·보정 사양과 DDK·RTA 호환 근거를 대조한다. 현재 부팅에서 ISP 열기, 타 센서 파일 대체, DISABLE_SETFILE 사용 금지.
+- f62f6c9 이후 **이전 ISP 실험 이력**. [연결·튜닝 처리·공급처 확인 사양](archive/20261216-isp-tuning_KO.md). video130 → 14430000.exynos_is, 센서와 그룹 2 확인. 3AA·ISP, MCSC 및 보정 패치는 호스트 시험과 증분 빌드 통과. 최종 WSL e850-inactive-ispcal-ffs8lr3z의 OV da1e9560…, DVS 8cb42e3e… 모두 미설치다. ZIP 160개와 공식 이력에서도 OV5647 모듈·렌즈용 튜닝을 확보하지 못했다. 우선 지원 튜닝·보정 사양과 DDK·RTA 호환 근거를 대조한다. 현재 부팅에서 ISP 열기, 타 센서 파일 대체, DISABLE_SETFILE 사용 금지.
 
 - 8458f9a [일반 부팅 적용 완료](archive/20261216-dm-ready_KO.md), 22500b0에 결과 보존. e850-itmon-boot-36d83e31d5 및 e850-tmu-status-ddf4e1fce615.json. 26/26, 77/77 Live, 42/40/39°C, DHCP 36.874초. 활성 DTB ca0efc62…, initramfs f58a2acd…, ACME b4e6430c…. **교환·설치·부하 재실행 금지**. /boot/e850-ports-test는 직전 OPP, e850-opp-test는 기존 ITMON, .next-itmon은 최초 구성. DM 6개는 부팅 불가. [보존본](RELEASE_COMPOSITION_KO.md)은 개인 WSL e850-verified-profiles-p3eagea8 및 e850-retired-dm-lrzaup_n.
 - f2d6d67 이후 [원격 단절 대조](archive/20261216-wlan-watchdog_KO.md). 03:12:37 SSH 255, 화면 자동 복귀. 큐 71개 시간 초과 0, EAP 1회. 원인 미확정. [ISP 표 경로](archive/20261216-isp-layout_KO.md)와 [1296×972 모드 30 fps 수정](archive/20261216-ov5647-mode1_KO.md)은 호스트 시험만 통과했다. 현재 부팅에는 기존 46 fps 표기가 남는다. 비활성 WSL e850-inactive-mode1-seu8hbg6. 다음 입력은 동일 OV5647·렌즈용 setfile_ov5647.bin 또는 허용된 생성 규격 및 호환 DDK·RTA 근거다. 받은 뒤 WSL에서 sha256sum과 버전·모드·표 대조를 먼저 하고, 현재 구성과 일치하는 통합 후보로 실제 ISP 입력·출력, 프레임 번호와 전후 QoS를 확인한다. 타 센서 대체·무리한 장치 열기·단독 DT 교환 금지.
 - cbce4f5 일회 시험과 복귀, 8458f9a 기본 부팅에서 CPU 초기 오류 3건과 포트 -22 두 건 해소 확인. CPU0·4 349·166회, 정책별 12/12, 표 밖 0. 전력 계수 모델 미제공, 초기 장치 준비 전 메시지 및 seq1248 dwmmc 지연 이력 유지.
 - bd1271f Windows 뷰어와 [Xfce](archive/20261216-xfce_KO.md) 실기기 적용 완료. [입력 증거](REPORT_EVIDENCE_KO.md) 보존. 동일 실행기에서 두 차례 정상 재부팅 후 자동 재접속 70.736초와 70.813초.
-- **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구, 열 보호, 원본을 유지한다. 미해결 항목은 카메라 동적 QoS, 하드웨어 ISP와 실시간 컬러, 촬영 중 프레임 번호 차이 등이다.
+- **독립 POWER는 마지막**. 상시 승인 적용. COM12와 FTDI 복구, 열 보호, 원본을 유지한다. 미해결 항목은 커널 패닉의 선행 원인, 카메라 동적 QoS, 영구 부팅 전환과 장기 안정성이다.
 - 8178c81 e850-pair-stage-c53ec76c60 카메라 6개 파일은 비활성이다. [기존 카메라 표](archive/20261215-ov-dvfs-table_KO.md)의 170323 B 단독 후보에는 ITMON이 없다. 사용 금지.
 
 - [SSH 일반 계정과 장치 12개](archive/20261215-camera-access_KO.md) 권한 확인. ISP 실행 전. 실제 부팅 폴더와 Image-r3 해시 확인. ITMON 후보와 현재 원본은 기존 I²C 수정 전의 CRC와 구별해야 한다.
@@ -67,9 +68,9 @@
 - **실측**. I²C8 자식 7개, 메타데이터 경로·심벌·참조 정상, modalias 오류 0. OV5647 결합. e850-debug-kinfo.service enabled, 요청 1회, 두 장치 결합, 지연 0. 77/77 Live, systemd 실패 0, 온도 41/41/40°C enabled, ext4 오류 0. HDMI 123/123, 쓰기 115, HPD false. 물리 출력은 이번에 관측하지 않았다.
 - **이전 일반 부팅의 원격 기록**. 20:30:06 수동 복구 실측은 [증거 목록](REPORT_EVIDENCE_KO.md)에 보존했다.
 - **ITMON 복구 사본**. [재포장](archive/20261215-itmon-fit_KO.md), [20개 파일 대조](archive/20261215-itmon-pair_KO.md). WSL /tmp/e850-itmon-pair-7bnqyoow/current 및 candidate 보존. CPUIdle은 cpuidle.off=1 유지.
-- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. ISP·카메라 DVFS 잔여. 이더넷·Bluetooth·NPU 제외, DVS 보류. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
+- 028df33 제한 촬영 2×4 RAW10 32–48 ms, 겹침 0건, shot mismatch 6건. 기존 촬영·온도 복구·60초 절전 비교 재실행 금지. 카메라 DVFS 잔여. 이더넷·Bluetooth·NPU 제외, DVS 보류. 기존 SFTP 성공과 HDMI 물리 출력 이력 보존.
 - **카메라**. [시작 순서 수정](archive/20261215-ov-csi_KO.md) 실측에서 CSI 겹침 9→1, shot mismatch 6건. Lost start/end, DTP 및 DVFS 미선택은 이번 로그에 없다. 당시에는 제한 RAW10 및 소프트웨어 HDMI 컬러만 확인됐다. 새 모듈은 /opt/e850-ov-csi-test에 비활성 보존하며 기본 설치에 승격하지 않았다.
-- **남은 작업**. [ISP 로더](archive/20261215-isp-setfile_KO.md)의 DDK·RTA 분리 배치 이후 OV5647 전용 튜닝 입력과 실제 ISP 출력·카메라 DVFS는 여전히 필요하다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
+- **남은 작업**. 카메라 DVFS와 영구 적용은 [ISP 종료](archive/20261216-isp-decision_KO.md)와 구분한다. DVS는 별도 프로필·센서 교체 전 완전 전원 격리와 승인 필요. [모듈별 남은 문제](archive/20261215-modules_KO.md)와 [I²C DT 후보](archive/20261215-host-evidence_KO.md) 참조.
 - **안전**. COM12 ACM과 FTDI 복구 유지. 직접 POWER 조작이 필요 없는 프로젝트 작업은 2026-12-16 사용자 상시 승인 적용. 새 시험·정상 복귀·검증본 적용에 중복 질문 금지. 실제 보호 조건과 복구본 유지, 강제 언로드·saveenv·원시 MMC 쓰기 금지. [실험](EXPERIMENT_LOG.md), [증거](REPORT_EVIDENCE_KO.md), [신규 보드 절차](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md).
 
 ## 기능별 검증 현황
@@ -82,9 +83,10 @@
 | TMU | LITTLE0·1·G3D 온도, step_wise 각 8개 연결 | 전력 모델과 임계 온도 보호 동작 미실측 | 온도 실측 통과 |
 | CPUFreq/DVFS | schedutil 정책 2개·각 12개 OPP, PMIC 설정 변화 | 물리 전압은 미계측 | 제한 부하 전환 실측 통과 |
 | CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
-| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | VPN·ACM 단절 복구, 대용량 송신, 마지막 독립 POWER | 부분 확인 |
+| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 단절 원인 규명, 대용량 송신, 마지막 독립 POWER | 부분 확인 |
 | OV5647 | SS1 VGA 521 DMA, Xfce 512회, 아이콘 실행·종료 2회 | 연결 복구와 영구 적용, 장기 안정성 및 shot mismatch | 시험 부팅에서 실시간 소프트웨어 컬러 통과 |
-| 하드웨어 ISP | 3AA·ISP·MCSC 기능 비트 응답, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 색·순번·영상 출력 및 카메라 DVFS 확인 | 필수 미통과 |
+| 카메라 DVFS | 기본 650000 kHz 유지, 88개 표본 | RAW 수신 경로의 실제 QoS와 전환 확인 | 전환 미검증 |
+| 하드웨어 ISP | [개발 결과와 제외 근거](archive/20261216-isp-decision_KO.md) | 기존 출처와 패치 보존, 추가 파일 검색 중지 | 사용자 결정으로 제외 |
 | HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |

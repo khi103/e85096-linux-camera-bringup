@@ -933,3 +933,562 @@ PY
 ## CAM 주파수의 의미
 
 SS1 입력 0x10201은 is-video-sensor.c의 시나리오 마스크에서 NORMAL이다. is-device-sensor_v2.c 2728행은 이때 IS_SENSOR_STAND_ALONE을 해제한다. 2778행 및 4037–4052행의 외부 센서용 QoS·시나리오 선택과 4363행의 해제는 별도 조건이다. 현재 e850_raw_sensor_only는 ischain 미연결을 검사한다. 두 조건은 동일하지 않다. 시험 DT table0의 CAM/INT/MIF 값은 default·ext_front·front_preview_high_speed_fps·max 각각 690000/667000/1539000, front_preview 670000/534000/676000이다. 25초 시험에서 CAM은 88개 표본 모두 650000이었다. CPU DVFS와 구분하며 CAM 전환은 미통과다. 강제 최댓값이나 다른 센서의 행을 적용하지 않는다.
+
+### CAM 동작점의 실제 기동값 대조
+
+WSL Ubuntu · SHA256 `2f36f82e162e67d9434ea8bb3e2984dfa89d4093e929cc94c023a576759a9353`
+
+```bash
+dt="$HOME/.local/share/e850-evidence/e850-inactive-ov-front-akh5f5vz/ov5647.dtb"
+echo "e925b82c299bd79f09f6ed0cf26948e599cae5979f39b8bbc27d1c52894df3fb  $dt" |sha256sum -c - &&
+dtc -qqq -I dtb -O dts "$dt" |grep -Ei -A24 'devfreq_cam@|devfreq_cam \{|devfreq_cam"|devfreq_cam:|devfreq@17000040|devfreq_cam_opp'|head -38
+rg -i 'devfreq_cam|dvfs_cam|devfreq.*(650000|690000)|vclk.*cam' ~/.local/share/e850-evidence/e850-vga-start-z2s_6jqh |cut -c1-150|head -18
+p="$HOME/soc-project/linux510-vendor"
+rg -n 'freq_info|freq-info|initial_freq|cal_dfs_get_max_freq|cal_dfs_get_min_freq' "$p/drivers/devfreq/exynos" -g'*.c'|cut -d/ -f9-|head -24
+```
+
+### 주파수 속성과 시나리오별 요청 코드
+
+WSL Ubuntu · SHA256 `c14237958380e9ce7e0be8bf7c4ac701c8f9f73b6ab7e36d78fa4cd4a6cdc24d`
+
+```bash
+sed -n '1699,1726p' "$HOME/soc-project/linux510-vendor/drivers/devfreq/exynos/exynos-devfreq.c"
+rg '17000040.devfreq_cam:' ~/.local/share/e850-evidence/e850-vga-start-z2s_6jqh|tail -10
+p=/tmp/e850-isp-front-i16d0uQH/ov5647-xchoe938/drivers/media/platform/exynos/camera
+rg -n 'qos_refcount|dvfs.*cam|cam_qos|IS_SENSOR_STAND_ALONE|e850_raw_sensor_only' "$p/is-device-sensor_v2.c"|cut -c1-132|head -53
+rg -n 'IS_SENSOR_STAND_ALONE|qos_refcount|CAM_THROUGHPUT' "$p"/{is-resourcemgr.c,is-dvfs.c}|sed 's@.*/@@'|head -33
+```
+
+### 이전 부팅 로그를 제공하는 드라이버와 DT
+
+WSL Ubuntu · SHA256 `d8a1fd74e42d0e8d8ba38b9581b6c75030dcc5887ae1abb26f2a06ab91daf1f8`
+
+```bash
+dt="$HOME/.local/share/e850-evidence/e850-inactive-ov-front-akh5f5vz/ov5647.dtb"
+dtc -qqq -I dtb -O dts "$dt"|grep -E 'last_kmsg|samsung,debug-snapshot"'
+src="$HOME/soc-project/linux510-vendor/drivers/soc/samsung/debug/debug-snapshot.c"
+sha256sum "$src"
+sed -n '747,769p;878,905p' "$src"
+rg 'CONFIG_DEBUG_SNAPSHOT=' ~/soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/.config
+rg 'log_kernel +:|Kernel Booting SEQ' ~/.local/share/e850-evidence/e850-vga-start-z2s_6jqh
+```
+
+### 이전 부팅 자료 수집 대역 시험
+
+WSL Ubuntu · SHA256 `1b75c70b9ceb618585b6878a0ff7504ab83d445310bb2dcb186901409586324f`
+
+```bash
+python3 -I - dry <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=18)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re,gzip
+prior='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+query=r'''set -eu
+test "$(id -u)" = 1000
+test "$(cat /proc/1/comm)" = systemd
+boot=$(head -c36 /proc/sys/kernel/random/boot_id | sha256sum |cut -c1-64)
+test "$boot" != PRIOR
+printf '%s\n' "$boot"
+cat /sys/fs/ext4/mmcblk0p24/errors_count
+if ! test -r /proc/last_kmsg;then echo NO_READ;exit 0;fi
+sha256sum /proc/last_kmsg | cut -c1-64
+gzip -1c /proc/last_kmsg
+'''.replace("PRIOR",prior)
+s.run(['sh','-n','-c',query],check=True)
+def unpack(raw):
+ b,e,h,body=raw.split(b'\n',3)
+ assert re.fullmatch(rb'[a-f0-9]{64}',b) and b.decode()!=prior and e.isdigit()
+ if h==b'NO_READ' and not body:return b,e,None
+ assert re.fullmatch(rb'[a-f0-9]{64}',h)
+ data=gzip.decompress(body)
+ assert len(data)==2097152 and hashlib.sha256(data).hexdigest().encode()==h
+ return b,e,data
+if sys.argv[-1]=='dry':
+ d=(P.home()/'.local/share/e850-evidence/e850-vga-start-z2s_6jqh').read_bytes()
+ assert hashlib.sha256(d).hexdigest()=='47c35950969a0f64dbdc33ee18fa99770b35184a702dd43ca4b0e38a5a427d61'
+ d=d.rjust(2097152,b'\0')
+ a=b'f'*64+b'\n0\n'
+ p=a+hashlib.sha256(d).hexdigest().encode()+b'\n'+gzip.compress(d)
+ assert unpack(p)[2]==d and unpack(a+b'NO_READ\n')[2] is None
+ for case in [p[:-3],p.replace(a,prior.encode()+b'\n0\n'),p[:67]+b'0'*64+p[131:],p[:67]+b'NO_READ\nbad']:
+  try:unpack(case)
+  except (AssertionError,ValueError,EOFError,gzip.BadGzipFile):continue
+  raise RuntimeError('bad input accepted')
+ print('DRY_ONLY 2 valid 4 rejected');quit()
+assert sys.argv[-1]=='read'
+b,e,data=unpack(ssh(query))
+print(b.decode(), 'EXT4',e.decode())
+if data is None:print('DSS unavailable to current user');quit()
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-last-kmsg-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name,len(data),hashlib.sha256(data).hexdigest())
+PY
+```
+
+### 복구 후 기존 키로 이전 커널 기록 보존 예정. 보드 미실행
+
+WSL Ubuntu · SHA256 `22aacc49b9e3a191e060dc0d3d7a937585d7f914720327dec8643c9f17a78276`
+
+```bash
+python3 -I - read <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=18)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re,gzip
+prior='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+query=r'''set -eu
+test "$(id -u)" = 1000
+test "$(cat /proc/1/comm)" = systemd
+boot=$(head -c36 /proc/sys/kernel/random/boot_id | sha256sum |cut -c1-64)
+test "$boot" != PRIOR
+printf '%s\n' "$boot"
+cat /sys/fs/ext4/mmcblk0p24/errors_count
+if ! test -r /proc/last_kmsg;then echo NO_READ;exit 0;fi
+sha256sum /proc/last_kmsg | cut -c1-64
+gzip -1c /proc/last_kmsg
+'''.replace("PRIOR",prior)
+s.run(['sh','-n','-c',query],check=True)
+def unpack(raw):
+ b,e,h,body=raw.split(b'\n',3)
+ assert re.fullmatch(rb'[a-f0-9]{64}',b) and b.decode()!=prior and e.isdigit()
+ if h==b'NO_READ' and not body:return b,e,None
+ assert re.fullmatch(rb'[a-f0-9]{64}',h)
+ data=gzip.decompress(body)
+ assert len(data)==2097152 and hashlib.sha256(data).hexdigest().encode()==h
+ return b,e,data
+if sys.argv[-1]=='dry':
+ d=(P.home()/'.local/share/e850-evidence/e850-vga-start-z2s_6jqh').read_bytes()
+ assert hashlib.sha256(d).hexdigest()=='47c35950969a0f64dbdc33ee18fa99770b35184a702dd43ca4b0e38a5a427d61'
+ d=d.rjust(2097152,b'\0')
+ a=b'f'*64+b'\n0\n'
+ p=a+hashlib.sha256(d).hexdigest().encode()+b'\n'+gzip.compress(d)
+ assert unpack(p)[2]==d and unpack(a+b'NO_READ\n')[2] is None
+ for case in [p[:-3],p.replace(a,prior.encode()+b'\n0\n'),p[:67]+b'0'*64+p[131:],p[:67]+b'NO_READ\nbad']:
+  try:unpack(case)
+  except (AssertionError,ValueError,EOFError,gzip.BadGzipFile):continue
+  raise RuntimeError('bad input accepted')
+ print('DRY_ONLY 2 valid 4 rejected');quit()
+assert sys.argv[-1]=='read'
+b,e,data=unpack(ssh(query))
+print(b.decode(), 'EXT4',e.decode())
+if data is None:print('DSS unavailable to current user');quit()
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-last-kmsg-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name,len(data),hashlib.sha256(data).hexdigest())
+PY
+```
+
+### 복구 부팅 상태와 이전 부팅 커널 해시 대조
+
+WSL Ubuntu · SHA256 `6363084031f9b059618ed0b02b6074a1f52925826c74efb9d7403a0d184e89ed`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["echo OBS=BOOT:$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64);echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr \" \" .);echo OBS=EXT4:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=LINK:$(cat /sys/class/net/wlan0/carrier);echo OBS=DSS:$(sha256sum /proc/last_kmsg|cut -c1-64);echo OBS=AGE:$(cut -d. -f1 /proc/uptime)","for u in e850-platform e850-wifi wpa_supplicant@wlan0 e850-access e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850;do echo OBS=UNIT:$u:$(systemctl is-active \"$u\"||true);done;echo OBS=FAIL:$(systemctl --failed --no-legend|wc -l);echo OBS=MODULES:$(wc -l </proc/modules);echo OBS=PM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status)","echo OBS=LAST:$(wc -c </proc/last_kmsg);echo OBS=KLOG:$(dmesg |grep -Eic \"I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|BUG:|Oops:\");echo OBS=REPLAY:$(dmesg|grep -ci \"recovery complete\");echo OBS=LASTLOG:$(grep -aEic \"I/O error|EXT4-fs error|Kernel panic|BUG:|Oops:|lockup|Call trace|rcu.*stall|Out of memory\" /proc/last_kmsg)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 복구된 부팅과 독립 해시를 확인한 뒤 proc을 표준입력으로 압축
+
+WSL Ubuntu · SHA256 `447461d33f031eb059776f65e726ce7e937866aba244c67c2cc509260ad34673`
+
+```bash
+python3 -I - read <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=18)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re,gzip
+prior='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+query=r'''set -eu
+test "$(id -u)" = 1000
+test "$(cat /proc/1/comm)" = systemd
+boot=$(head -c36 /proc/sys/kernel/random/boot_id | sha256sum |cut -c1-64)
+test "$boot" != PRIOR
+test "$boot" = fa6b82417d02eff4e32cc9af2d3f792e386720ccab97ec5d74c6aa701906df0a
+printf '%s\n' "$boot"
+cat /sys/fs/ext4/mmcblk0p24/errors_count
+if ! test -r /proc/last_kmsg;then echo NO_READ;exit 0;fi
+sha256sum /proc/last_kmsg | cut -c1-64
+gzip -1c </proc/last_kmsg
+'''.replace("PRIOR",prior)
+s.run(['sh','-n','-c',query],check=True)
+def unpack(raw):
+ b,e,h,body=raw.split(b'\n',3)
+ assert re.fullmatch(rb'[a-f0-9]{64}',b) and b.decode()!=prior and e.isdigit()
+ if h==b'NO_READ' and not body:return b,e,None
+ assert re.fullmatch(rb'[a-f0-9]{64}',h)
+ data=gzip.decompress(body)
+ assert len(data)==2097152 and hashlib.sha256(data).hexdigest().encode()==h
+ return b,e,data
+if sys.argv[-1]=='dry':
+ d=(P.home()/'.local/share/e850-evidence/e850-vga-start-z2s_6jqh').read_bytes()
+ assert hashlib.sha256(d).hexdigest()=='47c35950969a0f64dbdc33ee18fa99770b35184a702dd43ca4b0e38a5a427d61'
+ d=d.rjust(2097152,b'\0')
+ a=b'f'*64+b'\n0\n'
+ p=a+hashlib.sha256(d).hexdigest().encode()+b'\n'+gzip.compress(d)
+ assert unpack(p)[2]==d and unpack(a+b'NO_READ\n')[2] is None
+ for case in [p[:-3],p.replace(a,prior.encode()+b'\n0\n'),p[:67]+b'0'*64+p[131:],p[:67]+b'NO_READ\nbad']:
+  try:unpack(case)
+  except (AssertionError,ValueError,EOFError,gzip.BadGzipFile):continue
+  raise RuntimeError('bad input accepted')
+ print('DRY_ONLY 2 valid 4 rejected');quit()
+assert sys.argv[-1]=='read'
+b,e,data=unpack(ssh(query))
+print(b.decode(), 'EXT4',e.decode())
+assert data is not None and hashlib.sha256(data).hexdigest()=='48900ca35abfe559fd2ffa66d532cc07c4c9ce66eaa4c5834f54874903d69572'
+if data is None:print('DSS unavailable to current user');quit()
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-last-kmsg-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name,len(data),hashlib.sha256(data).hexdigest())
+q='set -eu; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+b.decode()+';cat /run/e850-platform-startup.kmsg'
+now=ssh(q)
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-current-kmsg-',delete=False) as f:
+ f.write(now)
+ print(P(f.name).name,len(now),hashlib.sha256(now).hexdigest())
+PY
+```
+
+### 고정 길이 원문으로 전송하고 독립 해시 확인
+
+WSL Ubuntu · SHA256 `e54066f9c41da1aa776947169da038efc3021548f78b934794ab47e3fb595e60`
+
+```bash
+python3 -I - read <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=18)
+ if r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-retrieve-err-',delete=False) as f:
+   f.write(r.stderr);print(P(f.name).name)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re,gzip
+prior='45cd40f342595ee14262a8300a4aca2a04556d2bc0b3654034908aed9b4b716d'
+query=r'''set -eu
+test "$(id -u)" = 1000
+test "$(cat /proc/1/comm)" = systemd
+boot=$(head -c36 /proc/sys/kernel/random/boot_id | sha256sum |cut -c1-64)
+test "$boot" != PRIOR
+test "$boot" = fa6b82417d02eff4e32cc9af2d3f792e386720ccab97ec5d74c6aa701906df0a
+printf '%s\n' "$boot"
+cat /sys/fs/ext4/mmcblk0p24/errors_count
+if ! test -r /proc/last_kmsg;then echo NO_READ;exit 0;fi
+sha256sum /proc/last_kmsg | cut -c1-64
+head -c 2097153 /proc/last_kmsg
+'''.replace("PRIOR",prior)
+s.run(['sh','-n','-c',query],check=True)
+def unpack(raw):
+ b,e,h,body=raw.split(b'\n',3)
+ assert re.fullmatch(rb'[a-f0-9]{64}',b) and b.decode()!=prior and e.isdigit()
+ if h==b'NO_READ' and not body:return b,e,None
+ assert re.fullmatch(rb'[a-f0-9]{64}',h)
+ data=gzip.decompress(body) if sys.argv[-1]=="dry" else body
+ assert len(data)==2097152 and hashlib.sha256(data).hexdigest().encode()==h
+ return b,e,data
+if sys.argv[-1]=='dry':
+ d=(P.home()/'.local/share/e850-evidence/e850-vga-start-z2s_6jqh').read_bytes()
+ assert hashlib.sha256(d).hexdigest()=='47c35950969a0f64dbdc33ee18fa99770b35184a702dd43ca4b0e38a5a427d61'
+ d=d.rjust(2097152,b'\0')
+ a=b'f'*64+b'\n0\n'
+ p=a+hashlib.sha256(d).hexdigest().encode()+b'\n'+gzip.compress(d)
+ assert unpack(p)[2]==d and unpack(a+b'NO_READ\n')[2] is None
+ for case in [p[:-3],p.replace(a,prior.encode()+b'\n0\n'),p[:67]+b'0'*64+p[131:],p[:67]+b'NO_READ\nbad']:
+  try:unpack(case)
+  except (AssertionError,ValueError,EOFError,gzip.BadGzipFile):continue
+  raise RuntimeError('bad input accepted')
+ print('DRY_ONLY 2 valid 4 rejected');quit()
+assert sys.argv[-1]=='read'
+b,e,data=unpack(ssh(query))
+print(b.decode(), 'EXT4',e.decode())
+assert data is not None and hashlib.sha256(data).hexdigest()=='48900ca35abfe559fd2ffa66d532cc07c4c9ce66eaa4c5834f54874903d69572'
+if data is None:print('DSS unavailable to current user');quit()
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-last-kmsg-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name,len(data),hashlib.sha256(data).hexdigest())
+q='set -eu; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+b.decode()+';cat /run/e850-platform-startup.kmsg'
+now=ssh(q)
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-current-kmsg-',delete=False) as f:
+ f.write(now)
+ print(P(f.name).name,len(now),hashlib.sha256(now).hexdigest())
+PY
+```
+
+### 커널 기록 2개에서 이전 구간과 현재 구간 구분
+
+WSL Ubuntu · SHA256 `08913eda80452a82e65c149d7a083a5c21cbc1cbe62ce8313741ffa86da74382`
+
+```bash
+cd ~/.local/share/e850-evidence
+python3 -I - <<'PY'
+from pathlib import Path
+import re,hashlib
+for path,h in [('e850-current-kmsg-w4fv9gun','f913e5785da972a67dda6c450f8db4da7f65796fe1becb88e907437f8b044098'),('e850-last-kmsg-thx3354c','48900ca35abfe559fd2ffa66d532cc07c4c9ce66eaa4c5834f54874903d69572')]:
+ b=Path(path).read_bytes()
+ assert hashlib.sha256(b).hexdigest()==h
+ lines=b.replace(b'\0',b'').decode(errors='replace').splitlines()
+ def scrub(s):
+  return re.sub(r'([a-fA-F0-9]{2}:){3,}[a-fA-F0-9]{2}|\b[0-9a-fA-F]{9,}\b|\b(\d{1,3}\.){3}\d{1,3}\b','ID',s)[:165]
+ print(len(lines),[i for i,l in enumerate(lines) if 'Kernel Booting SEQ' in l])
+ rg=r'I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|BUG:|Oops:|lockup|rcu.*stall|Out of memory|Unable to handle|watchdog:|Internal error:|recovery complete|Kernel Booting SEQ'
+ bad=[(i,scrub(l)) for i,l in enumerate(lines) if re.search(rg,l,re.I)]
+ print(len(bad))
+ for i,l in bad[-13:]:print(i,l)
+ if 'last-' in path:
+  for l in lines[-15:]:print(scrub(l))
+PY
+```
+
+### 직전 패닉 호출 계층 추출
+
+WSL Ubuntu · SHA256 `893846fbe6a92cc3ee2a16357f92be1d615c68900db493a0e2ec953594acb604`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path
+import re
+b=(Path.home()/'.local/share/e850-evidence/e850-last-kmsg-thx3354c').read_bytes().replace(b'\0',b'').decode(errors='replace')
+s=b[b.rindex('Kernel Booting SEQ'):].splitlines()
+print(s[0])
+for l in s:
+ if re.search('NULL pointer|^.*(?:pc |lr |Call trace|Hardware name|ESR |Code|Tainted):|\+0x[0-9a-f]+/0x|BUG:|Internal error|Kernel panic|WARNING:|[sS]torage error',l) and ('[ 1161.' in l or '[ 1162.' in l):
+  print(re.sub(r'\b[0-9a-f]{10,}\b','ID',l[15:])[:125])
+PY
+```
+
+### 페이지 반환 경로와 레지스터 대조
+
+WSL Ubuntu · SHA256 `f230ec6816bce45ad5535dd0cc6ae0dad811efcc34843b7c9abc3a33f4aabd5d`
+
+```bash
+d=~/soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build
+ls -lh "$d"/{vmlinux,System.map,source}
+command -v llvm-objdump || command -v aarch64-linux-gnu-objdump
+rg -n -A30 'void free_pages_and_swap_cache' ~/soc-project/linux510-vendor/mm/swap_state.c
+python3 -I - <<'PY'
+from pathlib import Path
+import re
+s=(Path.home()/'.local/share/e850-evidence/e850-last-kmsg-thx3354c').read_bytes().replace(b'\0',b'').decode(errors='replace').split('Kernel Booting SEQ #30')[-1]
+print('previous faults before panic')
+for x in s.split('Unable to handle')[0].splitlines():
+ if re.search(r"\bBUG:|\bWARNING:|I/O error|EXT4-fs error|mmc.*timeout|Bad page|corrupt|[Ss]lab error|page state|[Pp]age fault|[Ff]ault detected|soft lockup|Out of memory|thermal.*(critical|shutdown)",x,re.I):print(x[:120])
+for l in s.splitlines():
+ if l.startswith(('[ 1161.','[ 1162.')) and re.search(r'(NULL pointer|[xX][0-9]+ :|x[0-9]+:|ESR =|pc :|lr :|Code:)',l): print(l[40:135])
+PY
+```
+
+### 실측 Image에 대응하는 vmlinux의 소스 줄과 명령 확인
+
+WSL Ubuntu · SHA256 `d144dfb376b714d50e6d5ad2f4ed127add0922c22ca5e47fb1c36bd032ba488e`
+
+```bash
+set -eu
+d="$HOME/soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build"
+cd "$d"
+sha256sum arch/arm64/boot/Image source/mm/swap_state.c source/mm/mmu_gather.c
+addr=$(awk '$3=="free_pages_and_swap_cache"{print $1}' System.map)
+test -n "$addr"
+aarch64-linux-gnu-objdump -d --start-address=0x"$addr" --stop-address="$(printf '0x%x' "$((0x$addr+96))")" vmlinux|tail -24
+aarch64-linux-gnu-addr2line -ife vmlinux "$(printf '0x%x' "$((0x$addr+80))")"
+rg -n 'free_pages_and_swap_cache|batch->pages|__tlb_remove_page_size|tlb_next_batch' source/mm/mmu_gather.c
+rg -n 'CONFIG_(VA_BITS|ARM64_VA_BITS|KASAN|RANDOMIZE_BASE|PAGE_POISONING|INIT_ON_FREE_DEFAULT_ON|INIT_ON_ALLOC_DEFAULT_ON|ARM64_4K_PAGES|DEBUG_PAGEALLOC)' .config
+rg -n -i 'memblock|memory.*range|reserved mem|memory node' ~/.local/share/e850-evidence/e850-vga-start-z2s_6jqh|head -16|cut -c1-124
+```
+
+### ARM64 실행 시 대체 명령 및 예약 메모리 확인
+
+WSL Ubuntu · SHA256 `e91a8c6df2ae5f24d116ca2959fe8b5ec0a58711730df4d985f830baaf663ee3`
+
+```bash
+cd ~/soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build
+rg -n -i 'ldapr|rcpc' source/arch/arm64/{kernel,include/asm} |cut -c1-142|head -12
+rg -n -i 'memory: |memory node|memory ranges|\.\.0x|devfreq.*(memory|MIF)|Kernel panic' ~/.local/share/e850-evidence/e850-vga-start-z2s_6jqh|grep -v ': DEVFREQ :'|head -32|cut -c1-130
+rg -n 'CONFIG_(KASAN|VENDOR_HOOKS|ARCH_HAS_DEBUG_VM_PGTABLE|DEBUG_VM|DEBUG_LIST|ANDROID_VENDOR_HOOKS)' .config
+cd - >/dev/null
+rg -in 'free_pages_and_swap_cache|0xbac|bad page|memtest|memory corruption|메모리 손상|tlb_finish' docs/EXPERIMENT_LOG.md |tail -8|cut -c1-196
+```
+
+### DW-MMC 주소 폭과 DMA 설정 원본 대조
+
+WSL Ubuntu · SHA256 `19bc7df2a58bc37a036d0289bb964266aad583bdd5e6459717050e7cd355b37e`
+
+```bash
+d="$HOME/soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build"
+cd "$d/source/drivers/mmc/host"
+rg -n 'idmac_desc_64|idmac_desc64|upper_32_bits|dma_map_sg|sg_dma_address|dma_set_mask|IDMAC_SET_BUFFER|IOCC|iocc' dw_mmc*.c |head -58
+rg -n 'CONFIG_MMC_DW|CONFIG_MMC_SDHCI' "$d/.config"|head -15
+```
+
+### 부팅별 오류 구분과 배치 인덱스 산출
+
+WSL Ubuntu · SHA256 `bc2d1f0c19368ada4071c7cd2d28931b4050fdd275d85921124d762ef45a9e8d`
+
+```bash
+python3 -I - <<'PY'
+import re,hashlib
+from pathlib import Path
+d=Path.home()/'.local/share/e850-evidence'
+b=(d/'e850-last-kmsg-thx3354c').read_bytes()
+assert len(b)==2097152 and hashlib.sha256(b).hexdigest()=='48900ca35abfe559fd2ffa66d532cc07c4c9ce66eaa4c5834f54874903d69572'
+s=b.replace(b'\0',b'').decode(errors='replace')
+assert s.count('Kernel Booting SEQ #30')==1
+prior=s.split('Kernel Booting SEQ #30')[1]
+current=(d/'e850-current-kmsg-w4fv9gun').read_text()
+assert hashlib.sha256(current.encode()).hexdigest()=='f913e5785da972a67dda6c450f8db4da7f65796fe1becb88e907437f8b044098'
+assert 'Kernel Booting SEQ #31' in current
+for phase,t in [('prior',prior),('recovery',current)]:
+ for pat in (r'\bBUG:',r'Kernel panic - not syncing:',r'Internal error: Oops:',r'\bI/O error',r'EXT4-fs error',r'mmc\w*[^\n]*timeout',r'EXT4-fs .*recovery complete',r'Unable to handle kernel NULL pointer',r'Out of memory:'):
+  print(phase,pat,len(re.findall(pat,t,re.I)))
+fault=prior[prior.index('Unable to handle'):prior.index('Kernel panic - not syncing:')]
+assert 'pc : free_pages_and_swap_cache+0x50/0x138' in fault
+regs={int(k):int(v,16) for k,v in re.findall(r'\bx(\d+)\s*:\s*([0-9a-f]{16})',fault)}
+assert regs[21]==0 and regs[8]==8
+assert regs[19]-regs[22]==(regs[23]-regs[20])//8==30
+print('batch',regs[19],'index',regs[19]-regs[22], 'NULL',regs[21]==0)
+print('trace',re.findall(r'\]\s+(\w+)\+0x[a-f0-9]+/',fault)[:8])
+print('coarse',[(x,len(re.findall(r'BUG:',x,re.I))) for x in ['debug:','slsi_rx_debug:','BUG:']])
+PY
+```
+
+### 현재 부팅의 넓은 매칭 결과와 실제 커널 오류 분리
+
+WSL Ubuntu · SHA256 `f7c9060f6b5ee8fc9854f3f90b83120cfd0b0e704c0f71eb98c8802536a85bd0`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='fa6b82417d02eff4e32cc9af2d3f792e386720ccab97ec5d74c6aa701906df0a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["dmesg |grep -Ei \"I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|BUG:|Oops:\" |sed -E 's/[0-9a-fA-F]{8,}/ID/g;s/([A-Fa-f0-9]{2}:){2,}[A-Fa-f0-9]{2}/MAC/g' |cut -c1-115|tr -c 'a-zA-Z0-9_.,:/+\\n' _ |sed 's/^/OBS=DIAG:/'","echo OBS=LASTFAULT:$(dmesg|grep -Eic 'I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|\\bBUG:|Oops:|Unable to handle|soft lockup');echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr \" \" .);echo OBS=STORAGE:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=FAIL:$(systemctl --failed --no-legend|wc -l);echo OBS=PROFILE:$(systemctl show e850-platform -p FragmentPath --value);echo OBS=SERVICE:$(systemctl is-active e850-camera@e850||true);echo OBS=PM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 설치 앱의 실제 FAULT 표현으로 패닉과 진단 로그 재생
+
+WSL Ubuntu · SHA256 `9694c9b6efd9796ee2d008c8d545b1b3190f9dde1a428fb09bf196df6d700790`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path
+import re,runpy,json
+fa=runpy.run_path('tools/desktop/e850-camera.py')['FAULT']
+d=Path.home()/'.local/share/e850-evidence'
+raw=(d/'e850-last-kmsg-thx3354c').read_bytes().replace(b'\0',b'').decode(errors='replace').split('Kernel Booting SEQ #30')[-1]
+obs=json.loads((d/'e850-platform-obs-1edba023eec2.json').read_text())
+noise=[x for x in obs['details'] if x.startswith('DIAG:')]
+real=[x for x in raw.splitlines() if re.search('Kernel panic - not syncing|Internal error: Oops:|Unable to handle kernel NULL pointer',x)]
+assert len(noise)==6 and all(re.search("BUG:",x,re.I) for x in noise)
+assert not any(fa.search(x) for x in noise) and len(real)==9 and all(fa.search(x) for x in real)
+assert all(fa.search(x) for x in ['BUG: bad page','wlbt: BUG: bad page','EXT4-fs error','Internal error: Oops:','Kernel panic'])
+print('FAULT replay',len(real),len(noise),'synthetic 5')
+PY
+```
+
+## RESET 복구 결과와 패닉 원인 분석
+
+- 19:07 사용자가 미저장 데이터 위험 설명 후 RESET 1회와 UART 복구를 명시 승인했다. 수신 전용 프로세스가 끝난 뒤 복구 제어기를 시작했다. 현장 신호 이후 새 U-Boot 프롬프트, 세 파일의 길이와 CRC 및 FDT, 커널과 ACM 순서를 확인했다. e850-vga-recovery-l31pi7fk에 개인 기록을 보존했다. 저장 환경을 수정하지 않았다. 19:08:26 Windows COM12 재등록, 19:09:11 자동 실행기의 접속 시작, 19:09:19 session=0 desktop=True. 부모 프로세스 auto=True manual=False, 127.0.0.1:15990 VNC 연결 1개, 응답 확인. PC 로그인 중 대기 프로그램은 18:59:35 재실행했다. Windows 신규 로그인 및 독립 POWER와 구분한다.
+- 74초 경과 시점에 77개 모듈, 시스템 서비스 실패 0, Wi-Fi와 접속·Xfce·카메라·아이콘 서비스 활성. TMU 43/42/42°C, 사용자 촬영 전 센서 suspended. p24 저널 복구 완료 1회, ext4 errors_count 0. 파일 전체의 무결성 보증은 아니다.
+- 직전 로그 e850-last-kmsg-thx3354c에서 가장 최근 구간인 SEQ #30을 분리했다. 1161.853초에 sleep 종료 중 NULL 포인터 역참조, journal-offline에서도 같은 시간대에 명령 인출 오류. 1162.133초에 Kernel panic, 1170.843초에 패닉 출력 끝. Oops #1의 경로는 do_exit → exit_mm → mmput → __mmput → exit_mmap → tlb_finish_mmu → free_pages_and_swap_cache+0x50/0x138이다. sleep은 종료 중이던 프로세스 이름이다. 보드가 절전 모드로 들어갔다는 증거가 아니다.
+- 기존 Image 7d85aad0…의 대응 vmlinux, System.map, mm/mmu_gather.c 49·81행, mm/swap_state.c 355행, include/linux/page-flags.h 188행과 대조했다. x19=302, x22=272, (x23−x20)/8=30이 일치한다. 0부터 세어 30번째 인덱스의 struct page 포인터 x21이 NULL이었다. x8=8에서 compound_head를 읽을 때 오류가 났다. 정적 LDAR와 현장 LDAPR 차이는 arch/arm64/include/asm/rwonce.h의 ARM64_HAS_LDAPR 대체 코드 및 부팅 시 RCpc 감지와 일치한다.
+- 최초 잘못된 포인터의 생성·손상 시점은 확인되지 않았다. 직전 구간에 명시적인 블록 I/O 오류, ext4 오류, mmc timeout 또는 OOM은 없었다. dw_mmc.c의 64비트 IDMAC 경로는 des4와 des5에 주소 하위와 상위를 분리한다. 상위 비트 손실, eMMC 결함, DMA, 발열, ISP 파일 검색 중 어느 하나로 단정할 증거가 없다. NULL 검사를 넣어 반환을 생략하지 않는다. 재현을 위한 대량 파티션 조회나 부하를 걸지 않는다.
+- 현재 SEQ #31에서 dmesg 광역 패턴은 대소문자 무시 BUG:가 debug:에 맞았다. 초기 매칭 3개 당시의 각 줄은 미보존이다. 뒤의 실제 6개는 RSC debug 1개와 slsi_rx_debug 5개였다. 정상 구간에서 서비스가 사용하는 기존 경계 표현과 실제 이전 부팅의 NULL 6행, Oops 1행, panic 시작·끝 2행을 함께 재생했다. 실제 오류 9행 모두 탐지, 6개 진단은 오탐 없음. 이 범위에서는 설치 서비스 코드를 변경할 이유가 없다.
+- 복구 직후 진단과 임시 부팅은 영구 적용과 구분한다. 저장 환경은 이전 /boot DT와 initramfs(0x2a2f38)를 선택한다. 이번에는 /opt/e850-ov-4796ad7d의 DT와 initramfs(0x2a4092)를 UART로 선택했다. initramfs가 플랫폼 서비스와 HDMI 기동 파일을 일시 바인드한다. eMMC에 설치한 앱과 설정은 유지되나 원래 부팅에서는 일치하지 않는 모듈을 앱이 거부한다.

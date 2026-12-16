@@ -1,6 +1,8 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP·CAM 주파수 전환·기본 부팅 전환·Windows 로그인 대기 단독 연결·독립 POWER는 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. 별도 UART 선택 없는 기본 부팅, 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+
+최종 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 제외 근거](archive/20261216-isp-decision_KO.md)에 따라 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
 
 원격 Xfce에서 **OV5647 Camera**를 더블클릭한다. LIVE 번호가 올라가고 영상이 변하면 정상이다. 창의 X나 Esc로 닫는다. 카메라는 로그인할 때 자동으로 켜지지 않는다. 오류창이 남으면 닫고 서비스 기록을 확인한다. [설치 경로](RELEASE_COMPOSITION_KO.md#ov5647-사용자-앱)를 참고한다.
 
@@ -14,7 +16,7 @@
 
 [단일 OV5647 연결](archive/20261216-isp-front_KO.md)에서는 DT의 sensor_id와 vender/front_sensor_id가 모두 219인지, position이 1인지 확인한다. 이 값은 센서 종류와 전면 위치를 뜻한다. 새 보드의 장치 주소나 고유 식별자로 사용하지 않는다.
 
-[OV5647 하드웨어 ISP 준비 조건](archive/20261216-isp-ready_KO.md)을 먼저 확인한다. 전면 센서와 모듈 ID, DT의 setfile_name, 현재 커널의 펌웨어 검색 경로를 확인한다. 장치 번호는 새 보드의 /sys/class/video4linux에서 이름과 부모로 찾는다. QUERYCAP 응답만으로 촬영 성공을 판정하지 않는다. 호환 입력이 없는 경우 영상 처리 시작 제어를 보내지 않는다.
+새 보드의 /sys/class/video4linux에서 이름과 부모 장치를 확인한다. [시험 보드에서 사용한 노드](archive/20261216-isp-ready_KO.md)의 번호를 그대로 적용하지 않는다.
 
 ### 영상 표시 부분만 재현하기
 
@@ -54,8 +56,6 @@ ssh.exe -tt -F "$env:LOCALAPPDATA\E850Remote\ssh_config" e850 "sudo -k /usr/bin/
 
 [USB 초기화 순서](archive/20261216-acm-ep0_KO.md)를 진단할 때 Windows의 COM 번호와 물리 포트 위치를 함께 확인한다. 이 보드에서는 HS11과 별도 HS01 오류를 구분했다. 새 보드에서는 고유 번호를 다시 확인한다. USB 초기화 동기화 수정본은 학생 보드에서 RAM 부팅을 통과했다. 아직 기본 부팅 파일에는 적용하지 않았다.
 
-OV5647 하드웨어 ISP를 사용할 때는 [튜닝 입력과 실제 출력 검증](archive/20261216-isp-mcsc-frame_KO.md)을 먼저 확인한다. DISABLE_SETFILE은 기본 색 보정값을 생성하는 설정으로 확인되지 않았다. 다른 센서의 튜닝을 이름만 바꾸어 적용하지 않는다.
-
 설치할 때 [관리 콘솔과 원격 계정](archive/20261216-acm-ep0_KO.md)의 역할을 구분한다. SSH로 로그인한 보드에서 `id`, `passwd -S`, `test -r /dev/dma_heap/system-uncached && test -w /dev/dma_heap/system-uncached && echo DMA_ACCESS`로 실행 주체와 메모리 접근을 확인한다. 비밀번호 상태 L인 계정은 빈 암호로 sudo를 사용할 수 없다. 원격 관리 수단을 따로 검증하기 전에는 USB 복구 경로를 보존한다.
 
 [초기 계정 생성](../tools/debian-rootfs/e850-build-debian-rootfs.sh)에서 일반 계정에 기본 비밀번호를 설정하지 않는다. 등록한 SSH 키로 원격 로그인한다. WSL 비밀번호로 보드의 sudo를 인증할 수 없다. 최초 설치에서 USB 관리 콘솔이 동작할 때 별도 관리·복구 수단을 마련하고 실제 사용 가능 여부를 검증한다. 현재 학생 보드에서 이중 관리 경로는 미검증이다. [COM12 실패 시 확인할 항목](archive/20261216-acm-ep0_KO.md)을 참고한다.
@@ -63,10 +63,6 @@ OV5647 하드웨어 ISP를 사용할 때는 [튜닝 입력과 실제 출력 검�
 REV2.0에서 [U16 전원 확인](archive/20261216-lan9514_KO.md)을 먼저 읽는다. LDO24와 USB PHY 전원은 별개다. RAM에서 vdd_lan을 적용한 뒤 [Host 확인](archive/20261216-usb-window_KO.md)에서 USB 2.0 루트 → 0424:9514 → 0424:ec00 순서로 열거됐다. 이후 정상 재부팅에서 [Wi-Fi 자동 연결과 유선 PC의 원격 화면](archive/20261216-wlan-thermal_KO.md)을 확인했다. 같은 부팅에 [ACM 제어 통신 오류](archive/20261216-acm-ep0_KO.md)가 있어 수정 후보는 기본 설치에 포함하지 않는다.
 
 설치·복구 콘솔은 [J1 Micro USB와 별도 UART](archive/20261216-usb-route_KO.md)를 구분한다. USB Host 확인을 위해 부팅 스위치 SW1을 바꾸지 않는다. ACM과 내부 허브는 같은 신호 경로를 공유한다. J1 분리만으로 Linux의 Host 역할 전환을 보장할 수 없다.
-
-OV5647 입력은 [CIS와 3AA의 색 배열 및 크기 조건](archive/20261216-isp-input_KO.md)을 확인한다. 후보는 OTF 입력을 BGGR로 맞추고 전체 DMA 입력 높이에 실제 높이를 사용한다. 이 변경의 보드 적용은 아직 검증 전이다. 설치 전 다른 센서의 ISP 파일을 복사하지 않는다.
-
-ISP 자료를 준비할 때 [적용 대상과 제외한 파일](archive/20261216-isp-obte_KO.md)을 대조한다. 보드 Linux 셸에서 `ls -ld /sys/class/misc/is_simmian /dev/is_simmian`으로 등록과 권한을 확인할 수 있다. 이 진단 장치에 접근하기 위해 권한을 완화할 필요는 없다. 초기 튜닝 파일은 별도로 확보해야 한다.
 
 기존 비루트 원격 GUI 구성 후 [Xfce 설치 입력](archive/20261216-xfce_KO.md)을 확인한다. 보드 Linux 셸에서 `apt-get -s --no-remove --no-install-recommends install dbus-x11 xfdesktop4 xfce4-panel thunar`로 제거·업그레이드 유무를 확인한다. 의존성 수는 기존 설치에 따라 다르다. 기준 장비에서는 49개가 추가됐다. 별도 디스플레이 관리자 없이 e850-desktop@ 인스턴스가 먼저 실행되고 같은 사용자로 e850-xfce@ 인스턴스가 실행된다. 해당 사용자로 `systemctl is-active "e850-xfce@$(id -un).service"`가 active이고 상단 파일 관리자 단추에서 Thunar 창이 열려야 한다. 임시 workspace는 영구 저장 경로가 아니다.
 
@@ -78,9 +74,7 @@ ISP 자료를 준비할 때 [적용 대상과 제외한 파일](archive/20261216
 
 보드 Linux 셸에서 `cat /sys/class/thermal/thermal_zone*/{type,mode,temp,policy}`는 Bash에서 실행한다. 센서별 이름과 enabled, 실제 온도(밀리섭씨), step_wise를 대조한다. 전력 모델이 없더라도 냉각 장치가 각 영역의 trip에 연결돼 있는지 확인한다. 장치가 없거나 온도가 비정상이면 부하를 주지 않는다. 시험용으로 온도를 조작하지 않는다.
 
-[공식 ISP 입력 취득 및 대조](archive/20261215-isp-source_KO.md). Android 13 erd850 b15a82a9…에 is_lib.bin과 is_rta.bin이 있다. OV5647과 실제 렌즈·모드용 setfile_ov5647.bin, 두 라이브러리와 PABLO v8.20.0의 호환 근거, 사용 조건을 공급처에서 확보해야 한다. [튜닝 표 조건](archive/20261216-isp-layout_KO.md)을 먼저 확인한다. 다른 센서 파일로 대체하거나 준비가 안 된 ISP를 열지 않는다.
 
-[보정 조건과 공급처 확인 사양](archive/20261216-isp-tuning_KO.md)을 함께 확인한다. WSL Ubuntu에서 공급받은 원본 폴더에서 `sha256sum is_lib.bin is_rta.bin setfile_ov5647.bin`으로 공급처 체크섬을 대조한다. 확인할 수 없는 파일은 설치하지 않는다. 대상 Linux 셸에서 `grep -H . /sys/class/video4linux/video*/name`으로 exynos-is-i0s를 찾아 해당 노드의 device 링크를 확인한다. 장치 번호는 부팅마다 달라질 수 있다. 이 단계는 노드 등록만 입증한다.
 
 U-Boot Minicom에서 `printenv e850_dtb e850_initrd`로 실제 부팅 경로와 크기 검사를 먼저 확인한다. 실습 보드에 해당 변수가 없거나 다르면 그 보드의 명령을 기준으로 다시 계산한다. [검증한 ITMON 구성](archive/20261215-itmon-activation_KO.md)은 [크기 조정](archive/20261215-itmon-fit_KO.md)을 거쳐 일반 부팅에서 확인했다. Linux 셸에서 `readlink -f /sys/bus/platform/devices/ITMON@0/driver`의 마지막 요소가 exynos-itmon인지 보고 `grep -E 'Level +(DATA|PERI) *$' /proc/interrupts`에서 각 1행을 확인한다. 실제 장치 이름은 Device Tree와 대조한다. IRQ 번호를 고정하지 않는다. 드라이버 결합은 실제 버스 고장 검출 시험과 구분한다.
 

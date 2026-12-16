@@ -4849,3 +4849,17 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 19:03 KST. 사용자 heartbeat 정지, 외관 이상 없음, 쓰기 여부 확인 불가. COM12 OPEN IOException, VPN 무응답, Windows AutoLock held. 원본 UART mp6rjib0 151618 B 2ec404d9fdcae7338e01273b6854e14cde4104782a4f97d63be8526229500a1c 재생, R174 수정 후 정상·7개 거부·잘못된 프롬프트·크기 CRC 확인. 직접 전원 제어 없음. 새 배너에만 1회 대응. [실행 기록](archive/20261216-isp-remaining_KO.md).
 
 19:04 KST. 자동 승인 검토가 이번 수동 RESET 의사 미확인으로 UART booti 가능 경로를 거절했다. 해당 요청으로 전송된 명령은 없다. 대신 송신을 금지한 수신만 시작했다. e850-vga-passive-rzexmtx5 RX_ONLY_READY. 재현용 복구 코드와 실행 결과를 구분한다. 이전 RAM 구간 0x2a4092와 저장본 0x2a2f38을 혼용하면 안 된다. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:07 KST. 수신 전용 rzexmtx5 SHA256 6e160c6c88455a272e80855e50cbbc73f49028b90e248cdf3881d667ba80670b 77 B 호스트 행만 수신, 포트 해제. 사용자 RESET 1회 및 UART 복구 명시 승인. ISP 종료, 원본 보존. 새 부팅 후 DSS 회수 대역 2건 정상 4건 거부. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:08 KST. e850-vga-recovery-l31pi7fk. 수신 전용 종료 후 명시 승인, FTDI_OPEN_BYTES 0, ACM_UART_LISTENING_90S, FRESH_PROMPT, THREE_CRC_FDT_OK, KERNEL_ACM_ORDER_OK, RECONNECT_PENDING. 저장 환경 변경 없음. 추가 조작 금지. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:09 KST. 첫 VPN 및 SSH 확인 시 데이터 수신 전 시간 초과. Windows 대기 프로세스 잠금 유지. 새 부팅 전용 COM12 읽기 3개 최대 713 B. 실제 root·systemd·UDC·직전과 다른 부팅을 검사한다. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:10 KST. e850-platform-obs-9e9ad1373a4e.json 3e6537da671433646bd2bf7aa429e82cc18c2a142ed1bcb9fbdea16c6121112f. 74초 43/42/42°C, ext4 오류 0, recovery complete 1, 광역 표현 매칭 현재 3·직전 449. Windows 19:09:19 session=0 desktop=True, auto=True manual=False 연결·응답 확인. SSH rc0 stderr 55 B로 중단. WSL /proc/self/status 재생에서 명명한 가상 파일의 크기 경고 발생. 표준입력 전환, 독립 COM12 해시와 2097152 B 필수. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:10 KST. R175 리다이렉션도 rc0 stderr 45 B로 중단. 고정 길이 원문으로 전환. 위 2회 모두 실제 로그 판정 전이다. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:13 KST. e850-last-kmsg-thx3354c 2097152 B 48900ca35abfe559fd2ffa66d532cc07c4c9ce66eaa4c5834f54874903d69572. e850-current-kmsg-w4fv9gun 158953 B f913e5785da972a67dda6c450f8db4da7f65796fe1becb88e907437f8b044098. 두 부팅 구별, #30 Kernel panic 1회(시작·끝), #31 ext4 저널 재생 완료. R175 원문 성공. dmesg 광역 3건은 별도 구분, COM12 2개 최대 895 B. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:16 KST. 1edba023eec2.json b51489e5560308a51496cbfe382104815a9702c2cf0bfcd42f929101cf545b50. 광역 6건은 debug: 문자열, 실제 FAULT 재생 정상. 42/41/40°C, ext4 오류 0, 실패 서비스 0, 센서 suspended. 실제 Image의 vmlinux 대조로 종료 경로 302개 중 인덱스 30의 NULL 확인. 사용자 하드웨어 ISP 종료 사유와 센서·렌즈 보정 입력 및 포맷 재구성의 한계를 [상세 기록](archive/20261216-isp-decision_KO.md)에 보존. 소프트웨어 영상·영구 부팅과 분리. [실행 기록](archive/20261216-isp-remaining_KO.md).

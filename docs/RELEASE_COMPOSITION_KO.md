@@ -1,6 +1,8 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP·CAM 주파수 전환·기본 부팅 전환·Windows 로그인 대기 단독 연결·독립 POWER는 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. 별도 UART 선택 없는 기본 부팅, 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+
+최종 OV5647 경로는 SS1/VC0 → DMA → NumPy/LUT → Xfce다. [하드웨어 ISP 제외 근거](archive/20261216-isp-decision_KO.md)에 따라 DDK·RTA·OV5647용 ISP 튜닝 파일은 이 프리뷰의 설치 입력에서 제외한다. FIMC-IS와 센서 모듈은 계속 필요하다.
 
 ## OV5647 사용자 앱
 
@@ -67,7 +69,7 @@ sudo journalctl -b -u "e850-camera@$user.service" --no-pager
 
 - /boot/e850-r3-tmu-trial이 현재 구성이다. /boot/e850-ports-test는 [직전 OPP](archive/20261216-opp-live_KO.md) b4367574…·10367fc8…이다. /boot/e850-opp-test는 그 이전 ITMON 2dec5959…·ffdfc0a2…이다. 최초 구성은 .next-itmon에 유지한다. /boot/e850-dm-test에는 차이 파일 6개만 남아 부팅할 수 없다. 서로 다른 버전의 DTB와 initramfs를 조합하지 않는다.
 - [WLAN 기동 프로그램](archive/20261215-wlan-live_KO.md) 374038a9…와 [Windows 실행기](../tools/desktop/Open-E850.ps1) 0198dab5…를 사용한다. 기존 Wi-Fi 프로필과 PC별 인증이 필요하다. [무선 장애와 복귀](archive/20261216-wlan-watchdog_KO.md)를 참조한다. 독립 전원 복귀 시험은 남아 있다.
-- OV5647의 실기기 ISP 기동은 보류 상태다. [공급 원본](archive/20261215-isp-source_KO.md), [입력과 메모리 검사](archive/20261215-isp-bounds_KO.md), [처리 블록별 튜닝 표](archive/20261216-isp-layout_KO.md)를 참조한다. 마지막 두 변경은 호스트에서 검증했다. Android 10과 13 라이브러리를 혼용하지 않는다.
+- OV5647의 실기기 ISP 기동은 19:06에 범위에서 제외했다. [공급 원본](archive/20261215-isp-source_KO.md), [입력과 메모리 검사](archive/20261215-isp-bounds_KO.md), [처리 블록별 튜닝 표](archive/20261216-isp-layout_KO.md)를 참조한다. 마지막 두 변경은 호스트에서 검증했다. Android 10과 13 라이브러리를 혼용하지 않는다.
 
 [DVFS 공통 패치 적용 순서](archive/20261215-dvfs-index_KO.md)는 기존 ISP 로더 보호, OV5647에만 CSI 순서 수정, 공통 인덱스 보호 순서다. DVS와 OV5647의 fimc-is.ko는 각각 빌드한다. 실기기 적용 전 후보로 구분하며 ITMON 시험에 포함하지 않는다.
 
@@ -85,7 +87,7 @@ sudo journalctl -b -u "e850-camera@$user.service" --no-pager
 
 16:36 후속 촬영에서 복귀한 기본 부팅이 LITTLE1 상태 확인에 실패했다. 온도 확인 [호스트 수정본](../tools/platform/e850_tmu_init_read.c)과 서비스 파일 2개는 함께 검증해야 하며 단일 설치 후보에 아직 채택하지 않는다. [ITMON·debug-kinfo 수정](../tools/boot-stabilization/exynos-debug-probe-errors.patch)은 호스트 빌드 단계다. ITMON 표의 적법한 공급과 부팅 중 전달, debug-kinfo 예약 메모리 사용 및 실제 장치 바인딩은 미검증이다.
 
-ISP용 입력은 [96Boards Android-Q 빌드 문서](https://production.96boards.org/documentation/consumer/e850-96b/build/)의 기존 보드 소스와 구분한다. Linux r3의 PABLO 구성과 맞는 DDK·RTA 버전, OV5647용 `setfile_ov5647.bin` 및 배포 권한을 확인해야 한다. 검증된 취득 경로는 아직 없다. 새 촬영 코드의 처리 시점 변경은 [실험 기록](EXPERIMENT_LOG.md)의 실측 대기 항목이며 시작 서비스나 정식 배포 입력에는 포함하지 않는다.
+과거 ISP 개발 입력의 출처·버전·취득 조건은 [원본 비교](archive/20261215-isp-source_KO.md)에 보존한다.
 
 12월 15일 정상 재부팅에서 기존 저장 프로필의 Wi-Fi 자동 연결 및 전용 원격 제어를 확인했다. 보드의 자동 기동과 Windows 사용자 실행 뷰어를 구분한다. `/opt/e850-ov-csi-test`의 두 모듈과 시험 설정은 임시 부팅에서만 평가했다. 남은 CSI 동시 수신과 프레임 번호 건너뜀, 하드웨어 ISP 및 카메라 DVFS를 검증하기 전까지 기본 설치 구성에서 제외한다. [촬영 결과](REPORT_EVIDENCE_KO.md)를 참조한다.
 
@@ -97,7 +99,7 @@ ISP용 입력은 [96Boards Android-Q 빌드 문서](https://production.96boards.
 4. 보드별 파일시스템 식별자를 확인하고 machine-id와 SSH 호스트 키는 새로 생성한다. Wi-Fi, 일반 계정과 PC 공개키, VPN 기기 등록은 최초 설정에서 처리한다. 계정 정보·개인키·토큰·기존 보드의 고유 주소는 배포하지 않는다.
 5. 신규 PC와 별도 보드에서 설치와 복구를 확인한다. 이후 DC 단독 POWER 한 번으로 부팅, Wi-Fi 자동 접속, 유선 PC의 SSH·SFTP·GUI 제어, 네트워크 재연결, 각 센서의 실제 영상 및 필수 플랫폼 기능을 검증한다. 설치 성공과 기능 합격을 따로 기록한다.
 
-재배포 제한 파일은 권리자가 허용한 원본의 버전·취득 방법과 해시를 명시하고 설치기가 입력을 검증해야 한다. 교수님 참고 저장소와 개인 백업은 필수 취득 경로에서 제외한다. r3 ISP의 DDK·RTA 호환성 및 `setfile_ov5647.bin` 확보가 미해결이다. 적법한 공급 경로가 없는 필수 파일이 남으면 독립 배포를 보류한다.
+재배포 제한 파일은 권리자가 허용한 원본의 버전·취득 방법과 해시를 명시하고 설치기가 입력을 검증해야 한다. 교수님 참고 저장소와 개인 백업은 필수 취득 경로에서 제외한다. 적법한 공급 경로가 없는 필수 파일이 남으면 독립 배포를 보류한다.
 
 ## 1. 기준 및 별도 빌드 소비자
 
@@ -237,7 +239,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 
 [정상 재부팅 및 처리 순서](archive/20261216-opp-live_KO.md). Windows 28a801627345112fe3f454cd5b2d02489ec0cf2ce4ec4bacb8a12859da669f89 전용 실행기에서 이미 열린 세션의 복구를 확인했다. 최초 Windows 로그인 때 실행기를 자동 시작하는 기능이나 전원 시험 결과로 인용하지 않는다.
 
-## 2026-12-16 ISP 튜닝 처리 후보
+## 과거 연구용 ISP 튜닝 처리 후보
 
 [적용 순서와 명령](archive/20261216-isp-tuning_KO.md). 기존 길이·표 패치 위에 isp-tune-result.patch, isp-mcsc-tuning.patch, isp-cal-status.patch 순이다. WSL 개인 보관 e850-inactive-ispcal-ffs8lr3z의 fimc-is.ko는 OV 7648992 B da1e9560e88027aedcd08ba33b06421176d723d8909851f483adbf716ddaae4a, DVS 7652296 B 8cb42e3e7db6207bee69e551455d527b0d3c3f1e1aa30d80cc3d44129dc4f474이다. 중간본 e850-inactive-mcsc-zzvud057과 구분한다. 별도 CIS와 DTB 변경은 포함하지 않았다. 설치·배포·실기기 승인 전이다.
 
