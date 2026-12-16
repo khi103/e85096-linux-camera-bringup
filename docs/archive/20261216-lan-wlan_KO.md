@@ -1155,3 +1155,140 @@ print(rc,res['steps'],*res['details'],sep='\n')
 if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
 PY
 ```
+
+## 3768a1692ab1 연결 진단과 역할 전환 구분
+
+기존 426038198e05 및 24b25780a70d는 더 이상 사용하지 않는다. 대기 전 경계 검증 결과 USB_ARCHIVE_BRIDGE 443–477, 첫 USB_LINK는 configured On이다. 새 작업에서 사용할 조회와 신호 전달 모의는 다음과 같다. J1을 분리한 뒤에도 전환 조건을 충족하지 않으면 조회만 유지한다. 실제 입력과 다른 사용자 확인이나 신호를 재사용하지 않는다.
+
+```bash
+python3 -I - pair live <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+unit=e850-usb-3768a1692ab1
+f=/run/$unit.status
+test -r "$f"
+if test -e /dev/shm/$unit;then token_status=present;else token_status=absent;fi
+echo UDC=$(tr ' ' _ </sys/class/udc/13600000.dwc3/state)
+echo ROLE=$(systemctl show -p ActiveState --value "$unit")
+echo USB=$(grep -cx USB_READY "$f" || true):$(grep -cx USB_RESTORED "$f" || true)
+echo IDS=$(grep -c '^ROLE_WRITE ' "$f" || true)
+echo LOG=ticket_$token_status
+for i in 1 2 3; do echo LOG=udc_$(tr ' ' _ </sys/class/udc/13600000.dwc3/state);sleep 1;done
+for d in /sys/bus/usb/devices/*;do
+ test -r "$d/idVendor" || continue
+ echo DEV=$(basename "$d"):$(cat "$d/idVendor"):$(cat "$d/idProduct")
+done
+for t in /sys/class/thermal/thermal_zone*/temp;do test ! -r "$t" || echo TEMP=$(cat "$t");done
+grep -E '^(USB_ARCHIVE_BRIDGE |USB_LINK |ROLE_WRITE |USB_CURSOR |COMMAND_RC=|HOLD:|USB_ENUM )' "$f"|cut -c1-75|tr -c 'a-zA-Z0-9.=:,_\n-' '_'|sed 's/^/LOG=/'
+echo COMPLETE=yes
+'''
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+script='\n'.join(ps).replace('<BASE64>',payload)+r'''
+"SSH_RC="+$rc
+foreach($line in $r){if($line -cmatch '^(USB|IDS|UDC|ROLE|TEMP|LOG|DEV)=[a-zA-Z0-9=._:,-]+$|^COMPLETE=yes$'){$line}else{"UnexpectedLine"}}
+if($rc -ne 0 -or !($r -contains "COMPLETE=yes")){exit 3}
+'''
+assert script.count(payload)==1 and script.count('ssh.exe')==1
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+assert len(' '.join(args))<8000
+print('length',len(' '.join(args)),flush=True)
+assert sys.argv[1:] in (['pair','dry'],['pair','live'])
+if sys.argv[2]=='live':
+ p=subprocess.run(args,capture_output=True,timeout=32)
+ out=p.stdout.decode('ascii').splitlines()
+ print('rc',p.returncode,'stderr',len(p.stderr),out)
+ assert not p.returncode and not p.stderr and len(out)>=6 and out[0]=='SSH_RC=0' and out[-1]=='COMPLETE=yes'
+ assert all(re.fullmatch(p,v) for p,v in zip(('UDC=[a-z_]+','ROLE=[a-z]+','USB=[01]:[01]','IDS=[0-4]'),out[1:5]))
+ assert all(re.fullmatch(r'(LOG|TEMP|DEV)=[a-zA-Z0-9=._:,-]+',line) for line in out[5:-1])
+ import hashlib,tempfile
+ with tempfile.NamedTemporaryFile(dir=Path.home()/'.local/share/e850-evidence',prefix='e850-usb-read-',suffix='.txt',delete=False) as log:
+  log.write(p.stdout)
+  print(Path(log.name).name,hashlib.sha256(p.stdout).hexdigest())
+PY
+```
+
+```bash
+python3 -I - pair dry <<'PY'
+from pathlib import Path
+import base64,re,subprocess,sys
+doc=Path('docs/archive/20261216-isp-tuning_KO.md').read_text()
+ps=doc.split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:11]
+assert ps[-1].startswith('$rc=')
+target='\n'.join(doc.split('### 대상 Linux 셸 3\n\n')[1].split('\n')[1:4]).replace('f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','ff3b938775ab222356950b0b39857def782b7f2bb3c4456fc23dcaf3b067daf0')+r'''
+test "$(cat /sys/class/net/wlan0/carrier)" = 1
+unit=e850-usb-3768a1692ab1
+f=/run/$unit.status
+test "$(grep -cx USB_READY "$f")" = 1
+test "$(grep -c '^ROLE_WRITE ' "$f" || true)" = 0
+systemctl is-active -q "$unit"
+case "$(cat /sys/class/udc/13600000.dwc3/state)" in default|"not attached") ;; *) exit 9;; esac
+test "$(id -u)" -ge 1000
+umask 077
+cd /dev/shm
+test ! -e "$unit"
+p=$(mktemp .e850-XXXXXXXX)
+printf %s '<SIGNAL>' >"$p"
+test "$(stat -c %s:%a "$p")" = 64:600
+mv -Tn "$p" "$unit"
+test ! -e "$p"
+echo COMPLETE=yes
+'''
+assert sys.argv[1:] in (['pair','dry'],['pair','detached'])
+live=sys.argv[2]=='detached'
+secret='a'*64
+if live:
+ import os,stat,hashlib
+ assert stat.S_ISCHR(os.stat('/dev/ttyUSB0').st_mode)
+ info=set(subprocess.check_output(['udevadm','info','--query=property','--name=/dev/ttyUSB0'],text=True).splitlines())
+ assert {'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=info
+ busy=subprocess.run(['fuser','/dev/ttyUSB0'],capture_output=True)
+ assert busy.returncode==1 and not busy.stdout and not busy.stderr
+ d=Path.home()/'.local/share/e850-evidence'/'e850-usb-3768a1692ab1'
+ secret=(d/'key').read_text()
+ src=(d/'worker.py').read_bytes()
+ assert hashlib.sha256(src).hexdigest()=='9f18a7e3eb93c17735f9d429110d368d9540b8a4b61a3f60468b632f6cf0b3ce'
+ assert hashlib.sha256(secret.encode()).hexdigest().encode() in src
+assert re.fullmatch('[0-9a-f]{64}',secret) and target.count('<SIGNAL>')==1
+target=target.replace('<SIGNAL>',secret)
+subprocess.run(['sh','-n'],input=target,text=True,check=True)
+payload=base64.b64encode(target.encode()).decode()
+assert base64.b64decode(payload).decode()==target
+guard=r'''
+$payload=[Console]::ReadLine()
+if($payload -cnotmatch '^[A-Za-z0-9+/=]{100,3000}$'){throw "payload"}
+foreach($i in 1,2){
+ $all=@(Get-PnpDevice -PresentOnly -ErrorAction Stop)
+ if($all.Count -lt 5){throw "pnp"}
+ if(@($all|Where-Object {$_.InstanceId -match 'VID_1D6B&PID_0104' -or $_.FriendlyName -match '\(COM12\)'}).Count -ne 0 -or [IO.Ports.SerialPort]::GetPortNames() -contains 'COM12'){throw "ACM still present"}
+ Start-Sleep -Milliseconds 450
+}
+'''
+script='\n'.join(ps).replace('$cli="ssh.exe"',guard+'$cli="ssh.exe"').replace('<BASE64>','$payload')+r'''
+"SSH_RC="+$rc
+if($rc -ne 0 -or @($r).Count -ne 1 -or [string]$r -cne "COMPLETE=yes"){exit 3}
+"COMPLETE=yes"
+'''
+assert script.count('ssh.exe')==1 and script.count('Get-PnpDevice')==1 and script.count('$payload')==3
+assert payload not in script and secret not in script
+raw=script
+if not live:script='$ErrorActionPreference="Stop"; [void][scriptblock]::Create([Console]::In.ReadToEnd());"PARSED"'
+args=['powershell.exe','-NoProfile','-NonInteractive','-Command',script]
+print('length',len(' '.join(args)),len(payload),flush=True)
+if live:
+ p=subprocess.run(args,input=(payload+'\n').encode(),capture_output=True,timeout=48)
+ print('remote_rcs',re.findall(r'(?m)^SSH_RC=(\d+)\s*$',p.stdout.decode('ascii','replace')))
+ print('rc',p.returncode,'err_bytes',len(p.stderr),'accepted',p.stdout.splitlines()==[b'SSH_RC=0',b'COMPLETE=yes'])
+ assert not p.returncode and not p.stderr and p.stdout.splitlines()==[b'SSH_RC=0',b'COMPLETE=yes']
+else:
+ p=subprocess.run(args,input=raw.encode(),capture_output=True,timeout=12)
+ assert p.returncode==0 and not p.stderr and p.stdout.strip()==b'PARSED'
+ print('PS parse ok')
+PY
+```

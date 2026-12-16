@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 12:08 KST)
+## 현재 재개 지점 (2026-12-16 12:10 KST)
+
+- c046931. [작업 3768a1692ab1](archive/20261216-lan-wlan_KO.md) 24/24 old_expired armed_wait. e850-usb-read-hat15h8a.txt에서 SSH, UDC configured On, 전달 파일 없음과 역할 쓰기 0회 확인. 사용자에게 이번 작업의 J1만 분리 요청. 만료·상태 변화 시 신호 전달 금지.
 
 - 851c64b. 이전 대기 작업 만료 확인. e850-platform-obs-24b25780a70d.json에서 BrokenPipeError. 17328ad6b8fa에서 442→464 확인. 두 작업 모두 미전환. [부팅 원본 내부 R75](archive/20261216-lan-wlan_KO.md)를 적용한 경우에만 다음 준비 가능.
 

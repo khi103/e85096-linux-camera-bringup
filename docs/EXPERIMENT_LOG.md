@@ -4521,3 +4521,7 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - 851c64b e850-platform-obs-24b25780a70d.json 9c34f8ffd79bb8521ea96c77ebf28f3b5e46d692225101272481b80e11f7561b, worker 21416 B c1b24d1d4d49d2778fe3140f6f091a98c27917d1cef5fc88d0a33b4070ee316b. 첫 작업 old_expired 확인. 22번 항목 BrokenPipeError Errno 32. 새 분리 요청·역할 전환 없음. 읽기 전용 오류 위치·순번 경계 확인 COM12 COUNT 2 MAX 696 bash -n 통과.
 
 - e850-platform-obs-17328ad6b8fa.json 0a7c804898381a03888fb05fdf6f8f394abc8ab9ac4cc9cf1923e2ddc95b67a4. 2/2. lan_cursor 397행에서 BrokenPipeError 발생. 역할 쓰기 0회, b_peripheral. 관측 442→464, 마지막 2460. [R75 재사용](archive/20261216-lan-wlan_KO.md) e850-network-functional.py a27bdcea1c1fc482b40e00fceaa8730f0863b25e7b64af5ca688e73f307e9465. 원본 범위 내 양 경계 일치와 연속 대역 2건, 거부 7건, USB 및 인증 모의 회귀, 두 과거 작업 확인 추가 COUNT 24 MAX 863 통과. 원본 범위 밖에는 적용 불가.
+
+- c046931 e850-platform-obs-3768a1692ab1.json c26068be6753c7d635cab83d8c77a8d7186b9d6923d312d24e1899f4c9efcbf9, 24/24 old_expired armed_wait. worker 22012 B 9f18a7e3eb93c17735f9d429110d368d9540b8a4b61a3f60468b632f6cf0b3ce. 다음은 SSH만으로 상태와 새 링크 표식 확인, 전달은 dry. 과거 분리 확인 무효.
+
+- e850-usb-read-hat15h8a.txt 82b3fa4463aff6a77069b39583a519a512e9d1144524c8cbf411ed004e4533b6. SSH rc0 UDC configured ROLE active USB 1:0 IDS 0 ticket_absent, 41/41/41°C. USB_ARCHIVE_BRIDGE 443–477 원본 대조 통과. USB_LINK configured On. 전달 dry scriptblock과 1004 B payload, SSH 읽기 길이 2464/2156. 실제 링크 진단을 위해 사용자 J1 분리 요청.
