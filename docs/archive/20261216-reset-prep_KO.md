@@ -592,3 +592,125 @@ if sys.argv[2]=='live':
   print(Path(f.name).name,hashlib.sha256(p.stdout).hexdigest())
 PY
 ```
+
+### 승인된 1회 RESET 직전 SSH 유휴 검사와 실제 FTDI 연결
+
+WSL Ubuntu · SHA256 `4cf195a69d4d0e660eef968ff01ccc749e3bdb7120bb65fd6ce8ff0ce2a982b3`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'PY'
+from pathlib import Path
+import sys,runpy,inspect,re,hashlib
+ns=runpy.run_path(sys.argv[1])
+f,ctx,hdsha=ns['tmu_boot'](True,settled=True,wlan=True,pair_trial=True,pair_install=True,opp_install=True,ports_install=True)
+z,promote,ins,x,mf,new,env=ctx
+t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+import tempfile,types,contextlib,os
+from unittest.mock import patch
+private=Path.home()/'.local/share/e850-evidence'
+candidate=private/'e850-inactive-acm-9erl1mou/acm-initramfs.cpio.gz'
+entry=ns['acm_external_start']
+gate=ns['acm_window']
+import zipfile,zlib
+assert ns['sha'](Path(sys.argv[1]).read_bytes())=='13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027'
+backup=private/'e850-pre-recovery-ai2ce9e8.zip'
+ns['checked'](backup,'085581c75fae4b1a4dca582603cb9f6c1c2123e2fe74b5281dbffe12fd9e24c1',23144002)
+with zipfile.ZipFile(backup) as zf:
+ assert zf.testzip() is None
+ for n,p,crc in [('boot/Image-r3',Path.home()/'soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/arch/arm64/boot/Image','7ab0f2cf'),('boot/e850-r3-tmu-trial/ov5647.dtb',ns['PORT_ROOT']/'ov5647.dtb','2572fbf2'),('boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz',ns['PORT_ROOT']/'trial-initramfs.cpio.gz','aab39030')]:
+  data=zf.read(n)
+  assert data==p.read_bytes() and zlib.crc32(data)==int(crc,16)
+print('BOOT_ORIGINALS_MATCH',len(env),new['bootcmd'].split()[0],flush=True)
+assert new['e850_dtb']=='ext4load mmc 0:18 8c000000 '+ns['I2C_DTB']+' && test "${filesize}" = 27684'
+assert 'saveenv' not in new['bootcmd']
+result=Path(tempfile.mkdtemp(dir=private,prefix='e850-ftdi-reset-'))
+print('PRIVATE',result.name,flush=True)
+import subprocess as s,time
+P=Path
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+ctl.uart_guard(a,as_root=True)
+ns['acm_payload'](candidate)
+payload=r'''
+from pathlib import Path as P
+import subprocess as s,hashlib,time,os
+def need(ok,why):
+ if not ok:raise RuntimeError(why)
+def read(path):return P(path).read_text().strip()
+def out(*args):return s.check_output(args,timeout=6,text=True).strip()
+def health():
+ need(os.getuid()>=1000 and hashlib.sha256(read('/proc/sys/kernel/random/boot_id').encode()).hexdigest()=='c62b11715e9af08c9e59943fb38267adb3b3d7542df8eda7cead3833a4537f86','boot')
+ need(read('/sys/class/net/wlan0/carrier')=='1','wifi')
+ need(read('/sys/class/udc/13600000.dwc3/state')=='not attached','UDC changed')
+ need(out('systemctl','is-system-running')=='running','system')
+ need(not out('systemctl','list-jobs','--no-legend','--no-pager'),'jobs')
+ need(not out('systemd-inhibit','--list','--no-legend','--no-pager'),'inhibitors')
+ need(not set(out('ps','-eo','comm=').split()).intersection('mousepad nano vi vim emacs gedit code firefox chromium libreoffice make apt apt-get dpkg rsync scp sftp-server dd mkfs.ext4 fsck'.split()),'busy')
+ need(len(read('/proc/modules').splitlines())==77,'modules')
+ for line in out('who').splitlines():need(len(line.split())>1 and line.split()[1].startswith(('ttyGS','ttyACM')),'user')
+def sample():
+ need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage')
+ zs=sorted(P('/sys/class/thermal').glob('thermal_zone*'))
+ vals={read(z/'type'):int(read(z/'temp')) for z in zs}
+ need(len(zs)==3 and set(vals)=={'LITTLE0','LITTLE1','G3D'} and all(read(z/'mode')=='enabled' for z in zs),'zones')
+ need(all(5000<=v<55000 and v!=10000 for v in vals.values()),'heat')
+ return list(vals.values())
+health()
+for i in range(3):
+ print('TMU',*sample(),flush=True)
+ time.sleep(1)
+health()
+os.sync()
+def storage():
+ st=read('/sys/class/block/mmcblk0/stat').split()
+ return (int(st[6]),int(st[8]))
+for i in range(8):
+ x=storage()
+ time.sleep(.6)
+ y=storage()
+ if x==y and y[1]==0:break
+else:raise RuntimeError('ongoing writes')
+print('FINAL',*sample(),'IDLE',y[0],flush=True)
+'''
+compile(payload,'final-target','exec')
+job=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850','timeout 40 python3 -I -'],input=payload.encode(),capture_output=True,timeout=55)
+(result/'last-ssh.log').write_bytes(job.stdout+job.stderr)
+print('SSH',job.returncode,job.stdout[:200],job.stderr[-190:],flush=True)
+assert not job.returncode and not job.stderr and re.fullmatch(rb'(TMU \d+ \d+ \d+\n){3}FINAL \d+ \d+ \d+ IDLE \d+\n',job.stdout)
+console=sys.stdout
+def signal(msg):print(msg,file=console,flush=True)
+with (result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress),patch.dict(entry.__globals__,note=signal):
+ entry(f,ctx,candidate,result,receive_only=False)
+print('ACM_ORDER_OK',flush=True)
+PY
+```
+
+### 전송 파일 읽기 위치와 UART 단계 확인
+
+WSL Ubuntu · SHA256 `91b08e6dcfd73fa33b8bea4a53e269263f1bc37d4a3afb20acbe781825139586`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - <<'PY'
+from pathlib import Path
+import time,hashlib
+d=Path.home()/'.local/share/e850-evidence/e850-ftdi-reset-17r5libt'
+b=(d/'session.log').read_bytes()
+print(len(b),int(time.time()-(d/'session.log').stat().st_mtime))
+for s in Path('/proc').glob('[0-9]*/comm'):
+ try:
+  if s.read_text().strip()=='sb':
+   for f in (s.parent/'fd').iterdir():
+    if f.resolve().name=='acm-initramfs.cpio.gz':
+     print('SENDER_OFFSET', (s.parent/'fdinfo'/f.name).read_text().splitlines()[0],f.stat().st_size)
+ except OSError:pass
+for p in [b'U-Boot 2026.01-dirty',b'Hit any key',b'=> ',b'LAN9514_RAM_FDT_READBACK_PASS',b'Ready for binary',b'Total Size',b'Starting kernel',b'failed to enable ep0',b'ACM_UART_ORDER_ONLY']:
+ print(p,b.count(p))
+PY
+```
+
+## 1회 복구 실행
+
+사용자 승인 후 e850-ftdi-reset-17r5libt에서 실제 실행했다. SSH RC0, 43/43/41 → 41/41/41 → 42/42/41°C, sync 후 41/42/41°C, eMMC 쓰기 섹터 175792에서 두 표본이 같고 처리 중 I/O 0. 첫 2 B 뒤 3초 무통신과 ACM_UART_LISTENING_90S를 확인하고 사용자에게 RESET SW3 1회만 안내했다. U-Boot 진입과 환경·원본 CRC·RAM의 LAN9514 설정 확인, YMODEM 시작. 실제 수신 로그에서 Ready for binary와 로컬 sb 위치 621568/2767853 B 확인. 전송 중인 상태를 성공으로 판정하지 않는다.
