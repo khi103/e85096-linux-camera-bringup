@@ -4655,3 +4655,11 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 ### 2026-12-16 15:15 KST — FTDI 연결과 UART 로그인 구분
 
 82bb22a 이후 [조회 명령과 원본 해시](archive/20261216-acm-ep0_KO.md). R148에서 전송 전 구문 오류를 검출하고 수정했다. 전송 길이 3592·3864·3688·3760자, 세 번째는 결과 미확보, 나머지는 SSH 종료 0. FTDI 연결, uart0 활성 및 설치 모듈과 WSL 파일 일치를 확인했다. 드라이버 미결합, 장치 노드 없음, getty masked로 Linux 로그인 불가. USB 관리 연결은 미복구다. 다음 정상 재부팅 전에 독립적인 관리 권한을 실측해야 한다.
+
+- 15:19 KST 7e26009 이후 [재부팅 정책 실측](archive/20261216-acm-ep0_KO.md). sudo -n -l로 systemctl reboot와 reboot를 각각 조회했으나 둘 다 인증을 요구했다. 재부팅을 실행하지 않았다. ctrl-alt-del.target 로드 확인. 입력 장치 지원 여부를 확인한다.
+
+- 15:22 KST [보드 입력과 직접 UART 수신](archive/20261216-acm-ep0_KO.md). 키보드·USB 루트·HCI 부재. 기존 read_uart로 ttyUSB0을 열어 2 B만 읽었다. 미확인 바이트이며 부트로더 프롬프트는 없다. 송신하지 않았다. WSL 실제 오프라인 제어기 검토 통과. USB와 관리자 권한 미복구.
+
+- 15:23 KST [일반 계정 sync와 부팅 구간](archive/20261216-acm-ep0_KO.md). e850-flush-observation-7e_y5i7l.txt SHA256 e6aab65b5a4ec8d578bc95a7721f52f556a31ea7b71f9bfc2c25f7aaa26b36c5. 보드 SSH RC0, ext4 오류·진행 작업·실패 서비스 0. 44/43/41°C. Dirty 296→0→0→0→4 KiB, eMMC 쓰기 섹터 152960→153576, 루트 rw 유지. 안전 종료가 아니다. 두 UART 원본에서 5초 카운트다운과 0 이후 프롬프트를 확인했다.
+
+- 15:25 KST 7e26009 이후 [FTDI 부팅 준비](archive/20261216-acm-ep0_KO.md). e850-ov-functional-trial.py SHA256 837ffdeb52aa9f380ce98a0d611175daca46ab6e3dd0ef91ec71b0194547397f. WSL 검토에서 기존 복구 메타데이터와 프로필 대조, 실제 과거 두 부팅의 카운트다운과 프롬프트 각 590·38자 재생, 반례 각 14건 통과. PTY 분할 수신 → 공백 1회 → 모의 진입 → 2767853 B 송신 및 CRC·명령 순서, 전송 9건·기동 5건 반례 통과. R143 보강. 원본 WSL 비공개, Library 미확인. 실제 UART 송신·재시작·설치·COM12 복구는 미실행.

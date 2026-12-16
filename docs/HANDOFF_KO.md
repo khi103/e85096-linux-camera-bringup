@@ -1,6 +1,12 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 15:15 KST)
+## 현재 재개 지점 (2026-12-16 15:25 KST)
+
+- [FTDI 복구 준비](archive/20261216-acm-ep0_KO.md). 기존 제어기 acm_external_start → acm_window → acm_ram_trial 연결. 두 과거 UART 원본과 PTY 송수신 검증 완료. 실제 감시 프로세스는 없고 전원 전환 및 RAM 시험을 하지 않았다. 새 부팅은 안전한 진입 조건을 확보한 후 진행한다.
+
+- 일반 계정 sync 이후에도 루트 rw 유지, 4초 뒤 Dirty 4 KiB. 정상 종료 상태가 아니다. e850-flush-observation-7e_y5i7l.txt. 임의 전원 차단 금지.
+
+- 7e26009 이후 [정상 재부팅 경로](archive/20261216-acm-ep0_KO.md). 두 재부팅 명령의 정책 조회에 모두 인증이 필요하다. ctrl-alt-del.target은 reboot.target이지만 키보드가 없다. FTDI를 직접 열어 6초 수신한 00 56은 프롬프트가 아니다. 송신·강제 전원 전환 없음.
 
 - 82bb22a 이후 [보드 UART 실측](archive/20261216-acm-ep0_KO.md). FTDI 연결, uart0 활성, exynos_tty.ko 87b851d5… 설치 일치. 미적재로 ttySAC 노드가 없고 로그인은 masked다. WSL에서 UART 입력을 보내지 않는다. 현재 SSH 일반 계정과 GUI를 유지한다. 관리자 콘솔 또는 안전한 정상 재부팅 수단이 필요하다.
 

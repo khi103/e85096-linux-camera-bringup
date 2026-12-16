@@ -1288,8 +1288,43 @@ def acm_uart_order(text):
     need(before.count('Binding gadget dwc3-gadget')==1 and
          'Unbinding gadget' not in before,'ACM before peripheral registration')
 
+def acm_window(a,fd):
+    """Fresh, flushed UART only. Never request a restart or send blind input."""
+    banner='U-Boot 2026.01-dirty ('
+    countdown='Hit any key to stop autoboot:  5 '
+    def unexpected(s):
+        return any(x in s for x in ('Starting kernel ...','Kernel panic','login:','=> ','[HOST]'))
+    s=a.read_uart(fd,90,lambda t:countdown in t or unexpected(t))
+    need(not unexpected(s) and s.count(banner)==1 and s.endswith(countdown) and
+         s.count('Hit any key to stop autoboot')==1 and
+         re.search(r'(?m)^U-Boot 2026\.01-dirty \(',s) and
+         0<s.index(countdown)-s.index(banner)<4096,'No fresh ACM trial countdown')
+    a.send(fd,' ')
+    prompt=a.read_uart(fd,6,lambda t:t.endswith('\n=> '))
+    need(prompt=='Hit any key to stop autoboot: 0\x1b[K\n=> ','No fresh ACM trial prompt')
+
+def acm_external_start(f,ctx,candidate,result):
+    """For a separately authorized and safety-checked external boot only.
+    Enter before the external start. No power control or fallback retry.
+    """
+    z,promote,ins,x,mf,new,env=ctx
+    t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+    base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+    acm_payload(candidate)
+    need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'ACM saved slots')
+    need(new['bootargs']==resume.ARGS and new['e850_fdt']==resume.FDT_ENV and
+         'zcheck' not in new and new['e850_initrd']=='ext4load mmc 0:18 8c300000 /boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz && test "${filesize}" = 2a2f38','ACM saved profile')
+    with (result/'session.log').open('xb') as log:
+        a.LOG=log
+        a.host_guard()
+        ctl.uart_guard(a,as_root=True)
+        with f.serial(a) as fd:
+            note('ACM_UART_LISTENING_90S')
+            acm_window(a,fd)
+            acm_ram_trial(m,a,fd,new,resume,integration,plan,candidate)
+
 def acm_ram_trial(m,a,fd,new,resume,integration,plan,candidate):
-    """Fresh U-Boot prompt from the guarded wait_reboot caller only.
+    """Fresh U-Boot prompt from the guarded caller only.
     No CLI, reset or saveenv. Native, ACM and full kmsg checks remain separate.
     """
     acm_payload(candidate)

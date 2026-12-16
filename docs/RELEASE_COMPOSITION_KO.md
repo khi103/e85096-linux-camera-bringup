@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+개발용 [FTDI 복구 제어기](archive/20261216-acm-ep0_KO.md)는 WSL 호스트에서만 사용한다. 부팅 카운트다운과 YMODEM 송신까지 모의 검증했다. 정상 배포본과 실제 보드의 저장된 부팅 구성은 그대로다.
+
 [UART 실측](archive/20261216-acm-ep0_KO.md)에서 uart0(0x13820000, 115200) 초기 출력과 Linux의 직렬 로그인 구성을 분리했다. CONFIG_SERIAL_EXYNOS=m, exynos-cpupm에 의존하는 exynos_tty.ko는 설치만 됐다. 자동 적재 차단과 ttySAC0 로그인 마스킹을 유지했다. 개발용 USB ACM은 ttyGS0을 사용한다.
 
 [원격 영상 표시](archive/20261216-nv12-view_KO.md)에는 Python 3, python3-tk, e850-preview.py와 같은 디렉터리의 ARM64 e850-nv12.so, 일반 계정의 X 인증이 필요하다. 입력은 BT.601 NV12 640×480, 460800 B/프레임으로 한정한다. 실제 시험은 임시 폴더에서 실행했다. 아직 영구 설치 및 실시간 카메라 입력 연결 전이다.
