@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+OV5647 하드웨어 ISP를 사용할 때는 [튜닝 입력과 실제 출력 검증](archive/20261216-isp-mcsc-frame_KO.md)을 먼저 확인한다. DISABLE_SETFILE은 기본 색 보정값을 생성하는 설정으로 확인되지 않았다. 다른 센서의 튜닝을 이름만 바꾸어 적용하지 않는다.
+
 설치할 때 [관리 콘솔과 원격 계정](archive/20261216-acm-ep0_KO.md)의 역할을 구분한다. SSH로 로그인한 보드에서 `id`, `passwd -S`, `test -r /dev/dma_heap/system-uncached && test -w /dev/dma_heap/system-uncached && echo DMA_ACCESS`로 실행 주체와 메모리 접근을 확인한다. 비밀번호 상태 L인 계정은 빈 암호로 sudo를 사용할 수 없다. 원격 관리 수단을 따로 검증하기 전에는 USB 복구 경로를 보존한다.
 
 [초기 계정 생성](../tools/debian-rootfs/e850-build-debian-rootfs.sh)에서 일반 계정에 기본 비밀번호를 설정하지 않는다. 등록한 SSH 키로 원격 로그인한다. WSL 비밀번호로 보드의 sudo를 인증할 수 없다. 최초 설치에서 USB 관리 콘솔이 동작할 때 별도 관리·복구 수단을 마련하고 실제 사용 가능 여부를 검증한다. 현재 학생 보드에서 이중 관리 경로는 미검증이다. [COM12 실패 시 확인할 항목](archive/20261216-acm-ep0_KO.md)을 참고한다.

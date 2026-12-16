@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 14:33 KST)
+## 현재 재개 지점 (2026-12-16 14:42 KST)
+
+- 5421799 이후 [ISP MCSC 출력 수정](archive/20261216-isp-mcsc-frame_KO.md) 비활성 e850-inactive-ov-mcsc-abew807d, OV fimc-is.ko 63389c39…, 모드 DT e925b82c…, CIS 737f4e00…. 호스트 31건 및 두 프로필 빌드·ABI 통과, 설치 전. DISABLE_SETFILE은 활성화하지 않는다. OV5647 전용 데이터·공식 생성 규격 중 하나를 확보해야 한다. 관리자 콘솔 복구 시 먼저 보드 일반 계정에 개인 비밀번호를 비공개로 설정하고 SSH에서 sudo 실측 후 USB 의존성을 해소한다. WSL 계정과 구분한다.
 
 - 0325be2 이후 [임시 부팅 제어기](archive/20261216-acm-ep0_KO.md) acm_ram_trial의 YMODEM → CRC → booti → UART 순서 검사를 PTY에서 통합했다. R143. 실제 보드에는 보내지 않았다. 관리자 연결과 정상 재부팅이 먼저다. 이번 부팅의 EP0 실패는 J1 재연결 이전에 발생했다. 물리 손상 원인은 확인되지 않았다.
 

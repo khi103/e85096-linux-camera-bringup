@@ -1,0 +1,81 @@
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c
+@@ -758,0 +759,2 @@
++	if (instance >= IS_STREAM_COUNT || !hw_mcsc || !hw_ip->region[instance])
++		return -EINVAL;
+@@ -796 +798 @@
+-	is_hw_mcsc_update_param(hw_ip, mcs_param, instance);
++	ret = is_hw_mcsc_update_param(hw_ip, mcs_param, instance);
+@@ -798,0 +801,2 @@
++	if (ret)
++		return ret;
+@@ -907,0 +912,2 @@
++	if (ret)
++		return ret;
+@@ -909,0 +916,2 @@
++	if (ret)
++		return ret;
+@@ -910,0 +919,2 @@
++	if (ret)
++		return ret;
+@@ -911,0 +922,2 @@
++	if (ret)
++		return ret;
+@@ -912,0 +925,2 @@
++	if (ret)
++		return ret;
+@@ -913,0 +928,2 @@
++	if (ret)
++		return ret;
+@@ -924,0 +941 @@
++	u32 position;
+@@ -933,0 +951,18 @@
++
++	/* The coefficient and clamp paths both dereference cur_setfile. */
++	if (!hw_mcsc || instance >= IS_STREAM_COUNT ||
++	    cap->max_output > ARRAY_SIZE(param->output))
++		return -EINVAL;
++	position = hw_ip->hardware->sensor_position[instance];
++	if (position >= SENSOR_POSITION_MAX ||
++	    !test_bit(HW_TUNESET, &hw_ip->state) ||
++	    !hw_mcsc->cur_setfile[position][instance]) {
++		mserr_hw("no selected MCSC tuning for position %u", instance, hw_ip, position);
++		return -EINVAL;
++	}
++	for (i = MCSC_OUTPUT0; i < cap->max_output; i++) {
++		if (test_bit(i, &hw_mcsc->out_en) &&
++		    param->output[i].dma_cmd != DMA_OUTPUT_COMMAND_DISABLE &&
++		    param->output[i].yuv_range >= ARRAY_SIZE(hw_mcsc->cur_setfile[position][instance]->sc_bchs))
++			return -EINVAL;
++	}
+@@ -941,2 +976,6 @@
+-	ret |= is_hw_mcsc_otf_input(hw_ip, &param->input, instance);
+-	ret |= is_hw_mcsc_dma_input(hw_ip, &param->input, instance);
++	ret = is_hw_mcsc_otf_input(hw_ip, &param->input, instance);
++	if (ret)
++		goto out;
++	ret = is_hw_mcsc_dma_input(hw_ip, &param->input, instance);
++	if (ret)
++		goto out;
+@@ -947 +986,3 @@
+-		ret |= is_hw_mcsc_update_register(hw_ip, param, i, instance);
++		ret = is_hw_mcsc_update_register(hw_ip, param, i, instance);
++		if (ret)
++			goto out;
+@@ -959 +1000 @@
+-	ret |= is_hw_mcsc_hwfc_mode(hw_ip, &param->input, hwfc_output_ids, dma_output_ids, instance);
++	ret = is_hw_mcsc_hwfc_mode(hw_ip, &param->input, hwfc_output_ids, dma_output_ids, instance);
+@@ -962,0 +1004 @@
++out:
+@@ -3062 +3104,5 @@
+-	is_hw_mcsc_reset(hw_ip, instance);
++	if (!hw_mcsc || !hw_mcsc->back_param || instance >= IS_STREAM_COUNT)
++		return -EINVAL;
++	ret = is_hw_mcsc_reset(hw_ip, instance);
++	if (ret)
++		return ret;
+@@ -3068 +3114,3 @@
+-	is_hw_mcsc_update_param(hw_ip, &param->mcs, instance);
++	ret = is_hw_mcsc_update_param(hw_ip, &param->mcs, instance);
++	if (ret)
++		return ret;

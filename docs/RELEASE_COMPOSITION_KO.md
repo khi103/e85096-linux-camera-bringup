@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[ISP 출력 수정](archive/20261216-isp-mcsc-frame_KO.md)은 기존 3AA 수정 이후 isp-mcsc-frame.patch를 적용하는 개발 후보이다. 새 OV 모듈 63389c39…와 CIS 737f4e00…, DT e925b82c… 조합의 호스트 ABI를 확인했다. 저장된 일반 부팅 구성에 포함하지 않았다.
+
 원격 화면은 일반 계정으로 Xvnc :90에 인증해 800×600, 깊이 24를 확인했다. [영상 장치 12개와 DMA 메모리](archive/20261216-acm-ep0_KO.md)의 권한은 서로 다르다. 현재 촬영용 system-uncached는 0600이다. 제한된 촬영 프로세스와 일반 계정의 GUI 사이에 영상 전달이 필요하다. ACM 후보 전송용 lrzsz와 PTY 시험은 WSL 실험 도구다.
 
 [최초 USB Host 실측](archive/20261216-usb-trial_KO.md)은 루트만 확인했다. [LDO24 수정](archive/20261216-lan9514_KO.md)을 저장 DT ca0efc62…에 RAM에서만 적용한 뒤 [USB Host 실측](archive/20261216-usb-window_KO.md)에서 DWC3 → xhci_exynos → USB2 → LAN9514 → 내장 Ethernet USB 기능을 확인했다. ACM 복귀까지 통과했다. 31347f05…와 580035fc…는 미설치다. [시험 부팅](archive/20261216-lan-wlan_KO.md) 당시 무선 인증 재개 후 SSH로 접속했다. [다음 RAM 시험](archive/20261216-wlan-thermal_KO.md)에서 자동 연결을 확인했다. 첫 중단 시점의 실제 온도는 미상이다.
