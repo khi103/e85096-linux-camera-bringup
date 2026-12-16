@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[OV5647 ISP 시험 아이콘](archive/20261217-isp-icon_KO.md)은 현재 세션에서 준비 상태만 확인했다. 실제 영상은 기존 OV5647 Camera 아이콘으로 본다. ISP 아이콘과 임시 파일은 정상 설치 목록에서 제외한다.
+
 [OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. [카메라 주파수 요청과 실측](archive/20261216-cam-request_KO.md)에서 Xfce 아이콘 실행 전후 CAM은 650000 → 670000 → 650000 kHz로 변했다. 독립 POWER와 PC 신규 로그인은 미검증이다.
 
 카메라 서비스 tools/desktop/e850-camera.py의 SHA256은 287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9이다. 기존 앱은 c4ca9b9c…다. 커널과 DT는 동일하다. 이 구현에는 DT의 exynos_is@14440000/is_dvfs/table0/front_preview_cam과 interactive devfreq, /dev/cam_throughput이 필요하다. 단일 전면 프리뷰의 CAM 요청만 적용한다. ISP와 INT·MIF 시나리오 전체는 활성화하지 않는다. 주파수 정책 변경 앱은 기본 부팅을 확인한 뒤 설치했으며 다음 독립 기동에서 서비스 시작을 확인한다.

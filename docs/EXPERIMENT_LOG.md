@@ -5109,3 +5109,9 @@ e1913d3에서 사용자 요청을 반영했다. [이전 제외 사유와 재개 
 08:07 KST 실제 보드에서 COM12로 할당한 DMA-BUF 하나를 인증된 SSH 프로세스에 전달했다. 센서·ISP 절전 유지. 합성 NV12의 CPU 동기화와 저장 460800 B, 원본 전 바이트 일치, 임시 경로 회수, 온도 44 → 41°C. 실제 명령 5개 최장 881 B. e850-platform-obs-90bfebddd7c4.json 329 B `0299a9d39a3d896630387eebf73cc5023ebf557e2f9da433c23caa72d34c658e`, e850-isp-save-vlkp8rdo.json 228 B `bd26403ecf6954abf7d801a841049d6f956c8956c49ae5731580807fe5ed8148`를 WSL에 비공개 보존했다. Library 미연결.
 
 08:10 KST 기존 뷰어의 e850_nv12_rgb를 재사용했다. WSL에서 4개 합성 입력과 32개 오류·덮어쓰기 거부, collect_and_review → C → 화면 변환·기록 2건과 오류 6건 통과. 분석 함수 단독 시험은 결합 전 버전 d5de34e4…에서 실행했다. 결합 시험은 현재 82995ed3…에서 실행했다. 실물 영상·GUI를 재촬영하지 않았다. 첫 실물 ISP 촬영에는 여전히 호환되는 초기 튜닝과 복구 준비가 필요하다.
+
+## 2026-12-17 08:49 KST · 98764bd 이후 ISP 아이콘과 실제 시작 조건
+
+기존 Xfce 아이콘은 2c664f24…, RAW 서비스와 센서·ISP 유휴 확인. SSH 일반 계정이 읽은 현행 커널 펌웨어 후보 5곳과 추가 setfile 위치에 필수 3개 입력 없음. WSL erd850 공식 b15a82a9…에는 is_lib.bin 5581712 B와 is_rta.bin 2496320 B가 있다. 직접 생성한 972 B MCSC만으로 센서 setfile을 구성할 수 없다. 기존 앱을 분리해 보존하고 현재 세션에만 별도 클라이언트를 추가한다. 대역에서 요청 1건과 미지원 7건 확인. ARM64 뷰어 변환기 교차 빌드 및 전송 전 DRY_OK 114900 3351. 실물 ISP 촬영 미실시.
+
+08:50 KST [ISP 아이콘 실행](archive/20261217-isp-icon_KO.md). 일반 사용자 전용 /run에만 설치, 템플릿과 실제 아이콘 desktop-file-validate 통과. Xfce의 Exec 명령을 실행하여 ISP_UNAVAILABLE Missing Missing Missing Offline 창을 확인하고 자동 종료했다. 실제 ISP 스트림 0건, 기존 RAW 아이콘과 대기 소켓 유지, 센서와 ISP 절전, 44→48°C. e850-isp-status-wq0w_v3b.png 15012 B SHA256 `9c1655a8e9bc3b6d8cf65994b22c135beb6c7b0bc88af9af1d79143c39103082`. WSL 비공개, Library 미연결. 실물 생산자 서비스 미구현 및 호환 보정 미확보.

@@ -267,6 +267,106 @@ def view(fd, ppm, title):
     return count
 
 
+def isp_status():
+    """Explain local readiness without opening an ISP or touching the RAW socket."""
+    import stat
+    firmware = Path('/lib/firmware')
+    release = os.uname().release
+    roots = [firmware / 'updates' / release, firmware / 'updates',
+             firmware / release, firmware]
+    custom = Path('/sys/module/firmware_class/parameters/path').read_text().strip()
+    if custom:
+        roots.insert(0, Path(custom))
+    rows = []
+    def probe(path):
+        try:
+            return 'Present' if stat.S_ISREG(path.stat().st_mode) and path.stat().st_size else 'Invalid'
+        except FileNotFoundError:
+            return 'Missing'
+        except OSError:
+            return 'Unknown'
+    for name in ('is_lib.bin', 'is_rta.bin', 'setfile_ov5647.bin'):
+        paths = roots + ([Path('/data/vendor/camera')] if name.startswith('setfile') else [])
+        state = next((s for s in (probe(p / name) for p in paths) if s != 'Missing'), 'Missing')
+        rows.append((name, state))
+    endpoint = Path('/run/e850-isp/preview.sock')
+    try:
+        parent, sock = endpoint.parent.lstat(), endpoint.lstat()
+        trusted = (stat.S_ISDIR(parent.st_mode) and stat.S_ISSOCK(sock.st_mode)
+                   and parent.st_uid == sock.st_uid == 0 and not parent.st_mode & 0o022
+                   and not sock.st_mode & 0o007)
+        service = 'Available' if trusted else 'Untrusted'
+    except FileNotFoundError:
+        service = 'Offline'
+    except OSError:
+        service = 'Unknown'
+    rows.append(('ISP capture service', service))
+    return rows, endpoint
+
+
+def isp():
+    """Consume only MCSC full-range NV12 from a separate privileged producer."""
+    import socket
+    import tkinter as tk
+    title = 'OV5647 ISP'
+    while True:
+        reason = 'Hardware capture is unavailable.'
+        try:
+            rows, endpoint = isp_status()
+            ready = all(v == 'Present' for _, v in rows[:-1]) and rows[-1][1] == 'Available'
+            if ready:
+                # The producer owns exclusive sensor access, validated firmware,
+                # health monitoring and stream teardown when the client closes.
+                convert = convert_frame(Path(__file__).resolve().parent, False)
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                    client.settimeout(3)
+                    client.connect(str(endpoint))
+                    peer = client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+                    if struct.unpack('3i', peer)[1] != 0:
+                        raise PermissionError('untrusted ISP service')
+                    client.sendall(b'OV5647 NV12 FULL 640 480\n')
+                    if client.recv(1) != b'R':
+                        raise ConnectionError('ISP unavailable')
+                    client.setblocking(True)
+                    view(client.fileno(), convert, title)
+                    return
+        except (OSError, ValueError) as exc:
+            reason = 'Cannot start hardware capture.'
+            rows = [('ISP stream', type(exc).__name__)]
+        print('ISP_UNAVAILABLE', *[v for _, v in rows], flush=True)
+        window = tk.Tk()
+        window.title(title)
+        window.resizable(False, False)
+        window.configure(bg='#f5f7fa')
+        def label(text, row, column=0, span=1, color='#243649', bold=False):
+            tk.Label(window, text=text, fg=color, bg='#f5f7fa', anchor='w',
+                     font=('Sans', 11, 'bold' if bold else 'normal')).grid(
+                         row=row, column=column, columnspan=span,
+                         sticky='ew', padx=20, pady=5)
+        label('OV5647   /   Exynos ISP', 0, span=2, bold=True)
+        label(reason, 1, span=2, color='#8b4300')
+        for i, (key, value) in enumerate(rows, 2):
+            label(key, i)
+            label(value, i, 1, bold=True)
+        label('For software preview, use OV5647 Camera.', len(rows)+2, span=2)
+        retry = False
+        def refresh():
+            nonlocal retry
+            retry = True
+            window.quit()
+        for i, (text, action) in enumerate((('Check again', refresh), ('Close', window.quit))):
+            tk.Button(window, text=text, command=action, padx=10).grid(
+                row=len(rows)+3, column=i, padx=20, pady=14, sticky='ew')
+        window.protocol('WM_DELETE_WINDOW', window.quit)
+        window.bind('<Escape>', lambda event: window.quit())
+        try:
+            window.mainloop()
+        finally:
+            window.destroy()
+        if not retry:
+            return
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -274,9 +374,13 @@ if __name__ == '__main__':
     source.add_argument('--raw-snapshot', type=Path)
     source.add_argument('--raw-latest', type=Path)
     source.add_argument('--camera', action='store_true')
+    source.add_argument('--isp', action='store_true')
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error('run on the unprivileged desktop')
+    if args.isp:
+        isp()
+        sys.exit(0)
     if args.camera:
         os.environ['OPENBLAS_NUM_THREADS'] = '1'
         follow(Path('/run/e850-camera/latest'), interactive=True)

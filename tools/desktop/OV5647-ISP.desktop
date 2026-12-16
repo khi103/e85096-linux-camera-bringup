@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OV5647 ISP
+Comment=Hardware ISP preview and readiness
+Comment[ko]=하드웨어 ISP 프리뷰와 준비 상태
+Icon=camera-web
+Exec=/usr/bin/python3 -I /opt/e850-isp/e850-preview.py --isp
+Terminal=false
+StartupNotify=false
