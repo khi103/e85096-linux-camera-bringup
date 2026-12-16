@@ -4705,3 +4705,13 @@ e850-isp-caps-jj9ae424.txt 488 B SHA256 4f0ec5fbcbe9d3245cf09d82bfc934a3f2e7b840
 5개 진단 일대일 일치. LD 원본 949d2509…, 배포 후보 7f5273e8…, 심벌 309/52. R154 수정 후 WSL에서 추출한 실제 함수와 모의 파일 로더의 23건 통과. 실제 센서용 펌웨어는 실행하지 않았다. 조합 저장 전 CIS 5+13, 음성 10과 DT 219·setfile 이름 확인. [코드와 근거](archive/20261216-isp-ready_KO.md).
 
 16:11 KST. WSL e850-inactive-ov-power-7accbnld/manifest.json b811784b40c1731a17cefcc93509d6ba0e471271a991b5a8815ba5bc34c035ec 및 3개 파일 재열람 일치. Library 미연결. [ISP 근거](archive/20261216-isp-ready_KO.md)에서 공개 생성 도구 추가 조회는 미확보. 실제 영상 처리 미실행. 기존 kmsg 1673–1684와 DT 대조 결과 chain_config는 0을 기록했고, 전면 ID가 존재하나 미사용 5개 센서와 비활성 OIS·조리개 인덱스 조회가 -22였다. 마지막 aperture_sensor_index의 오류가 is_vender_dt 결과가 됐다. 튜닝 부족과는 구분한다.
+
+### 2026-12-16 16:14 KST — OV5647 하드웨어 ISP
+
+기존 복구 로그 1673–1684의 원인에 대해 전면 전용 DT와 OIS·조리개·보안 카메라 비활성 Config를 대조했다. isp-front-profile.patch SHA256 1781630c827f54a6a70a2017f57e906075bedc43e5a769d461fec5387e75727f. 별도 사본에서 적용 및 역방향 검사 통과. 다른 센서와 추가 속성은 원래 파서로 전달한다. 실기기 적용 전. [코드와 근거](archive/20261216-isp-ready_KO.md).
+
+### 2026-12-16 16:15 KST — OV5647 하드웨어 ISP
+
+is-dt.o와 is-vender.o만 증분 컴파일. ABI 309/52, 경고 0. 기존 DT와 후보 DT별 20건 UBSan 통과, CIS 5+13·음성 10 통과. [소스와 시험](archive/20261216-isp-front_KO.md)에서 ASan·UBSan 및 비활성 저장을 연속 처리한다. [코드와 근거](archive/20261216-isp-ready_KO.md).
+
+16:16 KST. [전면 단일 카메라 프로필](archive/20261216-isp-front_KO.md) ASan·UBSan 40건 통과. e850-inactive-ov-front-akh5f5vz/manifest.json b47a6a346347e9b8822be6badb621cdc934b117d78cb15299261a1d0d4f8bbec 재열람 일치. 개인 WSL, Library 미연결. 전원 요청 전 검사를 포함한 4225e64c… 모듈 후보이며 보드의 -22 해소는 아직 미판정이다. 전원 전환과 튜닝 파일 실행 없음.

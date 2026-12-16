@@ -1,7 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 16:11 KST)
+## 현재 재개 지점 (2026-12-16 16:16 KST)
 
+- 6706b7f 이후 [OV5647 단일 전면 프로필](archive/20261216-isp-front_KO.md). 최신 비활성 조합 e850-inactive-ov-front-akh5f5vz, fimc-is.ko 4225e64c…, CIS 737f4e00…, DT e925b82c…. 호스트 ABI·두 DT 40건 통과. 전원 전 검사를 포함한다. 현재 부팅의 -22는 미사용 속성 조회였다. 새 코드로 실기기 정상화는 미확인이다.
 - 3481f92 이후 [ISP 실제 조회와 전원 요청 전 검사](archive/20261216-isp-ready_KO.md). ID 219/219, video130·110·170 QUERYCAP 응답, 종료 후 suspended. COM12·원격 연결 유지. WSL e850-inactive-ov-power-7accbnld의 7f5273e8… 모듈은 호스트 23건·ABI 통과, 미설치. 이전 후보를 유지한다.
 - Debian에서 확인한 경로에 세 입력이 없다. [DDK·RTA 원본](archive/20261215-isp-source_KO.md)과 [OV5647용 튜닝·보정 사양](archive/20261216-isp-tuning_KO.md)을 구분한다. 호환 입력을 확보하기 전에는 EOS를 보내지 않는다. 입력 확보 뒤 유한 프레임의 순번·색상·DVFS·정리·원격 표시를 검증한다. 독립 POWER는 마지막이다.
 

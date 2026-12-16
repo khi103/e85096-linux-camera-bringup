@@ -1,0 +1,115 @@
+--- /dev/null
++++ b/drivers/media/platform/exynos/camera/vendor/default/e850-front-profile.h
+@@ -0,0 +1,15 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#ifndef E850_FRONT_PROFILE_H
++#define E850_FRONT_PROFILE_H
++#if IS_ENABLED(CONFIG_CAMERA_VENDER_DEFAULT) && IS_ENABLED(CONFIG_CAMERA_CIS_OV5647_OBJ) && \
++	!IS_ENABLED(CONFIG_CAMERA_OIS_SELECT) && !IS_ENABLED(CONFIG_CAMERA_APERTURE_SELECT) && \
++	!IS_ENABLED(CONFIG_SECURE_CAMERA_USE)
++#define E850_CHECK_FRONT_PROFILE
++int e850_front_profile(struct device_node *vender);
++#else
++static inline int e850_front_profile(struct device_node *vender)
++{
++	return 0;
++}
++#endif
++#endif
+--- a/drivers/media/platform/exynos/camera/vendor/default/is-vender.c
++++ b/drivers/media/platform/exynos/camera/vendor/default/is-vender.c
+@@ -95,0 +96,62 @@
++#include "e850-front-profile.h"
++#ifdef E850_CHECK_FRONT_PROFILE
++/* The OV5647 DT has one module and no OIS or aperture.
++ * Select this binding only for a single matching module.
++ */
++int e850_front_profile(struct device_node *vender)
++{
++	struct device_node *sensor, *next;
++	const char *name;
++	u32 id, pos;
++	unsigned int i;
++	static const char * const extra[] = {
++		"rear_sensor_id", "rear2_sensor_id", "rear3_sensor_id",
++		"rear4_sensor_id", "front2_sensor_id", "secure_sensor_id",
++		"ois_sensor_index", "aperture_sensor_index"
++	};
++
++	sensor = of_find_compatible_node(NULL, NULL, "samsung,sensor-module");
++	if (!sensor)
++		return 0;
++	if (of_property_read_string(sensor, "sensor_name", &name) ||
++	    strcmp(name, "OV5647")) {
++		of_node_put(sensor);
++		return 0;
++	}
++	if (of_find_property(sensor, "status", NULL) &&
++	    (of_property_read_string(sensor, "status", &name) ||
++	     (strcmp(name, "okay") && strcmp(name, "ok")))) {
++		of_node_put(sensor);
++		return 0;
++	}
++	next = of_find_compatible_node(of_node_get(sensor), NULL, "samsung,sensor-module");
++	if (next) {
++		of_node_put(next);
++		of_node_put(sensor);
++		return 0;
++	}
++	if (of_property_count_u32_elems(sensor, "sensor_id") != 1 ||
++	    of_property_read_u32(sensor, "sensor_id", &id) || id != SENSOR_NAME_OV5647 ||
++	    of_property_count_u32_elems(sensor, "position") != 1 ||
++	    of_property_read_u32(sensor, "position", &pos) || pos != SENSOR_POSITION_FRONT ||
++	    of_property_read_string(sensor, "setfile_name", &name) ||
++	    strcmp(name, "setfile_ov5647.bin")) {
++		of_node_put(sensor);
++		return -EINVAL;
++	}
++	of_node_put(sensor);
++	if (!vender || of_property_count_u32_elems(vender, "front_sensor_id") != 1 ||
++	    of_property_read_u32(vender, "front_sensor_id", &id) ||
++	    id != SENSOR_NAME_OV5647)
++		return -EINVAL;
++	for (i = 0; i < ARRAY_SIZE(extra); i++)
++		if (of_find_property(vender, extra[i], NULL))
++			return 0;
++
++	rear_sensor_id = rear2_sensor_id = rear3_sensor_id = rear4_sensor_id = SENSOR_NAME_NOTHING;
++	front2_sensor_id = SENSOR_NAME_NOTHING;
++	front_sensor_id = id;
++	return 1;
++}
++#endif
++
+--- a/drivers/media/platform/exynos/camera/is-dt.c
++++ b/drivers/media/platform/exynos/camera/is-dt.c
+@@ -23,0 +24 @@
++#include "vendor/default/e850-front-profile.h"
+@@ -370,0 +372 @@
++	int front_profile;
+@@ -408,3 +410,16 @@
+-	ret = of_property_read_u32(np, "chain_config", &core->chain_config);
+-	if (ret)
+-		probe_warn("chain configuration read is fail(%d)", ret);
++	vender_np = of_get_child_by_name(np, "vender");
++	front_profile = e850_front_profile(vender_np);
++	if (front_profile < 0) {
++		probe_err("invalid OV5647 front profile (%d)", front_profile);
++		of_node_put(vender_np);
++		ret = front_profile;
++		goto p_err;
++	}
++	if (front_profile && !of_find_property(np, "chain_config", NULL)) {
++		core->chain_config = 0;
++		probe_info("single OV5647 front module, default chain\n");
++	} else {
++		ret = of_property_read_u32(np, "chain_config", &core->chain_config);
++		if (ret)
++			probe_warn("chain configuration read is fail(%d)", ret);
++	}
+@@ -436,2 +451 @@
+-	vender_np = of_get_child_by_name(np, "vender");
+-	if (vender_np) {
++	if (vender_np && !front_profile) {
+@@ -442,0 +457 @@
++	of_node_put(vender_np);

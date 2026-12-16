@@ -2,6 +2,8 @@
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
+[단일 전면 프로필](archive/20261216-isp-front_KO.md) 4225e64c…는 아래 후보에 DT 처리를 추가한 최신 미설치 모듈이다. 같은 CIS와 DT를 쓴다.
+
 [전원 요청 전 검사 후보](archive/20261216-isp-ready_KO.md)는 MCSC 수정 뒤에 적용한다. OV5647용 fimc-is.ko 7f5273e8…, CIS 737f4e00…, DT e925b82c…는 미설치 개발 구성이다. 실제 ISP 출력·DVFS가 검증되기 전에는 배포본에서 제외한다.
 
 [현장 복구 준비](archive/20261216-reset-prep_KO.md)에서 현재 보드의 Image-r3·ov5647.dtb·trial-initramfs.cpio.gz 원본을 SSH로 읽어 WSL 산출물과 일치함을 확인했다. USB 동기화 후보는 별도 보존한다. 개발 PC의 관리자 확인 옵션은 GUI 기동과 분리했고 설치본 교체는 하지 않았다.
