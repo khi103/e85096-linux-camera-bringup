@@ -2,6 +2,8 @@
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
+[시험 부팅 실측](archive/20261216-isp-trial_KO.md)에서 4225e64c…와 CIS 737f4e00…을 적재했다. HDMI는 e6f8d1a1… 원본과 분리된 시험용 RAM 8d8dfa86…를 사용했다. Wi-Fi는 ae18863c…에서 [기동 여유 패치](../tools/functional-acceptance/wlan-boot/phy-margin.patch)를 적용한 6fb25c8e…로 교체했다. 영구 부팅 프로필과 새 Wi-Fi 자동 기동은 미검증이다.
+
 [보드의 별도 시험 폴더](archive/20261216-isp-stage_KO.md)에 4225e64c…를 설치하고 적재 전 검사를 통과했다. 해당 폴더의 initramfs 2e12cdfa…와 DT e925b82c…를 기본 부팅에 적용하지 않았다.
 
 [단일 전면 프로필](archive/20261216-isp-front_KO.md) 4225e64c…는 아래 후보에 DT 처리를 추가한 시험용 모듈이다. 같은 CIS와 DT를 쓴다.

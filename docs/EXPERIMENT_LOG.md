@@ -4733,3 +4733,37 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 16:30 KST. R157. SSH 진입 전 Windows 창 생성에서 액세스 거부. 기존 방식으로 복귀해 [실행기](../tools/boot-stabilization/Stage-E850Isp.ps1) 2d004dee35c1f710ab1d954e7e4934eaa44866b538062daff56655f32e3bb02c, [배치 코드](../tools/boot-stabilization/e850-isp-stage.py) 48c1199d8337e6f6d20f2a1157e195f26b0bd6aa0d3fc8858582a434d9f9c424 확인. 코드 전송 후 보드 SHA 일치. [코드 및 결과](archive/20261216-isp-stage_KO.md).
 
 16:31 KST. 일반 WSL과 Windows -File 경로에서 사용자가 로컬 입력한 뒤 SSH_RC=0. 기존 기동 코드의 관리자 state(False), dt_preflight, files 21 및 baseline 통과. 별도 SSH로 root:root 0700 디렉터리, 서비스 active와 ext4 오류 0 확인. 설치 완료와 실제 적재를 구분한다. [코드 및 결과](archive/20261216-isp-stage_KO.md).
+
+16:37 KST. 보드 온도 41/40/39°C, eMMC 오류 0, FTDI 준비. 동적 함수 조회와 EPIPE 초기 단일 구간 가정 및 중첩 소스 오류를 R158로 기록했다. 진단 후 송신 전 원본을 대조한다. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:39 KST. 수정한 인수의 PowerShell CheckOnly 통과, 임시 소스 일치. R158, 원본 구간 대조, 만료와 변조 검사, UART 모의 총 39건 통과. 세 파일 길이와 CRC, 기존 FDT·ACM 검사를 유지한다. 인증 창의 TRIAL과 sudo는 일회용 카메라 부팅용이다. 아직 실행 전. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:41 KST. FTDI 열림 2B와 3초 정숙 확인. 부팅 명령·송신 없음. CheckOnly에서 root 내부 Invalid argument 재현, 일반 WSL OPEN 및 종료 0. 수신기와 부모의 Python 컴파일 확인. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:43 KST. e850-isp-boot-_3kb9lt2/session.log 682 B 406f49a96f58731697b895cdf6824263d71c93164e34e49156f991a6802f8dd1. R160 이전 실행은 전환·TX 전 중단했다. 실로그 및 음성 6건, 부모·자식 컴파일 통과. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:43 KST. 직전 R160 컴파일 통과 표기를 정정한다. 첫 동적 치환에서 정규식 본문이 손상됐고 후속 date가 검사 종료값을 덮었다. 실행도 부모의 compile에서 종료되어 FTDI 및 보드 호출 전에 중단됐다. R148 보완 후 셸·부모·자식 검사 모두 통과했다. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:44 KST. e850-isp-boot-i637v513/session.log 216 B 12f8922344ad01282535780ecb33f3cfc635655ccb18313189b2fcb4582a1077. sap_dbg.c:50과 seq2351·2499 일치, 정상 1 변형 5건. 제어기와 셸 컴파일 확인. 이전 시도 UART TX·재부팅 없음. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:44 KST. 직전 자동 검토 거부 시 보드 명령은 실행되지 않았다. 사용자 후속 지시에 따라 새 DT·initramfs·카메라 모듈로 정상 시험 재부팅 1회만 허용한다. RESET·전원 차단·저장 환경 변경은 하지 않는다. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:49 KST. e850-isp-boot-urx5ghn_ 세션은 새 카운트다운 없이 종료했다. 이전 boot ID, 3656 이전 sudo 세션 개폐, 파일 및 커널 구간 2788까지 확인. 자식 창 종료 사유는 미확인. R161 보완 코드 280fe5ae…와 ea06d016…. 만료 시 호출 0, 두 본문 및 셸 검사 후 재개한다. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+16:56 KST. 보드 uptime 3991초에서 sudo 개폐 확인. 사용자 화면 TRIAL_STOP 86.46.43.4 other session과 로컬 SSH_RC=84. 종료 전후 ttyGS0만 관측, 추가 세션을 단정할 수 없다. R162 모의 정상 2·거부 4 및 만료·중첩 Python 컴파일 통과. 재부팅 호출 없음. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:00 KST. e850-isp-boot-r4e7i08i/session.log 152041 B 5e07cf0fb42dcd14ff0ab0afa0dc23057562906bcf8e65f2015cb574137c86dd, progress.log 5579 B a8316321b2d732d3428e18049ccf484cee24fe839b686687e719e914dcbddfa9. FRESH_PROMPT, THREE_CRC_FDT_OK, KERNEL_ACM_ORDER_OK, 시험 선택 1, COM12 복귀. SSH 15회 접속 불가, Tailscale 조회 PATH 오류 별개. 기존 ACM 읽기 제어기 모의 4건 최장 914 B. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:01 KST. e850-platform-obs-09c4c1ede561.json af414a789ff7a45d55933b02ede75c1492ab8b8205b0d3120ca0a6bc1f1a8eda. 새 부팅 d654d922…, 4/4. EP0와 ext4 오류 0. TMU 활성 42/40/40°C, 센서 모듈 적재, 카메라 suspended, Wi-Fi carrier 0. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:03 KST. e850-platform-obs-76939d139a24.json 5d745f10f8c05008f42540361479e08e9403f51d7fb50f9bb50be0efeee13e96. 모듈 전 51/49/45°C, PHY 후 LITTLE0 56°C, 이후 42/41/40°C. deferred 0, taint 12288. e850-wifi와 remote-dns, hdmi-init 실패를 구분한다. 카메라 두 note SHA256 a853f7f2…,60b3b224…. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:05 KST. e850-platform-obs-e2ce323ef08b.json 7ec6976d9f7eaf923adb4b3e10a295ed98d9c4c9b8828cb32cb3d01c256f5bde. 현 구간 263–2333, 이전 0–1987, 기존 지연 1252 한 번. 기존 associate 재사용, 원본 겹침 확인과 온도 보호, 모의 UID·이전 부팅 거부 2, 셸 11개 최장 931 B. 임시 RAM fde47c52…, 실측 전. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:05 KST. e850-platform-obs-e9f920af3b3b.json 1cab1ebc99e26781f0a329ed70f626e8a0562990d463ace3320dbc3c37fbbd09, e850-platform-obs-cca0ce19e51b.json 2c7efaa7058a12f3dcd59c3d760d1be526da7093a11f7fe93d2c91ab8009aa0d. 11/11 전송 및 복구 실행, 2/2 조회. 1252 과거 기록 확인. carrier=1, 온도 41/40/39°C, ext4 오류 0. HDMI Installed identity differs e850-platform.service. Wi-Fi 자동 기동 실패는 이력 유지. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:09 KST. PC SSH_OK, view=1 links=1. 커널 0–2382 연속, 1666 front, 1910 core, 1937 sensor, 1955 CIS. R163 HDMI 정상 1·오류 3, Wi-Fi 정상 2·오류 7. 다중 패치 개행 유실은 호스트 최종 해시에서 발견 및 수정. 기존 HDMI 명령 동일, 시험용 RAM 범위. Wi-Fi 원본 보존 및 다음 기동용 변경 준비. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:11 KST. e850-platform-obs-30854ca3aada.json 697f169e18ad57b121c9c5962b529f2873c3aff7dbf960ac0e6fa7bd09e38e2f 12/12, 적용 코드 eef2f7a921b49883e60d4ada8436a85f451534bf5894da9b7e45e466fe5bc373. e850-platform-obs-ef98529ec56e.json 025441658caba02055409417c99fa8da56f0c734f82c6eaee124feba9618727c 2/2. HDMI bus1 ID 18/178, mode 1, BRIDGE_IO 123, PASS. Wi-Fi 6fb25c8e… 및 백업 ae18863c…, carrier 1. 조회 코드 컴파일 및 IO_MC 마스크 확인, EOS 미포함. [코드 및 결과](archive/20261216-isp-trial_KO.md).
+
+17:12 KST. e850-isp-profile-vbysdjr6.txt 665 B 827d9e99791265753f0d5444a05855889c24fd0ace38ac363a5b00e9098d2bc5. 비관리자 video130·110·170 QUERYCAP 3/3, 닫을 때마다 suspended, 최대 46°C, en_dvfs=1. is_lib.bin·is_rta.bin 각 5경로, setfile_ov5647.bin 6경로에서 absent. EOS·영상·동적 DVFS 미실시. 59개 명령 블록 해시 및 셸 검사. Library 미연결, 원본 WSL·Windows 비공개 보존. [코드 및 결과](archive/20261216-isp-trial_KO.md).

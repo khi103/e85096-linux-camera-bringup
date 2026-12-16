@@ -2,6 +2,8 @@
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
+[시험 부팅 실측](archive/20261216-isp-trial_KO.md). e850-isp-boot-r4e7i08i/session.log와 새 부팅 kmsg는 서비스 선택과 센서 결합, e850-isp-profile-vbysdjr6.txt는 장치 응답·유휴 복귀, e850-platform-obs-cca0ce19e51b.json은 Wi-Fi 복구, e850-platform-obs-ef98529ec56e.json은 HDMI 초기화 증거다. 다음 통합 검증에 자동 Wi-Fi 재접속·실제 ISP 프레임과 카메라 DVFS를 남긴다. HPD false라 물리 화면 촬영을 요청하지 않았다.
+
 2026-12-16 14시 52분 KST [NV12 합성 입력에서 유선 PC까지](archive/20261216-nv12-view_KO.md). 02f29c2 기반 e850-nv12.c와 e850-preview.py. Windows 전용 뷰어의 시험 영역 282×24 PNG 3개와 WSL의 e850-nv12-uzdsvbmr.json을 재사용한다. 실제 렌즈를 통한 컬러 장면, 센서·ISP 출력 순번, 카메라 DVFS, 프레임 누락과 지연은 최종 통합 검증에서 확보한다.
 
 2026-12-16 13시 37분 KST [USB Host 역할과 하위 장치](archive/20261216-usb-window_KO.md). 11efaf7의 f364a46ae03d와 RAM vdd_lan 설정에서 e850-usb-read-c5224kat.txt는 역할 변경 및 0424:9514 → 0424:ec00 열거와 복귀를, e850-platform-obs-6a2bc95d50c8.json은 J1 재연결 후 ACM과 원격 접속 상태를 입증한다. 회로 사진과 함께 공급 전원 변경 전후를 비교한다. 외부 포트 데이터 전송, Ethernet 통신, NPU 동작 증거로 사용하지 않는다.

@@ -1,0 +1,25 @@
+--- a/e850-wlan-boot.py
++++ b/e850-wlan-boot.py
+@@ -199,0 +200 @@
++    peak = 0
+@@ -208,0 +210 @@
++            peak = max(peak, value)
+@@ -209,0 +212,16 @@
++    return peak
++
++
++def wait_for_phy_margin(monitor):
++    # Reserve headroom before turning on the radio. Do not retry PHY activation.
++    deadline = time.monotonic() + 30
++    stable = 0
++    while time.monotonic() < deadline:
++        monitor.drain()
++        peak = temperature('before_phy')
++        stable = stable + 1 if peak <= 44000 else 0
++        if stable >= 3:
++            require(time.monotonic() < deadline, 'WLAN PHY preparation timeout')
++            return
++        time.sleep(1)
++    raise RuntimeError('WLAN PHY margin not reached')
+@@ -271,0 +290 @@
++    wait_for_phy_margin(monitor)

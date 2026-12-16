@@ -2,6 +2,8 @@
 
 2026-12-16 적용 범위. Bluetooth·NPU·보드 Ethernet은 프로젝트 구현과 최종 검증에서 제외한다. 기존 측정·출처·산출물은 보존한다. Wi-Fi와 유선 PC의 원격 연결, USB ACM 및 USB Host는 유지한다. 공유 드라이버나 허브를 임의로 제거하지 않는다. DVS는 OV5647 영상 검증을 마친 뒤 완전 전원 격리와 센서 교체를 거쳐 별도 프로필로 검증한다. 그전에는 DVS 시험을 보류한다.
 
+[시험 부팅과 복구](archive/20261216-isp-trial_KO.md)는 개발 이력이다. 새 설치에서 Wi-Fi는 온도 기록 패치 뒤에 [PHY 기동 여유 패치](../tools/functional-acceptance/wlan-boot/phy-margin.patch)를 적용한 구성의 다음 부팅 검증을 기다린다. 대상 Linux에서 `journalctl -b -u e850-wifi --no-pager`의 WLAN_DRIVER_READY와 실제 인증, DHCP, PC SSH와 VNC를 각각 확인한다. 최초 실패 뒤 수동 복구된 부팅은 자동 연결 통과에서 제외한다.
+
 ## 새 보드에서 시작하기
 
 [실제 보드의 시험용 분리 설치](archive/20261216-isp-stage_KO.md)는 기존 기동 계획과 ABI를 확인하고 새 디렉터리에만 저장한다. 실행 중인 모듈의 교체나 영구 부팅 설정을 포함하지 않는다.

@@ -1,0 +1,15 @@
+--- a/startup.py
++++ b/startup.py
+@@ -118 +118,11 @@
+-    for n,v in MANIFEST.items():need(ident(unit if n==unit.name else dest/n)==v,'Installed identity differs '+n)
++    trial=P('/opt/e850-isp-4225e64c')
++    expected={'startup.py': [10478, 'f212b6ec40d6d752cfbb57aa07be118f9027da9d9d990c8cd3ada56b70d9c3ee'], 'snapshot.ko': [17224, 'bd4ad7a5ae90daf77330064af03de2134ceb35e89410c1dcac49545ccc20341a'], 'startup-plan.json': [28155, '02df8dcbfa70c883f1d5afce8496e54f80a47ce7bc22f9bc2345fe0043d1260b'], 'fimc-is.ko': [7658024, '4225e64c21ab6ecb9bdb01884c4823685f9cf4b64d25bbb7c72a08ee1f47c04b'], 'is-cis-ov5647.ko': [32144, '737f4e00ca75b379566a688d7bb7ceac041ce37d945ebfb40f54c8ddc89a972e'], 'ov5647.dtb': [161412, 'e925b82c299bd79f09f6ed0cf26948e599cae5979f39b8bbc27d1c52894df3fb'], 'initramfs.cpio.gz': [2768766, '2e12cdfa42aa4e3ebee64667e0901cfe7dad16fcf3c06ef234d64caf9bd51139'], 'e850-platform.service': [515, 'fa3586f4a672d01caef7f191de43b81841cf11f78591bf6fbe5113373076a4bf'], 'authorized': [25, 'eadd3962ab87ac9a3b4b70cd18880d9ba3e3557169e40f99b2a0cdf818a0d632']}
++    need(trial.resolve(strict=True)==trial and trial.stat().st_uid==0 and trial.stat().st_mode&0o777==0o700,'Trial folder')
++    need(set(p.name for p in trial.iterdir())==set(expected),'Trial inventory')
++    for n,v in expected.items():
++        p=trial/n
++        need(ident(p)==v and p.stat().st_uid==0 and not p.stat().st_mode&0o022,'Trial identity '+n)
++    need(unit.samefile(trial/unit.name) and ident(unit)==expected[unit.name],'Active trial binding')
++    need(subprocess.check_output(['systemctl','show',unit.name,'-p','ExecStart','--value'],text=True).count(str(trial/'startup.py'))==1,'Active trial command')
++    for n,v in MANIFEST.items():
++        if n!=unit.name:need(ident(dest/n)==v,'Original identity '+n)
