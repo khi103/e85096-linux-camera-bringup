@@ -189,3 +189,7 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 ### ISP 튜닝 도구와 초기 입력의 구분
 
 [2026-12-16 OBTE 대조](archive/20261216-isp-obte_KO.md). 실기기에 is_simmian이 등록돼 있다. 확인한 HAL 예제와 universal3830용 ISV5·ISV7 파일은 설치 대상에 포함하지 않는다. 지원되는 OV5647용 초기 입력 또는 생성 규격, 보정·사용 조건은 미확보다.
+
+### 3AA 입력 보정 후보
+
+[OV5647 입력과 DMA 높이 수정](archive/20261216-isp-input_KO.md)은 기존 isp-cal-status.patch 다음에 isp-3aa-input.patch를 추가한 비활성 호스트 구성이다. 개인 WSL e850-inactive-3aa-v6gcmjce에 OV fimc-is.ko 7648992 B fbe1f8d79ae845ef4787d7506a7f1116807d9a80137f45aee03c5268720d217c, DVS fimc-is.ko 7652296 B a35aaf0df8df6e279ddc88efeed45ded8ddbc77d5bdf65e5cd83f6c8c89fce55와 빌드 로그가 있다. 활성 설치 파일에 포함되지 않는다.

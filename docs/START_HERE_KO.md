@@ -2,6 +2,8 @@
 
 ## 새 보드에서 시작하기
 
+OV5647 입력은 [CIS와 3AA의 색 배열 및 크기 조건](archive/20261216-isp-input_KO.md)을 확인한다. 후보는 OTF 입력을 BGGR로 맞추고 전체 DMA 입력 높이에 실제 높이를 사용한다. 이 변경의 보드 적용은 아직 검증 전이다. 설치 전 다른 센서의 ISP 파일을 복사하지 않는다.
+
 ISP 자료를 준비할 때 [적용 대상과 제외한 파일](archive/20261216-isp-obte_KO.md)을 대조한다. 보드 Linux 셸에서 `ls -ld /sys/class/misc/is_simmian /dev/is_simmian`으로 등록과 권한을 확인할 수 있다. 이 진단 장치에 접근하기 위해 권한을 완화할 필요는 없다. 초기 튜닝 파일은 별도로 확보해야 한다.
 
 기존 비루트 원격 GUI 구성 후 [Xfce 설치 입력](archive/20261216-xfce_KO.md)을 확인한다. 보드 Linux 셸에서 `apt-get -s --no-remove --no-install-recommends install dbus-x11 xfdesktop4 xfce4-panel thunar`로 제거·업그레이드 유무를 확인한다. 의존성 수는 기존 설치에 따라 다르다. 기준 장비에서는 49개가 추가됐다. 별도 디스플레이 관리자 없이 e850-desktop@ 인스턴스가 먼저 실행되고 같은 사용자로 e850-xfce@ 인스턴스가 실행된다. 해당 사용자로 `systemctl is-active "e850-xfce@$(id -un).service"`가 active이고 상단 파일 관리자 단추에서 Thunar 창이 열려야 한다. 임시 workspace는 영구 저장 경로가 아니다.

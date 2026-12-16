@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 10:02 KST)
+## 현재 재개 지점 (2026-12-16 10:33 KST)
+
+- f5d09de 이후 [ISP 항목 비교와 3AA 입력 수정](archive/20261216-isp-input_KO.md). OV5647의 OTF 입력 BGGR 및 DMA 높이 수정본 호스트 48건과 두 프로필 빌드·ABI 통과. WSL e850-inactive-3aa-v6gcmjce, OV fbe1f8d7…, DVS a35aaf0d… 미설치. 밝기 두 필드만으로 OV5647용 내부 데이터 생성은 불가하다. 호환 입력 확보 후 색 표적·실제 순번과 QoS를 확인한다. 현재 부팅 26466초에 TX 시간 초과·송신 오류 0, 드롭 3건, 실패 서비스 0. 기존 단절 원인은 미확정이다.
 
 - dba1dce 이후 [ISP 파일 구조 재조립](archive/20261216-isp-pack_KO.md) 호스트 시험 통과. 공식 비교본 3개를 원본 내용으로 재조립하고 실제 파서로 확인했다. OV5647용 3AA/ISP 내부 데이터와 생성 규격은 여전히 필요하다. V3의 decrypt_flag를 임의 변경하지 않는다.
 
@@ -55,9 +57,9 @@ NPU 활용 검토 (사용자 요청): SPR5801S1(U18)는 단순 불필요 장치�
 | TMU | LITTLE0·1·G3D 온도, step_wise 각 8개 연결 | 전력 모델과 임계 온도 보호 동작 미실측 | 온도 실측 통과 |
 | CPUFreq/DVFS | schedutil 정책 2개·각 12개 OPP, PMIC 설정 변화 | 물리 전압은 미계측 | 제한 부하 전환 실측 통과 |
 | CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
-| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 독립 POWER, 대용량 송신 및 USB Host | 부분 확인 |
+| USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 드롭과 이전 단절 원인, 대용량 송신, USB Host·Bluetooth, 마지막 독립 POWER | 부분 확인 |
 | OV5647 | 1번 센서 결합, 기존 2×4 RAW 및 유한 소프트웨어 컬러 | shot mismatch, 연속 수신 및 GUI | 연속 동작 보류 |
-| 하드웨어 ISP | fimc_is 적재, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 처리 출력 및 카메라 DVFS 확인 | 필수 미통과 |
+| 하드웨어 ISP | fimc_is 적재, 3AA 입력 수정은 호스트 후보, 전용 세트파일 미확보 | DDK·RTA 호환성, 실제 ISP 색·순번·영상 출력 및 카메라 DVFS 확인 | 필수 미통과 |
 | HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
 | DVS | is_cis_s5krc1s missing from actual graph; reference CN4 overlay exclusive with OV5647 | DVS modules/DT HOST PASS, approved sensor swap/event capture | HOST PASS; runtime HOLD |

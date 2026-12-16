@@ -1,0 +1,12 @@
+--- a/drivers/media/platform/exynos/camera/ischain/is-v8_20_0/is-subdev-3aa.c
++++ b/drivers/media/platform/exynos/camera/ischain/is-v8_20_0/is-subdev-3aa.c
+@@ -221 +221,5 @@
+-	otf_input->order = OTF_INPUT_ORDER_BAYER_GR_BG;
++	/* Match the OV5647 CIS phase at the sensor input, before Bayer crop. */
++	if (otf_input->cmd == OTF_INPUT_COMMAND_ENABLE && sensor->sensor_id == SENSOR_NAME_OV5647)
++		otf_input->order = OTF_INPUT_ORDER_BAYER_BG_GR;
++	else
++		otf_input->order = OTF_INPUT_ORDER_BAYER_GR_BG;
+@@ -251 +255 @@
+-	dma_input->dma_crop_height = in_width;
++	dma_input->dma_crop_height = in_height;
