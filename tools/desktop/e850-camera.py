@@ -12,6 +12,7 @@ import runpy
 import select
 import signal
 import socket
+import stat
 import struct
 import sys
 import time
@@ -20,6 +21,8 @@ HOME = Path('/run/e850-camera')
 CIS = Path('/sys/bus/platform/devices/14410000.is_sensor1')
 CORE = Path('/sys/bus/platform/devices/14430000.exynos_is')
 PRINTK = Path('/proc/sys/kernel/printk')
+CAM = Path('/sys/class/devfreq/17000040.devfreq_cam')
+PREVIEW = Path('/proc/device-tree/exynos_is@14440000/is_dvfs/table0/front_preview_cam')
 NOTES = {
     'fimc_is': 'a853f7f2194a793884809a4b423b395d630391793c2949f12a8e29e2f44477a2',
     'is_cis_ov5647': '140593b77b96de469f74405792a753126ae9c16ae041dbe4b825567f8a840037',
@@ -40,6 +43,7 @@ FAULT = re.compile(
     r'csis_flush_vc_buf_done.*(fail|ldr_framemgr)|RAW VC0 leader.*(mismatch|out of range)|'
     r'RAW force stop requires|(csi|sensor).*tag.*(fail|error|-22)|is_video_poll is fail|'
     r'is_i2c_pin_config: Failed|EXT4-fs error|I/O error|DTP detected|GPU.*(fault|reset failed|power on failed)|'
+    r'17000040\.devfreq_cam.*(failed set frequency|power domain .* is offed|failed get freq)|'
     r'overlapped|interrupt lost|no Shot|CSIS.*(overflow|CRC|ECC|lost|error)|NDONE|DMA.*delayed|'
     r'ownership mismatch|late shot|Lost (start|end)|frame was done with error', re.I)
 
@@ -294,6 +298,31 @@ def publish(f, slot, number, image):
         fcntl.flock(f, fcntl.LOCK_UN)
 
 
+@contextmanager
+def preview_qos():
+    """Request the front preview floor only while the sensor nodes are open."""
+    thermal()
+    require(value(CIS / 'power/runtime_status') == 'active', 'sensor not active')
+    rate, = struct.unpack('>I', PREVIEW.read_bytes())
+    rates = [int(v) for v in value(CAM / 'available_frequencies').split()]
+    require(value(CAM / 'governor') == 'interactive' and rate in rates and
+            min(rates) < rate < max(rates) and rate == 670000, 'CAM preview policy')
+    # The Exynos QoS misc driver owns one request per open file. Never change
+    # the governor, thermal ceiling, global min/max or another client's vote.
+    node = Path('/dev/cam_throughput')
+    major, minor = map(int, value('/sys/class/misc/cam_throughput/dev').split(':'))
+    before = value(CAM / 'cur_freq')
+    with ExitStack() as stack:
+        fd = descriptor(stack, node, os.O_WRONLY | os.O_NOFOLLOW)
+        st = os.fstat(fd)
+        require(stat.S_ISCHR(st.st_mode) and st.st_rdev == os.makedev(major, minor)
+                and st.st_uid == 0 and not st.st_mode & 0o022, 'CAM QoS device')
+        require(os.write(fd, struct.pack('=i', rate)) == 4, 'CAM QoS short write')
+        print('CAM_REQUEST', before, rate, value(CAM / 'cur_freq'), flush=True)
+        yield
+    print('CAM_RELEASE', value(CAM / 'cur_freq'), flush=True)
+
+
 def capture_session(client, mon, validate, f, slot):
     previous, expected, count, sent = 0, 1, 0, 0
     # Unwind in this order even if a stream-off ioctl raises: sensor,
@@ -304,6 +333,7 @@ def capture_session(client, mon, validate, f, slot):
         capture = Queue(devices, 214)
         for node in (leader, capture):
             node.allocate(buffers, heap)
+        devices.enter_context(preview_qos())
         for node in (capture, leader):
             node.stream(True)
             devices.callback(node.stream, False)

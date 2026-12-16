@@ -3940,7 +3940,7 @@ I²C 수정 DTBO와 병합·변환 산출물 4개를 WSL 비공개 e850-ov-merge
 
 debug-kinfo 사전 확인 e850-tmu-readiness-f7a39e82d90a.json 21525f0d6377141e120ac6633e095f99ba7dd11eb15ddb09beed9e749770eee8 3/3 rc0. 두 장치 phandle 0x26, 4096 B no-map 예약 일치, 두 드라이버 모두 미결합. 보드와 r3 빌드의 공급자 265152 B fab917c3a6e9e29d9721b006ecf5f774cdb87c4bb1283c6a594eeeaa1ac7e81a 동일. 내장 debug_kinfo.o 627ecb785f8d2485ee737e5048648888fdd48e8b0bece0388f0ee32f0b106c9d. 두 구조체는 484 B와 72 B. 실제 모듈 적재 전. ITMON 표, I²C 메타데이터, cpuidle 비활성, ISP·카메라 DVFS 미해결.
 
-기록 검증에서 Markdown 링크 검색이 Python의 m['commands'](helper,port,token)을 링크로 잘못 인식했다. 코드 블록을 먼저 분리하고 본문의 상대 링크만 검사해 두 HDMI 문서의 링크 확인과 Python 18개 본문 컴파일을 마쳤다. 실제 실행 판정은 위 실측에 따른다.
+기록 검증에서 Markdown 링크 검색이 Python의 `m['commands'](helper,port,token)`을 링크로 잘못 인식했다. 코드 블록을 먼저 분리하고 본문의 상대 링크만 검사해 두 HDMI 문서의 링크 확인과 Python 18개 본문 컴파일을 마쳤다. 실제 실행 판정은 위 실측에 따른다.
 
 ## 2026-12-15 19:53 KST — debug-kinfo 1회 승인 및 적용 전 검사
 
@@ -4915,3 +4915,17 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 19:55 KST. c6c81a8c44d5.json da663e78f80ad729cd23e4e47591c1c98477efcd2f2a76fb252c49cdb4dc86fa. 일반 재부팅 후 57초에 43/42/42°C, CPU 0–7, 77개, LDO24 vdd_lan, ext4 오류 0, 실패 서비스 0, 6개 enabled active, PM suspended, WLAN 1. Windows VNC auto=True manual=False connected=1 responsive=True. 기본 파일 30f86673…/bf3c887b… 및 복구본 ca0efc62…/f58a2acd…와 boot1 01b99e84… 일치. SSH 회수는 새 부팅 번호와 SHA로 고정, 길이 상한 8 MiB 적용. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-fit-trial_KO.md).
 
 19:56 KST. e850-default-start-4vzfrxob 158422 B c453ae6799482732f66f4e4b22ce42a60b635a0ee5e5f02297bb1ac9cdb8e8be. SSH로 받은 원본에서 순번 0–1993 연속 확인. README와 실습·배포 구성, 보고서 증거를 현재 일반 부팅 기준으로 갱신. REPORT_EVIDENCE의 과거 표현이 다른 두 파일과 달라 공통 치환이 중단된 후 원문의 고유 문장을 확인해 별도 적용했다. 비공개 원본은 WSL에 보존, Library 미연동. [WSL 후보와 실제 부팅 파일](archive/20261216-ov-fit-trial_KO.md).
+
+19:58 KST. 실행 DT 30f86673…와 is-v8_20_0 front_preview 조건 및 Exynos QoS misc의 open/write/release 경로 대조. 인터페이스를 열지 않는 읽기 대역 4개 최대 778 B. 부팅 로그 1446의 초기값은 650000이다. [CAM 정책과 시험](archive/20261216-cam-request_KO.md).
+
+20:01 KST. e130e25ae5a9.json 68dfda499392ae7b36c6401a9069470b9fc1c257a7a748e33f5bd890e8de6d24. 실제 interactive 650000–690000, DT 전면 미리보기 CAM 670000, INT 534000, MIF 676000. CAM misc 10:114 root 0600. 최대 제한 장치는 사용하지 않는다. e850-camera.py 287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9. 16개 ioctl·정리·주파수 대역, 실제 기존 두 CSIS 오류 및 기동 로그 겹침 6개 재생, CAL 오류 3종 검출. 설치기 59b04e0921671727ea22c1b5b6f842883a9eab04b5b03d941cbf547c23d9ab54 대역 7개 최대 921 B, 상태 3개 최대 820 B. 이전 앱 보존 후 연관 카메라·아이콘 서비스만 갱신한다. 촬영 미실시. [CAM 정책과 시험](archive/20261216-cam-request_KO.md).
+
+20:01 KST. 18384 B 보드 갱신. b64c470aa5e2.json 82fc2e72c90d6fa144b3f260b9b9aa51b92a52918c381b7911ff0999d851c453 전달 7/7, 2813077d9a37.json ee3d938c06a636de681fb95292ebaf831ceb0a1d3bc33b72a6916cbd39064ade. HISTORY_OK 2418, READY_NO_CAPTURE, PM suspended, CAM 650000, 44/42/41°C, 저장 오류 0, WLAN 1. 신규 기능 검증용으로 기존 GIO 아이콘 실행을 1회만 허용하고 35개 표본 및 창 갱신·WM_DELETE_WINDOW·종료 후 주파수를 대조한다. 앱·SSH 내장 코드 compile, sh -n 및 실행 횟수 검사 성공. [CAM 정책과 시험](archive/20261216-cam-request_KO.md).
+
+20:03 KST. WSL e850-cam-qos-3l24cm42 090675fb37831cc64b156103438317e312197d3b2ec5fa98d96621c68f2d76d9. 기존 아이콘 GIO 실행 1회. cur_freq 전 650000, 0.2초 간격 35/35 670000, 후 650000. LIVE #1→#123, 표기 18.6 fps. CLOSED 135 133 132. f3096801ca7d.json a46f3a49d0a217d47584ac26409b998ee64da480b932c5f6d1685e43f294a744. 서비스 137 수신·134 공유, 7.255초·48°C, CAM_RELEASE 650000, READY, suspended, 종료 후 44/43/42°C, 저장 오류 0, 링크 1. CAM 드라이버 요청·전환·복귀 실측이며 물리 클럭 및 전압 계측, ISP 확인과 구별한다. [CAM 정책과 시험](archive/20261216-cam-request_KO.md).
+
+20:06 KST. eac753d97906.json 77644bb3e2690c3dcdc5d554250c3dc006b8568d9372e39b0679febd1c851abc. 6개 서비스 직접 종속과 세 앱 원문의 직렬 장치 지정 검사 0건. 실제 선 없는 부팅은 미실시. Windows 바로가기 일치, Tailscale 실행, VNC 연결 1, 자동 세션 0·1·2 모두 desktop=True. R180, 자동 전용 146c1d5af6a101b16e98e47aeb8843997663ae6f21024cca9160c7e58bea3b5f, PowerShell 14개 모의 통과. 현재 프로세스와 수동 파일은 유지한다. [CAM 정책과 시험](archive/20261216-cam-request_KO.md).
+
+20:06 KST. Windows INSTALL_OK, 146c1d5a…와 이전 bb2c6f03… 백업 둘 다 SHA 확인. 시작 바로가기 Match=True, VPN Running, 기존 자동 VNC 한 세션 응답. 활성 프로세스는 이미 실행 중인 이전 버전이다. 수정된 실행기의 Windows 신규 로그인·실제 재접속은 아직 미검증. 새 독립 전원 시험 전 기존 세션·잠금 종료를 확인하고 중복 없이 갱신본을 대기시켜야 한다. 전원 차단·POWER·RESET 조작 없음. [CAM 정책과 시험](archive/20261216-cam-request_KO.md).
+
+20:07 KST. 배포한 두 파일과 Git 소스 SHA256 일치, 신규 문서 실행 블록 10개 SHA256·bash -n·내장 Python 구문 검사 완료. 과거 기록 3943행의 Python 호출을 인라인 코드로 표기했다. 동일 오탐 방지를 위해 본문 링크 검사에서 fenced 및 인라인 코드를 모두 제외한다.

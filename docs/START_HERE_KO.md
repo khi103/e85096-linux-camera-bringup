@@ -1,6 +1,10 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. 독립 POWER, PC 신규 로그인 및 CAM 주파수 전환은 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. [카메라 주파수 요청과 실측](archive/20261216-cam-request_KO.md)에서 Xfce 아이콘 실행 전후 CAM은 650000 → 670000 → 650000 kHz로 변했다. 독립 POWER와 PC 신규 로그인은 미검증이다.
+
+아이콘으로 프리뷰를 시작하면 카메라 서비스가 현재 보드의 전면 프리뷰용 DT 설정을 읽고 촬영 중에만 CAM에 최소 주파수를 요청한다. 창을 닫으면 요청을 해제한다. 보드 Linux 셸에서 `cat /sys/class/devfreq/17000040.devfreq_cam/cur_freq`로 시작 전·재생 중·종료 후의 드라이버 값을 비교할 수 있다. `journalctl -b -u e850-camera@e850 -o cat`에서 CAM_REQUEST, LIVE, CAM_RELEASE, RELEASED, READY 순서와 센서 대기 복귀를 확인한다. 파일이 없거나 정책이 다르면 DT와 devfreq 드라이버, misc 장치 제공 여부를 먼저 확인한다. 장치 권한이나 주파수 상한을 변경하지 않는다.
+
+Windows에서는 로그인한 계정의 Tailscale과 [자동 연결 실행기](../tools/desktop/Open-E850.ps1)가 필요하다. [시작프로그램 등록 원리](archive/20261216-live-desktop_KO.md)에서 사용한 파일의 새 버전은 [146c1d5a…](archive/20261216-cam-request_KO.md)이다. 등록된 바로가기는 Open-E850-Auto.ps1을 -AutoConnect로 호출한다. 이전 버전의 해시가 고정된 실험 명령을 새 버전에 그대로 실행하지 않는다. 창을 직접 닫으면 같은 온라인 상태에서 즉시 다시 열지 않는다. 자동 대기는 이미 설정한 인증과 보드의 온라인 상태를 전제로 한다.
 
 ### 기본 부팅 확인 순서
 

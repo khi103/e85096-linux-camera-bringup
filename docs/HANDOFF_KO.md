@@ -1,11 +1,18 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 19:56 KST)
+## 현재 재개 지점 (2026-12-16 20:06 KST)
 
-- 5aadfea 이후 [파일 크기 변경 후 기동 조건](archive/20261216-ov-fit-trial_KO.md). 1784b5c 이후 새 기본 구성 31208d08… 자동 부팅과 Windows 자동 뷰어·SSH 원본 회수 통과. 20개 교환 완료, 재실행 금지. 현재 Wi-Fi, SSH, GUI 유지. 다음은 CAM 주파수 전환과 독립 POWER 전 필수 조건 확인.
-- 2cebe47 이후 [기본 부팅용 후보](archive/20261216-ov-boot-fit_KO.md). 새 후보 비활성 배치 완료. 기존 /boot 의존 18개와 현재 세션·작업 점검. 보드 재시작 명령 없음.
-- 30698c8 이후 [남은 ISP 입력과 CAM 정책](archive/20261216-isp-remaining_KO.md). a1d33d8 뒤 RESET 복구 완료. #30 패닉의 직접 원인 확인, 포인터 손상 원인 미상. #31 fa6b8241… Wi-Fi·SSH·자동 뷰어·ACM 정상, 카메라 대기. 하드웨어 ISP 제외. 기존 부팅 파일 보존. 저장 프로필 전환 전 메모리 안정성 및 복구 경로 확인.
+- d288fbb 이후 [CAM 주파수 요청](archive/20261216-cam-request_KO.md). 기본 부팅 31208d08… · 앱 287b3bef. CAM 650000→670000→650000, 137 DMA, 132 표시, 48°C 확인. R180 자동 실행기 교체 완료, 현재 구버전 세션 2 유지. 다음은 사용자 현장 독립 POWER 시험이다.
+- 5aadfea 이후 [파일 크기 변경 후 기동 조건](archive/20261216-ov-fit-trial_KO.md). 1784b5c 이후 새 기본 구성 31208d08… 자동 부팅과 Windows 자동 뷰어·SSH 원본 회수 통과. 20개 교환 완료, 재실행 금지. 현재 Wi-Fi, SSH, GUI 유지. 일반 부팅 후 카메라 갱신 결과는 위 항목을 따른다.
+- 사용자가 보드 앞에 돌아오면 현재 부팅의 유휴·열·저장·복구·FTDI 수신을 다시 확인하고 정상 종료 절차로 진행한다. 지금은 동작 상태를 유지한다. 이전 1회 RESET 승인을 재사용하지 않는다. 종료 완료 전에 케이블 분리나 전원 조작을 안내하지 않는다.
+- Windows 현재 로그인에 떠 있는 프로그램은 교체 전 버전의 마지막 세션이다. 독립 시험 시 기존 대기 프로그램 종료·잠금 해제 확인 뒤 신버전 대기 1개를 보장한다. 새 로그인 자동 시작 실측은 별도다. 기존 부팅 경로를 다시 교환하지 않는다. FTDI와 USB가 없을 때 재부팅 결과는 원격 SSH로 검증한다.
+- 일반 부팅에서 U-Boot 저장 환경 SHA256 01b99e84… 유지. 기본 DT 30f86673…와 initramfs bf3c887b…는 /boot/e850-r3-tmu-trial에 있다. 직전 20개 복구본은 /boot/e850-ov-ready-30f86673이다. 이전 [커널 패닉 분석](archive/20261216-isp-remaining_KO.md)에서 포인터 손상의 최초 원인은 미상이다. 동일 대용량 탐색 금지.
 - 19:06 사용자 변경. [OV5647 하드웨어 ISP 제외와 공학적 근거](archive/20261216-isp-decision_KO.md). 하단 ISP 관련 내용은 모두 과거 이력이다. 센서·CSI·DMA·NumPy/LUT·Xfce 아이콘 경로를 유지한다.
+
+## 이전 단계별 기록
+
+현재 상태는 위 재개 지점과 아래 기능별 검증 현황을 따른다. 아래 과거 단계의 미완료 표시나 시험 명령을 현재 상태에 그대로 적용하지 않는다.
+
 - 89303d3 이후 [아이콘과 카메라 서비스](archive/20261216-camera-service_KO.md). OV5647 소프트웨어 실시간 아이콘 설치·반복 실행·정리 통과. 45cd40f3… 시험 부팅에서 촬영 검증. 등록 후 복구 부팅에서 두 서비스 활성. CAM 전환·영구 적용·독립 POWER는 별도다.
 - 3f6166b 이후 [OV5647 첫 프레임](archive/20261216-vga-start_KO.md). 6a44cc2 이후 45cd40f3…에서 VGA 25초 521 DMA, Xfce 512회 표시, 종료·PM 정상. 기존 Windows 수동 실행기가 자동 재접속. 아이콘 재실행 결과는 위 항목에 기록했다.
 - 84aed1c 이후 [원격 바탕화면과 카메라](archive/20261216-live-desktop_KO.md). Windows 로그인 대기 설치, Xfce 첫 실측 222 DMA, 약 20.56 fps 표시. 다음 두 번은 첫 프레임에서 실패. 같은 조건 재시도 금지. VGA의 0x0100 시작 시점 수정 결과는 위 항목에 기록했다.
@@ -86,8 +93,8 @@
 | CPUFreq/DVFS | schedutil 정책 2개·각 12개 OPP, PMIC 설정 변화 | 물리 전압은 미계측 | 제한 부하 전환 실측 통과 |
 | CPU8 Debian·저장소 | CPU0–7 및 eMMC 일반 부팅 확인 | 독립 POWER와 장기 안정성 | 일반 부팅 통과 |
 | USB·네트워크 | ACM, Wi-Fi 인증·DHCP, VPN 및 PC SSH/SFTP/GUI 입력 | 단절 원인 규명, 대용량 송신, 마지막 독립 POWER | 부분 확인 |
-| OV5647 | SS1 VGA 521 DMA, Xfce 512회, 아이콘 실행·종료 2회 | 연결 복구와 영구 적용, 장기 안정성 및 shot mismatch | 시험 부팅에서 실시간 소프트웨어 컬러 통과 |
-| 카메라 DVFS | 기본 650000 kHz 유지, 88개 표본 | RAW 수신 경로의 실제 QoS와 전환 확인 | 전환 미검증 |
+| OV5647 | 일반 부팅에서 137 DMA, Xfce 132회, 종료 및 대기 확인 | 독립 기동과 장기 안정성 | 실시간 소프트웨어 컬러 통과 |
+| 카메라 DVFS | 650000 → 670000 → 650000 kHz, 35개 프리뷰 표본 | 주파수 보고값과 물리 계측 구분 | CAM 요청 및 복귀 실측 통과 |
 | 하드웨어 ISP | [개발 결과와 제외 근거](archive/20261216-isp-decision_KO.md) | 기존 출처와 패치 보존, 추가 파일 검색 중지 | 사용자 결정으로 제외 |
 | HDMI | Actual 115 bridge writes, RGB monitor output and tty1 login observed | Autonomous startup integration, HPD discrepancy and R38 snapshot check pending; no repeat passed pattern | BASIC PHYSICAL VIDEO PASS; full gate STOP |
 | GPU | Actual Mali-G52 OpenCL3.0 256/256 vector PASS, no CPU fallback, cleanup/thermal/log guards PASS | Preserve private runtime; no repeat; sustained/rendering benchmark not established | BASIC FUNCTIONAL PASS |
@@ -112,7 +119,7 @@ STEP49 design: separate EMS provider setup from publishing scheduler hooks; allo
 - Original metadata backups C:/Users/Public/e850-repair-v2-20261207-153039-E850_4c5e1dc286a4; pre-r2 saveenv 128KiB backup C:/Users/Public/e850-env-r2-20261208-115011-E850_88b3fd199cdd/boot1-env.bin SHA256 4bafd752e0ee4d521cbc6ec37e5845797011b0a2c2d09ef721e52eb9b9bf92cf. Pre-STEP34 backup also exists (see EXPERIMENT_LOG); post-STEP34 saved early-r2 environment raw backup captured during STEP38 (128 KiB, SHA256 cbbabd46b9e6cf0bbb63693230ec1a4ed0e7512c7a514ef305cb68783f7abfb6; local Public/e850-env-r2-20261208-174000-* exact path in log). Full eMMC recovery not established.
 - Latest actual log and SHA see STEP47-I below; STEP38–45-C history in EXPERIMENT_LOG. Previous handoff versions retained in Git history.
 
-## 잔여 목표 및 제한
+## 과거 단계의 제한과 관측 기록
 
 - STEP38 POWER 시험 중 첫 U-Boot 카운트다운 재시작 1회, 최종 자동부팅 PASS. 사용자 사후 설명: 짧게 POWER 입력 후 LED가 즉시 보이지 않아 약 5초간 다시 누름. 재시작과 정황 일치하나 실제 reset cause/첫 시도 신뢰성 미확정(STEP40 reset attribute empty). 다음 승인된 POWER 시험에서 버튼 1회 짧게 입력 후 UART 관찰, LED만 보고 반복/장시간 입력 금지. 별도 PMIC/watchdog 수정 및 불필요한 POWER/saveenv 재시험 금지.
 - RTC/time-before-build and journald warnings absent in recent captures; r3 regdb/dummy UDC warning gates PASS. Remaining initial console, Linux hwrng none, vendor DT/probe/module signature, CPU idle/hotplug and saved 1-CPU default constraints. Real cause and function verification, not log suppression. No blind SMC/voltage/clock changes.

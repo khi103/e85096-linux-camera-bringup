@@ -204,12 +204,27 @@ function Invoke-E850View {
         if ($window.WaitForExit(5000)) { throw "Viewer exited before session startup" }
         [IO.File]::Delete($pwdFile)
         $established = Test-E850Desktop $window
+        $sinceReady = [Diagnostics.Stopwatch]::StartNew()
         Write-E850State "session=$session desktop=$established"
         while (!$window.WaitForExit(1000)) {
             # On a relayed link the desktop can appear after the initial check.
             if (!$established) {
                 $established = Test-E850Desktop $window
-                if ($established) { Write-E850State "desktop=ready" }
+                if ($established) {
+                    $sinceReady.Restart()
+                    Write-E850State "desktop=ready"
+                }
+            }
+            # A desktop that stays connected through a full SSH keepalive
+            # window is a successful session, not a failed reconnect attempt.
+            if ($AutoConnect -and $established -and !$script:stableDesktop -and
+                !$tunnel.HasExited -and $sinceReady.Elapsed.TotalSeconds -ge (5 * 12)) {
+                if (Test-E850Desktop $window) {
+                    $script:stableDesktop = $true
+                    Write-E850State "desktop=stable"
+                } else {
+                    $sinceReady.Restart()
+                }
             }
             if (!$tunnel.HasExited) { continue }
             Write-E850State "sshExit=$($tunnel.ExitCode) desktop=$established"
@@ -280,6 +295,7 @@ try {
         if ($session -gt 0) {
             if ($AutoConnect) { Wait-E850DesktopStart } else { Wait-E850Peer }
         }
+        $script:stableDesktop = $false
         if (!(Invoke-E850View)) {
             Write-E850State "viewer=closed"
             if (!$AutoConnect) { exit 0 }
@@ -288,6 +304,10 @@ try {
             continue
         }
         Write-E850State "viewer=disconnected"
+        if ($AutoConnect -and $script:stableDesktop) {
+            Wait-E850DesktopStart
+            $session = -1
+        }
     }
     throw "Repeated connection loss"
 } catch {
