@@ -1014,6 +1014,66 @@ def integration_files(f,plan,manifest):
     need(not set(parts)&set(camera) and len(camera)==6,'camera inventory')
     return parts,camera,src,dst
 
+LAN_CHECK=r"""
+usb_path=P('/run/e850-usb-86a73e1ae897/worker.py')
+usb_src=usb_path.read_bytes()
+need(hashlib.sha256(usb_src).hexdigest()=='68db7d2201541be533be0acd4f128f9dbaa198d06c39899c8c0c0af0a80d60e9','USB worker identity')
+usb={'__name__':'preboot_usb'}
+exec(compile(usb_src,str(usb_path),'exec'),usb)
+def lan_idle():
+    mods=[row.split() for row in read('/proc/modules').splitlines()]
+    keys=sorted(m[0]+' '+m[4]+'\n' for m in mods if m[0]!='xhci_exynos')
+    need(len(mods)==78 and len(keys)==77 and usb['live']('xhci_exynos') and
+         hashlib.sha256(''.join(keys).encode()).hexdigest()=='a7f8b8d9cc3721d0f0c21e527270902cb3891d8792306757fe58fd599be835d4','USB module inventory')
+    usb['initial']()
+    usb['no_usb_mounts']()
+    need(read(usb['UDC'])=='configured','ACM role')
+    slots=P('/sys/class/mmc_host')
+    need((slots/'mmc0/device').resolve(strict=True).name=='12100000.dwmmc0' and
+         (slots/'mmc1/device').resolve(strict=True).name=='13500000.dwmmc2' and
+         read('/sys/block/mmcblk0/device/type')=='MMC' and not list((slots/'mmc1').glob('mmc1:*')),'mmc routing')
+    rails={p.joinpath('of_node').resolve().name:p for p in P('/sys/class/regulator').glob('regulator.*') if (p/'of_node').is_symlink()}
+    for rail,expected in [('LDO24',['disabled','3300000','0']),('LDO25',['enabled','3000000','1'])]:
+        need([read(rails[rail]/k) for k in ('state','microvolts','num_users')]==expected,rail)
+    need(read('/sys/block/mmcblk0boot0/force_ro')=='1','boot0')
+    return True
+
+def start_lan_cursor(mon):
+    # Keep the raw startup archive and the new stream separate. R125 only.
+    history=subprocess.check_output(['journalctl','-b','-k','--no-pager','-o','json'],timeout=6)
+    rows=[json.loads(x) for x in history.splitlines()[:4796]]
+    fields=[[r['_SOURCE_MONOTONIC_TIMESTAMP'],r['PRIORITY'],r['MESSAGE']] for r in rows]
+    need(hashlib.sha256(json.dumps(fields,separators=(',',':')).encode()).hexdigest()=='4a7fc944e73dfd76bbcfcd40f30a2132f28284570dc450b942f53053393a55a1','prior journal')
+    for i,(_,_,msg) in enumerate(fields):
+        need(not re.search(FAULT,msg,re.I) or re.search(BENIGN,msg),'prior event '+str(i))
+    mon.out.close()
+    mon.out=(STAGE/'after-4795.kmsg').open('xb')
+    usb['position_monitor'](mon)
+    need(mon.last>=4920,'USB restoration history')
+"""
+
+def lan_guard(f,ctx,boot,hdsha):
+    prefix=[158520,'9714a51b29f5ea2f4123c993515f258700d8cc6686b7ac5cd8180b33f68e20ff']
+    need(sha(boot.encode())=='f0099aa4400f5f374f1728ed41b42af2e847b2d2b39ac0c42cf70ef484333846','LAN trial boot')
+    manifest=ctx[0][8]
+    need(len(manifest)==122 and manifest['/opt/e850-hdmi-init/startup.py']==[26185,hdsha],'ports inventory')
+    src=healthy_wlan_boot(f,csi_guard(f,ctx,boot,manifest,prefix=prefix,last=1996))
+    src=f.once(src,CSI_GAP,'')
+    src=f.once(src,"need(self.seen,'Prior endpoint absent')",
+               "need(n>4795 and self.last==n,'cursor');need(int(b.split(b',',1)[0])%8>2 and not usb['FAULT'].search(b.split(b';',1)[1]),'runtime fault '+str(n))")
+    src=f.once(src,"need(self.seen and read('/proc/sys/kernel/random/boot_id')",
+               "need(self.last is not None and self.last>=4795 and read('/proc/sys/kernel/random/boot_id')")
+    health=f.once(ITMON_HEALTH,"len(read('/proc/modules').splitlines())==77","lan_idle()")
+    body=LAN_CHECK+health+'TRIAL=True\n'+ITMON_POST
+    body+="need(opt and bound and lines==[1,1],'ITMON binding')\n"
+    src=f.once(src,'state();mon=Monitor()\n',body+'state();mon=Monitor()\n')
+    src=f.once(src,'    mon.drain();need(ident(log)','    start_lan_cursor(mon);mon.drain();need(ident(log)')
+    end="    state();mon.drain();print('OV_SAVED_PREBOOT_GUARD_PASS',flush=True)"
+    src=f.once(src,end,"    wait_thermal(mon);idle_for_reboot();need(max(temps().values())<=44000,'temperature')\n"+end)
+    need(not any(x in src for x in ('systemctl reboot','saveenv','poweroff','insmod ','renameat2','KMSG_ARCHIVE_BRIDGE')),'read-only preflight')
+    compile(src,'lan preflight','exec')
+    return src.encode()
+
 def lan_supply_edit(send, marker):
     """Apply the reviewed E850-96 Rev 2.0 overlay to the RAM copy only."""
     node = '/acpm_mfd_bus@11A50000/s2mpu12mfd@1f/regulators/LDO24'
@@ -1027,15 +1087,16 @@ def lan_supply_edit(send, marker):
     ok('fdt get value zcheck /__symbols__ l24_reg')
     ok('test "${zcheck}" = "'+node+'"')
     verify('regulator-name', 'vmmc')
-    verify('regulator-min-microvolt', '0x001b7740')
-    verify('regulator-max-microvolt', '0x00337f98')
+    # U-Boot cmd/fdt.c formats a single cell with "0x%08X".
+    verify('regulator-min-microvolt', '0x001B7740')
+    verify('regulator-max-microvolt', '0x00337F98')
     ok('fdt set '+node+' regulator-name vdd_lan')
     for prop in ('regulator-min-microvolt','regulator-max-microvolt'):
         ok("fdt set "+node+" "+prop+" '<0x00325aa0>'")
     ok('fdt set '+node+' regulator-always-on')
     verify('regulator-name', 'vdd_lan')
-    verify('regulator-min-microvolt', '0x00325aa0')
-    verify('regulator-max-microvolt', '0x00325aa0')
+    verify('regulator-min-microvolt', '0x00325AA0')
+    verify('regulator-max-microvolt', '0x00325AA0')
     ok('fdt get size zcheck '+node+' regulator-always-on')
     ok('test "${zcheck}" = "0"')
     ok('fdt get value zcheck /chosen bootargs')
@@ -2111,6 +2172,9 @@ need(not subprocess.check_output(['systemd-inhibit','--list','--no-legend','--no
             compile(I2C_POST,'I2C post','exec')
         need(promote.env_check(env,saved,new)==[(0,5),(65536,4)],'saved slots')
         note('TMU_BOOT_REVIEW_PASS '+sha(src)+' '+str(len(src)))
+        if ports_install:
+            # Reuse the validated post-exchange file inventory for RAM trials.
+            return f,ctx,hdsha
         return
     result=private/(('e850-itmon-boot-' if itmon or pair_trial else 'e850-platform-boot-' if persist or wlan else 'e850-i2c-boot-' if i2c else 'e850-tmu-boot-')+os.urandom(5).hex());result.mkdir(mode=0o700)
     note('PRIVATE '+result.name)

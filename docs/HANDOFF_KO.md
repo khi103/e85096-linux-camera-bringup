@@ -1,6 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-16 11:25 KST)
+## 현재 재개 지점 (2026-12-16 11:31 KST)
+
+- 7f93987 이후 e850-platform-obs-57ccd3ecc48f.json에서 기존 77개+기존 USB 시험의 xhci_exynos 확인. [1회 시험 명령](archive/20261216-lan9514_KO.md)과 R127 회귀 통과. 122개 파일·온도·역할·복구·저널 검사를 모두 통과한 경우에만 RAM DT 시험. 새 기동 후 LDO24와 eMMC, Wi-Fi, 온도부터 확인한다.
 
 - deb136d 이후 [RAM 시험 준비](archive/20261216-lan9514_KO.md). e850-platform-obs-6f988c3b2d8e.json에서 eMMC dwmmc0, dwmmc2 카드 없음. UART 명령 재생 및 DT 대조 통과. 현재 xhci_exynos 포함 78개, 기존 77개 전제와 과거 로그 경계를 먼저 대조한다. 재부팅 전이다. 보존본 e850-itmon-boot-36d83e31d5.
 

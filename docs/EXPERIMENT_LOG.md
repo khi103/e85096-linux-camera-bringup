@@ -4451,3 +4451,10 @@ curl --max-time 14 -fsSL "https://raw.githubusercontent.com/raspberrypi/libcamer
 - e850-platform-obs-6f988c3b2d8e.json SHA256 ed3e808310277adb03ac209a629af2812df2172f3db9a48c6b1ff3ed1eb5770c. 전송 rc=0, 2/2 개별 마커 정상. 전용 OBS를 사용하므로 Wi-Fi 전체 판정 STOP은 이 두 측정의 성공 판정에 사용하지 않는다. mmc0=dwmmc0 MMC 1개, mmc1=dwmmc2 카드 0개, LDO25 3 V enabled 1, jobs/inhibit 0, who 1. 기존 ports DT ca0efc62d1850f6a51edc82bdaa49778d5615fc28c793c778acf0fe0794d6feb, initramfs f58a2acdd16b3ae77880ceb083e8f8eba4bcdd84f11427d087ce6824bb25a855, Image-r3 7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1.
 - [기존 UART 경로 확장과 재생 명령](archive/20261216-lan9514_KO.md). e850-ov-functional-trial.py SHA256 a69dc87bb45343717c193e2846a3c7d29a237ed054f83d25d622611c86515acf. 기존 52개 명령 대조와 추가 23개 모의 응답(최대 140 B), 불일치 31개 및 혼용 거부, fdtput 전체 노드·예약 대조 통과. 신규 보드 시험 미실행.
 - 실제 복귀본 e850-itmon-boot-36d83e31d5의 restored-boot.json 484 B 1d283fd0d8e0f2c17101ae687575476f33b9c8b2257539a6b978e2d499e2a75f, after-boot1-env.bin 131072 B 01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e, restored-service.zip 40948 B d181a8fbd7b206a71148a50e19898c931a9d2a075e664ee31d9e853cb64eb7f9. 모두 WSL 비공개.
+
+- 7f93987 이후 기존 설치 검토 경로에서 122개 파일 목록과 기동 기록(158520 B, LAST=1996)을 확인했다. USB 시험 후 모듈 집합과 남은 세션, 커서 코드 보존 여부를 결정하기 위해 COM12 읽기 전용 1개, 660 B, bash -n 통과. FTDI 장치 노드도 확인한다. 전환 없음.
+
+## 2026-12-16 11:31 KST — USB 복귀 상태와 RAM 시험 전 검사
+
+- e850-platform-obs-57ccd3ecc48f.json SHA256 19ed53931bae41d21763c2c27656e81440af35d61424b80757b16b5b81b6066d, COM12 1/1 rc=0. FTDI 노드 확인, ttyGS0, configured, taint 12288. 이전 76개+debug_snapshot_debug_kinfo의 정렬한 이름과 상태 해시 a7f8b8d9cc3721d0f0c21e527270902cb3891d8792306757fe58fd599be835d4, 추가 xhci_exynos. 이전 작업 SHA256 확인.
+- [실행 코드와 회귀 시험](archive/20261216-lan9514_KO.md). e850-ov-functional-trial.py a39606b5bd6b36c7f3fe522e4a2b1605fb5c01beb1a036a82ea2bd07ef227727. 기존 설치 검토의 교환 후 122개 목록을 재사용했다. 검사 35840 B 7c0bc06b2a1e227cdc0db3c5dc551560b37805a31a6eea5974847216474b261a. WSL LAN_GUARD_FIXTURES_PASS, 모듈 부재·대체, 부팅 변경, 로그 유실·순번 누락·I/O·SError·긴급 메시지 거부, 기존 허브 진단 통과. R127 전압 표기 수정과 네 반례, 전체 DT 재대조 통과. 실기기 적용 전이다.
