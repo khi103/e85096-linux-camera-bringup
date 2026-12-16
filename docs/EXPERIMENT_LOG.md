@@ -4841,3 +4841,11 @@ a038a6b 이후 [현재 부팅 대조](archive/20261216-isp-stage_KO.md). e850-is
 18:48 KST. e850-close-9zqb20rr 765b5a23256ff47ca0d6cec4e3e7509a83c0a6e6d8944496e16fc25169356447 및 e850-platform-obs-bcfd2f89c946.json cdfeec81a566d2e1f70a1dc526b0b9afc0f6d66cea67cd51e6263b6dd308a1b7. 실제 Desktop 파일을 GIO로 실행하고 새 창 제목과 WM_DELETE_WINDOW를 확인했다. 첫 7.296초 150 DMA/148 게시/147 표시, 제목 20.4 fps. 다음 7.286초 146/142/140, 제목 19.8 fps. 온도 최고 54°C, 콘솔 복원, 센서 suspended 사용 0, 저장 오류 0, 링크 1. 두 번째 종료까지 자원 반환 뒤 소켓 대기. 사람의 더블클릭·연속 장시간 시험과 구별. systemctl enable 3명령 최대 794 B 대조. [실행 기록](archive/20261216-camera-service_KO.md).
 
 18:49 KST. e850-platform-obs-57c731e037df.json 3b61feb039575c584d88c8fa4af927cc5080c572fba9f1382c2a8a1d9dd3409a. 기존 연결 유지. 두 unit을 enable, 아이콘 oneshot 활성, 센서 대기. Wi-Fi 전용 parse로 얻은 상위 status=STOP은 Wi-Fi 판정 필드가 없는 OBS 전송이다. 실제 마커 3개와 PowerShell 종료 0, IDLE, UNITS:OK, ICON:ENABLED를 각각 확인했다. 다음 부팅은 미검증이다. [실행 기록](archive/20261216-camera-service_KO.md).
+
+18:51 KST. 기존 판독기 재사용, 입력 이름과 V2 헤더·잘린 헤더 대역 통과. be818466… 13명령 최대 918 B. 76°C, 센서 비사용, eMMC 오류와 실제 조작 우선. 기동 중인 4796ad7d 기동 명세에 맞췄다. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:00 KST. 9e29bdec21cd.json SHA256 0bd1f07e747651d5acdf6acd3833db75d8a8eb4bfce30c3adc27f9faf243c6bc에서 실행 요청 13개만 성공. 마지막 VPN handshake 18:52:35, 18:53:20 sshExit=255, SSH timeout, VPN pong 없음. Windows COM12 18:33:44부터 장치 존재, 이후 조회 결과 미회수. 사용자 DC 표시 켜짐·동작등 꺼짐. FTDI e850-vga-receive-qnqzfpuk/session.log 79 B c833f6c2cdc0dbee9fa3ef0092be284d648c98a62b0ac76adc20b04677b63fa8 중 77 B는 호스트 기록, 수신 00 ef. 원인 미확인. 자동 대기 잠금 해제 상태에서 기존 바로가기와 코드 해시 확인 후 STARTUP_READY, active=0. COM12 단계 구분은 기존 redraw 구현에서 명령 구간 제거, Ctrl+L 외 송신 없음 확인. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:03 KST. 사용자 heartbeat 정지, 외관 이상 없음, 쓰기 여부 확인 불가. COM12 OPEN IOException, VPN 무응답, Windows AutoLock held. 원본 UART mp6rjib0 151618 B 2ec404d9fdcae7338e01273b6854e14cde4104782a4f97d63be8526229500a1c 재생, R174 수정 후 정상·7개 거부·잘못된 프롬프트·크기 CRC 확인. 직접 전원 제어 없음. 새 배너에만 1회 대응. [실행 기록](archive/20261216-isp-remaining_KO.md).
+
+19:04 KST. 자동 승인 검토가 이번 수동 RESET 의사 미확인으로 UART booti 가능 경로를 거절했다. 해당 요청으로 전송된 명령은 없다. 대신 송신을 금지한 수신만 시작했다. e850-vga-passive-rzexmtx5 RX_ONLY_READY. 재현용 복구 코드와 실행 결과를 구분한다. 이전 RAM 구간 0x2a4092와 저장본 0x2a2f38을 혼용하면 안 된다. [실행 기록](archive/20261216-isp-remaining_KO.md).

@@ -744,3 +744,7 @@ VPN 응답만 받은 뒤 조회 제한 시간에 도달한 실제 사례가 있�
 ### R173 — transport 응답과 Wi-Fi 기능 판정 분리
 
 - Wi-Fi 전용 preflight.parse는 OBS만 보낸 작업에도 status=STOP을 쓴다. 과거 JSON은 유지한다. OBS에는 rc와 유일한 순서 마커, 전체 대상 명령의 종료값 및 작업별 필수 결과를 사용한다. 카메라 실패도 조회 마커는 정상일 수 있으므로 PM이나 READY 한 개를 통과로 간주하지 않는다. 같은 원본의 실패 16fc808e4388, 정상 bcfd2f89c946, 등록 57c731e037df를 구별한다.
+
+### R174 — 외부 기동 전 준비와 검사 코드의 독립 실행
+
+UART 본문을 문자열로 검사할 때 그 안의 `from pathlib import Path`가 바깥쪽 검사기에 적용되지 않는다. 최초 실행은 Path 미정의로 보드 송신 전 중단했다. 검사기의 별도 import와 이전 원본 재생을 확인한다. Windows의 VPN 경로는 설치된 Program Files 경로로 확인한다. PnP 등록이나 Online 하나로 정상 접속을 판정하지 않는다.
