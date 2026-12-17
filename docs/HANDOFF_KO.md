@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 14:49 KST)
-- [ISP 실물 시험 준비](archive/20261217-isp-eof_KO.md) F3 정지 수정 CIS와 감마 요청 변경을 조합했다. WSL 모의 요청 22건 통과. 다음은 기존 부팅을 보존한 별도 경로 배치와 실물 시험이다.
+## 현재 재개 지점 (2026-12-17 14:50 KST)
+- [ISP 실물 시험 준비](archive/20261217-isp-eof_KO.md) 새 프로필 /opt/e850-isp-32dcebb7-dc79716a의 설치기 모의 시험 7건 통과. 현재 활성 모듈의 note와 기존 부팅 파일을 각각 확인한 후 비활성 배치한다.
 - [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 커널 두 모듈과 삼성 DDK 사이의 노출·게인 여섯 조회가 WSL에서 통과했다. 다음은 실물 시험 진입부와 모듈·펌웨어 격리 및 복구 준비다. 보드 ISP는 아직 미기동이다.
 - [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) OV5647 ID 219의 커널 → DDK·RTA 등록 슬롯과 초기 보정 분기 모형 11건 일치. 다음은 초기 표 적용과 센서 제어 콜백 대조다. 실물 ISP 미기동.
 - [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
