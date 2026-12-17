@@ -5418,3 +5418,7 @@ WSL 모의 스트림의 주소 중첩을 수정해 삼성 보정 함수 진입�
 ## 2026-12-17 13:42 KST · [실물 ISP 시험 입력과 현재 부팅 경로 대조](archive/20261217-isp-integration_KO.md)
 
 실물 6e17c2ff…에서 COM12 관리자 및 현재 부팅 커널과 서비스 확인. 실험할 두 모듈은 WSL에 있다. 현재 initramfs 안의 한 부팅용 바인드 방식을 별도 사본에서 재사용한다. COM12 4/4 RC0. e850-platform-obs-a1a135a3ab4e.json a104a672c8a3febac1ac11daadb74bd61c00d0719f7d3f61bec6c6f494df88e8은 WSL 비공개 보존, Library 미연결. 45/43/42°C, ext4 오류 0, 274304 KiB 가용, systemd running, 플랫폼·HDMI 준비·카메라 active. 적재된 note의 SHA256은 a853f7f2…와 140593b7…, 플랫폼 서비스 6978d498…, RAW 287b3bef…. 기본 DTB 30f86673…와 initramfs b6609ba6…, 별도 사본 ca0efc62…와 f58a2acd… 보존. /opt/e850-isp-fw-85a9df0의 root 전용 is_lib.bin 86a640aa… 및 is_rta.bin 78777730… 일치. 검색한 네 디렉터리에서 세 이름 0건이며 사용자 지정 검색 경로 길이는 14바이트다. 모든 검색 위치에서 부재를 증명한 것은 아니다. 펌웨어 활성화·재부팅·장치 열기 없음.
+
+## 2026-12-17 13:47 KST · [한 부팅 모듈 패키지와 롤백 오류 수정](archive/20261217-isp-integration_KO.md)
+
+한 번만 선택하는 ISP 모듈 패키지 3a642dba…를 준비했다. 다음은 보드의 기존 프로필과 대조 및 별도 비활성 배치다. 실제 ISP 미기동. b4fcab0 이후 WSL의 e850-inactive-isp-pair-rpkjujfz에 7개 저장·재검사. 시험용 initramfs 8f58b2a1113622321269ccfe73fb9fc181473ca2da73c8e2faa016d1f2c6041d, 2769564 B, CRC32 2e34bb99. 131개 레코드 중 bin/stage1-storage 한 곳과 플랫폼 계획 중 두 모듈의 길이·해시만 변경했다. 후보 서비스 5f83d801…, hdmi.py 2268d74b…, 계획 1da8c06b…. 초판 f65c19a1…의 13조건 중 롤백 자체가 실패하면 PID 1 종료 경로가 드러났다. R202 수정 후 ARM64 BusyBox 문법 및 확인 명령과 WSL 대역 소유권·마운트 14조건을 검사했다. 실제 부팅에는 아직 사용하지 않았다. 새 모듈에서는 기존 RAW 서비스의 ExecCondition이 일치하지 않으므로 보드의 기본 구성으로 돌아가야 기존 RAW 기능을 다시 사용할 수 있다.
