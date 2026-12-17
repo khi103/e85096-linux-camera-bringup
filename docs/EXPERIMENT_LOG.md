@@ -5718,3 +5718,9 @@ fd57eb3의 실측 결과는 CSI 소유자가 없을 때만 /proc/irq/139가 아�
 ## 2026-12-17 17:53 KST · [임시 점검의 상태와 실서비스 상태 분리](archive/20261217-isp-default_KO.md)
 
 f6df7fd 점검은 systemctl is-system-running의 종료 오류로 서비스 교체 이전에 멈췄다. R172를 다시 적용해 두 임시 점검의 실패 원문과 상태를 대조한 후 별도 파일부터 이어간다. e850-platform-obs-b76a22d11a5c.json SHA256 2a9859dab8e7766b210e0daa0e5f00e440baa778afaf84ec855d1117cd1f6638. TRIAL_STOP 326.277.236.185.176.25.466.571. FTDI e850-isp-ftdi-06932xdm.log 2138 B SHA256 ec28b5a594ee8589e3179800f4de585be7dbaf18218aa8a7d03daf60e8080cdc. 서비스 정지·활성 파일 교체·촬영 미진입이다. 이미 생성한 파일만 핀과 대조한다. R226 모의 1개 일치와 6개 거부, FTDI 수신 결합, 대상 30275 B SHA256 bc1e0977a4676af27e8f1165255447059d6553d9ec104586844051ea913e235c, ACM 47개 최대 962 B 확인. 이후 임시 유닛의 --collect와 전용 출력 파일로 실패 이력을 유지한다.
+
+## 2026-12-17 17:55 KST · [서비스로 연 첫 촬영의 3AA 중단](archive/20261217-isp-default_KO.md)
+
+0bcdd8c에서 두 임시 검사만 대조해 보존했고 수정한 서비스가 기동했다. 첫 실물 요청은 커널 3059에서 3AA1 CheckInputCritical failed 0x4000으로 중단됐다. 센서·전원·IRQ 복귀와 원문을 확보하고 원인을 좁힌다. 기본 부팅 교체 보류. e850-platform-obs-c1f16b289509.json SHA256 ada43feda7f10527de030a6e7d60522928f241806c07e5b35d971594d1ec89a2. 두 임시 유닛의 신원 및 원인 일치, 로그 SHA256 bbb9dc009475415efc79a21e35a5b0dc8a4cf3882b755896fcc9eb1f49c54ebb, 96349d400195520731a54e5e3ea6e150b205bda4863c7154f98f8f036523ad43. 서비스 교체 후 연속 감시 시작 2515. 실물 ISP 검증 중 EndProcCriticalRegion(3634)로 중단해 RAW 창 합격 여부도 판정하지 않는다. 임의 재기동이나 자동 재촬영 없이 ACM 7개 최대 875 B와 기존 SSH 수신 경로를 묶어 원문을 회수한다. 원문은 공개하지 않는다.
+
+R227에서 원문 회수 전에 발생한 검사기 괄호 오판을 수정했다. 보드 호출 전 각 Python 구간과 셸 적용 경계를 나누어 검증했다.

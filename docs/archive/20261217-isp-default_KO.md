@@ -3341,3 +3341,103 @@ OUTER
 ### 17:53 KST 결과
 
 f6df7fd 점검은 systemctl is-system-running의 종료 오류로 서비스 교체 이전에 멈췄다. R172를 다시 적용해 두 임시 점검의 실패 원문과 상태를 대조한 후 별도 파일부터 이어간다. e850-platform-obs-b76a22d11a5c.json SHA256 2a9859dab8e7766b210e0daa0e5f00e440baa778afaf84ec855d1117cd1f6638. TRIAL_STOP 326.277.236.185.176.25.466.571. FTDI e850-isp-ftdi-06932xdm.log 2138 B SHA256 ec28b5a594ee8589e3179800f4de585be7dbaf18218aa8a7d03daf60e8080cdc. 서비스 정지·활성 파일 교체·촬영 미진입이다. 이미 생성한 파일만 핀과 대조한다. R226 모의 1개 일치와 6개 거부, FTDI 수신 결합, 대상 30275 B SHA256 bc1e0977a4676af27e8f1165255447059d6553d9ec104586844051ea913e235c, ACM 47개 최대 962 B 확인. 이후 임시 유닛의 --collect와 전용 출력 파일로 실패 이력을 유지한다.
+
+### 실물 3AA 오류 후 센서·IRQ 복귀 및 같은 부팅의 원문 보존
+
+WSL Ubuntu · SHA256 `8bfca13ab20ffc7e721bd617a491b38e99c982851d2d357318916bdbf293526d`
+
+```bash
+set -euo pipefail
+stats=$(
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='96c3959ef61897685c0e9a535ae72652be8988dd2680f08d2995e7a82e63fd8d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for n in 131 133 135 139; do p=/sys/kernel/irq/$n; q=/proc/irq/$n;echo OBS=IRQ:$n:$(cat $p/hwirq):$(cat $p/chip_name):$(cat $p/actions|tr ' ' '_'):$(test -d \"$q\" && echo dir || echo absent);for a in smp_affinity_list affinity_hint effective_affinity_list;do echo OBS=AFF:$n:$a:$(if test -f \"$q/$a\";then cat \"$q/$a\";else echo absent;fi);done;done;echo OBS=DFLT:$(cat /proc/irq/default_smp_affinity)","for p in 14410000.is_sensor1 14430000.exynos_is;do d=/sys/bus/platform/devices/$p;echo OBS=CAM:$p:$(cat $d/power/runtime_status):$(cat $d/power/runtime_usage);done;echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=CAMERA:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=HEAP:$(stat -c %a.%u.%g /dev/dma_heap/system-uncached);echo OBS=START:$(wc -c </run/e850-platform-startup.kmsg);echo OBS=TAINT:$(cat /proc/sys/kernel/tainted)","echo OBS=FW:$(cat /sys/module/firmware_class/parameters/path);echo OBS=PRINTK:$(cat /proc/sys/kernel/printk|tr '\\t' '_');echo OBS=ISP:$(systemctl is-active e850-isp@e850):$(systemctl is-active e850-isp-icon@e850):$(systemctl is-active e850-xfce@e850);echo OBS=ROUTED:$(journalctl -b -u e850-isp@e850 -o cat --no-pager|grep -c '^CSI_ROUTED 139 4'||true);echo OBS=RELEASE:$(journalctl -b -u e850-isp@e850 -o cat --no-pager|grep -c '^ISP_RELEASED '||true);echo OBS=RESTART:$(systemctl show e850-isp@e850 -p NRestarts --value)","umask 077;cd /run/e850-check-c1f16b289509;test \"$(sha256sum check.py|cut -c1-64)\" = bc1e0977a4676af27e8f1165255447059d6553d9ec104586844051ea913e235c;test \"$(stat -c %u.%a .)\" = 0.700; test \"$(df -k --output=avail /dev/shm|tail -1)\" -gt 32768; set -C; journalctl -b -u e850-isp@e850 -o short-monotonic --no-pager >service.log; test -s continuity.kmsg;test -s check.py.log","umask 077;cd /run/e850-check-c1f16b289509;python3 -IB -c 'import os;exec(\"fd=os.open(\\\"/dev/kmsg\\\",os.O_RDONLY|os.O_NONBLOCK)\\nwith open(\\\"ring.kmsg\\\",\\\"xb\\\") as out:\\n for i in range(16384):\\n  try:b=os.read(fd,65536)\\n  except BlockingIOError:break\\n  except BrokenPipeError:\\n   if out.tell():raise\\n   continue\\n  assert b and out.tell()<8388608\\n  out.write(b)\\n else:raise RuntimeError()\\nos.close(fd)\")'","umask 077;cd /run/e850-check-c1f16b289509;d=/dev/shm/e850-private-c1f16b289509;mkdir -m 700 \"$d\";tar --format=ustar -cf \"$d/capture.tar\" continuity.kmsg ring.kmsg service.log check.py.log c9bb19eb1281.log b76a22d11a5c.log;cd \"$d\";test \"$(stat -c %s capture.tar)\" -lt 16777216;test \"$(stat -c %a.%h capture.tar)\" = 600.1;echo OBS=DATA:c1f16b289509:$(stat -c %s capture.tar):$(sha256sum capture.tar|cut -c1-64);chown 1000 capture.tar;chown 1000 ."]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+)
+printf '%s\n' "$stats"
+IFS=: read -r marker nonce n h < <(printf '%s\n' "$stats"|grep '^DATA:')
+[[ "$marker" = DATA && "$nonce" = c1f16b289509 && "$n" =~ ^[0-9]+$ && "$h" =~ ^[0-9a-f]{64}$ ]]
+python3 -I - read "$nonce" "$n" "$h" <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+import re,tarfile,io
+import sys
+token,extent,expected=sys.argv[2],int(sys.argv[3]),sys.argv[4]
+boot='96c3959ef61897685c0e9a535ae72652be8988dd2680f08d2995e7a82e63fd8d'
+assert re.fullmatch('[a-f0-9]{12}',token) and re.fullmatch('[a-f0-9]{64}',expected)
+path='/dev/shm/e850-private-'+token+'/capture.tar'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(stat -c %a.%u.%h.%s '+path+')" = 600.1000.1.'+str(extent)+';test "$(sha256sum '+path+'|cut -c1-64)" = '+expected+'; cat '+path
+s.run(['sh','-n','-c',cmd],check=True)
+data=ssh(cmd)
+assert len(data)==extent<=16777216 and hashlib.sha256(data).hexdigest()==expected
+p=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-isp-observation-'))
+(p/'capture.tar').write_bytes(data)
+assert (p/'capture.tar').read_bytes()==data
+print('EVIDENCE',p.name,len(data),expected)
+allowed={'continuity.kmsg','ring.kmsg','service.log','check.py.log','c9bb19eb1281.log','b76a22d11a5c.log'}
+with tarfile.open(fileobj=io.BytesIO(data),mode='r:') as archive:
+ members=archive.getmembers()
+ assert set(a.name for a in members)==allowed and len({a.name for a in members})==len(members)
+ for a in members:
+  assert a.isfile() and 0<=a.size<=8388608
+  b=archive.extractfile(a).read()
+  assert len(b)==a.size
+  f=p/a.name
+  if f.parent!=p:f.parent.mkdir(mode=0o700,exist_ok=True)
+  with f.open('xb') as of:of.write(b)
+  print(a.name,a.size,hashlib.sha256(b).hexdigest())
+  if a.name.endswith('.json') and a.name!='timing.json':print(json.loads(b))
+PY
+```
+
+### 17:55 KST 결과
+
+0bcdd8c에서 두 임시 검사만 대조해 보존했고 수정한 서비스가 기동했다. 첫 실물 요청은 커널 3059에서 3AA1 CheckInputCritical failed 0x4000으로 중단됐다. 센서·전원·IRQ 복귀와 원문을 확보하고 원인을 좁힌다. 기본 부팅 교체 보류. e850-platform-obs-c1f16b289509.json SHA256 ada43feda7f10527de030a6e7d60522928f241806c07e5b35d971594d1ec89a2. 두 임시 유닛의 신원 및 원인 일치, 로그 SHA256 bbb9dc009475415efc79a21e35a5b0dc8a4cf3882b755896fcc9eb1f49c54ebb, 96349d400195520731a54e5e3ea6e150b205bda4863c7154f98f8f036523ad43. 서비스 교체 후 연속 감시 시작 2515. 실물 ISP 검증 중 EndProcCriticalRegion(3634)로 중단해 RAW 창 합격 여부도 판정하지 않는다. 임의 재기동이나 자동 재촬영 없이 ACM 7개 최대 875 B와 기존 SSH 수신 경로를 묶어 원문을 회수한다. 원문은 공개하지 않는다.

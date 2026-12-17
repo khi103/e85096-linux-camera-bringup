@@ -1053,3 +1053,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R226 · R172 임시 점검 수명과 전송 단위 분리
 
 [ISP 실물 경로](archive/20261217-isp-default_KO.md) 직전 점검의 FileNotFoundError로 failed 상태가 남았고 다음 검사에서 systemctl is-system-running이 비정상으로 종료했다. 검사기는 이 부팅의 두 일회성 유닛 전체, 스크립트 SHA, Transient·Result·종료 코드, 종료 줄과 원인, 촬영 미진입을 확인하고 원문을 별도 저장한 뒤 해당 두 유닛만 reset-failed한다. 후속 systemd-run은 --collect와 전용 파일로 완료를 확인한다. 다른 실패, 누락, 해시 변동, 카메라 진입은 금지한다. 전달 인자의 축약은 systemd-run을 만드는 줄에만 적용한다. 넓은 치환으로 포함한 Python의 --property까지 변형된 모의를 SHA 대조로 차단했고 실제 전송 진입 전 길이와 해시를 재검사했다.
+
+### R227 · 한 배치의 같은 이름 heredoc 경계
+
+[ISP 실물 경로](archive/20261217-isp-default_KO.md) 원문 회수용 WSL 블록의 첫 PY 시작과 마지막 PY 종료를 합쳐 읽는 검사가 실제 셸에 없는 괄호 오류를 만들었다. 같은 구분자도 각 시작에서 다음 종료 행까지만 Python으로 컴파일하고 전체 배치는 bash -n과 SHA256 대조를 유지한다. 실제 2개 Python 구간 및 기존 보관 블록 전체를 다시 검증했다. 보드 명령은 수정 전 호출되지 않았다.
