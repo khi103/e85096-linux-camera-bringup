@@ -15,7 +15,8 @@ import time
 import tty
 
 PORT = '/dev/ttyUSB0'
-SERIAL = '00450ae50e9c23e0'
+# Archived first-boot experiment only. New installations use release/ov5647/INSTALL_KO.md.
+SERIAL = os.environ.get('E850_ARCHIVED_FASTBOOT_SERIAL', '')
 ARC = Path.home() / 'soc-project/linux510-out-base/storage-identityfix-ysudvdoi/initramfs-e850-storage-identityfix.cpio.gz'
 PUBLIC = Path('/mnt/c/Users/Public')
 SHA = '60a7f618f458d86d508a0413ec18a1742220cfa01438d367f9240d2ba42bffcf'
@@ -229,6 +230,9 @@ def acm_check():
 
 def main():
     global LOG
+    need(hashlib.sha256(SERIAL.encode()).hexdigest() ==
+         '12daf7b6cb064e0e5a0d12693e57fd1c19cd18aa1b029632bc9374f964baada0',
+         'Archived device identity unavailable or different. See release/ov5647/INSTALL_KO.md.')
     note('E850 boot automation v2 (UART synchronization)')
     need(len(sys.argv)==1,'No arguments expected')
     need(os.geteuid()==0,'Run under sudo with HOME preserved')
