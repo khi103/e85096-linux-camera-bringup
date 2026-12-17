@@ -1025,3 +1025,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R220 · COM12 외부 프로세스 시간 초과와 보드 실행 결과를 분리
 
 [ISP 실물 경로](archive/20261217-isp-default_KO.md) 현재 실험 호출부에서 TimeoutExpired가 발생하면 완결된 stdout 줄만 보존하고 rc 124 및 WINDOWS_TRANSPORT:TimeoutExpired로 표시한다. 실행 인수와 잘린 마지막 STEP, 자격증명을 출력하지 않는다. 종전 고정 해시 체인과 제한 시간은 유지한다. 직전 작업 ID의 systemd 상태와 로그를 독립 조회한다. 재실행하거나 성공을 가정하지 않는다. 정상 전송과 시간 초과 대역에서 실제 preflight.parse 및 helper 복원, 비밀 인수 제외를 확인한다.
+
+### R221 · 등록된 SSH 포트로 상태 조회
+
+[ISP 실물 경로](archive/20261217-isp-default_KO.md) 진단에서 일반 SSH 포트 22를 가정해 ssh -G 결과 검사에서 멈췄다. 실제 설치기와 Open-E850.ps1은 등록된 VPN 대상의 2222만 사용한다. 같은 설정 파일, 단일 대상, StrictHostKeyChecking과 BatchMode를 유지하고 양쪽 소스와 실제 유효 설정을 대조한다. 가상 2222와 22 불일치로 회귀 확인. 이 오류 이전의 연결 실패는 원래 정상 설정으로 실행된 독립 관찰이다.

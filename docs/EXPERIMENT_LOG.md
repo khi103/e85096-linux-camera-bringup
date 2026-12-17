@@ -5646,3 +5646,7 @@ bb280dd의 이력 생성 오류를 실제 실행 전에 발견해 원문 두 개
 ## 2026-12-17 17:02 KST · [관리 연결 상태 확인](archive/20261217-isp-default_KO.md)
 
 c49de04 후 SSH 255, COM12 PnP 열거 성공 직후 OPEN:IOException으로 명령 전송 전 중단. 저장 변경을 보류하고 Windows와 FTDI 경로를 확인한다. e850-platform-obs-0c48b1bdbc93.json SHA256 3951e4e749f817269c6f9db02fca44767766684466bb89dd773a86545afaee8b, STEP 0개. SSH stderr 69 B만으로 원인을 단정할 수 없다. PnP, USBIP, 기존 연결 상태와 확인된 호스트 키를 사용해 검사한다. 전원·RESET·재연결은 수행하지 않는다.
+
+## 2026-12-17 17:03 KST · [PC 연결 상실과 USB 열거의 구분](archive/20261217-isp-default_KO.md)
+
+13c130d에서 1-11 COM12 열거 정상, 1-12 FTDI Attached와 ttyUSB0 문자 장치, PC SSH와 뷰어 각각 0. FTDI 수신·등록 VPN 연결 확인 중이다. USB 1-1의 별도 0000:0002는 열거 실패가 보이나 COM12와 버스가 다르다. Linux UART 권한 660 0.20. SSH 진단에서만 포트 가정 오류를 R221로 보정. 이전 접속기 실측 255와 구분한다. FTDI 738951a1… O_RDONLY·소유 확인·115200 수신 함수 재사용, TX 코드 없음, dry 길이 1510. 재부팅 없음.

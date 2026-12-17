@@ -622,3 +622,99 @@ PY
 ### 17:02 KST 결과
 
 c49de04 후 SSH 255, COM12 PnP 열거 성공 직후 OPEN:IOException으로 명령 전송 전 중단. 저장 변경을 보류하고 Windows와 FTDI 경로를 확인한다. e850-platform-obs-0c48b1bdbc93.json SHA256 3951e4e749f817269c6f9db02fca44767766684466bb89dd773a86545afaee8b, STEP 0개. SSH stderr 69 B만으로 원인을 단정할 수 없다. PnP, USBIP, 기존 연결 상태와 확인된 호스트 키를 사용해 검사한다. 전원·RESET·재연결은 수행하지 않는다.
+
+### SSH 등록값 회귀 대역
+
+WSL Ubuntu · SHA256 `0021d7014eb78820795b68a9e5b3ad7ad01ff45ad2c5e3067d81591007c869a6`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+import re
+dest=b'hostname 100.64.0.1\r\nport 2222\r\n'
+assert 'Port 2222' in P('tools/desktop/install-remote.py').read_text()
+assert 'Port\\s+2222' in P('tools/desktop/Open-E850.ps1').read_text()
+
+p=re.findall(rb'(?m)^hostname ([^\r\n ]+)',dest)
+port=re.findall(rb'(?m)^port ([0-9]+)',dest)
+assert len(p)==1 and port==[b'2222'] and p[0].startswith(b'100.')
+
+assert port!=[b'22']
+print('PINNED_2222')
+PY
+```
+
+### SSH 설치기와 동일한 설정으로 현재 대상 확인
+
+WSL Ubuntu · SHA256 `b697bd7595d8f206f8139c76896f0f8273cbe584f900231f74ab562ca7ad3afa`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+import re
+assert 'Port 2222' in P('tools/desktop/install-remote.py').read_text()
+assert 'Port\\s+2222' in P('tools/desktop/Open-E850.ps1').read_text()
+dest=s.check_output(['ssh.exe','-G','-F',cfg,'e850'],stderr=s.DEVNULL,timeout=8)
+p=re.findall(rb'(?m)^hostname ([^\r\n ]+)',dest)
+port=re.findall(rb'(?m)^port ([0-9]+)',dest)
+assert len(p)==1 and port==[b'2222'] and p[0].startswith(b'100.')
+r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','-o','ConnectionAttempts=1','-o','ConnectTimeout=6','e850','test "$(id -u)" = 1000 && head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64'],capture_output=True,timeout=14)
+tags=[x for x in ('timed out','refused','reset','no route','denied','host key','could not resolve','closed','unreachable','banner') if x in r.stderr.decode(errors='replace').lower()]
+print('SSH',r.returncode,len(r.stderr),tags,'BOOT_SAME',r.stdout.strip()==b'73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d','BOOT_HASH',bool(re.fullmatch(rb'[0-9a-f]{64}',r.stdout.strip())))
+PY
+```
+
+### 기존 FTDI 수신기만 사용해 단시간 수신
+
+WSL Ubuntu · SHA256 `83864991b964677314c6954817b9e7f8ea2e4ea39d506a08f9c319ecf3f1b8b3`
+
+```bash
+python3 -I - live <<'PY'
+from pathlib import Path as P
+import os,sys,subprocess as sp,hashlib
+body="from pathlib import Path as P\nimport hashlib,os,sys,time,runpy,termios,select,tempfile,stat\nos.umask(0o077)\np=P('tools/functional-acceptance/e850-wifi-recovery-reboot.py')\nassert hashlib.sha256(p.read_bytes()).hexdigest()=='738951a10697eb64c35201b14240136dd9f9918117aa5927dc24af33f6ac3940'\nns=runpy.run_path(str(p))\nbase=P.home()/'.local/share/e850-evidence'\nuid=int(sys.argv[1]);gid=int(sys.argv[2])\nassert uid>0 and gid>0 and base.stat().st_uid==uid and not base.stat().st_mode&0o022 and base.resolve()==base\nfd,attrs=ns['uart']()\ntry:\n os.setgroups([]);os.setgid(gid);os.setuid(uid)\n assert os.geteuid()==uid\n k,n=tempfile.mkstemp(dir=base,prefix='e850-isp-ftdi-',suffix='.log')\n path=P(n)\n with os.fdopen(k,'wb',buffering=0) as out:\n  stop=path.with_suffix('.done')\n  assert not stop.exists()\n  end=time.monotonic()+16\n  print('RX_READY',path.name,flush=True)\n  while time.monotonic()<end and out.tell()<6000000:\n   if select.select([fd],[],[],.20)[0]:\n    b=os.read(fd,8192)\n    if not b:raise RuntimeError('FTDI lost')\n    out.write(b)\n   if stop.is_file() and time.time()-stop.stat().st_mtime>2:break\n  out.flush()\nfinally:\n termios.tcsetattr(fd,termios.TCSANOW,attrs)\n os.close(fd)\nb=path.read_bytes()\nprint('RX_END',len(b),hashlib.sha256(b).hexdigest(),{q.decode():b.count(q) for q in (b'Kernel panic',b'BUG:',b'Call trace:',b'SysMMU',b'ITMON',b'EXT4-fs error',b'CSIS',b'TuneSet',b'Unhandled fault',b'watchdog',b'Soft lockup',b'Power down',b'U-Boot',b'MMC',b'timeout',b'wlbt',b'oom-kill')},flush=True)"
+compile(body,'receive','exec')
+assert "os.write(fd" not in body and "ns['uart']()" in body
+p=P('tools/functional-acceptance/e850-wifi-recovery-reboot.py')
+assert hashlib.sha256(p.read_bytes()).hexdigest()=='738951a10697eb64c35201b14240136dd9f9918117aa5927dc24af33f6ac3940'
+assert 'os.open(UART, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)' in p.read_text()
+cmd=['wsl.exe','--distribution','Ubuntu-24.04','--user','root','--exec','/usr/bin/env','HOME='+str(P.home()),'/usr/bin/python3','-I','-',str(os.getuid()),str(os.getgid())]
+if sys.argv[1]=='dry':print('RX_BINDING_OK',len(body));sys.exit()
+assert sys.argv[1]=='live'
+sp.run(cmd,input=body.encode(),timeout=34,check=True)
+PY
+```
+
+### 등록된 Tailscale 쌍과 Windows 전환 이벤트 유무
+
+WSL Ubuntu · SHA256 `0620b9ec68d6054b3c32f409d616d4d2ecda8384fca264a32c14f94bdc952b3e`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$peer = @(Get-Content -LiteralPath "$d\ssh_config" | ForEach-Object { if ($_ -match "^\s*HostName\s+(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+)\s*$") { $Matches[1] } })
+if ($peer.Count -ne 1) {exit 2}
+$j=& "$env:ProgramFiles\Tailscale\tailscale.exe" status --json | ConvertFrom-Json
+$b=@($j.Peer.PSObject.Properties.Value|Where-Object {$_.HostName -eq "e850-96" -and ($_.TailscaleIPs -contains $peer[0])})
+"LINK "+$j.BackendState+" "+$j.Self.Online+" PAIR "+$b.Count
+if ($b.Count -eq 1) {
+ "BOARD online="+$b[0].Online+" active="+$b[0].Active+" seen="+$b[0].LastSeen+" handshake="+$b[0].LastHandshake
+}
+Get-Process -Name putty,minicom,WindowsTerminal,vncviewer -ErrorAction SilentlyContinue | Group-Object ProcessName | ForEach-Object { "PC "+$_.Name+" "+$_.Count }
+Get-WinEvent -FilterHashtable @{LogName="System";StartTime=(Get-Date).AddMinutes(-20)} -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match "Kernel-Power|Power-Troubleshooter|USBHUB|USBXHCI|usbser|Kernel-PnP|UserPnp" } | Select-Object -First 10 | ForEach-Object { "EVENT "+$_.TimeCreated.ToString("HHmmss")+" "+$_.ProviderName+" "+$_.Id }
+exit 0
+'
+```
+
+### 17:03 KST 결과
+
+13c130d에서 1-11 COM12 열거 정상, 1-12 FTDI Attached와 ttyUSB0 문자 장치, PC SSH와 뷰어 각각 0. FTDI 수신·등록 VPN 연결 확인 중이다. USB 1-1의 별도 0000:0002는 열거 실패가 보이나 COM12와 버스가 다르다. Linux UART 권한 660 0.20. SSH 진단에서만 포트 가정 오류를 R221로 보정. 이전 접속기 실측 255와 구분한다. FTDI 738951a1… O_RDONLY·소유 확인·115200 수신 함수 재사용, TX 코드 없음, dry 길이 1510. 재부팅 없음.
