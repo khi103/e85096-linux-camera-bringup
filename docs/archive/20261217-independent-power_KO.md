@@ -1839,3 +1839,411 @@ Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descend
 ```
 
 정상 종료 원본 6102 B 0b42419e2fc0b6d9bdadeadbb0a95b0deed2129cd908624c02371e218ef76485. 순서대로 2121, 2315, 3313, 5890 B. 자동 실행기 1개, 뷰어 연결 해제 및 VPN Running. 10:52:23 KST 현장 조작 안내. EAP 결과 f02ccb579acc.json 653f8f3fd1866533c305733555e652f3f5ace7e599dc2f0dfccc876ed6172380, SSH 원본 e850-early-start-8tnf10z6 160161 B 1a94f3feecb9351a8e557abf8fa6022bc370ce271dc1c92d3efa77af61897056, 준비 검사 d3f7dda7830f.json 5ddb4fe0d94ac670307f642150d9b021ed5f5dfb070e87086dd3f9c50bca01ab. 서버에 저장한 프로필과 로컬 원본은 커밋하지 않았다.
+
+### Windows 유선망과 연결 해제 여부
+
+WSL Ubuntu · SHA256 `2f6963b49afe80972777881414158f9895d4281b8508195def45ee1835e41c9b`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$devs=Get-PnpDevice -PresentOnly -ErrorAction Stop
+"FTDI_present="+@($devs|Where-Object{$_.InstanceId -match "VID_0403&PID_6001"}).Count
+"ACM_present="+@($devs|Where-Object{$_.InstanceId -match "VID_1D6B&PID_0104"}).Count
+"FTDI_attached="+@(usbipd list|Where-Object{$_ -match "0403:6001"}).Count
+"EthernetUp="+@(Get-NetAdapter -Physical|Where-Object{$_.Status -eq "Up" -and $_.MediaType -eq "802.3"}).Count
+"VNC_count="+@(Get-Process vncviewer -ErrorAction SilentlyContinue).Count
+"VPN="+(Get-Service Tailscale).Status
+'
+```
+
+### 등록된 보드의 VPN·접속기 상태
+
+WSL Ubuntu · SHA256 `caed534f630b21a49086753337c9a9207fe13c9a9583f558a388aa073d333a54`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+
+$cfg=Join-Path $d "ssh_config"
+function Get-E850Peer {
+    # Only the previously enrolled board. Never retry failed authentication.
+    $peer = @(Get-Content -LiteralPath $cfg | ForEach-Object {
+        if ($_ -match "^\s*HostName\s+(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+)\s*$") { $Matches[1] }
+    })
+    $ports = @(Get-Content -LiteralPath $cfg | Where-Object { $_ -match "^\s*Port\s+" })
+    if ($ports.Count -ne 1 -or $ports[0] -notmatch "^\s*Port\s+2222\s*$") { throw "Check enrolled port" }
+    if ($peer.Count -ne 1 -or !([ipaddress]::Parse($peer[0]).ToString() -eq $peer[0])) {
+        throw "Check the enrolled peer"
+    }
+    return $peer[0]
+}
+
+$peer=Get-E850Peer
+$client=Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+$status=(& $client status --json | ConvertFrom-Json)
+$row=@($status.Peer.psobject.Properties.Value|Where-Object{$_.TailscaleIPs -contains $peer})
+"PeerCount="+$row.Count
+if($row.Count -eq 1){
+ "Online="+$row[0].Online
+ "Active="+$row[0].Active
+ "Recent="+($row[0].LastHandshake -and ([datetime]$row[0].LastHandshake).ToUniversalTime() -gt [datetime]"2026-12-17T01:52:23Z")
+}
+"LocalListener="+@(Get-NetTCPConnection -State Listen -LocalPort 15990 -ErrorAction SilentlyContinue).Count
+'
+```
+
+### LED와 전원 버튼 문서 대조
+
+WSL Ubuntu · SHA256 `6dcde0127d6f9247c98f744c155e5fde57647b5ec6311e5739d602762a367837`
+
+```bash
+python3 -I - <<'PY'
+import sys,hashlib,re,io,subprocess
+from pathlib import Path
+base=Path('/tmp/e850-isp-inputs-Ed9byUP6')
+w=base/'pypdf-6.7.5-py3-none-any.whl'
+sha=lambda b:hashlib.sha256(b).hexdigest()
+assert sha(w.read_bytes())=='07ba7f1d6e6d9aa2a17f5452e320a84718d4ce863367f7ede2fd72280349ab13'
+sys.path.insert(0,str(w))
+from pypdf import PdfReader
+root=Path('/mnt/c/Users/Public/E850-Lecture')
+for fname in ['E850-96 Hardware User Manual.pdf','E850-96 Software User Guide.pdf','E850-96 Schematics.pdf']:
+ b=(root/fname).read_bytes()
+ print(fname,sha(b))
+ for i,p in enumerate(PdfReader(io.BytesIO(b)).pages,1):
+  if fname.endswith('Schematics.pdf') and i not in (7,):continue
+  text=p.extract_text().splitlines()
+  for k,a in enumerate(text):
+   if re.search(r'(?i)\b(?:leds?|led\d+|pwr_?led|power\s*(?:button|key|switch)|second[s]?|heartbeat|SW4|SW2)\b',a):print(i,' '.join(text[k:k+2])[:124])
+PY
+```
+
+### 첫 PC 관측에서 공유 중인 파일 경로 해시 실패
+
+WSL Ubuntu · SHA256 `201525d01bf92a6edf6fe09163fc2cc7f11848225d19165d8486b52f9f113d47`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$log=Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1
+if(!($log -and (Select-String -LiteralPath $log.FullName -SimpleMatch "2026-12-17T01:51:40.3270634Z viewer=disconnected" -Quiet))){throw "Unexpected log"}
+$clock=[Diagnostics.Stopwatch]::StartNew()
+while($clock.Elapsed.TotalSeconds -lt 255){
+ $tail=Get-Content -LiteralPath $log.FullName -Tail 1
+ if($tail -match "session=\d+ desktop=True|desktop=stable|stopLine|failed"){break}
+ Start-Sleep -Seconds 3
+}
+"EndUTC="+[DateTime]::UtcNow.ToString("o")
+"Elapsed="+[int]$clock.Elapsed.TotalSeconds
+"LogSHA="+(Get-FileHash $log.FullName).Hash
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+'
+```
+
+### 열린 로그의 읽기 전용 사본과 뷰어 관측
+
+WSL Ubuntu · SHA256 `a758dcc23789c24f0d9dbc8c4418a369ac897a8bd0693d8ded65f6b8d73d397c`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$log=Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1
+if(!($log -and (Select-String -LiteralPath $log.FullName -SimpleMatch "2026-12-17T01:51:40.3270634Z viewer=disconnected" -Quiet))){throw "Unexpected log"}
+$clock=[Diagnostics.Stopwatch]::StartNew()
+while($clock.Elapsed.TotalSeconds -lt 228){
+ $tail=Get-Content -LiteralPath $log.FullName -Tail 1
+ if($tail -match "session=\d+ desktop=True|desktop=stable|stopLine|failed"){break}
+ Start-Sleep -Seconds 3
+}
+"EndUTC="+[DateTime]::UtcNow.ToString("o")
+"Elapsed="+[int]$clock.Elapsed.TotalSeconds
+$stream=[IO.File]::Open($log.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+try{
+ $mem=New-Object IO.MemoryStream
+ $stream.CopyTo($mem)
+ $mem.Position=0
+ "PrefixBytes="+$mem.Length
+ "PrefixSHA="+(Get-FileHash -InputStream $mem).Hash
+}finally{$stream.Dispose();$mem.Dispose()}
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+'
+
+```
+
+### 점등 확인 뒤 자동 대기 현황
+
+WSL Ubuntu · SHA256 `10fa17b2ee29bc023e50dc495b02a007602311a3fb5cdb5d3bce1031220368fb`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+
+$cfg=Join-Path $d "ssh_config"
+function Get-E850Peer {
+    # Only the previously enrolled board. Never retry failed authentication.
+    $peer = @(Get-Content -LiteralPath $cfg | ForEach-Object {
+        if ($_ -match "^\s*HostName\s+(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+)\s*$") { $Matches[1] }
+    })
+    $ports = @(Get-Content -LiteralPath $cfg | Where-Object { $_ -match "^\s*Port\s+" })
+    if ($ports.Count -ne 1 -or $ports[0] -notmatch "^\s*Port\s+2222\s*$") { throw "Check enrolled port" }
+    if ($peer.Count -ne 1 -or !([ipaddress]::Parse($peer[0]).ToString() -eq $peer[0])) {
+        throw "Check the enrolled peer"
+    }
+    return $peer[0]
+}
+
+$peer=Get-E850Peer
+$client=Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+$status=(& $client status --json | ConvertFrom-Json)
+$row=@($status.Peer.psobject.Properties.Value|Where-Object{$_.TailscaleIPs -contains $peer})
+"PeerCount="+$row.Count
+if($row.Count -eq 1){
+ "Online="+$row[0].Online
+ "Active="+$row[0].Active
+ "Recent="+($row[0].LastHandshake -and ([datetime]$row[0].LastHandshake).ToUniversalTime() -gt [datetime]"2026-12-17T01:59:02Z")
+}
+"ReadySinceBoot="+[DateTime]::UtcNow.ToString("o")
+"LocalListener="+@(Get-NetTCPConnection -State Listen -LocalPort 15990 -ErrorAction SilentlyContinue).Count
+'
+```
+
+**11:01 KST** USB·FTDI 미감지와 PC 유선망 1개, Tailscale 가동을 확인했다. 첫 짧은 누름은 LED 무반응으로 사용자가 보고했다. 이어서 POWER를 한 번 더 누른 뒤 10:59:36 KST 점등을 보고했다. 자동 접속은 별도 관측 중이다. 총 두 번 조작한 이력을 보존한다. 첫 구간에는 보드 오프라인이었다. 점등 시각은 사용자 보고 상한이다. 시작 시각이나 첫 입력이 실패한 원인을 단정하지 않는다. 매뉴얼별 스위치 번호와 권장 시간이 달라 물리 POWER 표시를 기준으로 안내했다. Windows 로그는 공유 읽기 스냅샷으로 보존한다. PC 관측에 사용한 동일 입력을 정상·실패 양쪽에서 구분한다.
+
+### 등록 보드 한 대의 VPN 응답 확인
+
+WSL Ubuntu · SHA256 `11d418222967da5e4538430f9c6050c50a568e3efc11a818aa3d7873aff5b3f6`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+
+$cfg=Join-Path $d "ssh_config"
+function Get-E850Peer {
+    # Only the previously enrolled board. Never retry failed authentication.
+    $peer = @(Get-Content -LiteralPath $cfg | ForEach-Object {
+        if ($_ -match "^\s*HostName\s+(100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+)\s*$") { $Matches[1] }
+    })
+    $ports = @(Get-Content -LiteralPath $cfg | Where-Object { $_ -match "^\s*Port\s+" })
+    if ($ports.Count -ne 1 -or $ports[0] -notmatch "^\s*Port\s+2222\s*$") { throw "Check enrolled port" }
+    if ($peer.Count -ne 1 -or !([ipaddress]::Parse($peer[0]).ToString() -eq $peer[0])) {
+        throw "Check the enrolled peer"
+    }
+    return $peer[0]
+}
+
+$peer=Get-E850Peer
+$client=Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+$status=(& $client status --json | ConvertFrom-Json)
+$row=@($status.Peer.psobject.Properties.Value|Where-Object{$_.TailscaleIPs -contains $peer})
+"PeerCount="+$row.Count
+if($row.Count -eq 1){
+ "Online="+$row[0].Online
+ "Active="+$row[0].Active
+ "Recent="+($row[0].LastHandshake -and ([datetime]$row[0].LastHandshake).ToUniversalTime() -gt [datetime]"2026-12-17T01:59:02Z")
+}
+"ReadySinceBoot="+[DateTime]::UtcNow.ToString("o")
+"LocalListener="+@(Get-NetTCPConnection -State Listen -LocalPort 15990 -ErrorAction SilentlyContinue).Count
+
+$answer=& $client ping --timeout=5s --c=1 --until-direct=false $peer 2>$null
+"EnrolledPong="+($LASTEXITCODE -eq 0 -and $answer -match "^pong from ")
+'
+```
+
+### 최초 관측 종료 뒤 PC 장치 상태와 창 구분
+
+WSL Ubuntu · SHA256 `1df21cd7728e3ca088616dbf3e9adbcc2e253e54e290e4b44cc87d2ed853c385`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$t=[Diagnostics.Stopwatch]::StartNew()
+do {
+ $found=[IO.Ports.SerialPort]::GetPortNames() -contains "COM12"
+ $viewer=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue).Count
+ if($found -or $viewer){break}
+ Start-Sleep -Seconds 2
+}while($t.Elapsed.TotalSeconds -lt 120)
+"COM12="+$found
+"VNC="+$viewer
+$entries=Get-PnpDevice -PresentOnly
+"ACM="+@($entries|Where-Object{$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"}).Count
+"FailedDesc="+@($entries|Where-Object{$_.InstanceId -match "USB\\VID_0000&PID_0002"}).Count
+"Date="+[DateTime]::UtcNow.ToString("o")
+'
+```
+
+### 최초 USB 구성 전후의 부팅·무선·원격 서비스 구분
+
+WSL Ubuntu · SHA256 `7c614f8ec94e7161dfabd0e71208e6c0b7ac926feb00f6fa14f14cc106f12b12`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='1798db48b7c25bb7bd5ac734b7e2aa1c57225903a66deb76843c2ac0494a182a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr \" \" .);echo OBS=STORAGE:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=FAULT:$(dmesg|grep -Eic 'I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|\\bBUG:|Oops:|Unable to handle|soft lockup|Out of memory');echo OBS=STATUS:$(systemctl is-system-running);echo OBS=PM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status)","test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=BOOT:$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64); echo OBS=START:$(sha256sum /run/e850-platform-startup.kmsg|cut -c1-64); echo OBS=FAIL:$(systemctl --failed --no-legend|wc -l);echo OBS=MODULES:$(wc -l </proc/modules);echo OBS=LINK:$(cat /sys/class/net/wlan0/carrier);echo OBS=REPLAY:$(dmesg|grep -ci 'recovery complete');echo OBS=LAN:$(tr -d '\\0' </proc/device-tree/acpm_mfd_bus@11A50000/s2mpu12mfd@1f/regulators/LDO24/regulator-name)","for f in /etc/systemd/system/e850-platform.service /opt/e850-hdmi-init/startup.py; do echo OBS=LIVE:$(findmnt -M \"$f\" -nro FSROOT);done;for u in e850-platform e850-wifi e850-access e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850;do echo OBS=UNIT:$u:$(systemctl is-enabled $u):$(systemctl is-active $u);done","echo OBS=FAILS:$(systemctl --failed --no-legend --plain --no-pager|awk '{print $1}'|xargs|tr ' ' .);echo OBS=JOBS:$(systemctl list-jobs --no-legend --no-pager|awk '{print $2}'|head -8|xargs|tr ' ' .);for u in wpa_supplicant@wlan0 e850-remote-dns e850-tailscaled e850-access;do echo OBS=STATE:$u:$(systemctl show \"$u\" -p ActiveState -p SubState -p ActiveEnterTimestampMonotonic -p NRestarts -p Result|xargs|tr ' ' .);done","wpa_cli -i wlan0 status 2>/dev/null |grep -E '^(freq|wpa_state|pairwise_cipher)='|sed 's/^/OBS=/'; echo OBS=LEASE:$(ls /run/systemd/netif/leases|wc -l);echo OBS=IRQ:$(dmesg|grep -Ec 'Kernel panic|Oops:|BUG:|watchdog.*lockup|firmware panic|EXT4-fs error');echo OBS=FREQ:$(wpa_cli -i wlan0 get_network 0 freq_list 2>/dev/null|xargs|tr ' ' .);echo OBS=TEST:$(cat /sys/class/net/wlan0/operstate 2>/dev/null||echo absent)","journalctl -b -o short-monotonic --no-pager |sed -nE 's/^\\[ *([0-9.]+)\\].*(CTRL-EVENT-EAP-SUCCESS|CTRL-EVENT-CONNECTED|CTRL-EVENT-EAP-FAILURE|DHCPv4 address|USB_STATE=CONFIGURED|USB_STATE=CONNECTED|WLAN_DRIVER_READY|WLAN_BOOT_STOP|e850-remote-dns.service: Failed|e850-wifi.service: Failed|e850-platform.service: Failed|CTRL-EVENT-DISCONNECTED).*/OBS=TIME:\\1:\\2/p'|tr ' ' _|tail -16; echo OBS=COUNT:$(journalctl -b -k --no-pager -o cat|wc -l)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+**11:03 KST** 점등 보고 뒤 3분 이상 VPN 응답 및 새 PC 뷰어가 확인되지 않았다. 전원·UART·HDMI를 그대로 두고 창이 없을 때 J1만 복구용으로 연결하도록 11:02:52 KST 안내했다. USB 연결 이전의 같은 부팅 기록부터 확인한다. 첫 짧은 POWER 누름에는 LED가 켜지지 않았다. 두 번째에 점등을 확인했으며 최초 한 번 기동과 구분한다. 등록 보드 VPN no reply, PC 자동 대기 1개와 유선망 유지. 11:03:24 KST PC 로그 스냅샷 738110d2089e14bd556624686ffe92bffbbf0cfe171dc55c96fb1cfaee97263b. 이 단계만으로 Linux·WLAN 실패를 단정할 수 없다. 7줄 819 B의 읽기 전용 ACM 관측을 기존 진입점에서 dry 검증했다. 등록 보드의 전원·설정 변경 명령과 인증 재시도는 없다.

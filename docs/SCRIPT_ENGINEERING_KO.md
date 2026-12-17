@@ -889,3 +889,7 @@ R172 실물 대조 통과. 임시 점검이 남긴 failed 상태도 is-system-ru
 ### R188 · 부팅 중 Wi-Fi 접속과 원격 DNS 시작 조건
 
 [연결 지연 실측](archive/20261217-independent-power_KO.md)에서 드라이버 ready 이후 한 채널만 스캔해 인증 전에 DNS가 90초 시간 초과했다. 허용 채널과 동일 네트워크 신호를 비교하고 실제 EAP·DHCP, networkd의 wlan0 IPv4, 사설 DNS, VPN·SSH·Xfce와 Windows 뷰어의 시작을 분리한다. 먼저 wlan0:routable 및 IPv4를 기다린다. 인증 완료 및 임대 검증은 그대로 둔다. 네트워크가 없을 때 무선 드라이버나 인증을 반복 재시작하지 않는다. COM12로 서비스를 복구한 부팅은 독립 기동 통과로 보지 않는다.
+
+R188 추가. Windows 자동 프로그램이 기록 중인 로그에 Get-FileHash를 경로로 실행하면 읽기 공유 위반이 발생했다. 같은 기간 시작한 두 관측기의 오류를 연결 실패로 분류하지 않는다. FileShare.ReadWrite로 읽어 메모리에 고정한 길이와 SHA256을 사용한다. 열린 로그의 최종 파일 해시와 구분한다. PowerShell 문자열의 내부 작은따옴표는 Bash 인자 경계와 분리한다. 시작 시각은 사용자 LED 보고와 혼동하지 않고 새 세션의 시각만 비교한다.
+
+등록된 보드 한 대에 대한 Windows PowerShell 진단에서 네이티브 프로그램의 no reply가 ErrorActionPreference=Stop으로 NativeCommandError를 발생시켰다. 명시한 대상의 응답 없음과 로컬 조회 자체의 오류를 구분한다. 자동 프로그램의 판정은 기존 조건을 유지한다.
