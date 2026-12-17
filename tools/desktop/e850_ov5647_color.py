@@ -2,6 +2,7 @@
 
 import ctypes
 from contextlib import ExitStack, contextmanager
+import errno
 import fcntl
 import hashlib
 import json
@@ -147,6 +148,64 @@ class _Pair(ctypes.Structure):
 _NODES = ((102, 'ss1'), (214, 'ssdevice_idvc0'), (120, '31s'), (122, '31p'),
           (130, 'i0s'), (170, 'm0p'), (160, 'm0s'))
 _HEAP = 'system-uncached'
+_SAMSUNG_HEAP_NOTE = '70e236131eafd2bfdf5de63016e6c84612ca802a983904e1db59b56434ed4b0b'
+_Check = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
+
+
+def _open_fds():
+    # Single owner only. The transient /proc directory fd closes at listdir.
+    result = {}
+    for name in os.listdir('/proc/self/fd'):
+        fd = int(name)
+        try:
+            st = os.fstat(fd)
+        except OSError as exc:
+            if exc.errno == errno.EBADF:
+                continue
+            raise
+        result[fd] = (st.st_dev, st.st_ino, os.readlink('/proc/self/fd/' + name))
+    return result
+
+
+@contextmanager
+def preview_lifetime(identities):
+    """Check all owned mappings and descriptors, including exceptional exits."""
+    # libffi can retain a process-wide closure page. Initialize the same
+    # callback type before the baseline. Do not exempt new memfds by name.
+    warm = _Check(lambda _: 1)
+    if warm(None) != 1:
+        raise RuntimeError('callback initialization failed')
+    baseline = _open_fds()
+    trace = {}
+
+    def mapped():
+        if not identities:
+            raise RuntimeError('no DMA-BUF identities')
+        for fd, entry in _open_fds().items():
+            if fd in baseline or entry[2] != f'anon_inode:{os.getpid()}':
+                continue
+            note = Path('/sys/module/samsung_dma_heap/notes/.note.gnu.build-id')
+            if (os.get_inheritable(fd) or stat.S_IFMT(os.fstat(fd).st_mode) != 0
+                    or fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDWR
+                    or hashlib.sha256(note.read_bytes()).hexdigest() != _SAMSUNG_HEAP_NOTE):
+                raise RuntimeError('unexpected DMA trace owner')
+            # The Samsung driver releases this on PF_EXITING. Closing it in
+            # userspace is explicitly an error in dmabuf_trace_task_release.
+            trace[fd] = entry
+        if len(trace) > 1:
+            raise RuntimeError('duplicate DMA trace owner')
+
+    try:
+        yield mapped
+    finally:
+        current = _open_fds()
+        if current != {**baseline, **trace} or any(v[:2] in identities for v in current.values()):
+            raise RuntimeError('unexpected descriptor after DMA release')
+        for line in Path('/proc/self/maps').read_text().splitlines():
+            fields = line.split(None, 5)
+            major, minor = fields[3].split(':')
+            if (os.makedev(int(major, 16), int(minor, 16)), int(fields[4])) in identities:
+                raise RuntimeError('DMA mapping still active')
 
 
 def _device(path, sysdir, label=None):
@@ -236,13 +295,15 @@ def preview_buffers(lib, check, request, color, curve):
     path = Path('/dev/dma_heap') / _HEAP
     check()
     dev = _device(path, Path('/sys/class/dma_heap') / _HEAP)
-    with ExitStack() as buffers:
+    identities = set()
+    with preview_lifetime(identities) as mapped, ExitStack() as buffers:
         heap = _open_device(buffers, path, dev)
         pairs = (_Pair * 3)()
-        identities = set()
         for i, n in enumerate((384000, 307200, 460800)):
             check()
             image, ip = _allocate_plane(buffers, heap, n, identities)
+            if not i:
+                mapped()
             check()
             meta, mp = _allocate_plane(buffers, heap, 51200, identities)
             pairs[i] = _Pair(image, meta, ip, mp, n, 51200)
@@ -367,7 +428,7 @@ def collect_and_review(lib, session, trial, request, deadline_ns, monitor, rende
 def _collect(lib, session, trial, request, deadline_ns, monitor, root):
     errors = []
 
-    @ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
+    @_Check
     def check(_):
         try:
             mc = monitor()

@@ -1,5 +1,7 @@
 # 최종 실습 가이드의 기능 검증 증거
 
+[유선 복구 부팅과 실제 DMA](archive/20261217-isp-dma_KO.md) 2a066e9 이후 12:42~12:50 KST. e850-isp-wired-4dfzzycb.json은 두 아이콘 서비스와 원격 접속, e850-uart-move-tl2zarf4.log는 부팅 뒤의 별도 UART 수신, e850-acm-dma-link-4jwx8uhi.json과 e850-acm-dma-link-8_uxryiq.json은 합성 대조·실물 DMA와 오류 경로의 증거다. 사용자 사진 및 실제 센서 영상과 구분한다.
+
 [ISP 입력 확인](archive/20261217-isp-prepare_KO.md) 2baf364 이후 12:06 KST e850-isp-front-dc-yu02gebz.json은 독립 부팅의 DT·드라이버·장치 대응 및 일반 계정 권한 근거다. 향후 구조도의 연결 근거로 사용한다. 하드웨어 영상을 증명하지 않는다.
 
 [GUI 종료와 두 번째 독립 기동](archive/20261217-independent-power_KO.md). 11:49:23 KST 4701487a3866.json은 종료 후 루트 ro 및 마지막 UTC 저장, 11:53:17 Windows 로그 857 B는 자동 뷰어 복귀를 보여 준다. `e850-dc-clock-72swixlo.json`은 이동 후 NTP 동기화와 종료 아이콘 시작 실패가 함께 들어 있는 원본이다. 이를 `e850-ui-result-qtd778c5`와 대조하면 수정된 두 설치기와 실패 0, Xfce 무중단을 확인할 수 있다. 두 부팅은 각각 76283b10…과 a8de9c23…이다. 955086c 이후 PowerOff.desktop 278fcdba…, e850-power.py b5b79c59…, install-icon.py 18ba3c3d…를 적용했다.

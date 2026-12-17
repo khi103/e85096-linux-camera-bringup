@@ -714,3 +714,821 @@ prep5h · SHA256 `2178bbd6c1c835def5010fbc1a79509b8999369b60852a51b39c80244ab7c5
 ### 12:24 KST 결과
 
 N23 프리뷰 구성과 장치·버퍼 회수를 기존 단일 요청에 연결했다. WSL 통합 대역 29건을 통과했다. 다음은 독립 DC에서 장치를 열지 않고 실제 힙·매핑·제어를 연결하는 시험이다. N23 필드 30·열거값 20 대조 이후 3000/4700/6500 K 합성 3건과 노드·잘못된 DMA 내보내기·중복·중단·부분 개방·메타데이터·최종 유휴 오류 26건을 구분했다. R194 수정 후 종료 순서 및 열린 fd 수 일치. ARM64 빌드 72032 B 8e3fecf8…이며 활성 ISP 서비스·실제 ISP 출력은 없다.
+
+### SSH를 이용한 새 제어값 DMA 회독 시험의 전송 준비
+
+WSL Ubuntu · SHA256 `33de9c7a90bbdb0438d8e19b0114914e4305a2f88dd21f2b0608e8840866cb3c`
+
+```bash
+python3 -I - dry <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+import ast,base64,ctypes as c,runpy,zlib,re,shlex,sys,subprocess as sp,select,socket,struct
+p=P('tools/desktop')
+d=P('/tmp/e850-isp-preview-1y2j7lso')
+m=runpy.run_path(str(p/'e850_ov5647_color.py'))
+ref=P('/tmp/e850-color-bVjudNUM/ov5647.json')
+profiles=b''.join(bytes(m['reference_color'](ref,k))+bytes(m['reference_tonemap'](ref)) for k in (3000,4700,6500))
+assert len(profiles)==924
+lib=(d/'arm64-real.so').read_bytes()
+assert len(lib)==72032 and hashlib.sha256(lib).hexdigest()=='8e3fecf882ec368b708c6d39c577300e29600e7c4d56427e0e149b79c99f1927'
+py=(p/'e850_ov5647_color.py').read_bytes()
+assert hashlib.sha256(py).hexdigest()=='488109351b45c7e8512bb37f122d5542cbd5ddc7b0c2cf9c75092f80e2fe520e'
+data=lib+py+profiles
+recv=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,socket,secrets,base64,resource,time
+resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+def idle():
+ for part in ('14410000.is_sensor1','14430000.exynos_is'):
+  assert P('/sys/bus/platform/devices/'+part+'/power/runtime_status').read_text().strip()=='suspended'
+ return thermal()
+def run(raw):
+ assert os.getuid()==1000 and idle()<76000
+ base=P('/run/e850-desktop-'+pwd.getpwuid(os.getuid()).pw_name)
+ st=base.lstat()
+ assert st.st_uid==os.getuid() and stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==0o700
+ assert os.statvfs(base).f_bavail*os.statvfs(base).f_frsize>8388608
+ payload=base64.b64decode(raw,validate=True)
+ assert hashlib.sha256(payload).hexdigest()=='PAYLOAD_SHA'
+ blob,py,prof=payload[:72032],payload[72032:-924],payload[-924:]
+ assert hashlib.sha256(blob).hexdigest()=='8e3fecf882ec368b708c6d39c577300e29600e7c4d56427e0e149b79c99f1927'
+ assert hashlib.sha256(py).hexdigest()=='488109351b45c7e8512bb37f122d5542cbd5ddc7b0c2cf9c75092f80e2fe520e'
+ m={'__name__':'e850_preview'}
+ exec(compile(py,'e850_ov5647_color.py','exec'),m)
+ assert (c.sizeof(m['_Pair']),c.sizeof(m['Color']),c.sizeof(m['ToneMap']))==(40,52,256)
+ values=[]
+ before=sorted(os.listdir('/proc/self/fd'))
+ with tempfile.TemporaryDirectory(dir=base) as tmp,ExitStack() as stack:
+  path=P(tmp)/'shot.so'
+  with path.open('xb') as f:assert f.write(blob)==len(blob)
+  assert hashlib.sha256(path.read_bytes()).digest()==hashlib.sha256(blob).digest()
+  lib=c.CDLL(str(path))
+  with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as listener:
+   name='e850-'+secrets.token_hex(16)
+   listener.bind(chr(0)+name);listener.settimeout(155);listener.listen(1)
+   print(name,os.getpid(),os.getuid(),flush=True)
+   sock,_=listener.accept()
+  with sock:
+   sock.settimeout(5)
+   assert struct.unpack('3i',sock.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))[1]==0
+   msg,received,flags,_=socket.recv_fds(sock,1,6)
+   for fd in received:
+    os.set_inheritable(fd,False)
+    stack.callback(os.close,fd)
+   assert msg==b'6' and len(received)==6 and not flags and len(set(received))==6
+   begin=idle()
+   ids=set();planes=[]
+   for fd,n in zip(received,(384000,51200,307200,51200,460800,51200)):
+    planes.append(m['_map_plane'](stack,fd,n,ids))
+   assert len(ids)==6
+   pairs=(m['_Pair']*3)()
+   for i,n in enumerate((384000,307200,460800)):
+    f,a=planes[2*i];g,b=planes[2*i+1]
+    pairs[i]=m['_Pair'](f,g,a,b,n,51200)
+   sync=lib.e850_dma_sync;sync.argtypes=[c.c_int,c.c_uint64];sync.restype=c.c_int
+   valid=lib.e850_validate_31s;valid.argtypes=[c.c_void_p,c.c_size_t,c.c_uint32];valid.restype=c.c_int
+   for i,kelvin in enumerate((3000,4700,6500)):
+    color=m['Color'].from_buffer_copy(prof,308*i);curve=m['ToneMap'].from_buffer_copy(prof,308*i+52)
+    req=12+i;shot=pairs[0].meta;fd=pairs[0].meta_fd
+    with m['_bind_preview'](lib,idle,req,color,curve,pairs) as (_,s,t):
+     assert s and t and sync(fd,1)==0
+     try:
+      assert valid(shot,51200,req)==0 and valid(shot,51200,req+1)<0
+      data=c.string_at(shot,51200)
+      def u(off):return struct.unpack_from('<I',data,off)[0]
+      assert [u(k) for k in (2996,3020,3024,3032,3064,3088,3096,3448,3588,4752,25576,51152)]==[100,60,60,1,1,1,2,1,req,1,1,0x92345678]
+      assert struct.unpack_from('<QQI',data,3624)==(0,16666666,0)
+      assert data[2948:2964]==bytes(color)[36:] and data[3980:4752-4]==bytes(curve)*3
+      values.append([kelvin,req,hashlib.sha256(data).hexdigest()])
+     finally:assert sync(fd,5)==0
+   sock.sendall(b'K')
+ assert before==sorted(os.listdir('/proc/self/fd'))
+ print(json.dumps(dict(boot='a8de9c23',profiles=values,start=start,begin=begin,end=idle(),real_planes=6,closed=True,camera_open=False,no_frame=True)),flush=True)'''.replace('PAYLOAD_SHA',hashlib.sha256(data).hexdigest())
+src=recv+'\nrun('+repr(base64.b64encode(data))+')\n'
+compile(src,'receiver','exec')
+sender=r'''import os,sys,stat,hashlib,time,shutil,subprocess as sp,base64
+from pathlib import Path as P
+def ok(x,step):
+ if not x:raise RuntimeError(step)
+def val(path):return P(path).read_text().strip()
+def cmd(*a):return sp.check_output(a,text=True,timeout=12).strip()
+sha=lambda b:hashlib.sha256(b).hexdigest()
+def hw():
+ z={}
+ for d in P('/sys/class/thermal').glob('thermal_zone*'):
+  n=val(d/'type').removesuffix('_THERMAL')
+  t=int(val(d/'temp'))
+  ok(n not in z and val(d/'mode')=='enabled' and 5000<=t<76000 and t!=10000,'temperature')
+  z[n]=t
+ ok(set(z)=={'LITTLE0','LITTLE1','G3D'} and val('/sys/kernel/debug/exynos-thermal/emul_call')=='0','sensors')
+ ok(val('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and cmd('findmnt','-nro','SOURCE,FSTYPE','/')=='/dev/mmcblk0p24 ext4','storage')
+ ok(shutil.disk_usage('/').free>256*1024**2,'free')
+ return max(z.values())
+import socket,struct,fcntl
+from contextlib import ExitStack
+def send(addr,pid,uid):
+ with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as c, ExitStack() as stack:
+  c.settimeout(5);c.connect(chr(0)+addr)
+  peer=struct.unpack('3i',c.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+  ok(peer[:2]==(pid,uid),'peer')
+  path=P('/dev/dma_heap/system-uncached')
+  dev=val('/sys/class/dma_heap/system-uncached/dev')
+  def own(fd):
+   stack.callback(os.close,fd)
+   return fd
+  heap=own(os.open(path,os.O_RDWR|os.O_CLOEXEC|os.O_NOFOLLOW))
+  a=os.fstat(heap)
+  ok(stat.S_ISCHR(a.st_mode) and dev==str(os.major(a.st_rdev))+':'+str(os.minor(a.st_rdev)),'heap')
+  sent=[];ids=set()
+  for n in (384000,51200,307200,51200,460800,51200):
+   n=(n+4095)&~4095
+   fl=os.O_RDWR|os.O_CLOEXEC
+   b=fcntl.ioctl(heap,0xc0184800,struct.pack('<QIIQ',n,0,fl,0))
+   size,fd,flags,extra=struct.unpack('<QIIQ',b)
+   sent.append(own(fd))
+   st=os.fstat(fd)
+   ids.add((st.st_dev,st.st_ino))
+   ok(size==st.st_size==n and flags==fl and not extra and not os.get_inheritable(fd),'dma')
+  ok(len(ids)==6 and socket.send_fds(c,[b'6'],sent)==1,'handoff')
+  ok(c.recv(1)==b'K','recipient')
+def main():
+ ok(os.getuid()==0 and os.isatty(0) and os.environ.get('SUDO_UID')=='1000','admin')
+ ok(sha(val('/proc/sys/kernel/random/boot_id').encode())=='a8de9c23464db1ee8f9ddd506e4641257f359cfc07ece8bffda7cc00a6095072','boot')
+ start=hw()
+ ok(cmd('systemctl','is-system-running')=='running','system')
+ def idle():
+  for part in ('14410000.is_sensor1','14430000.exynos_is'):
+   ok(val('/sys/bus/platform/devices/'+part+'/power/runtime_status')=='suspended','camera')
+  ok(val('/sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs')=='1','dvfs')
+  ok(int(val('/proc/meminfo').split('MemAvailable:')[1].split()[0])>65536,'ram')
+ idle()
+ send('RECV_ADDR',RECV_PID,1000)
+ idle()
+ print('E850 DMA OK',start,hw(),flush=True)
+if __name__=='__main__':main()'''
+for forbidden in ('VIDIOC','e850_configure','e850_collect_one','systemctl restart','/dev/video','shutdown -','sudoers','saveenv'):
+ assert forbidden not in sender+recv
+assert sys.argv[1] in ('dry','live')
+if sys.argv[1]=='dry':
+ ident='e850-'+'0'*32;pid=12345
+else:
+ cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+ assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+ proc=s.Popen(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850','python3 -IBu - a8de9c23464db1ee8f9ddd506e4641257f359cfc07ece8bffda7cc00a6095072'],stdin=s.PIPE,stdout=s.PIPE,stderr=s.PIPE)
+ proc.stdin.write(src.encode());proc.stdin.close();proc.stdin=None
+ assert select.select([proc.stdout],[],[],16)[0]
+ l=proc.stdout.readline()
+ if not l:
+  _,err=proc.communicate(timeout=5)
+  print('EARLY_STOP',proc.returncode,re.findall(rb'line (\d+)',err),err.splitlines()[-1][:65] if err else b'-');raise SystemExit(1)
+ a=l.decode().split()
+ assert len(a)==3 and re.fullmatch('e850-[0-9a-f]{32}',a[0]) and a[2]=='1000'
+ ident=a[0];pid=int(a[1]);assert 1<pid<4194305
+code=sender.replace('RECV_ADDR',ident).replace('RECV_PID',str(pid))
+compile(code,'board','exec')
+ctx={'__name__':'dry'}
+exec(code,ctx)
+assert not any(k in code for k in ('systemctl poweroff','shutdown -','reboot','sudoers','systemctl restart','saveenv'))
+b=code.encode()
+digest=hashlib.sha256(b).hexdigest()
+arg=base64.b64encode(zlib.compress(b,9)).decode()
+src=P('tools/desktop/Open-E850.ps1').read_text()
+a=src.index("    $check = ");b=src.index("    & $ssh",a)
+prefix=''.join(re.findall(r"'([^']*)'",src[a:b])).split('uid=$(sudo')[0]
+assert prefix.endswith('exit 44; }; ') and 'test -t 0' in prefix
+runtime='import sys,hashlib,base64,zlib;s=zlib.decompress(base64.b64decode(sys.argv[1]));assert hashlib.sha256(s).hexdigest()==sys.argv[2];exec(s)'
+remote=prefix+'test $(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64) = a8de9c23464db1ee8f9ddd506e4641257f359cfc07ece8bffda7cc00a6095072 || exit 49; exec sudo -k /usr/bin/python3 -I -c '+shlex.quote(runtime)+' '+arg+' '+digest
+assert '"' not in remote
+assert shlex.split(remote.split('exec sudo -k ')[1])[-3:]==[runtime,arg,digest]
+sp.run(['sh','-n','-c',remote],check=True)
+assert len(remote)<7800 and remote.count('sudo -k ')==1
+prefixps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in prefixps[-1]
+# No password capture. The user enters it directly into the SSH console.
+inner='\n'.join(prefixps)+r'''
+$host.UI.RawUI.WindowTitle="E850 - SSH - ISP DMA check"
+$cfg = Join-Path $d "ssh_config"
+$ssh = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
+$check=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("REMOTE"))
+Write-Host "E850  |  OV5647 DMA memory test (no camera start)"
+Write-Host "Enter the BOARD sudo password at the prompt. Password input is hidden."
+& $ssh -tt -F $cfg -o BatchMode=yes -o StrictHostKeyChecking=yes -o PreferredAuthentications=publickey -o ClearAllForwardings=yes e850 $check
+$result=$LASTEXITCODE
+if($result -eq 0){Write-Host "Buffers verified and released. No restart."}else{Write-Host "Stopped with code $result. No automatic retry."}
+Start-Sleep -Seconds 4
+exit $result
+'''
+inner=inner.replace('REMOTE',base64.b64encode(remote.encode()).decode())
+# Windows PowerShell 5.1 passes native arguments via a command line. Use a
+# quote-free Python bootstrap so embedded quote removal cannot alter it.
+ps=r'''
+$ErrorActionPreference="Stop"
+$inner=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))
+$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseInput($inner,[ref]$t,[ref]$e)
+if($e.Count){throw "syntax"}
+$encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
+if($encoded.Length -gt 31000){throw "length"}
+if("RUNMODE" -eq "dry"){
+ $check=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match($inner,'FromBase64String\("([A-Za-z0-9+/=]+)"\)').Groups[1].Value)))
+ $bytes=([Text.Encoding]::UTF8.GetBytes($check))
+ [Console]::WriteLine([Convert]::ToBase64String($bytes))
+ exit 0
+}
+$x=Start-Process -FilePath "$PSHOME\powershell.exe" -PassThru -ArgumentList @("-NoProfile","-EncodedCommand",$encoded)
+"SSH_WINDOW_READY"
+if(!$x.WaitForExit(150000)){throw "still open"}
+"SSH_EXIT="+$x.ExitCode
+exit $x.ExitCode
+'''.replace('RUNMODE',sys.argv[1])
+assert sys.argv[1] in ('dry','live')
+print('ID',digest,len(remote),len(inner),flush=True)
+o=sp.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],input=base64.b64encode(inner.encode()),capture_output=True,timeout=160)
+if sys.argv[1]=='dry':
+ assert o.returncode==0,(o.returncode,len(o.stderr))
+ assert base64.b64decode(o.stdout)==remote.encode()
+ print('PowerShell 5.1 parser and payload checked')
+else:
+ print(o.returncode,[l for l in o.stdout.decode(errors='replace').splitlines() if l.startswith('SSH_')],len(o.stderr))
+ if o.returncode:
+  if proc.poll() is None:proc.terminate()
+  out,err=proc.communicate(timeout=6)
+  print('LOGIN_OR_CHECK_FAIL',proc.returncode,re.findall(rb'line (\d+)',err),err.splitlines()[-1][:70] if err else b'-');raise SystemExit(1)
+ out,err=proc.communicate(timeout=10)
+ assert not err and proc.returncode==0,(proc.returncode,len(err))
+ values=json.loads(out)
+ assert values['boot']=='a8de9c23' and values['real_planes']==6 and values['closed'] and not values['camera_open'] and values['no_frame']
+ assert [(k,r) for k,r,h in values['profiles']]==[(3000,12),(4700,13),(6500,14)]
+ assert all(re.fullmatch('[a-f0-9]{64}',h) for _,_,h in values['profiles'])
+ folder=P.home()/'.local/share/e850-evidence'
+ fd,f=tempfile.mkstemp(dir=folder,prefix='e850-isp-typed-',suffix='.json')
+ with os.fdopen(fd,'wb') as a:a.write(out)
+ assert P(f).read_bytes()==out
+ print(P(f).name,len(out),hashlib.sha256(out).hexdigest(),values)
+PY
+```
+
+아래 로컬 소켓 명령은 **직전 전송 준비 블록에서 끝나는 문서**를 입력으로 사용했다. 재현할 때 그 블록의 SHA256으로 선택한다. PowerShell 5.1 dry의 전송 전 명령 2747자, 내부 스크립트 4894자, SHA256 dcf08024…는 시험용 PID·주소를 넣은 결과다.
+
+### 제어 패킷의 필드·수신자 검증과 자원 회수
+
+WSL Ubuntu · SHA256 `d98a2d2b2bd1fe77f4cc1fd134a13e7c9c11a70c34367f1d58a3c2073d9e5aee`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,re
+from unittest.mock import patch
+from concurrent.futures import ThreadPoolExecutor
+b=P('docs/archive/20261217-isp-prepare_KO.md').read_text().split('\x60\x60\x60bash\n')[-1].split('\x60\x60\x60\n')[0]
+assert hashlib.sha256(b.encode()).hexdigest()=='33de9c7a90bbdb0438d8e19b0114914e4305a2f88dd21f2b0608e8840866cb3c'
+exec(b.split("<<'PY'\n",1)[1].split("assert sys.argv[1] in")[0])
+import fcntl,secrets,stat
+ctx={'__name__':'test'}
+exec(sender,ctx)
+before=sorted(os.listdir('/proc/self/fd'))
+q=c.CDLL(str(d/'host-real.so'))
+q.e850_preview_shot.argtypes=[c.c_void_p,c.c_size_t,c.c_uint,c.c_void_p,c.c_void_p]
+q.e850_validate_31s.argtypes=[c.c_void_p,c.c_size_t,c.c_uint]
+assert (c.sizeof(m['_Pair']),c.sizeof(m['Color']),c.sizeof(m['ToneMap']))==(40,52,256)
+body=recv.split('      assert valid(shot,51200,req)==0',1)
+assert len(body)==2
+test='assert valid(shot,51200,req)==0'+body[1].split('     finally:')[0]
+import textwrap
+test=test.splitlines()[0]+'\n'+textwrap.dedent('\n'.join(test.splitlines()[1:]))
+values=[]
+valid=q.e850_validate_31s
+for i,kelvin in enumerate((3000,4700,6500)):
+ req=12+i;shot=c.create_string_buffer(51200)
+ color=m['Color'].from_buffer_copy(profiles,308*i);curve=m['ToneMap'].from_buffer_copy(profiles,308*i+52)
+ assert not q.e850_preview_shot(shot,51200,req,c.byref(color),c.byref(curve))
+ exec(test)
+print(values)
+realopen=os.open
+def guarded(path,flags):
+ assert str(path)=='/dev/dma_heap/system-uncached' and flags==os.O_RDWR|os.O_CLOEXEC|os.O_NOFOLLOW
+ return realopen('/dev/null',flags)
+def allocate(fd,op,b):
+ n,f,fl,e=struct.unpack('<QIIQ',b)
+ assert op==0xc0184800 and not f and fl==os.O_RDWR|os.O_CLOEXEC and not e
+ a=os.memfd_create('test');os.ftruncate(a,n)
+ return struct.pack('<QIIQ',n,a,fl,0)
+ctx['val']=lambda p:'1:3'
+addr='e850-'+secrets.token_hex(16)
+with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as listener,ThreadPoolExecutor(1) as ex:
+ listener.bind(chr(0)+addr);listener.settimeout(4);listener.listen(1)
+ for pid,uid in [(os.getpid()+1,os.getuid()),(os.getpid(),os.getuid()+1),(os.getpid(),os.getuid())]:
+  with patch.object(os,'open',guarded),patch.object(fcntl,'ioctl',allocate):
+   f=ex.submit(ctx['send'],addr,pid,uid)
+   c1,_=listener.accept()
+   with c1:
+    c1.settimeout(3)
+    msg,r,flags,_=socket.recv_fds(c1,1,6)
+    if pid!=os.getpid() or uid!=os.getuid():
+     assert not msg and not r and isinstance(f.exception(),RuntimeError) and str(f.exception())=='peer'
+    else:
+     try:
+      assert not flags and msg==b'6' and len(r)==6
+      assert [os.fstat(k).st_size for k in r]==[385024,53248,307200,53248,462848,53248]
+      c1.sendall(b'K');assert f.result() is None
+     finally:
+      for k in r:os.close(k)
+assert before==sorted(os.listdir('/proc/self/fd'))
+print('PEER_OK 3, SHOT_OK 3, NO_FDS_LEFT')
+PY
+```
+
+### 12:28 KST 결과
+
+실물 DMA 제어 회독 전 Windows PowerShell 5.1 전송 일치, WSL PID·UID 불일치 차단, 정상 6개 전달 및 제어 패킷 3개 확인. 다음 단계는 암호를 저장하지 않는 SSH 관리자 창을 사용한다. 대역 SHA256 `24d5af60…`, `65f00388…`, `61288504…`. 실물과의 그 다음 비교는 별도다. 사용자 계정에서 .so를 실행하며 관리자는 검증된 수신자에게 6개 버퍼만 전달한다. 카메라 열기·모듈 변경·재부팅은 없다.
+
+실제 첫 실행은 su5dry의 인자만 바꿨다. 12:29:24 PowerShell Operational 4100의 InvalidOperationException, Microsoft.PowerShell.Commands.StartProcessCommand 및 액세스 거부를 확인했다. 윈도우 생성 표식 없음, 보드 수신 프로세스에서 6개를 전달받지 못했다. 계정 거부나 장치 고장은 판정할 수 없다. 원격 수신자의 임시 경로는 TemporaryDirectory로 관리하나 강제 연결 종료 이후의 잔류 여부는 별도로 확인한다. 보안 정책 변경 없이 등록된 ssh.exe를 직접 실행한다. 실패 기록의 원문과 사용자 식별자는 공개하지 않는다.
+
+su5live · SHA256 `1f4a692b8d976f1e50fbfb04c25c6f69dfc33e10dff37ecc85d2d983759c19d6`
+
+```diff
+--- current
++++ su5live
+@@ -1,2 +1,2 @@
+-python3 -I - dry <<'PY'
++python3 -I - live <<'PY'
+ from pathlib import Path as P
+```
+
+### Windows 프로세스 상태
+
+WSL Ubuntu · SHA256 `e4f4a3868b8f7e50c4945379eb1c1e9aeb8845a620df8bd7a2634bbef6e2be1a`
+
+```bash
+python3 -I - <<'PY'
+import subprocess as s,re
+ps=r'''
+$ErrorActionPreference='Stop'
+$names='powershell','ssh','explorer'
+foreach($k in $names){
+ $list=@(Get-Process -Name $k -ErrorAction SilentlyContinue)
+ "$k count="+$list.Count
+}
+'version='+$PSVersionTable.PSVersion.ToString()
+'session='+[Diagnostics.Process]::GetCurrentProcess().SessionId
+'interactive='+[Environment]::UserInteractive
+'language='+$ExecutionContext.SessionState.LanguageMode
+'pwsh='+(Test-Path -LiteralPath "$PSHOME\powershell.exe")
+'check='+@(Get-Process -Name powershell -ErrorAction SilentlyContinue|Where-Object {$_.MainWindowTitle -like "E850 - SSH - ISP DMA check*"}).Count
+'''
+p=s.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=12)
+print(p.returncode,p.stdout.decode(errors='replace')[:255],len(p.stderr))
+PY
+```
+
+### 인증 없는 창 생성 대조군
+
+WSL Ubuntu · SHA256 `1b4a68d842c02a5d0d886b2d2cb5b64c17f3412f7bae3e54c46cbf0a488a2cd6`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import re,hashlib,sys
+body=[t.split('\x60\x60\x60\n')[0] for t in P('docs/archive/20261217-isp-prepare_KO.md').read_text().split('\x60\x60\x60bash\n')[1:]]
+sh,=[t for t in body if hashlib.sha256(t.encode()).hexdigest()=='33de9c7a90bbdb0438d8e19b0114914e4305a2f88dd21f2b0608e8840866cb3c']
+sys.argv=['probe','dry']
+exec(sh.split("<<'PY'\n",1)[1].split("print('ID',digest")[0])
+# Preserve length and native encoding. No login, keys, sudo command or board access.
+inner="exit 0\n#"+'x'*(len(inner)-8+32)
+ps=ps.replace('"dry" -eq','"probe" -eq').replace('215000','10000').replace('150000','10000')
+ps="try {\n"+ps+'''\n} catch {
+ [Console]::WriteLine('TYPE='+$_.Exception.GetType().Name)
+ [Console]::WriteLine('ID='+$_.FullyQualifiedErrorId)
+ [Console]::WriteLine('CODE='+$_.Exception.NativeErrorCode)
+ [Console]::WriteLine('LINE='+$_.InvocationInfo.ScriptLineNumber)
+ exit 93
+}'''
+o=sp.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],input=base64.b64encode(inner.encode()),capture_output=True,timeout=16)
+print(o.returncode,[x[:150] for x in o.stdout.decode(errors='replace').splitlines() if x.startswith(('SSH_','TYPE=','CODE=','LINE=','ID='))],len(o.stderr))
+if o.stderr:
+ t=o.stderr.decode('cp949',errors='replace')
+ print(re.sub(r'[A-Za-z0-9+/=]{24,}|[A-Za-z]:\\[^\s]+','...',t)[-330:])
+PY
+```
+
+### 관련 오류 유형 한정 조회
+
+WSL Ubuntu · SHA256 `99a81ca4e81859d32dd4125cc559bb12d7ebf68439f3a5ff1ef1774cac809376`
+
+```bash
+python3 -I - <<'PY'
+import subprocess as s
+cmd=r'''
+$since=(Get-Date).AddMinutes(-6)
+$logs=@('Windows PowerShell','Microsoft-Windows-PowerShell/Operational','Microsoft-Windows-Windows Defender/Operational','Microsoft-Windows-AppLocker/EXE and DLL','Microsoft-Windows-CodeIntegrity/Operational','Application')
+foreach($name in $logs) {
+ $list=@(Get-WinEvent -FilterHashtable @{LogName=$name;StartTime=$since;Level=1,2,3} -MaxEvents 50 -ErrorAction SilentlyContinue | Where-Object {$_.Message -match "powershell\.exe|Start-Process|E850|OpenSSH\\ssh.exe|EncodedCommand"})
+ if($list.Count) {foreach($ev in $list) {
+   $kind = if ($ev.Message -match "AccessDenied|denied|거부"){"access"}elseif($ev.Message -match "cannot find|찾을 수"){"missing"}elseif($ev.Message -match "virus|malicious|악성"){"protection"}elseif($ev.Message -match "ParserError|구문"){"parser"}else{"other"}
+   "event="+$name+" "+$ev.Id+" "+$kind
+ }}else{"no visible match="+$name}
+}
+'''
+r=s.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',cmd],capture_output=True,timeout=20)
+print(r.returncode,len(r.stderr))
+for line in r.stdout.decode(errors='replace').splitlines()[:14]:print(line)
+PY
+```
+
+### 실패 단계 분류
+
+WSL Ubuntu · SHA256 `d10eeaa20671fc85232873cb6cb38ae10704796f26b0e65bd81223c959354f40`
+
+```bash
+python3 -I - <<'PY'
+import subprocess as s,re
+ps=r'''
+$events=@(Get-WinEvent -FilterHashtable @{LogName="Microsoft-Windows-PowerShell/Operational";StartTime=(Get-Date).AddMinutes(-8);Id=4100} -MaxEvents 12 -ErrorAction SilentlyContinue)
+foreach($ev in $events){
+ $t=$ev.Message
+ if($t -notmatch "powershell\.exe|Start-Process|E850|OpenSSH\\ssh.exe"){continue}
+ "clock="+$ev.TimeCreated.ToString("HH:mm:ss")
+ foreach($w in @('Start-Process','ParserError','MethodInvocationException','InvalidOperation','UnauthorizedAccessException','AccessDenied','PermissionDenied','denied','거부','ssh.exe','IOException','VirtualAlloc','Win32Exception','syntax','cannot find','ProcessCommandException','Get-WinEvent','ConstrainedLanguage','-EncodedCommand','ReadToEnd','Convert','Invalid argument','WaitForExit','ApplicationFailedException','PathNotFound','OperationStopped')){
+  if($t -match [regex]::Escape($w)){"match="+$w}
+ }
+ foreach($hit in [regex]::Matches($t,'(?im)(?:FullyQualifiedErrorId|Error ID|정규화된 오류 ID|오류 ID)\s*[:=]\s*([a-zA-Z,0-9.]+)')){'id='+$hit.Groups[1].Value}
+}
+'''
+r=s.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=15)
+print(r.returncode,len(r.stderr))
+print(r.stdout.decode(errors='replace')[:440])
+PY
+```
+
+### Windows 오류 문구 확인
+
+WSL Ubuntu · SHA256 `d7707b7339d4a811509ef914bb3188d7be8fcd196e641a18626f25523997c23c`
+
+```bash
+python3 -I - <<'PY'
+import subprocess as s,re
+ps=r'''
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new()
+$events=@(Get-WinEvent -FilterHashtable @{LogName="Microsoft-Windows-PowerShell/Operational";StartTime=(Get-Date).AddMinutes(-8);Id=4100} -MaxEvents 12 -ErrorAction SilentlyContinue)
+foreach($ev in $events){
+ if($ev.TimeCreated.ToString("HH:mm:ss") -ne "12:29:24"){continue}
+ $ev.Message -split "\r?\n" | Where-Object {$_ -match "거부|denied|오류 메시지" -and $_.Length -lt 300} | ForEach-Object {($_ -replace '.*(?:Error Message|오류 메시지|메시지)\s*=\s*','') -replace '[a-zA-Z]:\\.*|[A-Za-z0-9+/]{14,}','...'}
+}
+'''
+r=s.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,timeout=14)
+for l in r.stdout.decode(errors='replace').splitlines():
+ if re.search('거부|denied',l) and not re.search(r'(\\|/|@|user|호스트)',l,re.I):print(l[:140])
+PY
+```
+
+아래는 su5dry 블록에 적용한 직접 SSH 버전의 diff다. dry는 부팅과 수신자 자리표시자를 대입해 PowerShell 5.1에서 2809자를 대조했다.
+
+su5sshDry · SHA256 `b503446c1ff0e10dcc193e5d1fcaa6204956503edd8c5ef77f74d60db289f0e8`
+
+```diff
+--- current
++++ su5sshDry
+@@ -203,29 +203,17 @@
+ assert '0198dab5' in prefixps[-1]
+-# No password capture. The user enters it directly into the SSH console.
+-inner='\n'.join(prefixps)+r'''
+-$host.UI.RawUI.WindowTitle="E850 - SSH - ISP DMA check"
++# Invoke the enrolled Windows SSH directly. No secondary PowerShell, no shell redirection.
++assert not any(v in remote for v in ('"', '\r','\n','\0'))
++ps='\n'.join(prefixps)+r'''
++$ErrorActionPreference="Stop"
+ $cfg = Join-Path $d "ssh_config"
+ $ssh = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
+-$check=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("REMOTE"))
+-Write-Host "E850  |  OV5647 DMA memory test (no camera start)"
+-Write-Host "Enter the BOARD sudo password at the prompt. Password input is hidden."
+-& $ssh -tt -F $cfg -o BatchMode=yes -o StrictHostKeyChecking=yes -o PreferredAuthentications=publickey -o ClearAllForwardings=yes e850 $check
+-$result=$LASTEXITCODE
+-if($result -eq 0){Write-Host "Buffers verified and released. No restart."}else{Write-Host "Stopped with code $result. No automatic retry."}
+-Start-Sleep -Seconds 4
+-exit $result
+-'''
+-inner=inner.replace('REMOTE',base64.b64encode(remote.encode()).decode())
+-# Windows PowerShell 5.1 passes native arguments via a command line. Use a
+-# quote-free Python bootstrap so embedded quote removal cannot alter it.
+-ps=r'''
+-$ErrorActionPreference="Stop"
+-$inner=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))
+-$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseInput($inner,[ref]$t,[ref]$e)
+-if($e.Count){throw "syntax"}
+-$encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
+-if($encoded.Length -gt 31000){throw "length"}
++if(!(Test-Path -LiteralPath $cfg) -or !(Test-Path -LiteralPath $ssh)){throw "enrollment"}
++$remote=[Console]::In.ReadToEnd()
++if ($remote.Contains('"') -or $remote.Contains([char]0) -or $remote.Contains([char]10) -or $remote.Contains([char]13)){throw "quoting"}
++$cmd='-tt -F "'+$cfg+'" -o BatchMode=yes -o StrictHostKeyChecking=yes -o PreferredAuthentications=publickey -o ClearAllForwardings=yes e850 "'+$remote+'"'
++if($cmd.Length -ge 8100){throw "length"}
+ if("RUNMODE" -eq "dry"){
+- $check=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match($inner,'FromBase64String\("([A-Za-z0-9+/=]+)"\)').Groups[1].Value)))
+- $bytes=([Text.Encoding]::UTF8.GetBytes($check))
++ $arg=$cmd.Substring($cmd.IndexOf(' e850 "')+7)
++ if(!$arg.EndsWith('"')){throw "syntax"}
++ $bytes=[Text.Encoding]::UTF8.GetBytes($arg.Substring(0,$arg.Length-1))
+  [Console]::WriteLine([Convert]::ToBase64String($bytes))
+@@ -233,17 +221,30 @@
+ }
+-$x=Start-Process -FilePath "$PSHOME\powershell.exe" -PassThru -ArgumentList @("-NoProfile","-EncodedCommand",$encoded)
+-"SSH_WINDOW_READY"
+-if(!$x.WaitForExit(150000)){throw "still open"}
+-"SSH_EXIT="+$x.ExitCode
+-exit $x.ExitCode
++try{
++ $x=Start-Process -FilePath $ssh -PassThru -ArgumentList $cmd
++ [Console]::WriteLine("SSH_WINDOW_READY")
++ if(!$x.WaitForExit(145000)){throw "still open"}
++ [Console]::WriteLine("SSH_EXIT="+$x.ExitCode)
++ exit $x.ExitCode
++}catch{
++ [Console]::WriteLine("SSH_START_ERROR="+$_.FullyQualifiedErrorId+" "+$_.Exception.NativeErrorCode)
++ exit 93
++}
+ '''.replace('RUNMODE',sys.argv[1])
+-assert sys.argv[1] in ('dry','live')
+-print('ID',digest,len(remote),len(inner),flush=True)
+-o=sp.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],input=base64.b64encode(inner.encode()),capture_output=True,timeout=160)
++remote=remote.replace("exec sudo -k ","echo 'E850 ISP DMA memory check - enter BOARD sudo password'; exec sudo -k ")
++sp.run(['sh','-n','-c',remote],check=True)
++assert not any(x in remote for x in ('"', '\n','\r','\0'))
++print('ID',digest,len(remote),flush=True)
++o=sp.Popen(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE)
++o.stdin.write(remote.encode());o.stdin.close();o.stdin=None
++if sys.argv[1]=='live':
++ assert select.select([o.stdout],[],[],15)[0]
++ mark=o.stdout.readline().decode(errors='replace').strip()
++ if mark.startswith(('SSH_WINDOW_READY','SSH_START_ERROR')):print(mark[:155],flush=True)
++out,err=o.communicate(timeout=154)
+ if sys.argv[1]=='dry':
+- assert o.returncode==0,(o.returncode,len(o.stderr))
+- assert base64.b64decode(o.stdout)==remote.encode()
+- print('PowerShell 5.1 parser and payload checked')
++ assert o.returncode==0,(o.returncode,len(err))
++ assert base64.b64decode(out)==remote.encode()
++ print('PowerShell 5.1 direct OpenSSH string OK')
+ else:
+- print(o.returncode,[l for l in o.stdout.decode(errors='replace').splitlines() if l.startswith('SSH_')],len(o.stderr))
++ print(o.returncode,[l for l in out.decode(errors='replace').splitlines() if l.startswith('SSH_')],len(err))
+  if o.returncode:
+```
+
+su5sshLive · SHA256 `49e8ede551c49b3f3708c102d9d131fffdf44f9060dfabe2d4431bfdee19151c`
+
+```diff
+--- current
++++ su5sshLive
+@@ -1,2 +1,2 @@
+-python3 -I - dry <<'PY'
++python3 -I - live <<'PY'
+ from pathlib import Path as P
+@@ -203,29 +203,17 @@
+ assert '0198dab5' in prefixps[-1]
+-# No password capture. The user enters it directly into the SSH console.
+-inner='\n'.join(prefixps)+r'''
+-$host.UI.RawUI.WindowTitle="E850 - SSH - ISP DMA check"
++# Invoke the enrolled Windows SSH directly. No secondary PowerShell, no shell redirection.
++assert not any(v in remote for v in ('"', '\r','\n','\0'))
++ps='\n'.join(prefixps)+r'''
++$ErrorActionPreference="Stop"
+ $cfg = Join-Path $d "ssh_config"
+ $ssh = Join-Path $env:WINDIR "System32\OpenSSH\ssh.exe"
+-$check=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("REMOTE"))
+-Write-Host "E850  |  OV5647 DMA memory test (no camera start)"
+-Write-Host "Enter the BOARD sudo password at the prompt. Password input is hidden."
+-& $ssh -tt -F $cfg -o BatchMode=yes -o StrictHostKeyChecking=yes -o PreferredAuthentications=publickey -o ClearAllForwardings=yes e850 $check
+-$result=$LASTEXITCODE
+-if($result -eq 0){Write-Host "Buffers verified and released. No restart."}else{Write-Host "Stopped with code $result. No automatic retry."}
+-Start-Sleep -Seconds 4
+-exit $result
+-'''
+-inner=inner.replace('REMOTE',base64.b64encode(remote.encode()).decode())
+-# Windows PowerShell 5.1 passes native arguments via a command line. Use a
+-# quote-free Python bootstrap so embedded quote removal cannot alter it.
+-ps=r'''
+-$ErrorActionPreference="Stop"
+-$inner=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))
+-$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseInput($inner,[ref]$t,[ref]$e)
+-if($e.Count){throw "syntax"}
+-$encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
+-if($encoded.Length -gt 31000){throw "length"}
++if(!(Test-Path -LiteralPath $cfg) -or !(Test-Path -LiteralPath $ssh)){throw "enrollment"}
++$remote=[Console]::In.ReadToEnd()
++if ($remote.Contains('"') -or $remote.Contains([char]0) -or $remote.Contains([char]10) -or $remote.Contains([char]13)){throw "quoting"}
++$cmd='-tt -F "'+$cfg+'" -o BatchMode=yes -o StrictHostKeyChecking=yes -o PreferredAuthentications=publickey -o ClearAllForwardings=yes e850 "'+$remote+'"'
++if($cmd.Length -ge 8100){throw "length"}
+ if("RUNMODE" -eq "dry"){
+- $check=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([regex]::Match($inner,'FromBase64String\("([A-Za-z0-9+/=]+)"\)').Groups[1].Value)))
+- $bytes=([Text.Encoding]::UTF8.GetBytes($check))
++ $arg=$cmd.Substring($cmd.IndexOf(' e850 "')+7)
++ if(!$arg.EndsWith('"')){throw "syntax"}
++ $bytes=[Text.Encoding]::UTF8.GetBytes($arg.Substring(0,$arg.Length-1))
+  [Console]::WriteLine([Convert]::ToBase64String($bytes))
+@@ -233,17 +221,30 @@
+ }
+-$x=Start-Process -FilePath "$PSHOME\powershell.exe" -PassThru -ArgumentList @("-NoProfile","-EncodedCommand",$encoded)
+-"SSH_WINDOW_READY"
+-if(!$x.WaitForExit(150000)){throw "still open"}
+-"SSH_EXIT="+$x.ExitCode
+-exit $x.ExitCode
++try{
++ $x=Start-Process -FilePath $ssh -PassThru -ArgumentList $cmd
++ [Console]::WriteLine("SSH_WINDOW_READY")
++ if(!$x.WaitForExit(145000)){throw "still open"}
++ [Console]::WriteLine("SSH_EXIT="+$x.ExitCode)
++ exit $x.ExitCode
++}catch{
++ [Console]::WriteLine("SSH_START_ERROR="+$_.FullyQualifiedErrorId+" "+$_.Exception.NativeErrorCode)
++ exit 93
++}
+ '''.replace('RUNMODE',sys.argv[1])
+-assert sys.argv[1] in ('dry','live')
+-print('ID',digest,len(remote),len(inner),flush=True)
+-o=sp.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],input=base64.b64encode(inner.encode()),capture_output=True,timeout=160)
++remote=remote.replace("exec sudo -k ","echo 'E850 ISP DMA memory check - enter BOARD sudo password'; exec sudo -k ")
++sp.run(['sh','-n','-c',remote],check=True)
++assert not any(x in remote for x in ('"', '\n','\r','\0'))
++print('ID',digest,len(remote),flush=True)
++o=sp.Popen(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE)
++o.stdin.write(remote.encode());o.stdin.close();o.stdin=None
++if sys.argv[1]=='live':
++ assert select.select([o.stdout],[],[],15)[0]
++ mark=o.stdout.readline().decode(errors='replace').strip()
++ if mark.startswith(('SSH_WINDOW_READY','SSH_START_ERROR')):print(mark[:155],flush=True)
++out,err=o.communicate(timeout=154)
+ if sys.argv[1]=='dry':
+- assert o.returncode==0,(o.returncode,len(o.stderr))
+- assert base64.b64decode(o.stdout)==remote.encode()
+- print('PowerShell 5.1 parser and payload checked')
++ assert o.returncode==0,(o.returncode,len(err))
++ assert base64.b64decode(out)==remote.encode()
++ print('PowerShell 5.1 direct OpenSSH string OK')
+ else:
+- print(o.returncode,[l for l in o.stdout.decode(errors='replace').splitlines() if l.startswith('SSH_')],len(o.stderr))
++ print(o.returncode,[l for l in out.decode(errors='replace').splitlines() if l.startswith('SSH_')],len(err))
+  if o.returncode:
+```
+
+### 12:31 KST 결과
+
+첫 SSH 메모리 시험은 Windows에서 인증 창을 만들기 전에 종료됐다. 기존 세션과 보안 설정은 유지했다. 중간 PowerShell 없이 등록된 Windows OpenSSH 전달 문자열을 대조했다. 최초 4100 액세스 거부는 암호 검사 전 발생했다. 실제 DMA 할당 통과로 처리하지 않는다. R195에 재발 방지 조건을 기록했다.
+
+### 12:32 KST 결과
+
+Windows OpenSSH가 직접 열렸다. 관리자 SSH rc 0으로 6개 DMA-BUF 전달 및 제어 3종의 K 응답을 확인했다. 수신자는 마지막 정리 또는 결과 출력 단계에서 rc 1을 반환했다. 회수와 실물 해시 비교는 보류한다. 동적 명령 2837자, 관리자 본문 SHA256 684664311dc723c8fbbd308cc389e1cb56663b0cd399b7cddb3dfc5a875506be. 수신자는 세 요청마다 31S·번호·센서·색과 마지막 동기화까지 확인한 후에만 K를 보낸다. 123 B stderr 길이만 보존돼 특정 소스 행을 확정하지 않는다. 카메라 장치나 펌웨어에 접근하지 않았다. 비관리자 경로로 정리 오류를 분리한다.
+
+### 실물 부팅과 파일 기술자 회수 대조군
+
+WSL Ubuntu · SHA256 `c5b5582bf823fa6e6049b380037b12b3dc939172e5da83ea14edac48c9a58522`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import base64
+path=P('/tmp/e850-isp-preview-1y2j7lso/arm64-real.so')
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,socket,secrets,base64,resource,time
+resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+def idle():
+ for part in ('14410000.is_sensor1','14430000.exynos_is'):
+  assert P('/sys/bus/platform/devices/'+part+'/power/runtime_status').read_text().strip()=='suspended'
+ return thermal()
+def run(raw):
+ assert os.getuid()==1000 and idle()<76000
+ base=P('/run/e850-desktop-'+pwd.getpwuid(os.getuid()).pw_name)
+ st=base.lstat()
+ assert st.st_uid==os.getuid() and stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==0o700
+ assert os.statvfs(base).f_bavail*os.statvfs(base).f_frsize>8388608
+ def current():
+  names={}
+  transient=[]
+  for k in os.listdir('/proc/self/fd'):
+   try:v=os.readlink('/proc/self/fd/'+k)
+   except FileNotFoundError:transient.append(int(k));continue
+   a=os.fstat(int(k))
+   group='stdio' if int(k)<3 else 'socket' if v.startswith('socket:') else 'test' if v.startswith('/memfd:probe') else 'lib' if v.endswith('shot.so') else 'other'
+   names[int(k)]=[a.st_dev,a.st_ino,group]
+  return names,transient
+ a=current()
+ leftovers=[x for x in base.glob('tmp????????/shot.so') if not x.parent.is_symlink() and not x.is_symlink() and x.is_file() and x.stat().st_uid==os.getuid() and x.stat().st_size==72032 and hashlib.sha256(x.read_bytes()).hexdigest()=='8e3fecf882ec368b708c6d39c577300e29600e7c4d56427e0e149b79c99f1927']
+ old=sorted(os.listdir('/proc/self/fd'));during={}
+ blob=base64.b64decode(raw)
+ assert hashlib.sha256(blob).hexdigest()=='8e3fecf882ec368b708c6d39c577300e29600e7c4d56427e0e149b79c99f1927'
+ with tempfile.TemporaryDirectory(dir=base) as tmp,ExitStack() as stack:
+  path=P(tmp)/'shot.so'
+  with path.open('xb') as f:assert f.write(blob)==len(blob)
+  assert hashlib.sha256(path.read_bytes()).digest()==hashlib.sha256(blob).digest()
+  lib=c.CDLL(str(path))
+  with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as listener:
+   name='e850-'+secrets.token_hex(16)
+   listener.bind(chr(0)+name);listener.settimeout(4);listener.listen(1)
+   with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as writer,ExitStack() as buf:
+    writer.connect(chr(0)+name)
+    sock,_=listener.accept()
+    sent=[]
+    for n in (384000,51200,307200,51200,460800,51200):
+     fd=os.memfd_create('probe');buf.callback(os.close,fd)
+     os.ftruncate(fd,(n+4095)&~4095);sent.append(fd)
+    assert socket.send_fds(writer,[b'6'],sent)==1
+  with sock:
+   sock.settimeout(3)
+   msg,received,flags,_=socket.recv_fds(sock,1,6)
+   for fd in received:
+    os.set_inheritable(fd,False)
+    stack.callback(os.close,fd)
+   assert msg==b'6' and len(received)==6 and not flags and len(set(received))==6
+   for fd,n in zip(received,(384000,51200,307200,51200,460800,51200)):
+    b=stack.enter_context(mmap.mmap(fd,n,flags=mmap.MAP_SHARED,prot=mmap.PROT_READ|mmap.PROT_WRITE))
+    assert c.addressof(c.c_char.from_buffer(b))
+   during=current()[0]
+ after=sorted(os.listdir('/proc/self/fd'))
+ z=current()
+ diff=set(a[0])^set(z[0])
+ print(json.dumps(dict(start=start,end=idle(),control='memfd',leftovers=len(leftovers),before=len(a[0]),during=len(during),after=len(z[0]),diff=[(i,(z[0].get(i) or a[0][i])[2]) for i in diff],transient=[a[1],z[1]],strict=a[0]==z[0],simple=old==after,temp_removed=not P(tmp).exists(),services=__import__('subprocess').check_output(['systemctl','is-system-running'],text=True).strip())))
+'''+ '\nrun('+repr(base64.b64encode(path.read_bytes()))+')\n'
+compile(code,'target','exec')
+out=ssh('python3 -I - a8de9c23464db1ee8f9ddd506e4641257f359cfc07ece8bffda7cc00a6095072',code.encode())
+print(json.loads(out))
+fd,f=tempfile.mkstemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dma-cleanup-',suffix='.json')
+with os.fdopen(fd,'wb') as a:a.write(out)
+print(P(f).name,len(out),hashlib.sha256(out).hexdigest())
+PY
+```
+
+### 12:34 KST 결과
+
+보드에서 시험용 shot.so 잔류 0, 서비스 running, 40°C를 확인했다. memfd 대조군의 열린 fd는 3→16→3이다. 이전 DMA 결과의 종료 직전 오류는 특정하지 못했다. 비공개 e850-dma-cleanup-tf0vrji9.json 220 B `aa5e37b3221c79581c76c580fcf1c378adad93f332ac2c5b5dcf510ba66350f6`. 같은 런타임 경로의 새 디렉터리도 정상 제거했다. 다음 시험에서 임시 fd 번호 목록과 실제 열린 fd의 장치·inode 정보를 구분하며 정리 실패에도 단계별 수신 결과를 보존한다.
+
+### 12:41 KST 결과
+
+사용자가 정상 종료 후 이동 절차를 요청했고, 두 케이블 연결과 동작등 켜짐을 확인했다. 새 부팅의 FTDI·ACM·SSH를 대조한다. 이전 a8de9c23… 전용 명령은 재사용하지 않는다. 전환 중 Windows viewer·ssh 0. 0403:6001 1-12 Shared → Attached, WSL ttyUSB0 root:dialout 0660 접근 거부, 수신 전용 그룹 시도 rc 1 후 다시 Shared, tty 없음. 정상 종료한 이전 실험과 달리 이번 종료 직전의 p24 읽기 전용 전환은 미관측이다. 사용자 부재 중 복구 필요 전환을 실행하지 않는다.
+
+### 12:42 KST 결과
+
+새 부팅 6e17c2ff…, COM12 인식·UDC configured, Windows 뷰어 1개와 인증 SSH·Xfce 자동 연결을 확인했다. systemd running, 실패 0, Wi-Fi·종료·카메라 두 아이콘 서비스 active, NTP yes, KST, 39→38°C. FTDI 1-12는 Shared다. e850-isp-wired-4dfzzycb.json 684 B `f7a06936e6453dea33a1effe77ed2cb6dfe7590c8d3ed6b7eb6b5b4ce5e1f556`. 56초 시점이며 양쪽 카메라 블록 suspended. ssh.service inactive와 전용 e850-access의 인증된 접속을 구분한다. 1-1의 미인식과 이번 정상 1-11 J1은 다른 장치다. 직전 종료 아이콘 설치 순서 수정 뒤 첫 부팅에서 두 서비스의 정상 기동을 확인했다.
+
+### 12:43 KST 결과
+
+부팅 6e17c2ff…, Windows J1 COM12에서 root UID 0 응답을 확인했다. WSL 별도 FTDI 포트도 수신 전용으로 열렸다. 실물 힙과 모의 V4L2를 연결해 종료 증거를 회수한다. COM12 3개 요청 rc 0, 최대 862자, TMU 37/37/35°C, p24 errors_count 0, 센서와 IS suspended·usage 0, 카메라 DVFS 1, 기본 앱 287b3bef…, 힙 root 0600. 보정 생략·실패와 펌웨어 요청 문자열은 이번 부팅에서 모두 0이다. 비공개 e850-platform-obs-d6bd4b7747cf.json `b7d813a7d1817cd48fd03fe578f8118a91ca141e2bc411662bf9632c60710edb`. UART 미송신. 새 제어 경로의 실제 DMA 동기화를 시험하되 영상 데이터는 합성이다.
+
+### 12:45 KST 결과
+
+FTDI 수신 950 B, 송신 없음. WSL의 합성 M0P 460800 B, 동기화 호출 22회와 회수, 수신자 거부, ACM 명령 최대 916자를 확인했다. 같은 소스에서 DMA 동기화만 실물로 전달한다. WSL e850-uart-move-tl2zarf4.log 0600 `2b1ae438add10f105df4811ffdd69f30cb47c02d6bd4fec0c772eccda0bf873c`, 부팅 이후 커널 수신으로 초기 배너·U-Boot 송신 판정은 제외한다. 합성 프레임 SHA256 864efef7…, arm.so fc436d38….
+
+### 12:45:52 KST 결과
+
+실물 DMA 6개와 동기화 22회, 합성 NV12 460800 B가 일치했다. 수신 프로세스의 fd는 3→5이며 원인 미확정 2개를 조사한다. 센서 촬영 없음. 5개 ACM 명령 모두 rc 0. 43→42→41°C, 보호와 유휴 유지. DMA inode 잔류 0, 임시 디렉터리 제거, 요청 12·합성 프레임 17, Y 0~255 평균 127, U 90 V 180, SHA256 `864efef7f1ef6cc5332ea1f596a9322230c6c10d729f60c8aae86a179f64ad3a`. 종료 후 fd 11·18이 추가되어 수신자 rc 1, 101행 AssertionError. e850-platform-obs-65e15e9c3179.json ab9158c2…, e850-acm-dma-link-4jwx8uhi.json 559 B `cde23e40845bfb248b13616b7ce43b8f7f70e7a686bb648e5ef4b71a254040c6`. 이전 123 B 오류의 원인과 동일하다고 단정하지 않는다.
+
+### 12:49 KST 결과
+
+실물 삼성 DMA 힙 추적용 fd는 첫 mmap부터, libffi memfd는 첫 콜백부터 남았다. 커널 소스와 실제 모듈 ID를 대조해 공통 수명 검사를 고쳤다. WSL 통합 29건·수명 12건·프레임 불일치 차단을 확인했다. e850-acm-dma-link-5vdejuzj.json 2193 B `9e5061193a446b358c56344587cd1554469b5ad821879d777405c8385a06cafe`, e850-platform-obs-770bb1bccf38.json ab9158c2…. 최초 추적용 fd 11, 콜백 뒤 fd 17, gc 뒤 동일. 모듈 해시 3fb6c69a…, note 70e23613…, 단독 콜백의 4096 B libffi 페이지 1개 실측. 실제 빌드는 삼성 힙 모듈이다. 다음은 실물에서 새 검사를 적용해 잘못 연결한 합성 프레임을 거부하고 정리까지 확인한다.
+
+### 12:50 KST 결과
+
+[보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다. 오류 주입 결과 43→40→42°C, 실물 동기화 20회, M0P 불일치 EBADMSG, 저장 없음, DMA·매핑 잔류 0, 삼성 추적용 1·콜백용 1·임시 디렉터리 제거·rc 0. 실험용 Python f8873d2a…. e850-acm-dma-link-8_uxryiq.json 373 B `0e2fc657e6798134953746bdb00c5f212eeea51135fd21c58e2ca2ad169aa4fb`, e850-platform-obs-ca1580ac06ee.json ab9158c2…. 앞선 e850-acm-dma-link-4jwx8uhi의 원본 종료 실패를 보존한다. 배포 변경 없음.

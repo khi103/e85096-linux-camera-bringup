@@ -5326,3 +5326,47 @@ N23 프리뷰 요청의 필드 위치 30개와 열거값 20개가 커널과 일�
 ## 2026-12-17 12:24 KST · [ISP 프리뷰 초기 제어와 버퍼 연결](archive/20261217-isp-prepare_KO.md)
 
 N23 프리뷰 구성과 장치·버퍼 회수를 기존 단일 요청에 연결했다. WSL 통합 대역 29건을 통과했다. 다음은 독립 DC에서 장치를 열지 않고 실제 힙·매핑·제어를 연결하는 시험이다. N23 필드 30·열거값 20 대조 이후 3000/4700/6500 K 합성 3건과 노드·잘못된 DMA 내보내기·중복·중단·부분 개방·메타데이터·최종 유휴 오류 26건을 구분했다. R194 수정 후 종료 순서 및 열린 fd 수 일치. ARM64 빌드 72032 B 8e3fecf8…이며 활성 ISP 서비스·실제 ISP 출력은 없다.
+
+## 2026-12-17 12:28 KST · [SSH를 통한 ISP 메모리 시험 준비](archive/20261217-isp-prepare_KO.md)
+
+실물 DMA 제어 회독 전 Windows PowerShell 5.1 전송 일치, WSL PID·UID 불일치 차단, 정상 6개 전달 및 제어 패킷 3개 확인. 다음 단계는 암호를 저장하지 않는 SSH 관리자 창을 사용한다. 대역 SHA256 `24d5af60…`, `65f00388…`, `61288504…`. 실물과의 그 다음 비교는 별도다. 사용자 계정에서 .so를 실행하며 관리자는 검증된 수신자에게 6개 버퍼만 전달한다. 카메라 열기·모듈 변경·재부팅은 없다.
+
+## 2026-12-17 12:31 KST · [Windows 인증 창 생성 실패와 직접 SSH 준비](archive/20261217-isp-prepare_KO.md)
+
+첫 SSH 메모리 시험은 Windows에서 인증 창을 만들기 전에 종료됐다. 기존 세션과 보안 설정은 유지했다. 중간 PowerShell 없이 등록된 Windows OpenSSH 전달 문자열을 대조했다. 최초 4100 액세스 거부는 암호 검사 전 발생했다. 실제 DMA 할당 통과로 처리하지 않는다. R195에 재발 방지 조건을 기록했다.
+
+## 2026-12-17 12:32 KST · [SSH 관리자 전달과 결과 회수 오류](archive/20261217-isp-prepare_KO.md)
+
+Windows OpenSSH가 직접 열렸다. 관리자 SSH rc 0으로 6개 DMA-BUF 전달 및 제어 3종의 K 응답을 확인했다. 수신자는 마지막 정리 또는 결과 출력 단계에서 rc 1을 반환했다. 회수와 실물 해시 비교는 보류한다. 동적 명령 2837자, 관리자 본문 SHA256 684664311dc723c8fbbd308cc389e1cb56663b0cd399b7cddb3dfc5a875506be. 수신자는 세 요청마다 31S·번호·센서·색과 마지막 동기화까지 확인한 후에만 K를 보낸다. 123 B stderr 길이만 보존돼 특정 소스 행을 확정하지 않는다. 카메라 장치나 펌웨어에 접근하지 않았다. 비관리자 경로로 정리 오류를 분리한다.
+
+## 2026-12-17 12:34 KST · [SSH 수신 후 정리 대조](archive/20261217-isp-prepare_KO.md)
+
+보드에서 시험용 shot.so 잔류 0, 서비스 running, 40°C를 확인했다. memfd 대조군의 열린 fd는 3→16→3이다. 이전 DMA 결과의 종료 직전 오류는 특정하지 못했다. 비공개 e850-dma-cleanup-tf0vrji9.json 220 B `aa5e37b3221c79581c76c580fcf1c378adad93f332ac2c5b5dcf510ba66350f6`. 같은 런타임 경로의 새 디렉터리도 정상 제거했다. 다음 시험에서 임시 fd 번호 목록과 실제 열린 fd의 장치·inode 정보를 구분하며 정리 실패에도 단계별 수신 결과를 보존한다.
+
+## 2026-12-17 12:41 KST · [유선 복구 경로 재연결](archive/20261217-isp-prepare_KO.md)
+
+사용자가 정상 종료 후 이동 절차를 요청했고, 두 케이블 연결과 동작등 켜짐을 확인했다. 새 부팅의 FTDI·ACM·SSH를 대조한다. 이전 a8de9c23… 전용 명령은 재사용하지 않는다. 전환 중 Windows viewer·ssh 0. 0403:6001 1-12 Shared → Attached, WSL ttyUSB0 root:dialout 0660 접근 거부, 수신 전용 그룹 시도 rc 1 후 다시 Shared, tty 없음. 정상 종료한 이전 실험과 달리 이번 종료 직전의 p24 읽기 전용 전환은 미관측이다. 사용자 부재 중 복구 필요 전환을 실행하지 않는다.
+
+## 2026-12-17 12:42 KST · [유선 복구 기동과 아이콘 순서 실측](archive/20261217-isp-prepare_KO.md)
+
+새 부팅 6e17c2ff…, COM12 인식·UDC configured, Windows 뷰어 1개와 인증 SSH·Xfce 자동 연결을 확인했다. systemd running, 실패 0, Wi-Fi·종료·카메라 두 아이콘 서비스 active, NTP yes, KST, 39→38°C. FTDI 1-12는 Shared다. e850-isp-wired-4dfzzycb.json 684 B `f7a06936e6453dea33a1effe77ed2cb6dfe7590c8d3ed6b7eb6b5b4ce5e1f556`. 56초 시점이며 양쪽 카메라 블록 suspended. ssh.service inactive와 전용 e850-access의 인증된 접속을 구분한다. 1-1의 미인식과 이번 정상 1-11 J1은 다른 장치다. 직전 종료 아이콘 설치 순서 수정 뒤 첫 부팅에서 두 서비스의 정상 기동을 확인했다.
+
+## 2026-12-17 12:43 KST · [COM12 관리자 및 FTDI 수신 재개](archive/20261217-isp-prepare_KO.md)
+
+부팅 6e17c2ff…, Windows J1 COM12에서 root UID 0 응답을 확인했다. WSL 별도 FTDI 포트도 수신 전용으로 열렸다. 실물 힙과 모의 V4L2를 연결해 종료 증거를 회수한다. COM12 3개 요청 rc 0, 최대 862자, TMU 37/37/35°C, p24 errors_count 0, 센서와 IS suspended·usage 0, 카메라 DVFS 1, 기본 앱 287b3bef…, 힙 root 0600. 보정 생략·실패와 펌웨어 요청 문자열은 이번 부팅에서 모두 0이다. 비공개 e850-platform-obs-d6bd4b7747cf.json `b7d813a7d1817cd48fd03fe578f8118a91ca141e2bc411662bf9632c60710edb`. UART 미송신. 새 제어 경로의 실제 DMA 동기화를 시험하되 영상 데이터는 합성이다.
+
+## 2026-12-17 12:45 KST · [FTDI 수신과 COM12 DMA 연결 준비](archive/20261217-isp-prepare_KO.md)
+
+FTDI 수신 950 B, 송신 없음. WSL의 합성 M0P 460800 B, 동기화 호출 22회와 회수, 수신자 거부, ACM 명령 최대 916자를 확인했다. 같은 소스에서 DMA 동기화만 실물로 전달한다. WSL e850-uart-move-tl2zarf4.log 0600 `2b1ae438add10f105df4811ffdd69f30cb47c02d6bd4fec0c772eccda0bf873c`, 부팅 이후 커널 수신으로 초기 배너·U-Boot 송신 판정은 제외한다. 합성 프레임 SHA256 864efef7…, arm.so fc436d38….
+
+## 2026-12-17 12:45:52 KST · [실제 DMA 통과와 수신자 정리 오류](archive/20261217-isp-prepare_KO.md)
+
+실물 DMA 6개와 동기화 22회, 합성 NV12 460800 B가 일치했다. 수신 프로세스의 fd는 3→5이며 원인 미확정 2개를 조사한다. 센서 촬영 없음. 5개 ACM 명령 모두 rc 0. 43→42→41°C, 보호와 유휴 유지. DMA inode 잔류 0, 임시 디렉터리 제거, 요청 12·합성 프레임 17, Y 0~255 평균 127, U 90 V 180, SHA256 `864efef7f1ef6cc5332ea1f596a9322230c6c10d729f60c8aae86a179f64ad3a`. 종료 후 fd 11·18이 추가되어 수신자 rc 1, 101행 AssertionError. e850-platform-obs-65e15e9c3179.json ab9158c2…, e850-acm-dma-link-4jwx8uhi.json 559 B `cde23e40845bfb248b13616b7ce43b8f7f70e7a686bb648e5ef4b71a254040c6`. 이전 123 B 오류의 원인과 동일하다고 단정하지 않는다.
+
+## 2026-12-17 12:49 KST · [실물 FD 오탐 원인과 검사 교정](archive/20261217-isp-prepare_KO.md)
+
+실물 삼성 DMA 힙 추적용 fd는 첫 mmap부터, libffi memfd는 첫 콜백부터 남았다. 커널 소스와 실제 모듈 ID를 대조해 공통 수명 검사를 고쳤다. WSL 통합 29건·수명 12건·프레임 불일치 차단을 확인했다. e850-acm-dma-link-5vdejuzj.json 2193 B `9e5061193a446b358c56344587cd1554469b5ad821879d777405c8385a06cafe`, e850-platform-obs-770bb1bccf38.json ab9158c2…. 최초 추적용 fd 11, 콜백 뒤 fd 17, gc 뒤 동일. 모듈 해시 3fb6c69a…, note 70e23613…, 단독 콜백의 4096 B libffi 페이지 1개 실측. 실제 빌드는 삼성 힙 모듈이다. 다음은 실물에서 새 검사를 적용해 잘못 연결한 합성 프레임을 거부하고 정리까지 확인한다.
+
+## 2026-12-17 12:50 KST · [실물 DMA와 오류 프레임 회수](archive/20261217-isp-prepare_KO.md)
+
+[보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다. 오류 주입 결과 43→40→42°C, 실물 동기화 20회, M0P 불일치 EBADMSG, 저장 없음, DMA·매핑 잔류 0, 삼성 추적용 1·콜백용 1·임시 디렉터리 제거·rc 0. 실험용 Python f8873d2a…. e850-acm-dma-link-8_uxryiq.json 373 B `0e2fc657e6798134953746bdb00c5f212eeea51135fd21c58e2ca2ad169aa4fb`, e850-platform-obs-ca1580ac06ee.json ab9158c2…. 앞선 e850-acm-dma-link-4jwx8uhi의 원본 종료 실패를 보존한다. 배포 변경 없음.

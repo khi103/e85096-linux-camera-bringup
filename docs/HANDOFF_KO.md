@@ -1,11 +1,11 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 12:24 KST)
-- [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) N23 프리뷰 구성과 장치·버퍼 회수를 기존 단일 요청에 연결했다. WSL 통합 대역 29건을 통과했다. 다음은 독립 DC에서 장치를 열지 않고 실제 힙·매핑·제어를 연결하는 시험이다.
-- [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 현재 a8de9c23…, USB·UART 없이 DC와 센서로 운용 중이다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
+## 현재 재개 지점 (2026-12-17 12:50 KST)
+- [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
+- [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
 - 첫 DC 차단 때 RTC가 2022년으로 돌아가 Wi-Fi 인증서의 유효 기간 오류가 발생했다. 955086c에서 정상 종료 시각을 복원해 첫 독립 기동을 확인했다. 이후 systemd-timesyncd와 Asia/Seoul을 설정하고 다시 DC를 차단한 뒤 정상 인증과 시각 동기화를 확인했다.
 - [현재 실습 절차](START_HERE_KO.md#원격-화면에서-파일-열기와-보드-종료). 두 아이콘 설치기 18ba3c3d…는 workspace를 먼저 준비한다. 사용자 인증은 Windows SSH 전용 창에서만 한다. 일반 계정 비대화식 관리자 권한은 없다. 실물 복구가 필요한 시험 전에 현물 상태부터 확인한다.
-- [증거 목록](REPORT_EVIDENCE_KO.md). e850-dc-visible-kxbys9ze, e850-dc-released-sop2gncj.json, e850-dc-clock-72swixlo.json, e850-ui-result-qtd778c5는 WSL 비공개 보존. 사진은 사용자 보유로 파일 자체는 아직 확인하지 못했다. Windows 신규 로그인과 최신 종료 아이콘의 다음 실부팅은 미실시다.
+- [증거 목록](REPORT_EVIDENCE_KO.md). e850-dc-visible-kxbys9ze, e850-dc-released-sop2gncj.json, e850-dc-clock-72swixlo.json, e850-ui-result-qtd778c5는 WSL 비공개 보존. 사진은 사용자 보유로 파일 자체는 아직 확인하지 못했다. 이동 후 6e17c2ff…에서 수정한 아이콘 서비스 두 개의 자동 기동 확인. Windows 신규 로그인은 미실시다.
 - 사용자 결정으로 Bluetooth·NPU·보드 Ethernet은 제외했다. DVS는 OV5647 후 완전 전원 격리, 부품 교체, 전용 구성으로 별도 확인한다. 실험 중단은 전 동작에서 76°C 이상이며 TMU·DVFS를 유지한다.
 - [이전 인수인계 전문](https://github.com/khi103/e85096-linux-camera-bringup/blob/955086c3084fd87ff3eb73cc80df48d9e9d366f3/docs/HANDOFF_KO.md)과 [실험 이력](EXPERIMENT_LOG.md)에 과거 진단·후보·복구 과정을 보존했다.
 
@@ -64,7 +64,7 @@
 | USB·네트워크 | ACM, Wi-Fi·DHCP, Tailscale, 유선 PC SSH/SFTP·자동 GUI | 송신 큐 후보의 실효성, PC 로그인 직후 자동 대기 | 독립 기동과 제어 통과 |
 | OV5647 | 독립 기동에서 RAW 19.33 fps, Xfce 앱 19.6 fps, 사용자 컬러 동영상 관측 | 장기 안정성 및 하드웨어 ISP 별도 | 소프트웨어 실시간 컬러 통과 |
 | 카메라 DVFS | 650000 → 670000 → 650000 kHz, 35개 프리뷰 표본 | 주파수 보고값과 물리 계측 구분 | CAM 요청 및 복귀 실측 통과 |
-| 하드웨어 ISP | [개발 재개](archive/20261216-isp-resume_KO.md) | 실제 버퍼 6개·한 프레임 모의 시험. OV5647 초기 튜닝과 실기기 시험 필요 | 실영상 미검증 |
+| 하드웨어 ISP | [개발 재개](archive/20261216-isp-resume_KO.md) | 실제 DMA 6개·동기화·회수 통과, 영상은 합성. OV5647 초기 튜닝과 실기기 시험 필요 | 실영상 미검증 |
 | HDMI | 브리지 115회 쓰기, 실물 RGB와 tty1 표시 | HPD 불일치 원인 미확정. GPA2[4] 풀다운 변경 후보는 실물 미적용 | 실물 출력 통과, 감지 미해결 |
 | GPU | Mali-G52 OpenCL 3.0 벡터 256/256, CPU 대체 없이 정리 | 지속 부하와 렌더링은 별도 | 기본 연산 통과 |
 | DVS | 전용 모듈과 DT 호스트 검증 | OV5647 완료 후 완전 전원 격리 및 센서 교체, 이벤트 수집 | 보류 |

@@ -356,3 +356,5 @@ FallbackNTP=
 ### N23 실험용 제어와 프리뷰 준비
 
 [ISP 버퍼 준비](archive/20261217-isp-prepare_KO.md)의 N23 헤더와 e850-isp-frame.c 1f41e8da…, e850-isp-session.c fd20f5f5…, e850_ov5647_color.py 48810935…를 함께 사용한다. 실험용 arm64-real.so는 8e3fecf8…이고 기본 시스템 배포 품목에서 제외한다. e850-camera.py의 설치본과 실험용 단독 점유 구현을 구분한다.
+
+[삼성 DMA와 수명 판정](archive/20261217-isp-dma_KO.md)에서 실험용 Python은 f8873d2a…로 갱신했다. 48810935…는 과거 대역과 최초 실기기 대조본이다. 실행 중인 RAW 앱과 펌웨어 구성은 유지했다.
