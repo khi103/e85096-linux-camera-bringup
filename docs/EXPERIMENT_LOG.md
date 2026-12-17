@@ -5760,3 +5760,7 @@ f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장�
 ## 2026-12-17 18:20 KST · [인증 전 무선 진단](archive/20261217-isp-vblank_KO.md)
 
 이번 부팅의 Wi-Fi는 인증 전에 WLAN_BOOT_STOP kernel fault signature at seq 2162로 중단됐다. 해당 커널 이벤트로 공통 장애 여부와 이미 적재된 모듈을 유지할 복구 방법을 구분한다. COM12 e850-platform-obs-fd11da86a820.json b4accb5ad89951fa415dc44cf9548889c70092988cf4cbd22f293f4eb15e391a. 07632eaf… 실행 파일, before_phy 최대 57°C, 1225번 초기 MMC 검토 후 2162번 중단, wlan0 down, supplicant·원격 의존 서비스 미실행. 이미 모듈을 올린 단계를 그대로 다시 실행하지 않는다.
+
+## 2026-12-17 18:22 KST · [PHY 시작 구간과 저장 진행 확인](archive/20261217-isp-vblank_KO.md)
+
+2162번은 WLBT DBUS_BAAW begin과 end 사이의 dwmmc0 IRQ 지연이다. wlan0가 UP 상태가 된 시각과 실제 저장 진행을 검사한다. e850-platform-obs-385d08c7b178.json 8b316555eb2daf82acac576a41d8d7911c9f9db3439c8472c5aa6794cb1b3076. 원문 SHA256 c96da241915495f8b3a79dc3ea8a32a841f8aef13affbba00eb2733610915feb 재구성 일치, 기존 pending_irq_record=True, IF 0x1003, PHY 미인증. before_phy 1회만 기록됐다. 기존 검증기 자체 파일의 첫 4096 B 직접 읽기와 블록 읽기 카운터 증가·ext4 결함을 함께 검사한다. 사전 길이 검사에서 초과 명령을 분리했다.

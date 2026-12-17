@@ -1706,3 +1706,56 @@ PY
 ### 18:20 KST 결과
 
 이번 부팅의 Wi-Fi는 인증 전에 WLAN_BOOT_STOP kernel fault signature at seq 2162로 중단됐다. 해당 커널 이벤트로 공통 장애 여부와 이미 적재된 모듈을 유지할 복구 방법을 구분한다. COM12 e850-platform-obs-fd11da86a820.json b4accb5ad89951fa415dc44cf9548889c70092988cf4cbd22f293f4eb15e391a. 07632eaf… 실행 파일, before_phy 최대 57°C, 1225번 초기 MMC 검토 후 2162번 중단, wlan0 down, supplicant·원격 의존 서비스 미실행. 이미 모듈을 올린 단계를 그대로 다시 실행하지 않는다.
+
+### 대조할 PHY 준비 시각·네트워크 소유자와 직접 읽기
+
+WSL Ubuntu · SHA256 `e103dcd0d5cd3cef220d18d737fb8f23e6623b6c193e24b3bf71a1a2f4b6c31f`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","journalctl -b --no-pager -o short-monotonic -u systemd-networkd -u e850-wifi|grep -E 'wlan0: (Link UP|Configuring with|Gained|Link DOWN)|WLAN_(THERMAL.*zone=G3D|BOOT_STOP|MMC_PENDING|KMSG_)'|sed -E 's/\\].*(wlan0: |WLAN_)/] \\1/'|tr -c 'a-zA-Z0-9:=./,@+_\\n-' '_'|cut -c1-132|sed 's/^/OBS=WHEN:/' ;echo OBS=VER:$(systemctl --version|head -1|awk '{print $2}');echo OBS=RULE:$(sha256sum /etc/systemd/network/20-wlan0.network|cut -c1-64);echo OBS=DROP:$(ls /etc/systemd/network/20-wlan0.network.d|tr '\\n' ,);echo OBS=RUN:$(test ! -e /run/systemd/system/e850-wifi.service.d && echo clean||echo exists)","test \"$(sha256sum /usr/local/libexec/e850-wlan-boot.py|cut -c1-64)\" = 07632eafdbd65013f4b0c90b62da8a5d78f26fad779013c62a28401d755a2074;python3 -IB -c 'import runpy;g=runpy.run_path(\"/usr/local/libexec/e850-wlan-boot.py\");g[\"verify_storage_progress\"]();print(\"OBS=MMC:direct4096_ok\");print(\"OBS=LOADED:\"+str(set(g[\"MODULES\"])<=g[\"live_modules\"]()))';echo OBS=CONNECTED:$(iw dev wlan0 link|grep -cx 'Not connected.'||true)","echo OBS=SOURCE:$(sha256sum /usr/local/libexec/e850-wlan-boot.py|cut -c1-64)","echo OBS=INDEX:$(stat -c %s /run/e850-platform-startup.kmsg);echo OBS=EXTRA:$(systemctl show e850-wifi -p ExecStartPost --value|grep -Fc wpa_supplicant@wlan0);echo OBS=COUNTER:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=LATE:$(journalctl -k -b -o cat --no-pager|grep -Fc 'Unexpected interrupt latency');echo OBS=MC:$(journalctl -k -b -o cat --no-pager|grep -Eic 'I/O error|EXT4-fs (error|warning)|JBD2:.*(error|abort)|(mmc0:|mmcblk0:|12100000.dwmmc0:).*(timeout|timed out|crc error|error -[0-9]+)'||true);echo OBS=PHY:$(iw phy \"$(basename \"$(readlink -f /sys/class/net/wlan0/phy80211)\")\" info|grep -Fc '2412 MHz [1] (20.0 dBm)'||true)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 18:22 KST 결과
+
+2162번은 WLBT DBUS_BAAW begin과 end 사이의 dwmmc0 IRQ 지연이다. wlan0가 UP 상태가 된 시각과 실제 저장 진행을 검사한다. e850-platform-obs-385d08c7b178.json 8b316555eb2daf82acac576a41d8d7911c9f9db3439c8472c5aa6794cb1b3076. 원문 SHA256 c96da241915495f8b3a79dc3ea8a32a841f8aef13affbba00eb2733610915feb 재구성 일치, 기존 pending_irq_record=True, IF 0x1003, PHY 미인증. before_phy 1회만 기록됐다. 기존 검증기 자체 파일의 첫 4096 B 직접 읽기와 블록 읽기 카운터 증가·ext4 결함을 함께 검사한다. 사전 길이 검사에서 초과 명령을 분리했다.
