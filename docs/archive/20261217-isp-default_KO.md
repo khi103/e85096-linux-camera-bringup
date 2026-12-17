@@ -2755,3 +2755,83 @@ OUTER
 ### 17:36 KST 결과
 
 38c8379의 별도 후보 배치와 서비스 검증이 실보드에서 성공했다. 기본 부팅은 원본 그대로다. 다음은 FTDI로 한 번만 후보를 선택하고 새 EMS, 카메라 서비스, GUI를 확인한다. 07d9c623에서 두 서비스 파일 검증·등록, /opt/e850-isp/e850-isp.py 수정본 교체와 복구본 보관, 별도 /boot/e850-isp-ems-f0f430e3의 20개 파일 검사를 통과했다. PREBOOT_CHECK_OK에서 47°C, 남은 공간 400604 KiB. e850-platform-obs-71ab92b9817a.json SHA256 9fbe0033110a9cfa735440eec24a2d8f1a8212dbb61496399c3e997b54fe6649. UART 실행기는 기존 재생 시험에 쓴 본체에 실제 RAM 검사기 경로와 SHA를 결합해 bash와 내외부 Python 구문, ACM 한 줄 727 B를 검증했다. 실제 시험 부팅은 아직 실행 전이다. FTDI 수신과 원본 보존을 확인한 후 정상 재시작한다. U-Boot에서 크기·CRC·DT 불일치, 보드 이상 시 멈추며 저장 환경은 변경하지 않는다.
+
+### FTDI 제어기 전용 결과 크기와 해시 확인
+
+WSL Ubuntu · SHA256 `13bfd46641ebc40d164077682b5c3be4bce3f18f260db2a512feac5bf51c2508`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/python3 -I - "$HOME/.local/share/e850-evidence/e850-isp-once-3yv_c6xn" <<'PY'
+import sys,pathlib,hashlib
+p=pathlib.Path(sys.argv[1])
+assert p.resolve()==p and p.is_dir() and p.stat().st_uid==0
+for q in sorted(p.iterdir()):
+ if q.is_file() and not q.is_symlink() and q.stat().st_size<16777216:
+  print(q.name,q.stat().st_size,hashlib.sha256(q.read_bytes()).hexdigest())
+PY
+```
+
+### 새 부팅과 모듈 식별자, 원격 경로 및 아이콘 확인
+
+WSL Ubuntu · SHA256 `701d786b7cd37d49c4dad6a70d208965f0af4fd0f8d59ade0616a5174e92693c`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","echo OBS=BOOT:$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64);echo OBS=STARTSHA:$(sha256sum /run/e850-platform-startup.kmsg|cut -c1-64);echo OBS=SYSTEM:$(systemctl is-system-running || true):$(wc -l </proc/modules):$(cut -d. -f1 /proc/uptime);echo OBS=P24:$(cat /sys/fs/ext4/mmcblk0p24/errors_count):$(df -k /boot|tail -1|awk '{print $4}');echo OBS=EXT4:$(dmesg|grep -ci 'EXT4-fs.*recovery complete'||true)","for p in /etc/systemd/system/e850-platform.service /opt/e850-hdmi-init/startup.py /opt/e850-camera/e850-camera.py /opt/e850-isp/e850-isp.py /sys/module/ems/notes/.note.gnu.build-id /sys/module/fimc_is/notes/.note.gnu.build-id /sys/module/is_cis_ov5647/notes/.note.gnu.build-id; do echo OBS=ID:$p:$(sha256sum \"$p\"|cut -c1-64);done","for p in e850-isp@e850 e850-isp-icon@e850 e850-camera@e850 e850-camera-icon@e850 e850-wifi e850-access e850-xfce@e850 e850-platform e850-poweroff.socket;do echo OBS=UNIT:$p:$(systemctl show \"$p\" -p ActiveState -p SubState -p Result --value|tr '\\n' ',');done","for p in 14410000.is_sensor1 14430000.exynos_is;do d=/sys/bus/platform/devices/$p;echo OBS=CAM:$p:$(cat $d/power/runtime_status):$(cat $d/power/runtime_usage);done;echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=CAMERA:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=HEAP:$(stat -c %a.%u.%g /dev/dma_heap/system-uncached);echo OBS=START:$(wc -c </run/e850-platform-startup.kmsg);echo OBS=TAINT:$(cat /proc/sys/kernel/tainted)","echo OBS=OV:$(dmesg|grep -ic 'single OV5647 front module'||true);echo OBS=CAL_SKIP:$(dmesg|grep -ic 'not used EEPROM/OTP cal'||true);echo OBS=CAL_FAIL:$(dmesg|grep -icE '(EEPROM|OTP|load_cal|apply_tune_set).*(fail|crc err)'||true);echo OBS=ISP_REQ:$(dmesg|grep -icE 'setfile_ov5647.bin|is_lib.bin|is_rta.bin'||true);echo OBS=DEFER:$(wc -l </sys/kernel/debug/devices_deferred);echo OBS=UART:$(cat /sys/class/tty/console/active|tr ' ' '_');echo OBS=KMSG:$(test -r /dev/kmsg && echo readable || echo unavailable)","p=/run/e850-desktop-e850/workspace/Desktop;for n in OV5647.desktop OV5647-ISP.desktop PowerOff.desktop;do echo OBS=ICON:$n:$(test -x \"$p/$n\" && echo yes || echo no);done;echo OBS=FWDIR:$(cat /sys/module/firmware_class/parameters/path);echo OBS=LISTENER:$(find /run/e850-camera -type s 2>/dev/null|wc -l)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+r=$?
+powershell.exe -NoProfile -NonInteractive -Command '
+$ErrorActionPreference="Stop"
+$ssh = @(Get-Process -Name ssh -ErrorAction SilentlyContinue)
+$vnc = @(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+"SSH "+$ssh.Count+" VIEWER "+$vnc.Count
+$tcp = @(Get-NetTCPConnection -ErrorAction Stop)
+"SSH_UP "+@($tcp|Where-Object {$ssh.Id -contains $_.OwningProcess -and $_.RemotePort -eq 2222 -and $_.State -eq "Established"}).Count
+"TUNNEL "+@($tcp|Where-Object {$ssh.Id -contains $_.OwningProcess -and $_.LocalAddress -eq "127.0.0.1" -and $_.LocalPort -eq 15990 -and $_.State -eq "Listen"}).Count
+"VIEW "+@($tcp|Where-Object {$vnc.Id -contains $_.OwningProcess -and $_.RemoteAddress -eq "127.0.0.1" -and $_.RemotePort -eq 15990 -and $_.State -eq "Established"}).Count
+'
+exit "$r"
+```
+
+### 17:38 KST 결과
+
+af513c1의 FTDI 단발 부팅에서 원본 확인, 정상 재부팅, 새 프롬프트, 커널·initramfs·DT CRC와 Linux ACM 순서를 모두 확인했다. 다음은 실보드 서비스와 새 모듈의 식별자 확인이다. U-Boot 저장 설정 변경 없음. FTDI_READY 1773, CONTROL 0, THREE_CRC_FDT_OK, KERNEL_ACM_ORDER_OK 후 종료 0. 제어 기록 e850-platform-obs-c54a9f0f3353.json SHA256 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. 비공개 e850-isp-once-3yv_c6xn 안의 progress.log 4368 B SHA256 7faeb490d56ebce60f070fa699ef5444463fcf9abccbf013e0a0215b80ea4ecd, session.log 150632 B SHA256 ad70fe91253b6e485f2d64a516c468172e712054f1a79f82734ed563bc1f135d. 새 부팅 관측은 기존 07d9c623 거부 조건 및 UID·UDC·온도 게이트, ACM 7개 명령 최대 863 B, bash 구문을 확인했다. 이 시점에서는 서비스와 상시 부팅은 미판정이다.

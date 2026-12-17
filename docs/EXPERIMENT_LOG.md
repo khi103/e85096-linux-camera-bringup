@@ -5694,3 +5694,7 @@ d2e57af 후 후보 입력 RAM 전송 일치, 실물 기존 RAW 활성과 보존�
 ## 2026-12-17 17:36 KST · [ISP·EMS 후보와 서비스 실물 배치](archive/20261217-isp-default_KO.md)
 
 38c8379의 별도 후보 배치와 서비스 검증이 실보드에서 성공했다. 기본 부팅은 원본 그대로다. 다음은 FTDI로 한 번만 후보를 선택하고 새 EMS, 카메라 서비스, GUI를 확인한다. 07d9c623에서 두 서비스 파일 검증·등록, /opt/e850-isp/e850-isp.py 수정본 교체와 복구본 보관, 별도 /boot/e850-isp-ems-f0f430e3의 20개 파일 검사를 통과했다. PREBOOT_CHECK_OK에서 47°C, 남은 공간 400604 KiB. e850-platform-obs-71ab92b9817a.json SHA256 9fbe0033110a9cfa735440eec24a2d8f1a8212dbb61496399c3e997b54fe6649. UART 실행기는 기존 재생 시험에 쓴 본체에 실제 RAM 검사기 경로와 SHA를 결합해 bash와 내외부 Python 구문, ACM 한 줄 727 B를 검증했다. 실제 시험 부팅은 아직 실행 전이다. FTDI 수신과 원본 보존을 확인한 후 정상 재시작한다. U-Boot에서 크기·CRC·DT 불일치, 보드 이상 시 멈추며 저장 환경은 변경하지 않는다.
+
+## 2026-12-17 17:38 KST · [ISP·EMS 단발 부팅](archive/20261217-isp-default_KO.md)
+
+af513c1의 FTDI 단발 부팅에서 원본 확인, 정상 재부팅, 새 프롬프트, 커널·initramfs·DT CRC와 Linux ACM 순서를 모두 확인했다. 다음은 실보드 서비스와 새 모듈의 식별자 확인이다. U-Boot 저장 설정 변경 없음. FTDI_READY 1773, CONTROL 0, THREE_CRC_FDT_OK, KERNEL_ACM_ORDER_OK 후 종료 0. 제어 기록 e850-platform-obs-c54a9f0f3353.json SHA256 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. 비공개 e850-isp-once-3yv_c6xn 안의 progress.log 4368 B SHA256 7faeb490d56ebce60f070fa699ef5444463fcf9abccbf013e0a0215b80ea4ecd, session.log 150632 B SHA256 ad70fe91253b6e485f2d64a516c468172e712054f1a79f82734ed563bc1f135d. 새 부팅 관측은 기존 07d9c623 거부 조건 및 UID·UDC·온도 게이트, ACM 7개 명령 최대 863 B, bash 구문을 확인했다. 이 시점에서는 서비스와 상시 부팅은 미판정이다.
