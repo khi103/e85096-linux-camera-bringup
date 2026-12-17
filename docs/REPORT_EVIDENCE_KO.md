@@ -1,6 +1,6 @@
 # 최종 실습 가이드의 기능 검증 증거
 
-**하드웨어 ISP → Xfce → Windows**. [단기 기준](archive/20261217-isp-window_KO.md)과 [후속 실측](archive/20261217-isp-live_KO.md)을 구분한다. `b915c2c`에서 원격 창 변화 35회, `001f22a`에서 960쌍 반환과 보드 Xfce 528회 갱신을 확인했다. 후자의 X11 3장 윗변에 각 309픽셀 불일치가 남아 있다. 수신 속도와 표시 빈도는 별도다. 원본 영상과 격자는 비공개로 보존한다.
+[실제 ISP·RAW 연속 구동](archive/20261217-isp-service_KO.md) `a44334c`의 ISP 1886요청, 601회 표시, X11 실제 창 3장과 시각, RAW 62개 수신 및 60회 표시를 사용한다. [PC 관측](archive/20261217-isp-live_KO.md)은 `b915c2c`에서 VNC 색 표본 35회 변화로 별도 검증했다. 보드의 20.01회/s는 Windows 수신률과 구분한다. 원문은 비공개로 보존한다.
 
 [15:00 KST 단일 ISP 실측](archive/20261217-isp-eof_KO.md) cae1eba. e850-isp-observation-zq0rfc8q/frame/m0p.nv12, m0p.ppm, review.json은 M0P 1번 프레임의 전달 성공과 화질 실패를 함께 보여준다. tail.kmsg #2592~2631과 health.json에서 수직 소거 구간 설정과 FS/FE 정합, CAM 복귀를 확인한다. 보고서의 오류 분석에 사용하며 정상 컬러 예시로 쓰지 않는다. 원본은 비공개로 보존한다.
 
