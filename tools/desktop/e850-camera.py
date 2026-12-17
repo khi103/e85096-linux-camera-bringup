@@ -18,6 +18,8 @@ import sys
 import time
 
 HOME = Path('/run/e850-camera')
+# Outside both systemd RuntimeDirectory trees. Keep the inode until reboot.
+CAMERA_LOCK = Path('/run/e850-ov5647.lock')
 CIS = Path('/sys/bus/platform/devices/14410000.is_sensor1')
 CORE = Path('/sys/bus/platform/devices/14430000.exynos_is')
 PRINTK = Path('/proc/sys/kernel/printk')
@@ -371,7 +373,36 @@ def capture_session(client, mon, validate, f, slot):
     return count, sent, round(elapsed, 3), mon.peak, mon.last
 
 
+@contextmanager
+def camera_owner():
+    """Serialize RAW and ISP over the entire device lifetime, including teardown."""
+    flags = os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
+    fd = os.open(CAMERA_LOCK, flags, 0o600)
+    try:
+        st = os.fstat(fd)
+        require(stat.S_ISREG(st.st_mode) and st.st_uid == os.geteuid()
+                and st.st_nlink == 1 and stat.S_IMODE(st.st_mode) == 0o600,
+                'camera lock identity')
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+    finally:
+        os.close(fd)
+
+
 def session(client, account, validate, mon):
+    with camera_owner() as acquired:
+        if not acquired:
+            # Existing client already handles EOF before the readiness byte.
+            print('BUSY OV5647', flush=True)
+            return
+        return raw_session(client, account, validate, mon)
+
+
+def raw_session(client, account, validate, mon):
     idle()
     with ExitStack() as stack:
         mon.configured = False

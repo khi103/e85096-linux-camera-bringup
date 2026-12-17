@@ -134,6 +134,66 @@ class Observation(ctypes.Structure):
                    ('request', 'frame', 'y_min', 'y_max', 'y_mean', 'u_mean', 'v_mean')])
 
 
+def guarded_observation(camera, monitor, preflight, prepare, request, deadline_ns,
+                        render, directory, *, source):
+    """One experiment, never a boot service. No sensor operation on import.
+
+    camera is the matching e850-camera module. The owner must attach Monitor
+    beforehand. preflight verifies the selected binaries, calibration, module
+    bindings and recovery. prepare(check) owns the nodes and mappings through
+    a context manager, including cleanup if configuration fails.
+    """
+    if (source not in ('camera', 'synthetic') or not callable(render)
+            or type(request) is not int or not 0 < request < 2**32
+            or type(deadline_ns) is not int or not 0 < deadline_ns < 2**64):
+        raise ValueError('invalid experiment')
+
+    def check():
+        if camera.STOP or time.monotonic_ns() >= deadline_ns:
+            raise InterruptedError('capture cancelled or expired')
+        # Monitor.drain checks all zones at its existing 50 ms cadence.
+        monitor.drain(False)
+        if monitor.peak >= 76000:
+            raise RuntimeError('capture thermal limit')
+        return monitor.peak
+
+    with camera.camera_owner() as acquired:
+        if not acquired:
+            raise BlockingIOError('OV5647 busy')
+        if not isinstance(monitor, camera.Monitor) or monitor.last is None:
+            raise RuntimeError('missing log continuity')
+        camera.idle()
+        monitor.peak = camera.thermal()
+        check()
+        if preflight() is not True:
+            raise RuntimeError('unverified ISP inputs')
+        monitor.next_check = 0
+        check()
+        root = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+        try:
+            st = os.fstat(root)
+            if st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != 0o700:
+                raise PermissionError('private observation directory required')
+            if os.listdir(root):
+                raise FileExistsError('prior observation')
+            try:
+                with prepare(check) as (lib, session, trial):
+                    check()
+                    values = _collect(lib, session, trial, request, deadline_ns, check, root)
+            finally:
+                try:
+                    camera.idle()
+                finally:
+                    monitor.next_check = 0
+                    monitor.drain(False)
+            # Keep diagnostic NV12 on failed teardown. Publish a review only
+            # after the devices have closed and the final monitor check passed.
+            values['peak_mc'] = max(values['peak_mc'], monitor.peak)
+            return review_output(root, values, render, source=source)
+        finally:
+            os.close(root)
+
+
 def collect_and_review(lib, session, trial, request, deadline_ns, monitor, render,
                        directory, *, source):
     """The caller owns configured session/trial pointers, monitor and cleanup.
@@ -146,6 +206,17 @@ def collect_and_review(lib, session, trial, request, deadline_ns, monitor, rende
     if (type(request) is not int or not 0 < request < 2**32
             or type(deadline_ns) is not int or not time.monotonic_ns() < deadline_ns < 2**64):
         raise ValueError('invalid request or deadline')
+    root = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+    try:
+        if set(os.listdir(root)).intersection(('m0p.ppm', 'review.json')):
+            raise FileExistsError('prior observation')
+        values = _collect(lib, session, trial, request, deadline_ns, monitor, root)
+        return review_output(root, values, render, source=source)
+    finally:
+        os.close(root)
+
+
+def _collect(lib, session, trial, request, deadline_ns, monitor, root):
     errors = []
 
     @ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
@@ -164,14 +235,8 @@ def collect_and_review(lib, session, trial, request, deadline_ns, monitor, rende
                         type(check), ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(Observation)]
     collect.restype = ctypes.c_int
     result = Observation()
-    root = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
-    try:
-        if set(os.listdir(root)).intersection(('m0p.ppm', 'review.json')):
-            raise FileExistsError('prior observation')
-        rc = collect(session, trial, request, deadline_ns, check, None, root, ctypes.byref(result))
-        values = {k: getattr(result, k) for k, _ in Observation._fields_}
-        if rc or errors:
-            raise OSError(-rc, str(values)) from (errors[0] if errors else None)
-        return review_output(root, values, render, source=source)
-    finally:
-        os.close(root)
+    rc = collect(session, trial, request, deadline_ns, check, None, root, ctypes.byref(result))
+    values = {k: getattr(result, k) for k, _ in Observation._fields_}
+    if rc or errors:
+        raise OSError(-rc, str(values)) from (errors[0] if errors else None)
+    return values
