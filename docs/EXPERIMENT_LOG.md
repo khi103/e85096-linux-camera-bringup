@@ -5430,3 +5430,7 @@ WSL 모의 스트림의 주소 중첩을 수정해 삼성 보정 함수 진입�
 ## 2026-12-17 13:49 KST · [프로필 식별과 시험 입력 전송 전 검사](archive/20261217-isp-integration_KO.md)
 
 기동 프로필 7개와 서비스·HDMI의 실제 바인드가 일치했다. 설치 전 일반 계정 SSH로 비활성 입력을 RAM에 전송한다. COM12 3/3 RC0 e850-platform-obs-73e133875af8.json 9742deee9dae78134ae05b0029e13e7ddca67bb99cf5d969993f068076037840. 44/44/43°C, /dev/shm 1873060 KiB, FW 경로 /lib/firmware. 기존 카메라 서비스 99f06b4c…와 호스트 파일 일치. WSL에서 입력 6개 10520818 B의 길이·SHA256, 부팅 식별자, 셸 구문과 대상 경로를 확인했다. Boot 서비스와 펌웨어는 실행하지 않는다.
+
+## 2026-12-17 13:51 KST · [ISP RAM 수신 성공과 비활성 배치기 점검](archive/20261217-isp-integration_KO.md)
+
+일반 계정 SSH로 /dev/shm의 입력 6개 전송·읽기 대조 완료. 기존 배치기의 새 프로필 경로와 선택 차단 7조건 확인 후 /opt 별도 경로를 준비한다. fbbe2bd 이후 10520818 B 9dc80562061e95d7f31379a421fb5f4137c267696beed31c0057b4b31255802e. 보드 ISP_RAM_CHECKED. e850-isp-stage.py 48c1199d…에서 파생된 7109 B 1a40497745fdc2194af3767f557784c16d717ab5381a11277fd965223a6f984f는 프로필 7개·현행 서비스·기동 파일·TMU·저장 상태를 검증하고 후보만 작성한다. startup.py의 state(False)·dt_preflight·files 21개 선확인 뒤에만 후보 authorized 작성. WSL 실제 파일과 모의 소유권·시스템·커널 의존성 조건에서 정상, 변조, 심볼릭 링크, 중단, 잘못된 모듈 경로, 기존 경로, 온도 실패 총 7건을 확인했다. COM12 dry 16줄 최대 910 B. 이 시점까지 실물 쓰기는 RAM만 완료했다.

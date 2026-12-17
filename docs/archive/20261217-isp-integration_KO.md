@@ -386,3 +386,276 @@ PY
 ### 13:49 KST 결과
 
 기동 프로필 7개와 서비스·HDMI의 실제 바인드가 일치했다. 설치 전 일반 계정 SSH로 비활성 입력을 RAM에 전송한다. COM12 3/3 RC0 e850-platform-obs-73e133875af8.json 9742deee9dae78134ae05b0029e13e7ddca67bb99cf5d969993f068076037840. 44/44/43°C, /dev/shm 1873060 KiB, FW 경로 /lib/firmware. 기존 카메라 서비스 99f06b4c…와 호스트 파일 일치. WSL에서 입력 6개 10520818 B의 길이·SHA256, 부팅 식별자, 셸 구문과 대상 경로를 확인했다. Boot 서비스와 펌웨어는 실행하지 않는다.
+
+### 설치기의 입력 변조·배치·실패 후 선택 차단 검사
+
+WSL Ubuntu · SHA256 `a52fb1957919ee16e9c0e5a93d3a5b21fa1c1ea04685099969ffc4780e8d85d3`
+
+```bash
+set -eu
+python3 -I -B - <<'PY'
+from pathlib import Path as P
+import hashlib,json,os,runpy,sys,tempfile,subprocess
+os.umask(0o077)
+def sha(b):return hashlib.sha256(b).hexdigest()
+boot='6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'
+d=P.home()/'.local/share/e850-evidence'
+pkg=d/'e850-inactive-isp-pair-rpkjujfz'
+manifest=(pkg/'manifest.json').read_bytes()
+assert sha(manifest)=='3a642dbab2a68b1bec78c859dc94100a51327cd70c7405ce7315834269721a5b'
+profile=json.loads(manifest)
+ram='/dev/shm/e850-isp-3a642dbab2a68b'
+dst=profile['target'];cur=profile['source']+'/platform'
+assert dst=='/opt/e850-isp-32dcebb7-c46d27f2' and cur=='/opt/e850-ov-4796ad7d/platform'
+report=(d/'e850-platform-obs-73e133875af8.json').read_bytes()
+assert sha(report)=='9742deee9dae78134ae05b0029e13e7ddca67bb99cf5d969993f068076037840'
+observed=json.loads(report)['details']
+previous={key:[int(mode.split('.')[0]),h] for row in observed if row.startswith('CUR:') for _,key,mode,h in [row.split(':')]}
+assert len(previous)==7 and all(previous[k]==profile['platform'][k] for k in ['startup.py','snapshot.ko','authorized'])
+assert previous['e850-platform.service'][1]=='6978d498088371ef4c5a9d3b8d6102600fb64b7db2177ac85ed8c424b0c106cb'
+assert 'FW:/lib/firmware' in observed
+parts=profile['payload']
+blob=b''
+for key,(n,h) in parts.items():
+ p=pkg/key
+ assert p.resolve()==p and p.name==key and p.stat().st_size==n and sha(p.read_bytes())==h
+ blob+=p.read_bytes()
+assert len(parts)==6
+assert sha(blob)=='9dc80562061e95d7f31379a421fb5f4137c267696beed31c0057b4b31255802e'
+files={'platform/'+k:v for k,v in profile['platform'].items() if k!='authorized'}
+files.update({k:parts[k] for k in ['hdmi.py','trial-initramfs.cpio.gz']})
+sources={k:(cur if P(k).name in ['startup.py','snapshot.ko'] else ram)+'/'+P(k).name for k in files}
+stage=P('tools/boot-stabilization/e850-isp-stage.py').read_text()
+assert sha(stage.encode())=='48c1199d8337e6f6d20f2a1157e195f26b0bd6aa0d3fc8858582a434d9f9c424'
+stage=stage[:stage.index('orig=P(')]+f'orig=P({cur!r})\ndst=P({dst!r})\ntmp=P({ram!r})\nfiles={files!r}\nsources={sources!r}\nprevious={previous!r}\n'+stage[stage.index('def verify():'):]
+def change(a,b):
+ global stage
+ assert stage.count(a)==1,a
+ stage=stage.replace(a,b)
+change('a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a',boot)
+change("st.st_nlink==(2 if p==orig/'fimc-is.ko' else 1)","st.st_nlink==1")
+a=stage.index(" checked(orig/'startup.py'")
+b=stage.index(" ops=runpy.run_path",a)
+stage=stage[:a]+r'''
+ need(sha(read('/proc/sys/kernel/random/boot_id').encode())=='@BOOT@','boot changed')
+ need(read('/sys/module/firmware_class/parameters/path')=='/lib/firmware','fw search')
+ need(read('/sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status')=='suspended','sensor')
+ need(read('/sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs')=='1','DVFS')
+ need(set(p.name for p in orig.iterdir())==set(previous),'original inventory')
+ for key,(n,h) in previous.items():
+  owned(orig/key);checked(orig/key,h,n)
+ need((orig/'e850-platform.service').samefile('/etc/systemd/system/e850-platform.service'),'unit')
+ need((orig.parent/'hdmi.py').samefile('/opt/e850-hdmi-init/startup.py'),'HDMI')
+ checked(orig.parent/'hdmi.py','5c7708ffbf589e38867662f8133f886ba256183621be45e9d90cbecb2c2645b7',27508)
+ checked(P('/opt/e850-camera/e850-camera.py'),'287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9',18384)
+ checked(P('/usr/local/libexec/e850-wlan-boot.py'),'07632eafdbd65013f4b0c90b62da8a5d78f26fad779013c62a28401d755a2074',15072)
+ root=P('/boot/e850-r3-tmu-trial')
+ need(sha((root/'trial-initramfs.cpio.gz').read_bytes())=='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643','boot image')
+ need(sha((root/'ov5647.dtb').read_bytes())=='30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af','dtb')
+ for name in ('e850-platform','e850-hdmi-init','e850-camera@e850'):
+  need(s.check_output(['systemctl','is-active',name],text=True,timeout=6).strip()=='active',name)
+'''.replace('@BOOT@',boot)+stage[b:]
+change('checked(tmp/k,h,n)','checked(P(sources[k]),h,n)')
+change(' dst.mkdir(mode=0o700)'," dst.mkdir(mode=0o700)\n (dst/'platform').mkdir(mode=0o700)")
+change('for key,b in inputs.items():write(key,b)',"for key,b in inputs.items():\n  ops['temps']();write(key,b)")
+change("syncdir(dst);syncdir(dst.parent)","syncdir(dst/'platform');syncdir(dst);syncdir(dst.parent)")
+for k in ['startup.py','fimc-is.ko','is-cis-ov5647.ko']:
+ change("dst/'"+k+"'","dst/'platform/"+k+"'")
+change("write('authorized',auth);syncdir(dst)","write('platform/authorized',auth);syncdir(dst/'platform')")
+change("set(p.name for p in dst.iterdir())==set(files)|{'authorized'}","{str(p.relative_to(dst)) for p in dst.rglob('*')}==set(files)|{'platform','platform/authorized'}")
+compile(stage,'stage','exec')
+assert not any(t in stage for t in ['--activate','rmmod','insmod','modprobe','reboot','poweroff','saveenv','55000'])
+assert stage.index('ops=verify()')<stage.index('dst.mkdir(')<stage.index('new=runpy.run_path')<stage.index("write('platform/authorized'")
+print('ROOT_STAGE',len(stage),sha(stage.encode()))
+from types import SimpleNamespace as NS
+real=dict(paths=[])
+assert sha(stage.encode())=='1a40497745fdc2194af3767f557784c16d717ab5381a11277fd965223a6f984f'
+for case in ['ok','hash','link','partial','selection','occupied','thermal']:
+ with tempfile.TemporaryDirectory() as dtmp:
+  f=P(dtmp)
+  env={'__name__':'fixture'}
+  exec(stage,env)
+  source=f/'ram';source.mkdir(mode=0o700)
+  orig=f/'existing';orig.mkdir(mode=0o700)
+  env.update(tmp=source,orig=orig,dst=f/'separate')
+  new=env['dst']
+  if case=='occupied':new.mkdir()
+  byname={'startup.py':P('/tmp/e850-temp-dnr86irx/p2'),'snapshot.ko':P('/tmp/e850-tmu-cuE5LLae/snapshot.ko')}
+  for name,(n,h) in files.items():
+   k=P(name).name
+   local=(orig if k in byname else source)/k
+   content=byname.get(k,pkg/k).read_bytes()
+   assert len(content)==n and sha(content)==h
+   if case=='link' and k=='fimc-is.ko':local.symlink_to(pkg/k)
+   else:local.write_bytes(content+(b'x' if case=='hash' and k=='hdmi.py' else b''))
+   env['sources'][name]=str(local)
+  auth=b'E850-APPROVED-COLD-TRIAL\n'
+  (orig/'authorized').write_bytes(auth)
+  def check_owner(p):
+   assert p.resolve()==p and p.stat().st_uid==os.getuid() and not (p.stat().st_mode&0o022)
+  def sample():
+   if case=='thermal':raise RuntimeError('temperature')
+   return {}
+  def load(path):
+   assert P(path)==new/'platform/startup.py' and sha(P(path).read_bytes())==previous['startup.py'][1]
+   def state(activate):assert activate is False
+   def paths():
+    if case=='partial':raise RuntimeError('preflight')
+    q=json.loads((new/'platform/startup-plan.json').read_text())
+    v={row['name']:new/'platform'/row['path'] for row in q['modules']}
+    assert len(v)==21
+    if case=='selection':v['fimc_is']=orig/'fimc-is.ko'
+    return v
+   return dict(state=state,dt_preflight=lambda:None,files=paths,live=lambda n:True,PLAN={'baseline':['ems']})
+  env.update(owned=check_owner,verify=lambda:dict(temps=sample),runpy=NS(run_path=load),time=NS(sleep=lambda t:None))
+  try:env['main']()
+  except (OSError,RuntimeError) as exc:
+   assert case!='ok' and not (new/'platform/authorized').exists()
+   print(case,type(exc).__name__,str(exc)[:25])
+  else:
+   assert case=='ok' and (new/'platform/authorized').read_bytes()==auth
+   assert {str(p.relative_to(new)) for p in new.rglob('*')}==set(files)|{'platform','platform/authorized'}
+  assert (orig/'authorized').read_bytes()==auth
+PY
+```
+
+### 실제 기동 파일을 그대로 둔 COM12 별도 배치와 읽기 대조
+
+WSL Ubuntu · SHA256 `6807680893c76d370c9aa0e5580b5294792db655c8834b29a1ea2c8a2b2e9fdd`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+from pathlib import Path as P
+import hashlib,json,os,runpy,sys,tempfile,subprocess
+os.umask(0o077)
+def sha(b):return hashlib.sha256(b).hexdigest()
+boot='6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'
+d=P.home()/'.local/share/e850-evidence'
+pkg=d/'e850-inactive-isp-pair-rpkjujfz'
+manifest=(pkg/'manifest.json').read_bytes()
+assert sha(manifest)=='3a642dbab2a68b1bec78c859dc94100a51327cd70c7405ce7315834269721a5b'
+profile=json.loads(manifest)
+ram='/dev/shm/e850-isp-3a642dbab2a68b'
+dst=profile['target'];cur=profile['source']+'/platform'
+assert dst=='/opt/e850-isp-32dcebb7-c46d27f2' and cur=='/opt/e850-ov-4796ad7d/platform'
+report=(d/'e850-platform-obs-73e133875af8.json').read_bytes()
+assert sha(report)=='9742deee9dae78134ae05b0029e13e7ddca67bb99cf5d969993f068076037840'
+observed=json.loads(report)['details']
+previous={key:[int(mode.split('.')[0]),h] for row in observed if row.startswith('CUR:') for _,key,mode,h in [row.split(':')]}
+assert len(previous)==7 and all(previous[k]==profile['platform'][k] for k in ['startup.py','snapshot.ko','authorized'])
+assert previous['e850-platform.service'][1]=='6978d498088371ef4c5a9d3b8d6102600fb64b7db2177ac85ed8c424b0c106cb'
+assert 'FW:/lib/firmware' in observed
+parts=profile['payload']
+blob=b''
+for key,(n,h) in parts.items():
+ p=pkg/key
+ assert p.resolve()==p and p.name==key and p.stat().st_size==n and sha(p.read_bytes())==h
+ blob+=p.read_bytes()
+assert len(parts)==6
+assert sha(blob)=='9dc80562061e95d7f31379a421fb5f4137c267696beed31c0057b4b31255802e'
+files={'platform/'+k:v for k,v in profile['platform'].items() if k!='authorized'}
+files.update({k:parts[k] for k in ['hdmi.py','trial-initramfs.cpio.gz']})
+sources={k:(cur if P(k).name in ['startup.py','snapshot.ko'] else ram)+'/'+P(k).name for k in files}
+stage=P('tools/boot-stabilization/e850-isp-stage.py').read_text()
+assert sha(stage.encode())=='48c1199d8337e6f6d20f2a1157e195f26b0bd6aa0d3fc8858582a434d9f9c424'
+stage=stage[:stage.index('orig=P(')]+f'orig=P({cur!r})\ndst=P({dst!r})\ntmp=P({ram!r})\nfiles={files!r}\nsources={sources!r}\nprevious={previous!r}\n'+stage[stage.index('def verify():'):]
+def change(a,b):
+ global stage
+ assert stage.count(a)==1,a
+ stage=stage.replace(a,b)
+change('a5466bbd8095350508b447997fa9afe607d10dd78025cdf6fa01731a57f7501a',boot)
+change("st.st_nlink==(2 if p==orig/'fimc-is.ko' else 1)","st.st_nlink==1")
+a=stage.index(" checked(orig/'startup.py'")
+b=stage.index(" ops=runpy.run_path",a)
+stage=stage[:a]+r'''
+ need(sha(read('/proc/sys/kernel/random/boot_id').encode())=='@BOOT@','boot changed')
+ need(read('/sys/module/firmware_class/parameters/path')=='/lib/firmware','fw search')
+ need(read('/sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status')=='suspended','sensor')
+ need(read('/sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs')=='1','DVFS')
+ need(set(p.name for p in orig.iterdir())==set(previous),'original inventory')
+ for key,(n,h) in previous.items():
+  owned(orig/key);checked(orig/key,h,n)
+ need((orig/'e850-platform.service').samefile('/etc/systemd/system/e850-platform.service'),'unit')
+ need((orig.parent/'hdmi.py').samefile('/opt/e850-hdmi-init/startup.py'),'HDMI')
+ checked(orig.parent/'hdmi.py','5c7708ffbf589e38867662f8133f886ba256183621be45e9d90cbecb2c2645b7',27508)
+ checked(P('/opt/e850-camera/e850-camera.py'),'287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9',18384)
+ checked(P('/usr/local/libexec/e850-wlan-boot.py'),'07632eafdbd65013f4b0c90b62da8a5d78f26fad779013c62a28401d755a2074',15072)
+ root=P('/boot/e850-r3-tmu-trial')
+ need(sha((root/'trial-initramfs.cpio.gz').read_bytes())=='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643','boot image')
+ need(sha((root/'ov5647.dtb').read_bytes())=='30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af','dtb')
+ for name in ('e850-platform','e850-hdmi-init','e850-camera@e850'):
+  need(s.check_output(['systemctl','is-active',name],text=True,timeout=6).strip()=='active',name)
+'''.replace('@BOOT@',boot)+stage[b:]
+change('checked(tmp/k,h,n)','checked(P(sources[k]),h,n)')
+change(' dst.mkdir(mode=0o700)'," dst.mkdir(mode=0o700)\n (dst/'platform').mkdir(mode=0o700)")
+change('for key,b in inputs.items():write(key,b)',"for key,b in inputs.items():\n  ops['temps']();write(key,b)")
+change("syncdir(dst);syncdir(dst.parent)","syncdir(dst/'platform');syncdir(dst);syncdir(dst.parent)")
+for k in ['startup.py','fimc-is.ko','is-cis-ov5647.ko']:
+ change("dst/'"+k+"'","dst/'platform/"+k+"'")
+change("write('authorized',auth);syncdir(dst)","write('platform/authorized',auth);syncdir(dst/'platform')")
+change("set(p.name for p in dst.iterdir())==set(files)|{'authorized'}","{str(p.relative_to(dst)) for p in dst.rglob('*')}==set(files)|{'platform','platform/authorized'}")
+compile(stage,'stage','exec')
+assert not any(t in stage for t in ['--activate','rmmod','insmod','modprobe','reboot','poweroff','saveenv','55000'])
+assert stage.index('ops=verify()')<stage.index('dst.mkdir(')<stage.index('new=runpy.run_path')<stage.index("write('platform/authorized'")
+print('ROOT_STAGE',len(stage),sha(stage.encode()))
+import gzip,base64
+raw=stage.encode()
+packed=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(packed))==raw
+src='/run/e850-pair-'+token+'/stage.py'
+extra=['umask 077; mkdir -m 700 '+str(P(src).parent)]
+extra.extend(f"umask 077; printf %s '{packed[i:i+490]}' >> {src}.b64" for i in range(0,len(packed),490))
+extra.append(f'umask 077; base64 -d {src}.b64 | gzip -d > {src};test "$(sha256sum {src}|cut -c1-64)" = {sha(raw)} && systemd-run --unit=e850-isp-stage-{token} --property=RuntimeMaxSec=120 --property=SendSIGKILL=no /usr/bin/python3 -I -B {src}')
+print('UNIT',token)
+job='e850-isp-stage-'+token
+assert sha(raw)=='1a40497745fdc2194af3767f557784c16d717ab5381a11277fd965223a6f984f'
+extra.extend(['for i in 1 2 3 4 5;do if ! systemctl is-active --quiet '+job+'; then break;fi;sleep 1;done']*3)
+extra.append("journalctl -b -u "+job+" -o cat --no-pager|grep -E '^ISP_ROOT|^STAGE_STOP|Error|^TMU'|tail -6|cut -c1-120|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=JOB:/';echo OBS=RC:$(systemctl show "+job+" -p ExecMainStatus --value);if test -f "+dst+"/platform/authorized; then echo OBS=AUTH:$(sha256sum "+dst+"/platform/authorized|cut -c1-64);fi")
+extra.append('for p in '+dst+'/* '+dst+'/platform/*;do if test -f "$p";then echo OBS=INST:$(basename "$p"):$(sha256sum "$p"|cut -c1-64);fi;done;echo OBS=OS:$(systemctl is-system-running);echo OBS=EXT4:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=LOAD:$(sha256sum /sys/module/fimc_is/notes/.note.gnu.build-id|cut -c1-64)')
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+expect={P(k).name:h for k,(n,h) in files.items()}
+expect['authorized']=previous['authorized'][1]
+actual={k:h for row in res['details'] if row.startswith('INST:') for _,k,h in [row.split(':')]}
+assert expect==actual
+assert set(['JOB:ISP_ROOT_STAGE_PASS_21_NO_LOAD','EXT4:0','OS:running','AUTH:'+previous['authorized'][1],'LOAD:a853f7f2194a793884809a4b423b395d630391793c2949f12a8e29e2f44477a2']).issubset(res['details'])
+print("HELD_NO_ACTIVATION",len(actual))
+PY
+```
+
+### 13:51 KST 결과
+
+일반 계정 SSH로 /dev/shm의 입력 6개 전송·읽기 대조 완료. 기존 배치기의 새 프로필 경로와 선택 차단 7조건 확인 후 /opt 별도 경로를 준비한다. fbbe2bd 이후 10520818 B 9dc80562061e95d7f31379a421fb5f4137c267696beed31c0057b4b31255802e. 보드 ISP_RAM_CHECKED. e850-isp-stage.py 48c1199d…에서 파생된 7109 B 1a40497745fdc2194af3767f557784c16d717ab5381a11277fd965223a6f984f는 프로필 7개·현행 서비스·기동 파일·TMU·저장 상태를 검증하고 후보만 작성한다. startup.py의 state(False)·dt_preflight·files 21개 선확인 뒤에만 후보 authorized 작성. WSL 실제 파일과 모의 소유권·시스템·커널 의존성 조건에서 정상, 변조, 심볼릭 링크, 중단, 잘못된 모듈 경로, 기존 경로, 온도 실패 총 7건을 확인했다. COM12 dry 16줄 최대 910 B. 이 시점까지 실물 쓰기는 RAM만 완료했다.
