@@ -5732,3 +5732,7 @@ f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장�
 ## 2026-12-17 17:59 KST · [3AA 진단 원문의 초기 순환 구간 처리](archive/20261217-isp-default_KO.md)
 
 493cb1c의 회수기에서 첫 17 B 뒤에 EPIPE가 확인됐다. 저장된 실시간 기록과 커널 순환 구간을 따로 읽어 원문 일치 여부를 판정한다. 카메라를 다시 기동하지 않는다. e850-platform-obs-f7476ca95633.json SHA256 2e5c8674c03635360f5c8c7f9e32ffea7dd5e0b1d76cf0f82744f2566c894da0. R229의 17 B 이후 EPIPE 재현 및 원문 두 조각 보존 확인. 사후 회수기 SHA256 8e600c77bbf6980b2d708a54b357e4227de65ff158e431055b6c0c6cb075b7ff, 전송 6개 최대 871 B. /dev/kmsg 읽기 위치 변동과 카메라 촬영 중의 3AA 결함을 구분한다.
+
+## 2026-12-17 18:01 KST · [실제 F185~187 실패 경계와 다음 시도](archive/20261217-isp-default_KO.md)
+
+4ea09b3의 사후 수집과 실시간 감시에서 순번 0~3238을 전부 복원했다. ISP 요청 183까지 반환, F185~187은 3AA NDONE이다. RAW 속도·기존 기본 부팅을 보존하고 ISP 경로에서만 수직 블랭킹을 늘리는 30 fps 후보를 검증한다. 비공개 e850-isp-observation-n3v3qoov/capture.tar 430080 B SHA256 433d97f711dfc0c50512199825ee39848a1e003a55e52430e089662ec0470823. e850-platform-obs-1e210a5dd322.json f9dc30d5d360933dcf0a673be4cc292bd2caa853b54235946efb0301eedf4a0e. EPIPE 위치 17,34 B, 442→812→1143과 이후 구간의 중복 1919행 원문 일치. 3XP·M0P 184쌍, 완료 간격 중앙값 16.010 ms, 3XP 첫·끝 2.929초. #3057 FS/FE 동시 관측, #3058 LATE_SHOT, #3059 CheckInputCritical 0x4000, F185~187 NDONE, 3AA 187/186, ISP·MCS 184/184, stop 0, IRQ·펌웨어·전원 반환. #46 정상 1886쌍의 중앙값 15.998 ms여서 간격 자체를 유일 원인으로 단정하지 않는다. 새 부팅에서 CSI_ROUTED 139 4 이후 F184까지 완료했다. RESET 또는 과거 DVS 파일 공유가 원인인 증거는 없다. OV5647 VGA 58,333,000 Hz와 HTS 1852, VTS 504에서 활성 480행 외 24행뿐이다. ISP에만 1050행을 적용해 VBLANK를 570행으로 늘리고 실제 입력 간격과 3AA/ISP/MCS 계수, Xfce, RAW 전환을 판정한다. 출력 갱신 주기는 20 Hz를 유지한다.

@@ -3683,3 +3683,97 @@ PY
 ### 17:59 KST 결과
 
 493cb1c의 회수기에서 첫 17 B 뒤에 EPIPE가 확인됐다. 저장된 실시간 기록과 커널 순환 구간을 따로 읽어 원문 일치 여부를 판정한다. 카메라를 다시 기동하지 않는다. e850-platform-obs-f7476ca95633.json SHA256 2e5c8674c03635360f5c8c7f9e32ffea7dd5e0b1d76cf0f82744f2566c894da0. R229의 17 B 이후 EPIPE 재현 및 원문 두 조각 보존 확인. 사후 회수기 SHA256 8e600c77bbf6980b2d708a54b357e4227de65ff158e431055b6c0c6cb075b7ff, 전송 6개 최대 871 B. /dev/kmsg 읽기 위치 변동과 카메라 촬영 중의 3AA 결함을 구분한다.
+
+### 직전 연속 관측과 회수한 커널 기록의 바이트 대조
+
+WSL Ubuntu · SHA256 `959be63e072418b96d467d17d486c4bd9a5fd08e6b9d48dc38bfa656ba1f8952`
+
+```bash
+python3 -IB - <<'PY'
+import re,hashlib,os
+from pathlib import Path as P
+p=P.home()/'.local/share/e850-evidence/e850-isp-observation-n3v3qoov'
+def split(path):
+ b=(p/path).read_bytes()
+ a=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+ assert b==b''.join(a)
+ return a
+def seq(b):return int(b.split(b',',2)[1])
+def time(b):return int(b.split(b',',3)[2])
+def msg(b):
+ t=b.split(b';',1)[1].split(b'\n')[0].decode('utf8','replace')
+ return re.sub('0x[0-9a-fA-F]{6,}|[0-9a-fA-F]{11,}','addr',t)[:132]
+a=split('continuity.kmsg');b=split('after.kmsg')
+assert all(i==seq(x) for i,x in enumerate(a))
+print('PRE',len(a),seq(a[-1]),'RING',len(b),seq(b[0]),seq(b[-1]),'GAPS',[(seq(x),seq(y)) for x,y in zip(b,b[1:]) if seq(y)!=seq(x)+1][:16])
+d={seq(x):x for x in a}
+assert all(x==d[seq(x)] for x in b if seq(x) in d)
+over=sum(seq(x) in d for x in b)
+d.update({seq(x):x for x in b})
+print('MATCH',over,'MISSING',max(d)+1-len(d))
+t=time(d[3059])
+for n,row in sorted(d.items()):
+ v=msg(row)
+ if 3045<=n<=3074 or n>3074 and re.search('fs\\(\\d+\\), cl|stream off|failed.*(CSI|stop)|CINFIFO|mismatch|NDONE|NDONE|kernel panic|ITMON|LATE_SHOT|Shot timeout|suspend.*[Ee]rror',v):
+  print(n,'%.3f'%((time(row)-t)/1000),v)
+print('BROKER')
+for l in (p/'service.log').read_text().splitlines():
+ m=re.search(r'(CSI_ROUTED |ISP_RELEASED |CAMERA_READY |(Runtime|O[Ss]|Timeout)Error: |PermissionError: |FileNotFoundError: |MCS_PENDING ).*',l)
+ if m:print(re.sub(r'0x[0-9A-Fa-f]{6,}','addr',m[0])[:162])
+PY
+```
+
+### 이전 정상·실패 구간과 이번 3AA·M0P 프레임 간격 비교
+
+WSL Ubuntu · SHA256 `2d279b9af3f3b4f49cad2bd46c2ae2f73af5fd47200dee9bcda28462f0cdc662`
+
+```bash
+python3 -IB - <<'PY'
+import re,hashlib,os
+from pathlib import Path as P
+p=P.home()/'.local/share/e850-evidence/e850-isp-observation-n3v3qoov'
+def split(path):
+ b=(p/path).read_bytes()
+ a=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+ assert b==b''.join(a)
+ return a
+def seq(b):return int(b.split(b',',2)[1])
+def time(b):return int(b.split(b',',3)[2])
+def msg(b):
+ t=b.split(b';',1)[1].split(b'\n')[0].decode('utf8','replace')
+ return re.sub('0x[0-9a-fA-F]{6,}|[0-9a-fA-F]{11,}','addr',t)[:132]
+a=split('continuity.kmsg');b=split('after.kmsg')
+assert all(i==seq(x) for i,x in enumerate(a))
+print('PRE',len(a),seq(a[-1]),'RING',len(b),seq(b[0]),seq(b[-1]),'GAPS',[(seq(x),seq(y)) for x,y in zip(b,b[1:]) if seq(y)!=seq(x)+1][:16])
+d={seq(x):x for x in a}
+assert all(x==d[seq(x)] for x in b if seq(x) in d)
+over=sum(seq(x) in d for x in b)
+d.update({seq(x):x for x in b})
+print('MATCH',over,'MISSING',max(d)+1-len(d))
+import statistics as st
+def compare(label,rows):
+ events={}
+ for r in rows:
+  m=re.search(rb'\[(3XP|M0P)\]\[F(\d+)\] DONE\(([0-3])\)',r)
+  if m:
+   stage,i,k=m.groups();events.setdefault(stage,{})[int(i)]=time(r)
+ if not b'3XP' in events or not b'M0P' in events:return
+ a,b=events[b'3XP'],events[b'M0P']
+ pairs=sorted(set(a)&set(b))
+ dt=[a[j]-a[i] for i,j in zip(pairs,pairs[1:]) if i+1==j]
+ end=[b[i]-a[i] for i in pairs]
+ print(label,'pairs',len(pairs),'series',pairs[0],pairs[-1],'median-step',st.median(dt) if dt else 0,'max-step',max(dt or [0]),'time ms', (a[pairs[-1]]-a[pairs[0]])//1000,'3XP/M0P latency median,max',st.median(end),max(end),'late>16ms',sum(v>=16000 for v in end))
+compare('now',d.values())
+for name in ['k45r0glt','gs_al3m7','tetjwdv6','dc6msuj9']:
+ file=p.parent/('e850-isp-observation-'+name)/'tail.kmsg'
+ compare(name,file.read_bytes().splitlines())
+for n,x in sorted(d.items()):
+ v=msg(x)
+ if 2515<n<3057 and re.search('mode.*(60|30)|stream on|OV5647|[dD][vV][fF][sS]|fps|internal shot|mismatch|start trigger|width.*height|sensor.*start.*\\d+',v):print(n,v)
+ if n>3085 and re.search('OV5647|CSI.*(?:fcount|count)|ITMON|BUG:|Kernel panic|timeout|fault',v):print(n,v)
+PY
+```
+
+### 18:01 KST 결과
+
+4ea09b3의 사후 수집과 실시간 감시에서 순번 0~3238을 전부 복원했다. ISP 요청 183까지 반환, F185~187은 3AA NDONE이다. RAW 속도·기존 기본 부팅을 보존하고 ISP 경로에서만 수직 블랭킹을 늘리는 30 fps 후보를 검증한다. 비공개 e850-isp-observation-n3v3qoov/capture.tar 430080 B SHA256 433d97f711dfc0c50512199825ee39848a1e003a55e52430e089662ec0470823. e850-platform-obs-1e210a5dd322.json f9dc30d5d360933dcf0a673be4cc292bd2caa853b54235946efb0301eedf4a0e. EPIPE 위치 17,34 B, 442→812→1143과 이후 구간의 중복 1919행 원문 일치. 3XP·M0P 184쌍, 완료 간격 중앙값 16.010 ms, 3XP 첫·끝 2.929초. #3057 FS/FE 동시 관측, #3058 LATE_SHOT, #3059 CheckInputCritical 0x4000, F185~187 NDONE, 3AA 187/186, ISP·MCS 184/184, stop 0, IRQ·펌웨어·전원 반환. #46 정상 1886쌍의 중앙값 15.998 ms여서 간격 자체를 유일 원인으로 단정하지 않는다. 새 부팅에서 CSI_ROUTED 139 4 이후 F184까지 완료했다. RESET 또는 과거 DVS 파일 공유가 원인인 증거는 없다. OV5647 VGA 58,333,000 Hz와 HTS 1852, VTS 504에서 활성 480행 외 24행뿐이다. ISP에만 1050행을 적용해 VBLANK를 570행으로 늘리고 실제 입력 간격과 3AA/ISP/MCS 계수, Xfce, RAW 전환을 판정한다. 출력 갱신 주기는 20 Hz를 유지한다.
