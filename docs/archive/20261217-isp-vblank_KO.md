@@ -3361,3 +3361,52 @@ metrics.json 586 f5eb0545f2eb8ab2938b544fcc3a54505770ec4610d03368a2a95e546a34599
 ### 18:42 KST 결과
 
 독립 ISP 종료 뒤 CAM 650000 kHz, 두 장치 절전, 두 소켓 재대기, 서비스 재시작과 실패 0을 확인했다. 같은 화면에서 사용자가 OV5647 Camera를 선택할 때 RAW를 관측한다. d9fae09. WSL e850-dc-released-c4q4buwx.json 739 B 505540263e6e43a064c895f25579fa71c5e6fd4b391eb6bfe74232ce8b4d28f9. 기동 157.13초, 두 표본, 44°C 이하, USB not attached, wlan0 carrier 1. 다음 관측은 직전 기록의 raw60 코드를 사용한다.
+
+### 패키지 상태와 이름·버전·아키텍처 3열 점검
+
+WSL Ubuntu · SHA256 `f2a9e40b64af2d2ab3d6ef16ebef54e50a18c964e98f3b1fbbc3c9ce93b2521f`
+
+```bash
+python3 -IB - <<'PY'
+import subprocess as s
+rows=s.check_output(['dpkg-query','-W','-f=${db:Status-Status}\\t${Package}\\t${Version}\\t${Architecture}\\n'],text=True,timeout=12).splitlines()
+rows=sorted(l.split('\t')[1:] for l in rows if l.startswith('installed\t'))
+assert rows and all(len(r)==3 and all(r) for r in rows)
+print("DPKG_FIELDS",len(rows))
+PY
+```
+
+### 정상 독립 기동에서 설치 구성에 필요한 공개 가능한 항목만 수집
+
+WSL Ubuntu · SHA256 `5ba705693aa65754f168740fcda7677f48c6449e653f3a32ef1a91d909006fbc`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+code="from pathlib import Path as P\nimport os,hashlib,json,re,subprocess as s,sys\ndef read(p):return P(p).read_text().strip()\ndef sha(b):return hashlib.sha256(b).hexdigest()\ndef get(p):\n try:return sha(P(p).read_bytes())\n except (FileNotFoundError,PermissionError):return None\nassert os.getuid()==1000 and sha(read('/proc/sys/kernel/random/boot_id').encode())==sys.argv[1]\ndata={'kernel':os.uname().release,'modules':{},'units':{},'partitions':[]}\nfor l in read('/proc/modules').splitlines():\n name,size,rc,deps,state=l.split()[:5]\n assert re.fullmatch('[A-Za-z0-9_-]+',name) and state=='Live'\n q=P('/sys/module')/name\n data['modules'][name]=[int(size),sorted(x.name for x in (q/'holders').iterdir()),get(q/'notes/.note.gnu.build-id')]\nfor p in sorted(P('/etc/systemd/system').glob('e850-*')):\n if p.suffix not in ('.service','.socket') or not p.is_file():continue\n data['units'][p.name]=get(p)\nfor q in sorted(P('/sys/block/mmcblk0').glob('mmcblk0p*')):\n n=int(read(q/'partition'))\n label=next((a[9:] for a in read(q/'uevent').splitlines() if a.startswith('PARTNAME=')),'-')\n data['partitions'].append([n,int(read(q/'start')),int(read(q/'size')),label])\ndata['partitions'].sort()\ndata['packages']=s.check_output(['dpkg-query','-W','-f=${db:Status-Status}\\\\t${Package}\\\\t${Version}\\\\t${Architecture}\\\\n'],text=True,timeout=12).splitlines()\ndata['packages']=sorted(l.split('\\t')[1:] for l in data['packages'] if l.startswith('installed\\t'))\nprint(json.dumps(data,sort_keys=True))"
+compile(code,'installed inventory','exec')
+inventory=ssh("python3 -IB - bca40651710653f960179bbf818433aeee3195096f15bf27f453b4bc0c264bfd",code.encode())
+q=json.loads(inventory)
+assert 0<len(inventory)<1048576
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-inventory-',suffix='.json',delete=False) as f:
+ f.write(inventory)
+ print(P(f.name).name,len(inventory),hashlib.sha256(inventory).hexdigest())
+print('INVENTORY',len(q['modules']),len(q['units']),len(q['packages']),len(q['partitions']))
+assert len(q['modules'])==77 and any(row[:3]==[24,8957968,113184672] for row in q['partitions'])
+PY
+```
+
+### 18:43 KST 결과
+
+RAW 실측을 기다리는 동안 같은 독립 기동에서 eMMC 파티션 구조, 적재 모듈과 의존 관계, 패키지 버전, 서비스 해시를 기존 SSH로 수집한다. 현재 부팅에서 1517cafd…의 실제 구성과 이전 문서에 남은 60 fps·RAW 전용 구성을 구별한다. 부팅 이력으로 적재 순서를 확인하고 sysfs holders와 구분한다. 계정·IP·MAC·카드 고유값·장치 원본·설정 내용은 수집 목록에서 제외했다. dpkg-query 3열 형식 WSL 확인과 SSH 자식 코드 컴파일 통과.

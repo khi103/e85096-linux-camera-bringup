@@ -5834,3 +5834,7 @@ metrics.json 586 f5eb0545f2eb8ab2938b544fcc3a54505770ec4610d03368a2a95e546a34599
 ## 2026-12-17 18:42 KST · [독립 기동의 ISP 정상 종료](archive/20261217-isp-vblank_KO.md)
 
 독립 ISP 종료 뒤 CAM 650000 kHz, 두 장치 절전, 두 소켓 재대기, 서비스 재시작과 실패 0을 확인했다. 같은 화면에서 사용자가 OV5647 Camera를 선택할 때 RAW를 관측한다. d9fae09. WSL e850-dc-released-c4q4buwx.json 739 B 505540263e6e43a064c895f25579fa71c5e6fd4b391eb6bfe74232ce8b4d28f9. 기동 157.13초, 두 표본, 44°C 이하, USB not attached, wlan0 carrier 1. 다음 관측은 직전 기록의 raw60 코드를 사용한다.
+
+## 2026-12-17 18:43 KST · [독립 재현용 설치 구성 수집](archive/20261217-isp-vblank_KO.md)
+
+RAW 실측을 기다리는 동안 같은 독립 기동에서 eMMC 파티션 구조, 적재 모듈과 의존 관계, 패키지 버전, 서비스 해시를 기존 SSH로 수집한다. 현재 부팅에서 1517cafd…의 실제 구성과 이전 문서에 남은 60 fps·RAW 전용 구성을 구별한다. 부팅 이력으로 적재 순서를 확인하고 sysfs holders와 구분한다. 계정·IP·MAC·카드 고유값·장치 원본·설정 내용은 수집 목록에서 제외했다. dpkg-query 3열 형식 WSL 확인과 SSH 자식 코드 컴파일 통과.
