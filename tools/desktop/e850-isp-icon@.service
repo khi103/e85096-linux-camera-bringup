@@ -1,0 +1,20 @@
+[Unit]
+Description=Install local OV5647 RAW and ISP launchers for %i
+Requires=e850-xfce@%i.service e850-isp@%i.service
+After=e850-xfce@%i.service e850-isp@%i.service
+PartOf=e850-xfce@%i.service e850-isp@%i.service
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/systemctl is-active --quiet e850-isp@%i.service
+User=%i
+UMask=0077
+ExecStart=/usr/bin/python3 -IB /opt/e850-camera/install-icon.py
+ExecStart=/usr/bin/python3 -IB /opt/e850-isp/install-icon.py --isp
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+RemainAfterExit=yes
+
+[Install]
+WantedBy=e850-xfce@%i.service
