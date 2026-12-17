@@ -5975,3 +5975,17 @@ cf9db0d image의 GNU tar가 EINVAL·EOPNOTSUPP를 반복했다. 임시 폴더와
 R242 적용 뒤 e2fsck 5단계와 ping 권한은 통과했다. R243에서 빈 machine-id의 기대 권한 누락을 바로잡아 전체 이미지 검사를 이어간다.
 
 3910b00의 설정 14개와 3 GiB ext4, 유일한 확장 속성 20 B가 통과했다. etc/machine-id의 비교 모드가 None이어서 실패했다. 패키지 tar의 root:root 0644 0 B로 고정하고, 잘못된 모드·길이·소유자와 구분했다. 이미지 용도의 파일이나 동작 중인 보드 설정을 완화하지 않았다. 이미지 조립부 SHA-256 72549f4b9931fd8e84b6e9401ad3256effe00104b12fbc7a453f2578f7757e5f. 준비 중인 설치 후 읽기 도구는 호스트의 첫 구문 검사에서 정규식 복사가 어긋나 조각을 다시 결합했다. 포트를 열지 않았다.
+
+## 2026-12-17 21:37 KST · 신규 OV5647 이미지 PC 조립 완료
+
+179461f에서 Mali 포함 ext4 조립과 Android sparse 복원 대조가 통과했다. 신규 보드 쓰기와 부팅은 수행하지 않았다.
+
+WSL Ubuntu 24.04 일반 계정에서 `python3 -I tools/e850-install.py image --offline --work <새 캐시> --kernel-dir <별도 통합 빌드> --mali <직접 취득한 Arm tar>`를 실행했다. 401개 239800178 B, 375개 패키지와 Debian 29620개 항목을 대조하고 새 루트에서 카메라와 서비스 소스·펌웨어·Mali·DRM·초기 RAM·부팅 파일을 조립했다. 모듈 77개, Wi-Fi 6개. 초기 RAM 131개, 2674594 B 2c6ccd02867c04d67fc07c27d47819c3c61b8bc5fe0df5ddcefe2513cba6d0b6. initrd 비교값과 booti 인수에 모두 28cfa2를 사용했다. e2fsck -fn 5단계 정상, 30124/196608 파일 285531/786432 블록. ext4의 권한·소유자·링크·내용 대조 554개, 일반 파일 325개, ping의 CAP_NET_RAW 20 B. 기본 링크 14개. EXT4 3221225472 B SHA-256 2b34e04a224b41fc7031bb73306999abac4c16b16fd1a0622f1cc352072edc29. sparse 1051195192 B SHA-256 8b9e27d0a7b719d4cae2c53039209c4172f1d6b76534729b44fc26557b6f1423, 전체 범위 127개 청크, DONT_CARE 없음, 3 GiB 복원 후 SHA-256 동일. HOST_IMAGE_OK, TARGET_INSTALL_NOT_RUN, 종료 0. 해시는 이 실행의 근거다. 새 UUID·일회용 초기 암호 때문에 다른 실행의 해시와 비교하지 않는다. 재현 자료에서 실제 보드 로그인 정보는 사용하지 않았다.
+
+## 2026-12-17 21:39 KST · 저장 결과 확인과 신규 보드용 읽기 기준
+
+PC의 비공개 설치본과 체크섬 10개, 16개 유닛 구문 및 192개 구간 기준표가 준비됐다. 보드 작업은 하지 않았다.
+
+179461f의 산출물 12개를 임시 경로에서 WSL 사용자 보관 폴더 `~/.local/share/e850-releases/ov5647-179461f/`로 옮겼다. 폴더 0700, 파일 0600, SHA256SUMS의 10개 항목 일치. 설치용 최초 암호와 이미지, 원래 보드의 계정 및 원본은 비공개다. R244에서 별도로 추출한 unit·실행 파일·링크를 설치 목록 268개와 대조하고, Ubuntu systemd-analyze 255의 --root, --generators=no, --man=no, --recursive-errors=no로 16개 확인, 출력 없음·종료 0. 최초 복사에서 가상 소유권과 사전 생성한 디렉터리 때문에 누락이 있어 깨끗한 임시 경로에서 해결했다. ARM64 서비스 기동은 아니다.
+
+읽기 도구 `tools/debian-rootfs/e850-verify-installed-rootfs.py` SHA-256 34b3681668d755116ad13e24d3e84a80f33d24753a31056befd95e35d4b94f3a. 기존 버전 db857143…과 기준표 생성 함수 a091c525…를 사용했다. `--image-dir`만 실행해 새 EXT4 SHA 검증, 기준표 192행 SHA-256 301a174726c6c75eb22ebb0bafd852628c55ae29374fc08cb4eb4bec5cff2b64, UART_NOT_OPENED. 12월 7일 실제 UART 40272 B 1fa6849c7dc4b20f1e48913bfe97fd7fe8a2f9645c8ac646037fa784e82719b9와 CRC 표 6860 B a5923be574fa6335a76f4640324d7555996f3d797fe42a79bc12cfeb7b713385를 WSL에서 읽어 앞의 실제 응답 389개를 재생했다. 뒤의 두 디렉터리 목록은 합성했다. 과거 잘못된 파티션 표기, 다른 버전·예약·GPT, 읽기 오류와 CRC 불일치, 초기 RAM 누락 7종을 거부했다. 새 보드의 192개 읽기를 실행했다는 의미가 아니다.

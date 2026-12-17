@@ -2,9 +2,14 @@
 """E850-96 post-flash readback via an exclusive UART connection.
 Only read MMC into previously validated RAM and compare CRC32. Never flash,
 change persistent environment, mount a filesystem, boot or reset the board.
-Requires the operator to leave U-Boot at its prompt and quit Minicom without reset.
+--image-dir alone checks the local image. Live use requires the U-Boot prompt
+and quitting Minicom without reset.
 """
+import argparse
 import csv
+import hashlib
+import json
+import runpy
 import fcntl
 import os
 from pathlib import Path
@@ -76,13 +81,15 @@ def parse_crc(text, size):
     return crc.lower()
 
 
-def check_port():
-    p = Path('/sys/class/tty/ttyUSB0/device').resolve(strict=True)
+def check_port(port=PORT):
+    need(re.fullmatch(r'/dev/ttyUSB[0-9]+', port) and not Path(port).is_symlink(),
+         'Specify an FTDI ttyUSB device')
+    p = (Path('/sys/class/tty') / Path(port).name / 'device').resolve(strict=True)
     need(any((a/'idVendor').is_file() and (a/'idProduct').is_file()
              and (a/'idVendor').read_text().strip() == '0403'
-             and (a/'idProduct').read_text().strip() == '6001' for a in (p, *p.parents)), 'ttyUSB0 is not the expected FTDI adapter')
+             and (a/'idProduct').read_text().strip() == '6001' for a in (p, *p.parents)), 'Port is not the expected FTDI adapter')
     need(shutil.which('fuser'), 'fuser required to check UART ownership')
-    r = subprocess.run(['fuser', PORT], capture_output=True, text=True)
+    r = subprocess.run(['fuser', port], capture_output=True, text=True)
     need(r.returncode == 1 and not r.stdout.strip() and not r.stderr.strip(), 'UART busy or ownership check failed; quit Minicom first')
 
 
@@ -111,9 +118,13 @@ class UART:
         raise RuntimeError('U-Boot prompt/echo timeout: ' + command + '\n' + buf[-2000:].decode(errors='replace'))
 
 
-def verify(uart, rows, results):
+def verify(uart, rows, results, current=False):
     version = uart.command('version')
-    need('U-Boot 2026.01-dirty' in version, 'Wrong bootloader')
+    if current:
+        need(len(re.findall(r'(?m)^U-Boot 2026[.]01(?:-dirty)?(?: |$)', version)) == 1,
+             'Expected E850-96 U-Boot 2026.01')
+    else:
+        need('U-Boot 2026.01-dirty' in version, 'Wrong bootloader')
     validate_layout(uart.command('bdinfo'))
     need('mmc0(part 0) is current device' in uart.command('mmc dev'), 'Not MMC0 user area')
     info = uart.command('mmc info')
@@ -133,19 +144,80 @@ def verify(uart, rows, results):
     print('ROOTFS READBACK CRC32: 192/192 PASS (3 GiB)', flush=True)
     # U-Boot parses device:partition identifiers in hexadecimal, not decimal.
     listing = uart.command('ext4ls mmc 0:18 /boot')
+    if current:
+        need(re.search(r'^\s*46926148\s+Image-r3\s*$', listing, re.M), 'Image-r3 missing')
+        detail = uart.command('ext4ls mmc 0:18 /boot/e850-r3-tmu-trial')
+        for name in ('ov5647.dtb', 'trial-initramfs.cpio.gz'):
+            need(re.search(r'^\s*[1-9]\d*\s+' + re.escape(name) + r'\s*$', detail, re.M),
+                 'Boot file missing: ' + name)
+        print('E850 OV5647 EXT4 DIRECTORY OK')
+        return
     print(listing)
     for name in ('Image', 'e850-storage-disabled.dtb', 'initramfs-e850-storage.cpio.gz'):
         need(re.search(r'\b' + re.escape(name) + r'\s*$', listing, re.M), 'Boot file missing: '+name)
     print('U-BOOT EXT4 /boot LISTING: PASS', flush=True)
 
 
+def image_rows(folder, out):
+    image = folder / 'e850-ov5647.ext4'
+    need(folder.resolve(strict=True) == folder and folder.is_dir() and
+         not folder.stat().st_mode & 0o077, 'Private image directory required')
+    sums = folder / 'SHA256SUMS'
+    need(sums.resolve(strict=True) == sums and sums.is_file(), 'Missing SHA256SUMS')
+    lines = sums.read_text().splitlines()
+    for item in ('build.json', 'e850-ov5647.ext4'):
+        path = folder / item
+        need(path.resolve(strict=True) == path and path.is_file(), 'Invalid image input path')
+        found = [line[:64] for line in lines if line[64:] == '  ' + item]
+        need(len(found) == 1 and re.fullmatch('[0-9a-f]{64}', found[0]), 'Image SHA256 missing')
+        if item == 'build.json':
+            need(hashlib.sha256(path.read_bytes()).hexdigest() == found[0], 'Metadata mismatch')
+            meta = json.loads(path.read_text())
+            need(meta['release'] == '5.10.157-debian-r3-g3b6b9ca51034-dirty' and
+                 meta['image_bytes'] == CHUNK*COUNT and meta['module_count'] == 77,
+                 'Unexpected image profile')
+        else:
+            expected = found[0]
+    helper = Path(__file__).resolve().with_name('e850-prepare-readback.py')
+    need(hashlib.sha256(helper.read_bytes()).hexdigest() ==
+         'a091c5251c6885c70fdda0bc26f22a3c5cd987a6114fd2921a866f6b1fb91b4d', 'Fingerprint helper')
+    parts = runpy.run_path(str(helper))['fingerprint'](image, COUNT*CHUNK, expected, CHUNK)
+    ref = out / 'rootfs-readback.tsv'
+    with ref.open('x') as f:
+        f.write('index\trelative_lba_hex\tsector_count_hex\tbyte_count_hex\tcrc32\n')
+        for i, (offset, size, crc) in enumerate(parts):
+            f.write(f'{i}\t{offset//SECTOR:x}\t{size//SECTOR:x}\t{size:x}\t{crc}\n')
+    return reference(ref)
+
+
 def main():
-    need(len(sys.argv) == 2 and sys.argv[1] == '--at-uboot-prompt', 'Usage: python3 e850-verify-installed-rootfs.py --at-uboot-prompt')
-    rows = reference(REF)
-    check_port()
-    out = Path(tempfile.mkdtemp(prefix='installed-readback-', dir=FLASH))
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--image-dir', type=Path)
+    cli.add_argument('--port')
+    cli.add_argument('--at-uboot-prompt', action='store_true')
+    args = cli.parse_args()
+    os.umask(0o077)
+    if args.image_dir:
+        folder = args.image_dir.expanduser().absolute()
+        need(folder.resolve(strict=True) == folder and folder.is_dir() and not folder.stat().st_mode & 0o077,
+             'Expected private image folder')
+        out = Path(tempfile.mkdtemp(prefix='readback-', dir=folder.parent))
+        rows = image_rows(folder, out)
+        print('HOST_REFERENCE_OK', len(rows), out, flush=True)
+        if not args.at_uboot_prompt:
+            need(not args.port, 'Do not specify a port for a host-only check')
+            print('UART_NOT_OPENED')
+            return
+        need(args.port and sys.stdin.isatty(), 'Confirm FTDI port in a local terminal')
+        port = args.port
+    else:
+        need(args.at_uboot_prompt and not args.port, 'Specify --image-dir for an OV5647 release')
+        rows = reference(REF)
+        out = Path(tempfile.mkdtemp(prefix='installed-readback-', dir=FLASH))
+        port = PORT
+    check_port(port)
     print('READBACK_LOG_DIR=' + str(out), flush=True)
-    fd = os.open(PORT, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     original = termios.tcgetattr(fd)
     try:
         fcntl.ioctl(fd, termios.TIOCEXCL)
@@ -156,7 +228,7 @@ def main():
         termios.tcsetattr(fd, termios.TCSANOW, cfg)
         termios.tcflush(fd, termios.TCIFLUSH)
         with (out/'uart.raw').open('xb') as log, (out/'readback.tsv').open('x') as results:
-            verify(UART(fd, log), rows, results)
+            verify(UART(fd, log), rows, results, current=args.image_dir is not None)
         print('INSTALLED ROOTFS READBACK: PASS (NOT BOOT TESTED)', flush=True)
     finally:
         try:

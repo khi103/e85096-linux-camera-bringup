@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 21:33 KST)
-- [실측 구성과 설치 준비](../release/ov5647/README.md) R242 적용 뒤 e2fsck 5단계와 ping 권한은 통과했다. R243에서 빈 machine-id의 기대 권한 누락을 바로잡아 전체 이미지 검사를 이어간다.
+## 현재 재개 지점 (2026-12-17 21:39 KST)
+- [실측 구성과 설치 준비](../release/ov5647/README.md) PC의 비공개 설치본과 체크섬 10개, 16개 유닛 구문 및 192개 구간 기준표가 준비됐다. 보드 작업은 하지 않았다.
 - [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 원본 보존 직후에는 J1과 FTDI를 연결한 RAM 검증 부팅이었다. 실제 전원과 케이블은 다음 동작 전에 확인한다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
 - [증거 자료](REPORT_EVIDENCE_KO.md). UART 원본과 Minicom 구간은 WSL 개인 보관소에 있고 사용자 촬영 사진은 사용자가 보유한다. 원본·키·장치 고유값은 공개하지 않는다.
 - Bluetooth·NPU·보드 Ethernet은 사용자 결정으로 제외했다. DVS는 [독립 저장소](https://github.com/khi103/e85096-linux-dvs-bringup)에서 진행한다. 물리 교체 전에는 완전 전원 격리가 필요하다. 두 세션에서 동시에 보드를 조작하지 않는다. 실험 중단은 전 동작 76°C 이상이며 TMU와 DVFS 보호는 유지한다.
