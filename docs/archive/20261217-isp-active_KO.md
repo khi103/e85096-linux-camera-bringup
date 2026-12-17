@@ -953,3 +953,147 @@ OUTER
 ### 14:23 KST 결과
 
 보드에서 ISP 기동 직전 단계 통과. 일회용 RAM /run/e850-nv-6896ec7a6fdaa2b6, 기동 해시 c58a9e26…. 다음은 UART 수신 전용 기록을 병행한 첫 실물 요청이다. 87148fb job19 COM12 23/23, ISP_READY_RAM 7+2, ISP_PREPARED 2497, 최고 51°C, CAM 650000, p24 가용 292044 KiB. e850-platform-obs-33376337025f.json ab312ebec2d790de37678e4cc3ba349cbb49f1aacc8fe2a2fdd9e8c47db8c373. 실물 준비기 b07032de…와 별도 촬영 소유자 9c9511bc…를 결합했다. 기본 펌웨어 경로와 override 부재, DT 12개, systemd·모듈·복구 파일·보호 상태·기동 로그 연속성 확인. WSL과 ARM64의 구조체 각 144/312 B, 오프셋 19개 항목 일치. WSL 통합 대역 8개, 부모 구분 5개, 정상·자식 종료·신호·만료 4개, 중복 실행 거절. R205 반영. 실물 명령 건식 18개 최대 909자. 기존 console()으로 일시적으로 UART에는 경고 이상만 송신하고, 우선순위와 무관하게 /dev/kmsg를 수집·감시한다. TMU·DVFS 유지, 76°C 또는 실제 장애 시 중지, 수동 RESET 대행과 자동 재시도 금지. 실제 영상은 아직 미수집.
+
+### 최초 요청 자료 회수
+
+WSL Ubuntu · SHA256 `42567e77744dcbbed64abc7a17d7820202377935656957ee146777a988f8feeb`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+import re,tarfile,io
+token,extent,expected='ffaea5790e07',20480,'fae4fc45ca6c33ab4a3fc46f591b11d7598d6a3271871f96891d0231380db8d0'
+boot='c58a9e26cc89a0b4c3a562388c721afc48b56d8f2e20d252a00e21560d51265d'
+assert re.fullmatch('[a-f0-9]{12}',token) and re.fullmatch('[a-f0-9]{64}',expected)
+path='/dev/shm/e850-private-'+token+'/capture.tar'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(stat -c %a.%u.%h.%s '+path+')" = 600.1000.1.'+str(extent)+';test "$(sha256sum '+path+'|cut -c1-64)" = '+expected+'; cat '+path
+s.run(['sh','-n','-c',cmd],check=True)
+data=ssh(cmd)
+assert len(data)==extent<=16777216 and hashlib.sha256(data).hexdigest()==expected
+p=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-isp-observation-'))
+(p/'capture.tar').write_bytes(data)
+assert (p/'capture.tar').read_bytes()==data
+print('EVIDENCE',p.name,len(data),expected)
+allowed={'camera.kmsg','exception.txt','session.json','health.json','frame/m0p.nv12','frame/m0p.ppm','frame/review.json','frame/.m0p.part'}
+with tarfile.open(fileobj=io.BytesIO(data),mode='r:') as archive:
+ members=archive.getmembers()
+ assert set(a.name for a in members)<=allowed and len({a.name for a in members})==len(members)
+ for a in members:
+  assert a.isfile() and 0<=a.size<=8388608
+  b=archive.extractfile(a).read()
+  assert len(b)==a.size
+  f=p/a.name
+  if f.parent!=p:f.parent.mkdir(mode=0o700,exist_ok=True)
+  with f.open('xb') as of:of.write(b)
+  print(a.name,a.size,hashlib.sha256(b).hexdigest())
+  if a.name.endswith('.json'):print(json.loads(b))
+PY
+```
+
+### 종료 구간 보완 시 메시지 미수신, 마지막 단계 rc 1
+
+WSL Ubuntu · SHA256 `fc9a16eac8a10022a87957994e1e68b5dbafbdf75b0d8af88708e60e7d6289bd`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='c58a9e26cc89a0b4c3a562388c721afc48b56d8f2e20d252a00e21560d51265d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for p in 14410000.is_sensor1 14430000.exynos_is;do d=/sys/bus/platform/devices/$p;echo OBS=CAM:$p:$(cat $d/power/runtime_status):$(cat $d/power/runtime_usage);done;echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=CAMERA:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=HEAP:$(stat -c %a.%u.%g /dev/dma_heap/system-uncached);echo OBS=START:$(wc -c </run/e850-platform-startup.kmsg);echo OBS=TAINT:$(cat /proc/sys/kernel/tainted)","umask 077;python3 -IB -c \"exec(\\\"import os,hashlib\\\\nd='/dev/shm/e850-kmsg-ffaea5790e07'\\\\nfd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)\\\\nos.lseek(fd,0,0)\\\\na=[]\\\\nfor i in range(12000):\\\\n try:b=os.read(fd,65536)\\\\n except BlockingIOError:break\\\\n if int(b.split(b',',2)[1])>=2525:a.append(b)\\\\nbuf=b''.join(a)\\\\nassert 5512<len(buf)<4000000\\\\nf=os.open(d,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)\\\\nassert os.write(f,buf)==len(buf)\\\\nos.fchown(f,1000,-1)\\\\nprint('OBS=TAIL:%s:%s'%(len(buf),hashlib.sha256(buf).hexdigest()))\\\")\""]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 보완한 실제 로그의 SHA256과 직전 구간 대조
+
+WSL Ubuntu · SHA256 `63a37cec0dcfe3095a4edeff96ce98775bb20f82155dc5d0474377bdd3978e89`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+import re,tarfile,io
+token,extent,expected='ffaea5790e07',12716,'751d8aa169ee3ff7273666dcbc7eb8dc0cd036b8e14a6adfcafd3c4688af31e4'
+boot='c58a9e26cc89a0b4c3a562388c721afc48b56d8f2e20d252a00e21560d51265d'
+path='/dev/shm/e850-kmsg-'+token
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(stat -c %a.%u.%h.%s '+path+')" = 600.1000.1.'+str(extent)+';test "$(sha256sum '+path+'|cut -c1-64)" = '+expected+'; cat '+path
+s.run(['sh','-n','-c',cmd],check=True)
+data=ssh(cmd)
+assert len(data)==extent<=16777216 and hashlib.sha256(data).hexdigest()==expected
+p=P.home()/'.local/share/e850-evidence/e850-isp-observation-7al_ax1u'
+rows=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',data)[1:]
+ids=[int(b.split(b',')[1]) for b in rows]
+assert ids==list(range(2525,ids[-1]+1)) and b''.join(rows)==data
+assert b''.join(rows[1:]).startswith((p/'camera.kmsg').read_bytes())
+with (p/'tail.kmsg').open('xb') as f:f.write(data)
+print('TAIL',extent,ids[0],ids[-1],expected)
+PY
+```
+
+g22 → g25 · SHA256 `2be186ab5156fa3a6950b9d3be1c5a33600347befdb0f646c6b999f969fb74ee`
+
+```diff
+--- g22
++++ g25
+@@ -12,3 +12,3 @@
+ guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+-extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for p in 14410000.is_sensor1 14430000.exynos_is;do d=/sys/bus/platform/devices/$p;echo OBS=CAM:$p:$(cat $d/power/runtime_status):$(cat $d/power/runtime_usage);done;echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=CAMERA:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=HEAP:$(stat -c %a.%u.%g /dev/dma_heap/system-uncached);echo OBS=START:$(wc -c </run/e850-platform-startup.kmsg);echo OBS=TAINT:$(cat /proc/sys/kernel/tainted)","umask 077;python3 -IB -c \"exec(\\\"import os,hashlib\\\\nd='/dev/shm/e850-kmsg-ffaea5790e07'\\\\nfd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)\\\\nos.lseek(fd,0,0)\\\\na=[]\\\\nfor i in range(12000):\\\\n try:b=os.read(fd,65536)\\\\n except BlockingIOError:break\\\\n if int(b.split(b',',2)[1])>=2525:a.append(b)\\\\nbuf=b''.join(a)\\\\nassert 5512<len(buf)<4000000\\\\nf=os.open(d,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)\\\\nassert os.write(f,buf)==len(buf)\\\\nos.fchown(f,1000,-1)\\\\nprint('OBS=TAIL:%s:%s'%(len(buf),hashlib.sha256(buf).hexdigest()))\\\")\""]
++extra=["umask 077;python3 -IB -c 'exec(\"import os,hashlib,sys\\nsys.excepthook=lambda t,e,b:print(\\\"OBS=E:\\\"+t.__name__+\\\":\\\"+str(getattr(e,\\\"errno\\\",0)))\\nf=os.open(\\\"/dev/kmsg\\\",os.O_NONBLOCK)\\nos.lseek(f,0,0)\\na=[]\\nfor i in range(9999):\\n try:b=os.read(f,65536)\\n except BlockingIOError:break\\n except BrokenPipeError:assert not a;continue\\n if int(b.split(b\\\",\\\",2)[1])>=2525:a.append(b)\\nassert a[0].split(b\\\",\\\")[1]==b\\\"2525\\\"\\nb=b\\\"\\\".join(a)\\nwith open(\\\"/dev/shm/e850-kmsg-ffaea5790e07\\\",\\\"xb\\\") as q:\\n q.write(b)\\n q.flush()\\n os.fchown(q.fileno(),1000,-1)\\nprint(\\\"OBS=TAIL:%s:%s\\\"%(len(b),hashlib.sha256(b).hexdigest()))\")'"]
+ lines=[];marks=[]
+```
+
+### 14:27 KST 결과
+
+첫 실물 요청에서 칩 0x5647, DDK·RTA 및 ISP0·3AA1 객체 생성, V3 PF01 파싱과 튜닝 두 세트 생성을 확인했다. 센서 모드가 늦어 STREAMON 전 중단, NV12 0장. 복원 완료. 다음은 SS1 S_FMT 순서 수정이다. 4446e7c trial21. COM12 18/18, 제어기 자체 rc 0과 별개로 촬영 자식 rc 1. e850-platform-obs-ffaea5790e07.json 5143d8ca230865a5e76b4551322b9db77bf3db96814d011a786078d95273f11a, FTDI e850-isp-ftdi-rhb41cxn.log 786 B 6faa7c8bb94c5cca1256e296049b6aa286cf5600e1385b45c0a19a36df5cb925. e850-isp-observation-7al_ax1u/capture.tar 20480 B fae4fc45ca6c33ab4a3fc46f591b11d7598d6a3271871f96891d0231380db8d0. R206. g22 세 번째 조회 rc 1, 직접 원인 문자열 미회수. g25는 첫 보존 레코드 전 EPIPE만 수용하고 #2525와 앞선 5512 B 전부를 대조했다. e850-platform-obs-3ca30dfd6573.json 6a0285d2b2cd55a90a379e333c5224091bff54c2051830303a329ef4b94e6efd, e850-platform-obs-b8bd0787f555.json 79f21f26cc7ebef86ab1c7a1a12994337bb4e13286b1f18baf04c001e4c4df39. tail.kmsg 12716 B 751d8aa169ee3ff7273666dcbc7eb8dc0cd036b8e14a6adfcafd3c4688af31e4. is-binary.c:191의 get_filesystem_binary 미지원은 직접 읽기 분기다. request_binary:297의 request_firmware 경로로 #2563·2565 85a9df0 및 #2608–2612 세트 생성 확인. 후미의 타 센서 버전 문자열은 원재료 흔적이며 OV5647 보정 인증이 아니다. #2585·2587·2596에서 !device->cfg → #2616에서 VGA 60 설정 → #2625 RAW10 모드 전환. configured=1, allocated=59, started=sensor_attempted=0. #2645–2679 양 세트·객체 해제와 전원 복귀. 양쪽 suspended/0, DVFS 1, CAM 650000, 최고 55°C, ext4 오류 0, taint 12288, /lib/firmware 복원, SSH 확인. 현재 기능 미통과.
