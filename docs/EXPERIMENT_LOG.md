@@ -5658,3 +5658,7 @@ c1c7638 이후 FTDI 연속 출력과 실제 ems.ko 대조에서 패닉 통지기
 ## 2026-12-17 17:10 KST · [정상 기본 부팅 감시와 ISP 초기 판정 수정](archive/20261217-isp-default_KO.md)
 
 RX_ONLY_READY 이후 운영자 RESET 1회 확인. 기본 부팅의 U-Boot와 Linux, ext4 recovery complete를 수신했다. 지금은 복구 후 서비스 상태·DSS 원문 확인 단계다. 6fe9c93 이후 e850-isp-panic-rx-6f6y58wv.log. 접수 전 32903 B에 고정 패턴 343회, 물리 RESET 이후 U-Boot 한 번, Image 46926148 B·DT 161412 B·기존 initramfs 2764600 B, 38초까지 UART에 새 panic·EXT4-fs error·I/O error 0. 전원 차단 없음. R222 별도 소프트웨어 결함 수정. tools/desktop/e850-isp.py 17538 B SHA256 ac358ea43b8b6946459f8adf23021fb5e76077d185945aed738ec7014e85f992, WSL 실제 시작 로그 대역 성공 2021행과 새 오류 거부. 보드의 /opt/e850-isp는 아직 기존 90f41354…이다. 직전 원문 수신 WSL PowerShell 대역 2개 정상·4개 거부, 새 부팅 전용 COM12 건식 5개 최대 806자.
+
+## 2026-12-17 17:11 KST · [현장 복구 후 기본 서비스와 복구 여유](archive/20261217-isp-default_KO.md)
+
+c151cd5의 새 부팅 07d9c623…에서 COM12 root, 기본 b6609ba6…, 77개 모듈과 Wi-Fi·Xfce·RAW 복귀 확인. ext4 오류 0, 가용 245048 KiB로 쓰기를 보류했다. e850-platform-obs-6ccba75cb375.json SHA256 6d3d221b3b14ab037c05d7db42913cb3c908431c9362f79c5e59725c2d9902ce. 5/5, 84초 42/42/41°C, running, jobs·failed·deferred 0, link 1, UDC configured, 센서 suspended. ext4 recovery complete 1. 넓은 KLOG 매칭 4개는 원문 대조 전이다. 직전 DSS 2097152 B SHA256 0c93c07a6a927cacb8b7309a87919cbb7593a4f4562b1ae7b4a3cd5eb84d53d1, 광역 매칭 0. 등록된 SSH 대상에서 두 원문을 비공개 회수하고 과거 작업 결과와 파티션 범위를 읽는다. COM12 건식 4개 최대 805자. 부팅 경로·서비스 변경과 로그 삭제는 없다.
