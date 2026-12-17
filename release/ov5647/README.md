@@ -2,6 +2,33 @@
 
 U-Boot가 설치된 새 보드용 재현 자료이다. 2026년 12월 17일 기본 부팅을 전환한 뒤 [UART로 정상 재부팅](../../docs/evidence/ov5647-default-uart-20261217.log#L232)과 [독립 전원 운용](../../docs/REPORT_EVIDENCE_KO.md)을 각각 확인했다. 여기 기록한 학생 보드 실측과 새 보드 설치 합격을 구분한다. **새 보드 설치와 복구 시험은 아직 완료되지 않았다.**
 
+## WSL Ubuntu에서 설치 파일 준비
+
+실습자 계정으로 Ubuntu 24.04의 Linux 홈에서 실행한다. 컴파일러는 `gcc-13-aarch64-linux-gnu 13.3.0-6ubuntu2~24.04.2cross1`, 링커는 `binutils-aarch64-linux-gnu 2.42-4ubuntu2.12`, 교차 개발 헤더는 `libc6-dev-arm64-cross 2.39-0ubuntu8cross1`, Python은 3.12.3에서 대조했다. 컴파일러 변경으로 출력이 다르면 해시 비교에서 멈춘다.
+
+```bash
+sudo apt-get update
+sudo apt-get install git python3 ca-certificates dpkg gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+cd ~
+git clone https://github.com/khi103/e85096-linux-camera-bringup.git
+cd e85096-linux-camera-bringup
+git rev-parse HEAD
+python3 -I tools/e850-install.py prepare
+```
+
+기존 체크아웃이라면 저장소에서 마지막 두 명령만 실행한다. 설치 준비 프로그램은 일반 계정으로 실행한다. `~/e850-build`와 그 아래 `cache`는 본인만 접근할 수 있는 Linux 디렉터리여야 한다. 다운로드만 필요하면 `prepare` 대신 `fetch`를 사용한다. 캐시가 준비된 뒤에는 `python3 -I tools/e850-install.py prepare --offline`으로 네트워크 없이 조립할 수 있다.
+
+정상 출력에 `INPUTS_OK 401 bytes 239800178`, `CAMERA_MATCH 15`, `HOST_PAYLOAD`, `TARGET_INSTALL_NOT_RUN`이 나온다. 출력한 경로의 tar는 보드에 쓰기 전 단계의 개인용 설치 재료다. 파일명을 바꾸어 eMMC에 쓰거나 부팅 이미지로 취급하지 않는다. 비밀번호·접속 키·기존 장비의 ID는 들어 있지 않다. 캐시가 변조되거나 손상된 경우 검사를 끄지 말고 기존 폴더를 남겨 두고 새 `--work` 경로에서 다시 받는다.
+
+| 구성 | 조립 방법과 확인 기준 |
+| --- | --- |
+| Debian ARM64 | [설치 버전](packages.tsv)에 대응하는 [다운로드 목록](debian.tsv)으로 375개를 받는다. 원격 도구용 4개는 기존 목록과 2개가 겹쳐 고유 .deb는 총 377개다. |
+| ISP와 RAW | [카메라 파일 대조표](camera.json)에 따라 DDK·RTA를 대조하고 5E9 초기값에서 OV5647용 프로필을 만든다. ARM64 공유 라이브러리 두 개를 빌드해 실측본과 바이트 단위로 비교한다. |
+| 초기 부팅과 원격 접속 | [도구 원본](host-inputs.json)에서 정적 BusyBox와 Tailscale을 꺼낸다. Windows 실행기는 `windows/Open-E850.ps1`에 있다. 비밀값은 새 장비에서 설정한다. |
+| 신규 배치 | 기존 보드에서 이전본으로 돌아가기 위해 쓰던 별도 경로와 bind mount를 대체할 [직접 시작 서비스](platform/e850-platform-direct.service), [HDMI 시작기](platform/hdmi.py), [무선 서비스](platform/e850-wifi.service)를 준비한다. 직접 시작기는 `/opt/e850-platform`의 파일, 해당 보드의 `/etc/e850/boot1-env.sha256`과 쓰기 보호를 확인한다. 기존 보드에는 적용하지 않았다. |
+
+[조립 코드](../../tools/e850-install.py)는 URL, 파일 크기, SHA-256, 서비스와 바탕화면 진입점 및 tar 내부 파일 권한을 확인한다. 새 보드의 커널·DTB·모듈, 루트 파일시스템 생성과 안전한 설치·복구 확인은 별도다. Bootloader 환경을 임의로 복사하지 않는다.
+
 ## 무엇을 대조했는가
 
 | 파일 | 읽는 법 |

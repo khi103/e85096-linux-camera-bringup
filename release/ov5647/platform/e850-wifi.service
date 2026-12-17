@@ -1,0 +1,17 @@
+[Unit]
+Description=Bring up the E850 WLAN before starting the provisioned supplicant
+Requires=e850-platform.service systemd-networkd.service
+After=local-fs.target e850-platform.service systemd-networkd.service
+Before=wpa_supplicant@wlan0.service
+ConditionPathExists=/etc/wpa_supplicant/wpa_supplicant-wlan0.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/e850-wlan-boot.py
+ExecStartPost=/usr/bin/systemctl --no-block start wpa_supplicant@wlan0.service
+TimeoutStartSec=120s
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

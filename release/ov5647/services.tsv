@@ -4,7 +4,7 @@ e850-camera-icon@.service	이전 RAW 전용 아이콘 설치기	89aac9cec992917c
 e850-camera@.service	이전 RAW 전용 서비스	99f06b4cabd404b2ece35f52524f149d8d93532e104173fa68ab49b74132c4d6	독립 부팅	tools/desktop/e850-camera@.service
 e850-debug-kinfo.service	커널 디버그 메타데이터 연결	5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61	독립 부팅	tools/platform/e850-debug-kinfo.service
 e850-desktop@.service	Xvnc와 Openbox 기본 세션	05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509	독립 부팅	tools/desktop/e850-desktop@.service
-e850-hdmi-init.service	LT8912B 브리지 초기화	eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760	독립 부팅	-
+e850-hdmi-init.service	LT8912B 브리지 초기화	eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760	독립 부팅	release/ov5647/platform/e850-hdmi-init.service
 e850-hdmi.service	이전 HDMI 서비스	16ce11f6d0ae7ef66ea32daf96c866e5079d3ddac1cef0ffcfe81e063d921a21	독립 부팅	-
 e850-isp-icon@.service	두 프리뷰 아이콘 설치	685ce0388800c3606c0cdab1e989c89ababd5755c4cb53fcd537381b7c792bbe	독립 부팅	tools/desktop/e850-isp-icon@.service
 e850-isp@.service	ISP와 RAW 중 하나에 센서 할당	436fe9525423254d850f2df24df146762a698adc52e0151521097072118222ff	독립 부팅	tools/desktop/e850-isp@.service

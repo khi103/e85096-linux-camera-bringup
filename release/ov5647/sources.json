@@ -24,6 +24,11 @@
     "sha256": "cc0a4868315151bf0f42a5501a5a4812289afe58c9ed3812357db96be980fd0a",
     "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/raw/b15a82a94da414496f2ff2d283e368f9d4c008bd/firmware/camera/setfile_5e9.bin"
   },
+  "headers/ExynosCameraConfig.h": {
+    "bytes": 64682,
+    "sha256": "1ff1516cef931572ef887b96e0ad87e98aced2af7e1d4ab1b9aebee82eb0bdd3",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb/exynos/camera/N23/hal3/exynos850/ExynosCameraConfig.h"
+  },
   "headers/fimc-is-metadata_exynos3830.h": {
     "bytes": 77001,
     "sha256": "4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b",

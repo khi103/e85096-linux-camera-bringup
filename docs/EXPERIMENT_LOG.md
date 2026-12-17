@@ -5862,3 +5862,17 @@ RAW 실측을 기다리는 동안 같은 독립 기동에서 eMMC 파티션 구�
 [공개 목록](../release/ov5647/README.md). 비공개 e850-dc-inventory-3ht6c7l_.json 27107 B SHA256 860490be3b17296d7e2addf567fb1ab2f33b259a5204a8e2756bd7e79fa90291. initramfs 48 + 플랫폼 22 + WLAN 6 + debug-kinfo 1. modinfo -0의 name=·depends=·vermagic=와 .note.gnu.build-id를 일반 파일에서 대조했다. 서비스 16개는 독립 부팅, bind된 e850-platform은 앞선 UART 재부팅 해시다. GPT 14개 전체 범위가 기존 표와 일치한다. 기존 기기 UUID를 지우고 새 환경 값을 받는 템플릿으로 보존했다. HDMI 초기값 중 실제 기동 때 덮는 과거 부팅 ID와 로그 상수를 제거하고 구문 및 실제 호출 순서만 검사했다. 새로운 설치본에 대한 실물 검증은 없다.
 
 Wi-Fi 기존 vendor 추출물의 manifest 3fac29025e983fc376339698b901471e4d99c0073e357e26c48f786cbff68254. SLSI 11e9c19의 전체 트리에서 blob 3개, 35c08c7에서는 10개 일치하고 git show로 실제 바이트도 모두 일치했다. LDFW는 dltool 6e045ff와 prebuilts 8a0deab의 바이트가 같다. Linaro 원 출처의 LICENSE는 7b2b93d24efc2bd6f706209213997e300ff4dafa5c21371f1feb15fae05b418d이고 erd850 NOTICE는 7a6744a241796b8a05762340a0f77241e076e0f20a69e55fd1782fde4a2d6a95다. 다운로드 URL 5개에서 실제 내용 확인. sources.json 21개 입력 합계 16307994 B. 원본을 직접 취득해 설치 구성에 포함하는 작업을 계속한다. 민감한 부팅 원본과 학생 기기의 식별자는 공개하지 않았다.
+
+## 2026-12-17 19:17 KST · 설치 입력 고정과 취득 전 점검
+
+WSL Ubuntu에서 Debian Bookworm ARM64 InRelease와 SHA-256, 비압축 인덱스를 대조했다. gpgv 기본·보안·updates 각각 반환 0. 기본 362개와 보안 13개로 실제 설치 버전 375개를 모두 찾았다. 원격 경로 별도 추출 4개 중 libip4tc2·libxtables12가 중복이므로 고유 deb는 377개다. 중복을 고려하지 않은 첫 집계 379는 파일 쓰기 전에 거부했다. 이후 프로그램은 이름의 합집합과 각 버전·아키텍처를 함께 검사한다.
+
+공식 URL의 BusyBox 패키지에서 꺼낸 ARM64 파일 1794520 B와 규제 DB 패키지·Tailscale ARM64 아카이브까지 기존 해시가 일치했다. tools/e850-install.py의 입력 결합·캐시 함수에서 고정 입력 400개 239735496 B, 오프라인 정상 파일 및 누락·같은 길이 변조·추가 바이트·링크·잘못된 경로 7개 거부를 확인했다. 400개 신규 다운로드 및 전체 조립은 이 시점 미실행이다.
+
+## 2026-12-17 19:35 KST · 설치 입력 401개, ARM64 카메라와 실행 경로 연결
+
+WSL 일반 계정에서 개인용 설치 입력 묶음 294492160 B, SHA-256 1f7ef98295e42ad66a431be1e2f08ab1137a47f4a4e41ce64e78bf606e1a132d를 만들었다. ARM64 카메라 15개 파일 일치. Debian 설치, 부팅 산출물과 새 보드 쓰기는 이 판정에 포함하지 않는다.
+
+- [준비 명령과 원본](../release/ov5647/README.md#wsl-ubuntu에서-설치-파일-준비). 기준 ababae2. tools/e850-install.py SHA-256 6d3b6aa40350c9fc9905ac8b741e31e0a1c6d4aa164429abdbe0d19438518ed6. HDMI 직접 시작기 961314017a9f97db6df3db9247c987b630bf79a32c4529176a49c83a0ef17d47. 기존 보드 미변경. 첫 시도에서 ExynosCameraConfig.h 파일 누락을 발견했다. N23 헤더를 원본으로 추가하고 401개 239800178 B를 확보했다. Wi-Fi 10개 묶음과 BusyBox, 규제 DB, Tailscale 두 ELF, DDK·RTA·프로필·카메라 라이브러리와 앱을 대조했다.
+- 첫 tar 2038bea34b2c4eb1884c74be5a2cea2d188414f28be1032c448e0717cd8d4c82는 HDMI 서비스의 /opt/e850-hdmi-init/startup.py가 없었다. 재생해 실제 누락 거부를 확인했다. 플랫폼과 HDMI를 새 경로에 직접 배치하고 debug-kinfo가 현재 설정 해시를 참조하도록 했다. e850-wifi는 기존 적용 설정을 독립된 유닛으로 구성했다. 비활성 구형 e850-hdmi.service는 새 묶음에 넣지 않는다. 원본 실측 해시는 services.tsv에 유지한다. R231·R232의 정상·거부 사례와 수정본 742개 항목의 해시, 경로, 소유권, 권한 확인. 5개 주요 바이너리가 ARM64다. 계정·Wi-Fi 프로필·SSH 키·Tailscale 상태 파일 제외. ~/.local/share/e850-evidence/e850-ov5647-1f7ef98295e42ad6.tar에 0600으로 보존하고 다시 읽어 확인했다. 별도 Library 저장은 지원 경로가 없어 미실시다.
+- 격리된 ARM64 Ubuntu 22.04에서 debootstrap 1.0.128+nmu2+deb12u2를 시작했다. 로컬 저장소에서도 요구하는 wget은 고정 BusyBox 앱릿으로 제공했다. usrmerge 37~deb12u1이 usr-is-merged를 제공하므로 버전이 고정된 Debian 레시피에서 해당 패키지를 직접 선택했다. 시험용 레시피의 들여쓰기 검사 오탐을 결과 전체 SHA-256 e08838f66296467fc92526e6174c3b2cf90f84f0e1f650fa39ab6f3911a32f3d 비교로 교체했다. 설치 결과 집계 전이다.

@@ -1,0 +1,12 @@
+[Match]
+Name=wlan0
+[Network]
+DHCP=ipv4
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+[DHCPv4]
+UseDNS=no
+UseRoutes=no
+UseNTP=no
+UseHostname=no
+SendHostname=no

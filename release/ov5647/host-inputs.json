@@ -1,0 +1,12 @@
+{
+  "tools/busybox.deb": {
+    "bytes": 920298,
+    "sha256": "c467c2014f91795a69237339693a64089347f73a96d10613e7285b7433b3965a",
+    "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/b/busybox/busybox-static_1.30.1-7ubuntu3.1_arm64.deb"
+  },
+  "tools/tailscale.tgz": {
+    "bytes": 38461748,
+    "sha256": "76acc25127c51ea02241030e996e986144d8b9e1097140bba84bd37853ed0c28",
+    "url": "https://pkgs.tailscale.com/stable/tailscale_1.106.6_arm64.tgz"
+  }
+}

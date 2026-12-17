@@ -1,0 +1,23 @@
+[Unit]
+Description=E850-96 guarded LT8912B display startup
+Requires=e850-platform.service
+After=local-fs.target e850-platform.service e850-wifi.service
+ConditionKernelCommandLine=maxcpus=8
+ConditionKernelCommandLine=e850.core_test=1
+ConditionKernelCommandLine=!e850.residual_trial
+ConditionPathExists=/opt/e850-hdmi-init/authorized
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/e850-hdmi-init/startup.py
+RemainAfterExit=yes
+Restart=no
+TimeoutStartSec=infinity
+RuntimeDirectory=e850-hdmi-init
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+StandardOutput=append:/run/e850-hdmi-init.log
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target
