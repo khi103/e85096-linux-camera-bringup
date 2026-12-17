@@ -38,7 +38,7 @@ python3 -I tools/e850-install.py prepare
 | [partitions.tsv](partitions.tsv) | 실제 열거 14개와 보존한 GPT 24개 슬롯 중 사용 중인 14개가 번호·이름·시작·길이 모두 일치했다. 단위는 512 B다. 빈 번호나 간격을 새 쓰기 영역으로 간주하지 않는다. |
 | [boot-files.tsv](boot-files.tsv) | U-Boot가 적재한 Image·DTB·initramfs와 같은 경로에 보존한 연구 파일을 구분한다. LDFW는 그 전에 읽는 별도 파일이다. |
 | [modules.tsv](modules.tsv) | 77개 적재 모듈의 용도, 단계별 순번, 파일 경로, 파일 바이트 수와 SHA-256, 빌드 식별자 섹션의 SHA-256, 커널 적재 크기다. `depends`는 먼저 필요한 모듈이고 `holders`는 이를 참조하는 모듈이다. |
-| [initramfs-files.tsv](initramfs-files.tsv) | 최초 부팅 시 실제 압축을 푼 내용에서 파일 크기가 0이 아닌 항목의 경로, 소유권, 권한, 해시를 수집했다. |
+| [initramfs-files.tsv](initramfs-files.tsv) | 실제 초기 RAM의 일반 파일 75개에 대해 경로, 소유권, 권한과 해시를 수집했다. 빈 파일인 `modules.devname`도 포함한다. |
 | [packages.tsv](packages.tsv) | 독립 부팅에서 설치된 Debian 패키지 375개의 정확한 버전과 아키텍처다. 수동 배치한 모듈, 펌웨어, 앱과 서비스 파일도 따로 필요하다. |
 | [services.tsv](services.tsv) | `e850-*` 서비스와 소켓 17개의 역할과 해시다. 파일 존재, 활성화 설정, 현재 실행 상태를 따로 확인한다. `-`는 동일 원문을 연결하지 못한 항목이다. |
 | [sources.json](sources.json) | 실제 사용한 파일과 일치하는 공개 원본의 고정 주소·길이·SHA-256이다. 저작권·배포 고지와 빌드 입력도 포함한다. |

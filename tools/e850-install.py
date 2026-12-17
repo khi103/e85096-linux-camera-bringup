@@ -31,7 +31,7 @@ MANIFESTS = {
     "debian.tsv": "0f4d2cccc779fbfd458d4606e7d010a676eba0a37a70a6a6a477fabfbe0c4dea",
     "packages.tsv": "b8e7baed6e5104320738cb601a53cd08ec266994c399261e191852afc7dc0b6e",
     "camera.json": "554c568d95fd7bde67958c3605edc1cc5407f4205f1000786b96099f3c1816d3",
-    "initramfs-files.tsv": "588b60716419c7d655ac6ee3a7814fb58e60c46ee2142cee5348151006d66d47",
+    "initramfs-files.tsv": "177001fe028d5d81130c221e78b025ca8eee56851c3a39a02041671159c8d5cb",
     "services.tsv": "8e0f19c34b4daf10cd6f2aefe4977f25e549d825f1788caad512668cc4996eb7",
 }
 ALLOWED = {"deb.debian.org", "gitlab.com", "raw.githubusercontent.com",

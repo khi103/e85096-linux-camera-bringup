@@ -5936,3 +5936,9 @@ WSL에서 최종 드라이버 8개에 반영된 72개 소스 파일과 별도 TM
 PC 증분 빌드에서 원래 Image와 심벌 전체 보존을 확인했다. 모듈 77개의 개별 검사, 새 DTB 속성 5429개와 순서 대조가 통과했다. 실물 적용은 하지 않는다.
 
 WSL 도구의 platform_modules 진입부 f4bd3b7c…와 [배포 구성](../release/ov5647/kernel/README.md). R238에서 패치 두 모드만 수정해 af78498aec39e30a8e164fdd0fda2102c3462c911e6adb18e379921f7a1cc529로 고정했다. 도구 ded738cdd6ea812da7f8b75ea775e1fe30f58d10d867e3e78248b41661e6367f, 이미지 조립 라이브러리 e6d7cca168f7bb8fa0006e907ca57bdbecdebffc3013ae633427bf15dd774c70. 빌드 경로에서 modules와 별도 TMU의 modpost, 원래 커널 Image 불변, 15329개 심벌 일치. 모듈 77개의 name·vermagic·depends·적재 순서와 가져온 모든 심벌 CRC·build-id note 확인. DT 초기 소스 08e3623b…, 패치 7f6d30be58d073aa9eaf5339592f82705cac5509e2aaad8a302953b478bfeee0, 실제와 같은 역변환 소스 a9f8794a…, 재컴파일 161854 B fb44e1b83e6862655d867eefba67f7712e2d361f12b33c1981645cdf960859b8. 초기 RAM의 실사용 core.sh와 41개 내부 모듈 색인 순서를 확보했다. Debian 저장본은 생성 중이다.
+
+## 2026-12-17 21:01 KST · 초기 RAM 131개 항목과 드라이버 77개 연결
+
+PC에서 기존 초기 RAM과 새 초기 RAM의 경로 집합이 일치했다. 77개 모듈의 새 식별자를 서비스에 연결했고 PC Debian 설치는 기존 실행에서 이어간다.
+
+WSL에서 6c75cad의 새 커널과 1f7ef982…의 서비스 자료를 사용했다. 초기 RAM은 2674593 B, SHA-256 6e5ba883e08957ebf0f2780f96c5228db03e55e400f33a96e46499805282a1c4. R239 이전의 130개 목록에 비어 있는 modules.devname을 복원했다. 수정 후 일반 파일 75개를 포함한 131개 경로의 차집합이 양방향으로 비었다. 모듈 이외의 내용 차이는 새 UUID·직접 배치에 따른 stage1-storage와 코어 모듈 해시 목록이다. BusyBox 구문과 적재 계획, 74개 modinfo 경로 및 개별 모듈 3개, 기동 계획 21개, Wi-Fi 6개, HDMI·디버그·카메라 참조 대조. 0바이트 대신 다른 내용과 고정값 0회 또는 2회는 거부했다. 조립 도구 c933d1f90656d5e3f1518c559b2124ff1e989bd3e765f5468d5c3b22f1610b10, 라이브러리 3917122c6d5f9e2a7f037ef789438e9ecc7538897501018a836e20ba6d02d4b1. R240의 수신 중단 후 별도 비공개 파일로 같은 컨테이너의 후속 진행 출력을 받았다. Debian 저장 완료는 아직 미판정이다. DVS는 독립 저장소 e85096-linux-dvs-bringup의 첫 커밋 e2c7e40부터 별도 작업이다. 보드 작업은 하지 않았다.

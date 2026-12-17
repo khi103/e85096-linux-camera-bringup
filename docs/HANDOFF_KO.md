@@ -1,10 +1,10 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 20:51 KST)
-- [실측 구성과 설치 준비](../release/ov5647/README.md) PC 증분 빌드에서 원래 Image와 심벌 전체 보존을 확인했다. 모듈 77개의 개별 검사, 새 DTB 속성 5429개와 순서 대조가 통과했다. 실물 적용은 하지 않는다.
+## 현재 재개 지점 (2026-12-17 21:01 KST)
+- [실측 구성과 설치 준비](../release/ov5647/README.md) PC에서 기존 초기 RAM과 새 초기 RAM의 경로 집합이 일치했다. 77개 모듈의 새 식별자를 서비스에 연결했고 PC Debian 설치는 기존 실행에서 이어간다.
 - [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 원본 보존 직후에는 J1과 FTDI를 연결한 RAM 검증 부팅이었다. 실제 전원과 케이블은 다음 동작 전에 확인한다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
 - [증거 자료](REPORT_EVIDENCE_KO.md). UART 원본과 Minicom 구간은 WSL 개인 보관소에 있고 사용자 촬영 사진은 사용자가 보유한다. 원본·키·장치 고유값은 공개하지 않는다.
-- Bluetooth·NPU·보드 Ethernet은 사용자 결정으로 제외했다. DVS는 완전 전원 격리와 센서 교체 후 별도 구성으로 진행한다. 실험 중단은 전 동작 76°C 이상이며 TMU와 DVFS 보호는 유지한다.
+- Bluetooth·NPU·보드 Ethernet은 사용자 결정으로 제외했다. DVS는 [독립 저장소](https://github.com/khi103/e85096-linux-dvs-bringup)에서 진행한다. 물리 교체 전에는 완전 전원 격리가 필요하다. 두 세션에서 동시에 보드를 조작하지 않는다. 실험 중단은 전 동작 76°C 이상이며 TMU와 DVFS 보호는 유지한다.
 
 ## 현재 부팅과 복구
 
@@ -15,7 +15,7 @@
 
 ## 다음 작업
 
-- WSL Ubuntu에서 [개인용 파일 조립](../release/ov5647/README.md)을 수행했다. 별도 checkout에서 같은 입력을 얻었고 [기본 커널](../release/ov5647/kernel/README.md)과 [ARM64 패키지 375개](archive/20261217-private-image/README.md)를 확인했다. 다음은 교체 모듈 9개·DTB·initramfs와 Debian 조립 절차를 묶는 PC 작업이다. 개인용 tar를 eMMC에 쓰지 않는다.
+- WSL Ubuntu에서 [개인용 파일 조립](../release/ov5647/README.md)을 수행했다. 별도 checkout에서 같은 입력을 얻었고 [기본 커널](../release/ov5647/kernel/README.md)과 [ARM64 패키지 375개](archive/20261217-private-image/README.md)를 확인했다. 교체 모듈 9개·DTB·initramfs의 PC 조립 결과를 대조했다. 다음은 Debian 설치 파일과 서비스 설정을 한 이미지로 묶는 PC 작업이다. 개인용 tar를 eMMC에 쓰지 않는다.
 - 전원이 꺼진 새 장비와의 식별 대조, 최초 설치 및 실패 시 복구는 미시험이다. 사용자 지시로 새 보드 설치·복구 실증을 수행하지 않는다. 기존 보드의 설정을 덮어쓰지 않는다.
 
 ## 기능별 검증 현황

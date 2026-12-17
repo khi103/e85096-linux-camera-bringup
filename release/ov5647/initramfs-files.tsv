@@ -58,6 +58,7 @@ lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.builtin.bin	644	0	0	2
 lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.builtin.modinfo	644	0	0	143370	247e05b43b632ac62aa60f561447649fb0c1c5dfe40a440633b4932b26c483b2
 lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.dep	644	0	0	11586	a441cff7fe65d8d0ffe34fe740d6922e372659ebefce99141a2ff5e2c690c8c3
 lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.dep.bin	644	0	0	13900	775f9753ac11b4107f8ad9b42f99c69aa5a1cd6b6bb833c1f07fb3a7bd243567
+lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.devname	644	0	0	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.order	644	0	0	1841	5e436568126e709555cff99a89d0dd1cdab4afa3a238b68ad420ed8c27364324
 lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.softdep	644	0	0	499	69fd34e8db2a70f588157b1ff58c443a1ca54c036ee13ad2cb90c4742030fc53
 lib/modules/5.10.157-debian-r3-g3b6b9ca51034-dirty/modules.symbols	644	0	0	20028	f5813bb01eaf58efb1580682a956353a178a1ba2d7192b4f0d4d177d36ae00c9
