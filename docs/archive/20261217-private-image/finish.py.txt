@@ -1,0 +1,56 @@
+from pathlib import Path as P
+import csv, hashlib, json, os, re, stat, struct, subprocess as sp,sys
+os.umask(0o077)
+def need(v,s):
+ if not v:raise RuntimeError(s)
+dest=P.home()/'.local/share/e850-evidence/E850-96-Original.ext4'
+p=dest.with_suffix('.ext4.partial')
+def verify_meta(p):
+ st=p.lstat()
+ need(p.resolve()==p and stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and stat.S_IMODE(st.st_mode)==0o600 and st.st_nlink==1,'ownership')
+ need(st.st_size==3221225472,'size')
+ return st.st_ino,st.st_mtime_ns,st.st_size
+def vfile(p,script):
+ result=sp.run(['/usr/sbin/debugfs','-R',script,str(p)],stdout=sp.PIPE,stderr=sp.PIPE,timeout=50)
+ need(result.returncode==0 and result.stderr.startswith(b'debugfs '),'inspect')
+ return result.stdout
+def checkfs(p):
+ with p.open('rb') as f:
+  f.seek(1024)
+  sb=f.read(1024)
+ need(len(sb)==1024 and sb[56:58]==b'\x53\xef','ext4')
+ need(int.from_bytes(sb[4:8],'little')==786432 and int.from_bytes(sb[24:28],'little')==2 and not any(sb[336:340]),'superblock')
+ print('EXT4',int.from_bytes(sb[58:60],'little'),(786432-int.from_bytes(sb[12:16],'little'))//256,'MiB allocated',flush=True)
+ h=sp.run(['/usr/sbin/e2fsck','-f','-n',str(p)],capture_output=True,timeout=180,env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LC_ALL':'C'})
+ print('CHECK_ONLY',h.returncode,len(re.findall(rb'(?m)^Pass [1-5]:',h.stdout)),flush=True)
+ need(h.returncode==0 and len(re.findall(rb'(?m)^Pass [1-5]:',h.stdout))==5,'e2fsck read-only failed')
+ files={r['path']:(int(r['bytes']),r['sha256']) for r in csv.DictReader(open('release/ov5647/boot-files.tsv'),delimiter='\t') if r['use']=='부팅'}
+ files['/EFI/firmware/ldfw.bin']=(4112384,'b9695a932133e3a85996ca88b0cd4ec85a04b99fda77d836ec877b946b9749be')
+ need(len(files)==4,'file list')
+ for path,expected in files.items():
+  data=vfile(p,'cat '+path)
+  need((len(data),hashlib.sha256(data).hexdigest())==expected,'boot hash '+path)
+ print('BOOT_FILES_OK',len(files),flush=True)
+ paths=['/etc/shadow','/etc/ssh/ssh_host_ed25519_key','/etc/ssh/e850-sshd.conf','/etc/ssh/e850-authorized-keys','/var/lib/tailscale/tailscaled.state','/etc/wpa_supplicant/wpa_supplicant-wlan0.conf','/etc/machine-id','/opt/e850-remote/access-pair','/opt/e850-isp/e850-isp.py','/opt/e850-isp-32dcebb7-25a25ef3/platform/fimc-is.ko','/opt/e850-camera/e850-preview.py','/usr/local/bin/e850-xfce.py']
+ checks=[]
+ for path in paths:
+  info=vfile(p,'stat '+path)
+  checks.append(bool(re.search(rb'Inode:\s*[1-9]\d*',info) and re.search(rb'\bSize:\s*[1-9]\d*',info)))
+ print('ACCOUNT_AND_APPLICATION_METADATA',sum(checks),len(paths),'missing_indices',[i for i,b in enumerate(checks) if not b],flush=True)
+ need(all(checks),'check metadata')
+before=verify_meta(p)
+need(not os.path.lexists(dest) and dest.parent.resolve()==dest.parent,'destination')
+checkfs(p)
+with p.open('rb') as fd:
+ digest=hashlib.file_digest(fd,'sha256').hexdigest()
+ os.fsync(fd.fileno())
+need(verify_meta(p)==before,'file changed')
+print('SHA256_LOCAL_OK',flush=True)
+if sys.argv[1]=='finish':
+ os.link(p,dest,follow_symlinks=False)
+ need(os.path.samefile(p,dest),'publication')
+ p.unlink()
+ d=os.open(dest.parent,os.O_RDONLY|os.O_DIRECTORY)
+ os.fsync(d);os.close(d)
+ need(verify_meta(dest)==before,'final ownership or length')
+ print('PRIVATE_IMAGE_OK',dest.name,dest.stat().st_size,flush=True)

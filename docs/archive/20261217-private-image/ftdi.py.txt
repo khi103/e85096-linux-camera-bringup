@@ -1,0 +1,72 @@
+from pathlib import Path as P
+import os,sys,fcntl,hashlib,stat,subprocess as sp,tty,select,termios,tempfile,types,io,time,re
+os.umask(0o077)
+def need(c,m):
+ if not c:raise RuntimeError(m)
+def load(name,sha):
+ p=P('tools/boot-stabilization')/(name+'.py')
+ src=p.read_bytes()
+ need(hashlib.sha256(src).hexdigest()==sha,name)
+ ns=types.ModuleType(name);ns.__file__=str(p)
+ exec(compile(src,str(p),'exec'),ns.__dict__)
+ return ns
+a=load('e850-auto-v2','1d1d5938b44e1af9ea5f405f7d66a12f50ca090a834212d985b422e729a79f20')
+trial=load('e850-ov-functional-trial','13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027')
+home=P.home()
+ev=home/'.local/share/e850-evidence'
+uid,gid=map(int,sys.argv[1:3])
+need(ev.resolve()==ev and ev.stat().st_uid==uid and not ev.stat().st_mode&0o077 and uid>=1000,'owner')
+raw=(ev/'e850-ov5647-default-uart-9745b4d0.log').read_bytes()
+count=b'Hit any key to stop autoboot:  5 '
+banner=raw[raw.index(b'U-Boot 2026.01-dirty ('):raw.index(count)+len(count)].decode('ascii','replace').replace('\r','').replace('\0','')
+class Sim:
+ def __init__(self,buf):self.buf=buf;self.sent=[]
+ def read_uart(self,fd,t,until):
+  b=self.buf.pop(0);need(until(b),'not matched');return b
+ def send(self,fd,c):self.sent.append(c)
+prom='Hit any key to stop autoboot: 0\x1b[K\n=> '
+for i,initial in enumerate((banner,banner.replace('U-Boot 2026.01','U-Boot 2025.01'),banner+'login:',banner+banner,'Starting kernel ...','[HOST]'+banner)):
+ test=Sim([initial,prom])
+ try:trial.acm_window(test,None)
+ except RuntimeError:need(i>0 and test.sent==[],'unexpected output')
+ else:need(i==0 and test.sent==[' '],'fixture')
+print('ACM_WINDOW_REPLAY_OK',flush=True)
+if sys.argv[3]=='test':sys.exit()
+path='/dev/ttyUSB0'
+need(stat.S_ISCHR(os.stat(path).st_mode),'no FTDI')
+info=sp.check_output(['udevadm','info','--query=property','--name='+path],text=True).splitlines()
+need({'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=set(info),'device')
+q=sp.run(['fuser',path],capture_output=True)
+need(q.returncode==1 and not q.stderr and not q.stdout,'port busy')
+fd=os.open(path,os.O_RDWR|os.O_NOCTTY|os.O_NONBLOCK)
+fcntl.ioctl(fd,termios.TIOCEXCL)
+attrs=termios.tcgetattr(fd)
+try:
+ os.setgroups([]);os.setgid(gid);os.setuid(uid)
+ tty.setraw(fd,termios.TCSANOW)
+ cfg=termios.tcgetattr(fd)
+ cfg[2]=(cfg[2]|termios.CLOCAL|termios.CREAD)&~(termios.HUPCL|getattr(termios,'CRTSCTS',0))
+ cfg[4]=cfg[5]=termios.B115200
+ termios.tcsetattr(fd,termios.TCSANOW,cfg)
+ with tempfile.NamedTemporaryFile(prefix='e850-private-boot-',suffix='.uart',dir=ev,delete=False) as log:
+  a.LOG=log
+  read=a.read_uart
+  def normal(fd,t,until=None):
+   return read(fd,t,(lambda x:until(x.replace('\x00',''))) if until else None).replace('\x00','')
+  a.read_uart=normal
+  need(a.command.__globals__['read_uart'] is normal,'effective UART')
+  initial=normal(fd,1)
+  need(len(initial)<=1 and log.tell()<=2,'incoming bytes')
+  pos=log.tell();normal(fd,2);need(pos==log.tell(),'not idle')
+  print('FTDI_READY',P(log.name).name,flush=True)
+  need(select.select([fd],[],[],1800)[0],'no signal')
+  trial.acm_window(a,fd)
+  print('UBOOT_PROMPT_CONFIRMED',flush=True)
+  ver=a.command(fd,'version')
+  need(re.search(r'(?m)^U-Boot 2026\.01-dirty ',ver),'version')
+  a.check_layout(a.command(fd,'bdinfo'))
+  print('BOOT_IDLE_READY',flush=True)
+finally:
+ attrs[2]&=~termios.HUPCL
+ termios.tcsetattr(fd,termios.TCSANOW,attrs)
+ os.close(fd)

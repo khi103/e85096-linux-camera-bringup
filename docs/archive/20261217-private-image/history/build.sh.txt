@@ -1,0 +1,7 @@
+set -eu;umask 077
+cd /tmp/e850-release-ov5647-k291mawk
+bash -n isolated/start
+log=$(mktemp -p "$PWD" debbuild.XXXXXXXX)
+echo "$log"
+if ! wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/docker run --rm --pull=never --platform linux/arm64 --network=none --security-opt=no-new-privileges --mount "type=bind,source=$PWD/bootstrap,target=/tools,readonly" --mount "type=bind,source=$PWD/isolated,target=/input,readonly" ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb /bin/sh /input/start > "$log" 2>&1; then tail -22 "$log";exit 1;fi
+tail -4 "$log"

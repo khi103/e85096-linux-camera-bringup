@@ -1,0 +1,194 @@
+$ErrorActionPreference="Stop"
+$ProgressPreference="SilentlyContinue"
+$phase="ACM"
+$p=$null
+function Open-E850Port {
+ $found=@(Get-PnpDevice -PresentOnly | Where-Object {$_.Status -eq 'OK' -and $_.InstanceId -match 'VID_1D6B&PID_0104' -and $_.FriendlyName -match '\(COM12\)$'})
+ if($found.Count -ne 1){throw 'unexpected ACM'}
+ $script:p=New-Object System.IO.Ports.SerialPort('COM12',115200,'None',8,'One')
+ $p.DtrEnable=$true
+ $p.RtsEnable=$true
+ $p.WriteTimeout=4000
+ $p.ReadTimeout=10000
+ $p.ReadBufferSize=1048576
+ $p.Open()
+}
+function Get-E850Prompt {
+ $s=''
+ $timer=[Diagnostics.Stopwatch]::StartNew()
+ $sent=$false
+ do{
+  $s+=$p.ReadExisting()
+  $c=$s -replace '\x1b\[[0-9;?]*[a-zA-Z]','' -replace '\r',''
+  if($c -match '(?m)^(?:/|/[^\s]*|~)? ?#\s*\z'){return $c}
+  if($s.Length -gt 4096 -or $s -match '(?i)login:|password:|=> '){throw 'unexpected console'}
+  if(!$s.Length -and !$sent -and $timer.ElapsedMilliseconds -ge 1800){$p.Write("`r");$sent=$true}
+  Start-Sleep -Milliseconds 40
+ }while($timer.ElapsedMilliseconds -lt 8000)
+ throw ('prompt '+$s.Length)
+}
+
+$worker=@'
+set -eu
+export PATH=/bin LC_ALL=C
+umask 077
+file=$1
+start=$2
+stop=$3
+sig=$4
+dev=/dev/mmcblk0p24
+tmp=$file/buf
+test "$(id -u)" = 0
+test "$(cat /proc/1/comm)" = busybox
+test "$(uname -r)" = 5.10.157-debian-r3-g3b6b9ca51034-dirty
+test "$(cat /sys/class/block/mmcblk0p24/size)" = 113184672
+grep -qw 'e850.storage=verify' /proc/cmdline
+dmesg | grep -q 'READ-ONLY ROOT VERIFY PASS; no switch_root'
+test -b "$dev"
+test -c /dev/ttyGS0
+test "$start" -ge 0 && test "$start" -lt "$stop" && test "$stop" -le 768 || exit 11
+saved=$(stty -g)
+trap 'stty "$saved"; rm -f "$tmp"' EXIT
+stty -echo -opost
+guard(){
+  test "$(grep -c mmcblk /proc/mounts)" = 0 || exit 12
+  n=0
+  peak=0
+  for z in /sys/class/thermal/thermal_zone*; do
+    case "$(cat "$z/type")" in
+      LITTLE0|LITTLE0_THERMAL) n=$((n|1));;
+      LITTLE1|LITTLE1_THERMAL) n=$((n|2));;
+      G3D|G3D_THERMAL) n=$((n|4));;
+      *) exit 13;;
+    esac
+    test "$(cat "$z/mode")" = enabled || exit 14
+    t=$(cat "$z/temp")
+    test "$t" -ge 5000 && test "$t" -lt 76000 && test "$t" -ne 10000 || exit 15
+    if test "$t" -gt "$peak"; then peak=$t; fi
+  done
+  test "$n" = 7 || exit 16
+}
+i=$start
+while test "$i" -lt "$stop"; do
+  guard
+  dd if="$dev" of="$tmp" bs=65536 skip="$((i*64))" count=64 2>"$file/dd" || exit 17
+  test "$(wc -c < "$tmp")" = 4194304 || exit 18
+  if test "$i" = 0; then
+    test "$(od -An -tx1 -j 1080 -N 2 "$tmp" | tr -d ' \n')" = 53ef || exit 19
+  fi
+  hash=$(sha256sum "$tmp" | cut -d' ' -f1)
+  guard
+  printf '%s %s %s %s\n' "$sig" "$i" "$peak" "$hash"
+  j=0
+  while test "$j" -lt 32; do
+    read -r -t 25 a || exit 20
+    test "$a" = "r$j" || exit 21
+    dd if="$tmp" bs=131072 skip="$j" count=1 2>"$file/send" || exit 22
+    j=$((j+1))
+  done
+  printf '%s END %s\n' "$sig" "$i"
+
+  read -r -t 45 a || exit 23
+  test "$a" = "a$i" || exit 24
+  i=$((i+1))
+done
+guard
+printf '%s DONE %s %s\n' "$sig" "$i" "$peak"
+'@
+$phase='setup'
+$path='\\wsl.localhost\Ubuntu-24.04\home\<WSL_USER>\.local\share\e850-evidence\E850-96-Original.ext4.partial'
+$n=4194304
+$buf=New-Object byte[] $n
+$hash=[Security.Cryptography.SHA256]::Create()
+function Get-E850Digest([byte[]]$b){return [BitConverter]::ToString($hash.ComputeHash($b)).Replace('-','').ToLowerInvariant()}
+$stream=$null
+$start=0
+$end=768
+$marker='E'+[guid]::NewGuid().ToString('N').Substring(0,10)
+$dir='/tmp/'+$marker
+function Send-E850Line([string]$command){
+ if($command.Length -gt 500){throw "long"}
+ $p.Write($command+"`r")
+ $reply=Get-E850Prompt
+ if($reply -match 'not found|denied|syntax error|cannot create'){throw "console"}
+ return $reply
+}
+try{
+ if(!(Test-Path -LiteralPath $path)){throw "missing"}
+ $stream=[IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::Read)
+ if($stream.Length -ne [long]$start*$n){throw "wrong length"}
+ $stream.Position=$stream.Length
+ Open-E850Port
+ $phase='prompt'
+ $null=Get-E850Prompt
+ $phase='upload'
+ $check=Send-E850Line ('umask 077; mkdir '+$dir+' && echo MADE'+$marker)
+ if($check -notmatch ('(?m)^MADE'+$marker+'$')){throw "mkdir"}
+ $source=[Text.Encoding]::ASCII.GetBytes(($worker -replace "`r",'')+"`n")
+ $sha=Get-E850Digest $source
+ $hex=[Convert]::ToBase64String($source)
+ $null=Send-E850Line ('echo "begin-base64 600 r" > '+$dir+'/enc')
+ for($j=0;$j -lt $hex.Length;$j+=360){
+   $line=$hex.Substring($j,[Math]::Min(360,$hex.Length-$j))
+   $null=Send-E850Line ("echo "+$line+" >> "+$dir+"/enc")
+ }
+ $null=Send-E850Line ("echo ==== >> "+$dir+"/enc; uudecode -o "+$dir+"/r "+$dir+"/enc")
+ $check=Send-E850Line ("sha256sum "+$dir+"/r")
+ if(!$check.Contains($sha)){throw "hash"}
+ $phase='header'
+ $p.Write("sh $dir/r $dir $start $end $marker`r")
+ $timer=[Diagnostics.Stopwatch]::StartNew()
+ $max=0
+ for($i=$start;$i -lt $end;$i++){
+  $phase='header'+$i
+  $h=$p.ReadLine().Trim()
+  if($i -eq $start){
+    for($j=0;$j -lt 5 -and !$h.StartsWith($marker+' ');$j++){$h=$p.ReadLine().Trim()}
+  }
+  if($h -cnotmatch ('^'+$marker+' '+$i+' ([0-9]{4,5}) ([0-9a-f]{64})$')){throw 'bad header'}
+  $max=[Math]::Max($max,[int]$Matches[1])
+  $digest=$Matches[2]
+  if($max -ge 76000){throw 'hot'}
+  $phase='data'+$i
+  $off=0
+  for($piece=0;$piece -lt 32;$piece++){
+   $p.Write("r$piece`r")
+   $until=$off+131072
+   while($off -lt $until){
+    $r=$p.Read($buf,$off,([Math]::Min(16384,($until-$off))))
+    if($r -lt 1){throw 'short'}
+    $off+=$r
+   }
+  }
+  $phase="end$i"
+  if($p.ReadLine().Trim() -cne ("$marker END $i")){throw 'framing'}
+  if((Get-E850Digest $buf) -cne $digest){throw 'block hash'}
+  if($i -eq 0){
+    if([BitConverter]::ToUInt16($buf,1080) -ne 0xef53 -or [BitConverter]::ToUInt32($buf,1028) -ne 786432 -or [BitConverter]::ToUInt32($buf,1048) -ne 2 -or [BitConverter]::ToUInt32($buf,1360) -ne 0){throw 'extent'}
+  }
+  $phase="write$i"
+  $stream.Write($buf,0,$n)
+  $stream.Flush()
+  $stream.Position=$stream.Position-$n
+  if($stream.Read($buf,0,$n) -ne $n -or (Get-E850Digest $buf) -cne $digest){throw 'block hash'}
+  $p.Write("a$i`r")
+  if(($i -eq $start) -or (($i+1)%16 -eq 0)){
+   [Console]::WriteLine(('VERIFIED_MiB {0} rate {1:N2} max_mC {2}' -f (($i+1)*4),(4*($i+1-$start)/$timer.Elapsed.TotalSeconds),$max))
+  }
+ }
+ $phase='trailer'
+ if($p.ReadLine().Trim() -notmatch ('^'+$marker+' DONE '+$end+' [0-9]+$')){throw 'trailer'}
+ $stream.Flush($true)
+ [Console]::WriteLine('IMAGE_SAVED '+$stream.Length)
+} catch{
+ $e=$_.Exception
+ while($e.InnerException){$e=$e.InnerException}
+ [Console]::WriteLine("BLOCK_BYTES "+$off)
+ $why=$e.Message
+ if($why -notin @('mkdir','hash','extent','bad header','block hash','framing','wrong length','long','console','trailer','hot','short')){$why=$e.GetType().Name}
+ [Console]::WriteLine('STOP '+$phase+' '+$why+' line '+$_.InvocationInfo.ScriptLineNumber)
+ exit 1
+}finally{
+ if($stream){$stream.Dispose()}
+ if($p -and $p.IsOpen){$p.Close()}
+}

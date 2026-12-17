@@ -1,0 +1,160 @@
+from pathlib import Path as P
+import os,sys,fcntl,hashlib,stat,subprocess as sp,tty,select,termios,tempfile,types,io,time,re
+os.umask(0o077)
+def need(c,m):
+ if not c:raise RuntimeError(m)
+def load(name,sha):
+ p=P('tools/boot-stabilization')/(name+'.py')
+ src=p.read_bytes()
+ need(hashlib.sha256(src).hexdigest()==sha,name)
+ ns=types.ModuleType(name);ns.__file__=str(p)
+ exec(compile(src,str(p),'exec'),ns.__dict__)
+ return ns
+a=load('e850-auto-v2','1d1d5938b44e1af9ea5f405f7d66a12f50ca090a834212d985b422e729a79f20')
+trial=load('e850-ov-functional-trial','13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027')
+home=P.home()
+ev=home/'.local/share/e850-evidence'
+uid,gid=map(int,sys.argv[1:3])
+need(ev.resolve()==ev and ev.stat().st_uid==uid and not ev.stat().st_mode&0o077 and uid>=1000,'owner')
+
+integ=load('e850-ov-trial-integration','a12a55744182ee3d4b340244be3e6b281a7a55014764cf36a573bf8406a04dad')
+resume=types.ModuleType('resume')
+rp=P('/mnt/c/Users/Public/e850-resume-camera-uboot.py')
+rs=rp.read_bytes()
+need(hashlib.sha256(rs).hexdigest()==integ.RESUME_SHA,'resume')
+resume.__file__=str(rp)
+exec(compile(rs,str(rp),'exec'),resume.__dict__)
+from pathlib import Path as P
+import zipfile,io,hashlib,zlib,struct,os,sys
+h='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e'
+def sha(b):return hashlib.sha256(b).hexdigest()
+def search(z):
+ for m in z.infolist():
+  if m.file_size==131072:
+   b=z.read(m)
+   if sha(b)==h:return b
+  if m.filename.endswith('.zip') and m.file_size<1000000:
+   if v:=search(zipfile.ZipFile(io.BytesIO(z.read(m)))):return v
+p=P('/mnt/c/Users/Public/e850-autonomous-hdmi-power-20261214-125343-ffe3c2.zip')
+b=search(zipfile.ZipFile(p))
+if not b:
+ for p in (P.home()/'.local/share/e850-evidence').glob('*/*env*.bin'):
+  if p.is_file() and p.stat().st_size==131072 and sha(p.read_bytes())==h:b=p.read_bytes();break
+assert b and sha(b)==h
+print('env_01b99e84_ok')
+def values(data):
+ assert zlib.crc32(data[5:])==int.from_bytes(data[:4],'little')
+ return dict(k.split(b'=',1) for k in data[5:].split(b'\0\0')[0].split(b'\0') if b'=' in k)
+v1=values(b[:65536]);v2=values(b[65536:])
+print('flags',b[4],b[65540])
+v=v1 if b[4]>b[65540] else v2
+
+import csv
+active=[]
+base=P('../linux510-out-base/r3-regdb-6eyv3jp4/build')
+kit=P.home()/'.local/share/e850-evidence/e850-isp-vblank-kh48ijec/candidate'
+for r,adr in zip([r for r in csv.DictReader(P('release/ov5647/boot-files.tsv').open(),delimiter='\t') if r["use"]=='부팅'],(0x80000000,0x8c000000,0x8c300000),strict=True):
+ raw=(base/'arch/arm64/boot/Image' if adr==0x80000000 else kit/P(r['path']).name).read_bytes()
+ assert sha(raw)==r['sha256'] and len(raw)==int(r['bytes'])
+ active.append((adr,r['path'],len(raw),f'{zlib.crc32(raw):08x}'))
+print(active)
+
+args=resume.ARGS.replace('e850.storage=boot ','e850.storage=verify ')
+need(resume.ARGS==v[b'bootargs'].decode() and args.count('e850.storage=verify ')==1 and v[b'e850_fdt'].decode()==resume.FDT_ENV,'unexpected args')
+need([x[3] for x in active]==['7ab0f2cf','a9438ca7','8a2a4539'],'file identities')
+need(not os.path.lexists(ev/'E850-96-Original.ext4') and not os.path.lexists(ev/'E850-96-Original.ext4.partial'),'destination exists')
+class Fixture:
+ def __init__(self):self.commands=[]
+ def command(self,fd,line):
+  self.commands.append(line)
+  if line.startswith("setenv "):
+   words=line.split(' ',2)
+   if len(words)==3:setattr(self,words[1],words[2].strip("'"))
+  if line.startswith("printenv "):
+   key=line.split()[-1];return line+'\n'+key+'='+getattr(self,key)+'\n=> '
+  if line.startswith("if "):return line+'\n'+line.split('echo ')[1].split(';')[0]+'\n=> '
+  if line=="fdt header":return 'magic: 0xd00dfeed\ntotalsize: 0x28684\n=> '
+  return line+'\n=> '
+ read_env_value=staticmethod(a.read_env_value)
+ verify_header=staticmethod(a.verify_header)
+ def note(self,s):pass
+q=Fixture()
+integ.configure_extended_args(q,0,resume,args)
+need(not any('saveenv' in t or len(t)>150 for t in q.commands),'bootargs')
+raw=(ev/'e850-private-boot-pklsz0y3.uart').read_bytes()
+actual=raw.decode('ascii','replace').replace('\0','').replace('\r','')
+a.check_layout(actual)
+need('version' in actual and 'bdinfo' in actual and actual.endswith('\n=> \n[HOST] LMB layout PASS (5 reservations; boot RAM window clear)\n'),'prior prompt')
+try:a.check_layout(actual.replace('0xbab00000','0x8c300000'))
+except RuntimeError:pass
+else:raise RuntimeError('unsafe LMB accepted')
+for addr,path,n,crc in active:
+ row=f'crc32 for {addr:08x} ... {addr+n-1:08x} ==> {crc}'
+ a.check_crc(row,addr,n,crc)
+ try:a.check_crc(row,addr,n+1,crc)
+ except RuntimeError:pass
+ else:raise RuntimeError('unsafe CRC accepted')
+print('CHECKS_OK',len(q.commands),max(map(len,q.commands)),flush=True)
+if sys.argv[3]=='test':sys.exit()
+path='/dev/ttyUSB0'
+need(stat.S_ISCHR(os.stat(path).st_mode),'no FTDI')
+info=sp.check_output(['udevadm','info','--query=property','--name='+path],text=True).splitlines()
+need({'ID_VENDOR_ID=0403','ID_MODEL_ID=6001','ID_USB_DRIVER=ftdi_sio'}<=set(info),'device')
+q=sp.run(['fuser',path],capture_output=True)
+need(q.returncode==1 and not q.stderr and not q.stdout,'port busy')
+fd=os.open(path,os.O_RDWR|os.O_NOCTTY|os.O_NONBLOCK)
+fcntl.ioctl(fd,termios.TIOCEXCL)
+attrs=termios.tcgetattr(fd)
+try:
+ os.setgroups([]);os.setgid(gid);os.setuid(uid)
+ tty.setraw(fd,termios.TCSANOW)
+ cfg=termios.tcgetattr(fd)
+ cfg[2]=(cfg[2]|termios.CLOCAL|termios.CREAD)&~(termios.HUPCL|getattr(termios,'CRTSCTS',0))
+ cfg[4]=cfg[5]=termios.B115200
+ termios.tcsetattr(fd,termios.TCSANOW,cfg)
+ with tempfile.NamedTemporaryFile(prefix='e850-private-boot-',suffix='.uart',dir=ev,delete=False) as log:
+  a.LOG=log
+  read=a.read_uart
+  def normal(fd,t,until=None):
+   return read(fd,t,(lambda x:until(x.replace('\x00',''))) if until else None).replace('\x00','')
+  a.read_uart=normal
+  need(a.command.__globals__['read_uart'] is normal,'effective UART')
+  initial=normal(fd,1)
+  need(len(initial)<=1 and log.tell()<=2,'incoming bytes')
+  pos=log.tell();normal(fd,2);need(pos==log.tell(),'not idle')
+  a.note=lambda msg:None
+  print('UART_LOG',P(log.name).name,flush=True)
+  a.sync_prompt(fd)
+  ver=a.command(fd,'version')
+  need(re.search(r'(?m)^U-Boot 2026\.01-dirty ',ver),'version')
+  a.check_layout(a.command(fd,'bdinfo'))
+  need('mmc0(part 0) is current device' in a.command(fd,'mmc dev'),'mmc')
+  mm=a.command(fd,'mmc info')
+  need('mmc@12100000' in mm and 'DP6DAB' in mm and re.search(r'Rd Block Len:\s*512\b',mm),'mmc id')
+  need(re.search(r'(?mi)^\s*24\s+0x0*88b010\s+0x0*747bfaf\s+"userdata"\s*$',a.command(fd,'mmc part')),'map')
+  for k in ('bootargs','bootcmd','fdt_high','initrd_high','e850_fdt','e850_kernel','e850_dtb','e850_initrd','bootdevpart','bootdevnum','bootdev','bootdelay'):
+   need(a.read_env_value(a.command(fd,'printenv '+k),k)==v[k.encode()].decode(),'env '+k)
+  print('DEVICE_ENV_OK',flush=True)
+  for addr,path,n,crc in active:
+   answer=a.command(fd,f'ext4load mmc 0:18 {addr:x} {path}',60)
+   need(re.search(r'\b'+str(n)+r' bytes read\b',answer),'file size')
+   a.check_crc(a.command(fd,f'crc32 {addr:x} {n:x}'),addr,n,crc)
+   print('CRC_OK',n,crc,flush=True)
+  integ.configure_extended_args(a,fd,resume,args)
+  for i,value in enumerate((0,1,2,3,256,257,258,259)):
+   r=a.command(fd,f'fdt print /cpus/cpu@{i:04d} reg')
+   need(re.findall(r'(?m)^reg = <0x00000000 0x([0-9a-fA-F]{8})>\s*$',r)==[f'{value:08x}'],'psci')
+  a.verify_header(a.command(fd,'fdt header'))
+  print('ONE_BOOT_VERIFY_READY',flush=True)
+  a.send(fd,'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000\r')
+  marker='READ-ONLY ROOT VERIFY PASS; no switch_root'
+  bad=re.compile(r'Kernel panic|E850_CORE STOP|E850_BOOT_LOAD_FAILED|Unable to handle kernel|Internal error: Oops|WARNING: CPU:|hard lockup|soft lockup|I/O error|Synchronous Abort|Handing PID1|Unexpected ext4|Root contents do not match|read-only root mount failed',re.I)
+  uart=a.read_uart(fd,100,lambda t:marker in t or bad.search(t))
+  need(not bad.search(uart) and marker in uart and 'E850_CORE CORE_BASIC_RUNTIME_PASS' in uart and 'Root identity matched: /dev/mmcblk0p24' in uart and 'ACM setup complete' in uart and 'e850.storage=verify' in uart,'verify not proven')
+  tt=[int(x) for x in re.findall(r'E850_CORE TEMP (?:LITTLE0|LITTLE1|G3D) (\d+)',uart)]
+  need(len(tt)>=3 and min(tt)>=5000 and 10000 not in tt and max(tt)<76000,'thermal')
+  print('RECOVERY_READY',len(tt),max(tt),flush=True)
+finally:
+ attrs[2]&=~termios.HUPCL
+ termios.tcsetattr(fd,termios.TCSANOW,attrs)
+ os.close(fd)

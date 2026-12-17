@@ -1,0 +1,56 @@
+$ErrorActionPreference='Stop'
+$root='\\wsl.localhost\Ubuntu-24.04'
+$img=$root+'\home\<WSL_USER>\.local\share\e850-evidence\E850-96-Original.ext4'
+$ker=$root+'\tmp\e850-linux-release-HSBywxyp\build.log'
+$deb=$root+'\tmp\e850-release-ov5647-k291mawk\debbuild.oBfyo0yp'
+if(!(Test-Path -LiteralPath $ker) -or !(Test-Path -LiteralPath $deb)){throw 'WSL paths inaccessible'}
+$window=@'
+$host.UI.RawUI.WindowTitle='E850-96  |  Live progress'
+$until=[DateTime]::Now.AddHours(4)
+$prev=0
+$start=$null
+function Show-Bar($label,$n,$total){
+  $v=[math]::Min(100,$n*100.0/$total)
+  $k=[int][math]::Floor($v/4)
+  $s='#'*$k+'-'*(25-$k)
+  Write-Host ('{0,-18} [{1}] {2,6:N1}%   {3,4:N0} / {4:N0}   ' -f $label,$s,$v,$n,$total) -ForegroundColor Cyan
+}
+Clear-Host
+while((Get-Date) -lt $until){
+ try {
+  $k=[IO.File]::ReadAllText($ker)
+  $d=[IO.File]::ReadAllText($deb)
+  $c=[regex]::Matches($k,'(?m)^  CC\s+(?:\[M\]\s+)?(\S+\.o)$').Count
+  $u=[regex]::Matches($d,'(?m)^I: Unpacking [a-z0-9+:.-]+\.\.\.$').Count
+  $a=[regex]::Matches($d,'(?m)^I: Configuring [a-z0-9+:.-]+\.\.\.$').Count
+  $f=Get-Item -LiteralPath $img -ErrorAction SilentlyContinue
+  $ok=($null -ne $f)
+  if(!$ok){$f=Get-Item -LiteralPath ($img+'.partial') -ErrorAction SilentlyContinue}
+  $m=if($f){$f.Length / 1MB}else{0}
+  if($m -gt 0 -and !$start){$start=Get-Date;$prev=$m}
+  $rate=if($start){($m-$prev)/[math]::Max(1,((Get-Date)-$start).TotalSeconds)}else{0}
+  $host.UI.RawUI.CursorPosition=New-Object System.Management.Automation.Host.Coordinates(0,0)
+  Write-Host ('E850-96   '+(Get-Date -Format 'HH:mm:ss')+'   |   live progress   |   refresh 3 s    ') -ForegroundColor Green
+  Write-Host ' '
+  Show-Bar 'Original (MiB)' $m 3072
+  if($ok){$label='Saved'}elseif($m -ge 3072){$label='Verifying'}elseif($rate -gt 0){$label=('{0:N2} MiB/s   ETA {1:N1} min' -f $rate,((3072-$m)/$rate/60))}elseif($m -gt 0){$label='Transfer started'}else{$label='Waiting for data'}
+  Write-Host ('  '+$label.PadRight(66)) -ForegroundColor Yellow
+  Write-Host ' '
+  Show-Bar 'Kernel C files*' $c 3629
+  Show-Bar 'Debian unpack' $u 375
+  Show-Bar 'Debian configure' $a 375
+  Write-Host ' '
+  Write-Host '* Relative to previous compile. Link and tests are separate.    '
+  Write-Host '  This window only displays progress. You can close it safely.   '
+  if($ok -and $a -ge 375 -and $c -ge 3629){break}
+ }catch{Write-Host 'Waiting for WSL data...'}
+ Start-Sleep -Seconds 3
+}
+'@
+$cmd='$img='''+$img+''';$ker='''+$ker+''';$deb='''+$deb+''';'+[Environment]::NewLine+$window
+$block=[ScriptBlock]::Create($cmd)
+$arg=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+$w=Start-Process powershell.exe -WindowStyle Normal -ArgumentList @('-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',$arg) -PassThru
+Start-Sleep -Milliseconds 900
+if($w.HasExited){throw 'progress window exited'}
+'DISPLAY_RUNNING '+$w.Id

@@ -1,0 +1,34 @@
+from pathlib import Path as P
+import hashlib,subprocess as sp,os,csv,runpy
+m=runpy.run_path('tools/e850-install.py')
+w=P('/tmp/e850-release-ov5647-k291mawk')
+f,d,s=m['inputs']()
+cache=w/'cache'
+indir=w/'isolated'
+os.umask(0o077)
+pool=indir/'pool';ind=indir/'dists/bookworm';pkgs=ind/'main/binary-arm64/Packages'
+pool.mkdir(exist_ok=True,parents=True)
+pkgs.parent.mkdir(exist_ok=True,parents=True)
+for name in s:
+ key=d[name]
+ pin=f[key]
+ p=cache/pin['sha256']
+ m['check'](p,key,pin)
+ dest=pool/P(key).name
+ if not dest.exists():os.link(p,dest)
+ assert dest.samefile(p)
+assert len(list(pool.glob('*.deb')))==375
+def ap(*cmd):
+ return sp.check_output(['/usr/bin/apt-ftparchive',*cmd],cwd=indir,timeout=90,env={'PATH':'/usr/bin:/bin','LC_ALL':'C'})
+pkgs.write_bytes(ap('packages','pool'))
+assert pkgs.read_bytes().count(b'\nSHA256: ')==375
+for x in pkgs.read_bytes().split(b'\n\n'):
+ if not x:continue
+ row=dict(z.split(': ',1) for z in x.decode().splitlines() if not z.startswith(' ') and ': ' in z)
+ k=d[row['Package']]
+ assert row['SHA256']==f[k]['sha256']
+ assert row['Filename']=='pool/'+P(k).name
+(ind/'Release').write_bytes(ap('-o','APT::FTPArchive::Release::Codename=bookworm','-o','APT::FTPArchive::Release::Suite=bookworm','-o','APT::FTPArchive::Release::Architectures=arm64','-o','APT::FTPArchive::Release::Components=main','release','dists/bookworm'))
+(indir/'include').write_text(','.join(sorted(s))+'\n')
+(indir/'expect').write_text(''.join('%s\t%s\t%s\n'%(k,*s[k]) for k in sorted(s)))
+print(indir,pkgs.stat().st_size,(ind/'Release').stat().st_size)

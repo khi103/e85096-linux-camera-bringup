@@ -1,0 +1,14 @@
+set -eu
+umask 077
+w=/tmp/e850-linux-release-HSBywxyp
+test ! -e "$w/clang-r450784e"
+test ! -e "$w/build"
+echo "9c26c3a09b2f35babb7c0e4052745918a97d04524d509533e68563df902f9d50  $w/clang-r450784e.tar.gz" |sha256sum -c -
+mkdir "$w/clang-r450784e"
+tar --no-same-owner -xzf "$w/clang-r450784e.tar.gz" -C "$w/clang-r450784e"
+python3 -I -B - <<'PY'
+from pathlib import Path
+import runpy
+m=runpy.run_path("tools/e850-install.py")
+m["build_base"](Path("/tmp/e850-linux-release-HSBywxyp"),3)
+PY

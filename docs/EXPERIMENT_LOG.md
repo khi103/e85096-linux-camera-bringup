@@ -5876,3 +5876,29 @@ WSL 일반 계정에서 개인용 설치 입력 묶음 294492160 B, SHA-256 1f7e
 - [준비 명령과 원본](../release/ov5647/README.md#wsl-ubuntu에서-설치-파일-준비). 기준 ababae2. tools/e850-install.py SHA-256 6d3b6aa40350c9fc9905ac8b741e31e0a1c6d4aa164429abdbe0d19438518ed6. HDMI 직접 시작기 961314017a9f97db6df3db9247c987b630bf79a32c4529176a49c83a0ef17d47. 기존 보드 미변경. 첫 시도에서 ExynosCameraConfig.h 파일 누락을 발견했다. N23 헤더를 원본으로 추가하고 401개 239800178 B를 확보했다. Wi-Fi 10개 묶음과 BusyBox, 규제 DB, Tailscale 두 ELF, DDK·RTA·프로필·카메라 라이브러리와 앱을 대조했다.
 - 첫 tar 2038bea34b2c4eb1884c74be5a2cea2d188414f28be1032c448e0717cd8d4c82는 HDMI 서비스의 /opt/e850-hdmi-init/startup.py가 없었다. 재생해 실제 누락 거부를 확인했다. 플랫폼과 HDMI를 새 경로에 직접 배치하고 debug-kinfo가 현재 설정 해시를 참조하도록 했다. e850-wifi는 기존 적용 설정을 독립된 유닛으로 구성했다. 비활성 구형 e850-hdmi.service는 새 묶음에 넣지 않는다. 원본 실측 해시는 services.tsv에 유지한다. R231·R232의 정상·거부 사례와 수정본 742개 항목의 해시, 경로, 소유권, 권한 확인. 5개 주요 바이너리가 ARM64다. 계정·Wi-Fi 프로필·SSH 키·Tailscale 상태 파일 제외. ~/.local/share/e850-evidence/e850-ov5647-1f7ef98295e42ad6.tar에 0600으로 보존하고 다시 읽어 확인했다. 별도 Library 저장은 지원 경로가 없어 미실시다.
 - 격리된 ARM64 Ubuntu 22.04에서 debootstrap 1.0.128+nmu2+deb12u2를 시작했다. 로컬 저장소에서도 요구하는 wget은 고정 BusyBox 앱릿으로 제공했다. usrmerge 37~deb12u1이 usr-is-merged를 제공하므로 버전이 고정된 Debian 레시피에서 해당 패키지를 직접 선택했다. 시험용 레시피의 들여쓰기 검사 오탐을 결과 전체 SHA-256 e08838f66296467fc92526e6174c3b2cf90f84f0e1f650fa39ab6f3911a32f3d 비교로 교체했다. 설치 결과 집계 전이다.
+
+## 2026-12-17 19:57 KST · 개인용 복원 자료 준비와 FTDI 입력 구간 검증
+
+현재 운용본의 Linux 영역은 별도 개인 보관 대상이다. PC에서 새로 구성하는 배포 후보와 구분한다. 학생 보드의 개인 설정, UART 원본 및 부팅 환경 덤프를 GitHub에 보존하지 않는다.
+
+FTDI 0403:6001을 Windows 공유 상태에서 WSL ftdi_sio로 연결하고 점유 없음 확인. 보존된 재부팅 기록의 첫 [HOST] 표시는 제어기 기록이다. 이전 전체 파일은 새 카운트다운으로 거부되며 실제 U-Boot 배너부터의 수신 부분만 정상 재생된다. e850-ov-functional-trial.acm_window와 e850-auto-v2의 실효 함수로 이전 버전, 로그인, 중복 시작, 커널 시작 후, [HOST]가 섞인 입력을 거부하고 일치하는 경우 공백 한 글자만 송신하는 모의시험을 통과했다. 아직 실물 전송 전이다. 기존 장비의 boot1 환경 사본 131072 B는 해시와 CRC 두 슬롯 모두 일치했다.
+
+## 2026-12-17 20:03 KST · 실물 U-Boot 대기와 일회성 읽기 전용 경로
+
+사용자 승인 후 POWER 한 번으로 FTDI 수신과 U-Boot 프롬프트 확보. 예약 5개 확인. 기본 저장 환경은 유지했다. 원본의 개인 보관을 위해 압축하지 않는다.
+
+실물 원본과 대조한 Image/DTB/initramfs CRC32는 7ab0f2cf/a9438ca7/8a2a4539. R04 예약 충돌, 길이가 다른 CRC 거부. 과거 로그의 [HOST] 꼬리와 실시간 prompt를 분리했다. e850-ov-trial-integration.configure_extended_args의 verify 인자 37개 명령은 최장 103바이트다. 변수는 RAM 전용이며 saveenv 및 flash 명령은 사용하지 않는다. 이 시점 Linux 이미지 복사는 시작 전이다.
+
+## 2026-12-17 20:08 KST · 읽기 전용 부팅 실측
+
+POWER 1회 후 U-Boot 실제 환경과 RAM, 기본 파일 CRC 3개, 휘발성 검증 인자, PSCI 확인. READ-ONLY ROOT VERIFY PASS; no switch_root.
+
+FTDI 온도 표본 9개 최대 38000 m°C. COM12에서 PID1 busybox, 113184672 섹터, eMMC 마운트 0, TMU 3개 활성 35000/35000/34000 m°C 확인. 첫 PowerShell 명령의 변수 확장과 텍스트 치환 문제 수정. 기존 ARM64 BusyBox에서 xxd -r 미지원 확인 후 uudecode 표준 입력 왕복 일치 및 sh 구문·시간 제한 입력 검증. 전송 전 상태이며 개인용 원본과 설정은 비공개다.
+
+## 2026-12-17 20:21 KST · USB 원본 보존 및 PC의 커널·Debian 실측
+
+학생 보드 p24의 ext4 전체 3 GiB를 USB로 비공개 보존했다. 읽기 전용 검사와 Windows 접근 확인 완료. 전원 전환과 그 이후의 실물 설치는 수행하지 않았다.
+
+[세부 기록과 실행 코드](archive/20261217-private-image/README.md). 768개 블록, 각 4 MiB. 보드와 수신 데이터, 저장 후 다시 읽은 결과 SHA-256 전부 일치. 최고 43°C. e2fsck -fn 5단계 종료 0, 기본 부팅 3개 및 LDFW 대조 4/4, 설정·앱 메타데이터 12/12. 비공개 원본·키·장비별 식별자는 미게시.
+
+5f16b94의 분리된 새 checkout과 빈 HOME에서 401개를 재취득해 294492160 B, SHA-256 1f7ef98295e42ad66a431be1e2f08ab1137a47f4a4e41ce64e78bf606e1a132d를 재현했다. Linux 3b6b9ca5와 고정 패치 c5f61d548ddea669561464ec6b873ac90ef07d36c8c655fbbce1d6036e7a969f, AOSP Clang r450784e, tools/e850-install.py 58c60423fac57cbb8e068dd96bc2891aa9b65fdbaa06d7ffdfbdcf8e91f4314e의 build_base를 사용했다. 46926148 B Image b9db367c5cac88dc6976b759ca3f7b939377f51f89e9c1c0d63eec272d21a186, 설정·release·기본 142개 순서·15329개 심벌 일치, 외부 모듈 2개. Debian ARM64 설치 모의 환경의 dpkg-query 전체 대조 375/375, dpkg --audit 출력 없음, ROOTFS_DPKG_OK 및 종료 0. R233~R236이 재발 방지를 다룬다.

@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+cp -a /tools/usr/share/debootstrap /bootstrap
+export DEBOOTSTRAP_DIR=/bootstrap
+recipe=/bootstrap/scripts/debian-common
+test "$(grep -Fc 'required="$required usr-is-merged"' "$recipe")" = 1
+sed -i '/^\s*bookworm)\s*$/,/;;/ {s/required="\$required usr-is-merged"/required="$required usrmerge"/; /EXCLUDE_DEPENDENCY=.*usrmerge/d;}' "$recipe"
+echo "e08838f66296467fc92526e6174c3b2cf90f84f0e1f650fa39ab6f3911a32f3d  $recipe" | sha256sum -c - >&2
+export LC_ALL=C DEBIAN_FRONTEND=noninteractive
+test "$(dpkg --print-architecture)" = arm64
+test ! -e /target
+ln -s /input/busybox /usr/bin/wget
+/input/busybox --list | grep -qx wget
+test -z "$(ls /sys/class/net |grep -vx lo)"
+if ! /tools/usr/sbin/debootstrap --arch=arm64 --variant=minbase --include="$(cat /input/include)" --no-check-gpg bookworm /target file:///input >&2; then
+  if test -e /target/debootstrap/debootstrap.log; then tail -n 24 /target/debootstrap/debootstrap.log >&2; fi
+  exit 1
+fi
+chroot /target dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' | sort > /actual
+diff -u /input/expect /actual >&2
+chroot /target dpkg --audit >/audit
+test ! -s /audit
+echo ROOTFS_DPKG_OK >&2

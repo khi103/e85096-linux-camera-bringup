@@ -1,8 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 19:35 KST)
-- [실측 구성과 설치 준비](../release/ov5647/README.md) WSL 일반 계정에서 개인용 설치 입력 묶음 294492160 B, SHA-256 1f7ef98295e42ad66a431be1e2f08ab1137a47f4a4e41ce64e78bf606e1a132d를 만들었다. ARM64 카메라 15개 파일 일치. Debian 설치, 부팅 산출물과 새 보드 쓰기는 이 판정에 포함하지 않는다.
-- [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 지금 보드 전원과 케이블은 미확인이다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
+## 현재 재개 지점 (2026-12-17 20:21 KST)
+- [실측 구성과 설치 준비](../release/ov5647/README.md) 학생 보드 p24의 ext4 전체 3 GiB를 USB로 비공개 보존했다. 읽기 전용 검사와 Windows 접근 확인 완료. 전원 전환과 그 이후의 실물 설치는 수행하지 않았다.
+- [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 원본 보존 직후에는 J1과 FTDI를 연결한 RAM 검증 부팅이었다. 실제 전원과 케이블은 다음 동작 전에 확인한다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
 - [증거 자료](REPORT_EVIDENCE_KO.md). UART 원본과 Minicom 구간은 WSL 개인 보관소에 있고 사용자 촬영 사진은 사용자가 보유한다. 원본·키·장치 고유값은 공개하지 않는다.
 - Bluetooth·NPU·보드 Ethernet은 사용자 결정으로 제외했다. DVS는 완전 전원 격리와 센서 교체 후 별도 구성으로 진행한다. 실험 중단은 전 동작 76°C 이상이며 TMU와 DVFS 보호는 유지한다.
 
@@ -15,8 +15,8 @@
 
 ## 다음 작업
 
-- WSL Ubuntu에서 [개인용 파일 조립](../release/ov5647/README.md)을 수행했다. 다음 단계는 고정 패키지로 Debian ARM64 파일시스템을 만들고 커널·DTB·모듈·부팅 설정과 결합하는 것이다. 개인용 tar를 eMMC에 쓰지 않는다.
-- 전원이 꺼진 새 장비와의 식별 대조, 최초 설치 및 실패 시 복구는 미시험이다. 기존 보드의 설정을 덮어쓰지 않는다.
+- WSL Ubuntu에서 [개인용 파일 조립](../release/ov5647/README.md)을 수행했다. 별도 checkout에서 같은 입력을 얻었고 [기본 커널](../release/ov5647/kernel/README.md)과 [ARM64 패키지 375개](archive/20261217-private-image/README.md)를 확인했다. 다음은 교체 모듈 9개·DTB·initramfs와 Debian 조립 절차를 묶는 PC 작업이다. 개인용 tar를 eMMC에 쓰지 않는다.
+- 전원이 꺼진 새 장비와의 식별 대조, 최초 설치 및 실패 시 복구는 미시험이다. 사용자 지시로 새 보드 설치·복구 실증을 수행하지 않는다. 기존 보드의 설정을 덮어쓰지 않는다.
 
 ## 기능별 검증 현황
 

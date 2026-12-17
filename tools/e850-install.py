@@ -4,6 +4,7 @@
 import argparse
 import concurrent.futures
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -417,9 +418,163 @@ def bundle(root, metadata, output):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+VENDOR = "https://gitlab.com/Linaro/96boards/e850-96/kernel.git"
+VENDOR_HEAD = "3b6b9ca5103485746684be1921bc01c0c04c8420"
+LINUX_TREE = "b4309e5add56e0505fb2cd9d59eb4bf82095dacb"
+BASE_TREE = "3d08d1c11223d7ef0029bdbf12084349721ec163"
+KREL = "5.10.157-debian-r3-g3b6b9ca51034-dirty"
+KERNEL = PROFILE / "kernel"
+CLANG_URL = ("https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/"
+             "+archive/5538393cf30cb39da6d53730a9b85f36958230da/clang-r450784e.tar.gz")
+CLANG_CONTENT = "4daa29de816a6da0dc25b4404a82599103e7aa7b8b33ab96adddc79f8fff09cc"
+KCONFIG = "ce14f5e364b6dfc5f4800ed1f29428fb3d725ac1fcef48c8fcfd759153147777"
+
+
+def pinned(path, digest):
+    need(regular(path), str(path))
+    with path.open("rb") as stream:
+        need(hashlib.file_digest(stream, "sha256").hexdigest() == digest, str(path))
+    return path
+
+
+def host_env():
+    return {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C", "TZ": "UTC",
+            "HOME": str(Path.home()), "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": "/dev/null"}
+
+
+def git_at(root, *args):
+    return subprocess.check_output(["/usr/bin/git", "-C", root, *args], timeout=1200,
+                                   env=host_env(), text=True).strip()
+
+
+def build_base(folder, jobs):
+    src, out = folder / "vendor-src", folder / "build"
+    clang = folder / "clang-r450784e/bin"
+    need(folder.resolve() == folder and re.fullmatch(r"[/a-zA-Z0-9_.+-]+", str(folder)),
+         "커널 빌드 경로에 공백 또는 특수문자가 있습니다")
+    need(git_at(src, "rev-parse", "HEAD") == VENDOR_HEAD
+         and git_at(src, "write-tree") == BASE_TREE, "기본 패치 확인")
+    git_at(src, "diff", "--exit-code", "--")
+    need(not git_at(src, "ls-files", "--others"), "커널 소스에 추가 파일")
+    env = host_env()
+    env.update(PATH=str(clang) + ":" + env["PATH"], KBUILD_BUILD_USER="builder",
+               KBUILD_BUILD_HOST="e850", KBUILD_BUILD_VERSION="1",
+               KBUILD_BUILD_TIMESTAMP="Tue Dec 8 05:35:11 UTC 2026")
+    need("8508608, based on r450784e" in subprocess.check_output(
+        ["clang", "--version"], text=True, env=env, timeout=30), "Clang 버전")
+    out.mkdir(mode=0o700)
+    config = out / ".config"
+    shutil.copyfile(pinned(KERNEL / "kernel.config", KCONFIG), config)
+    make = ["make", "-C", src, "O=" + str(out), "ARCH=arm64", "LLVM=1", "LLVM_IAS=1",
+            "CROSS_COMPILE=aarch64-linux-gnu-", "CROSS_COMPILE_COMPAT=arm-linux-gnueabi-",
+            "CROSS_COMPILE_ARM32=arm-linux-gnueabi-", "TARGET_SOC=s5e3830",
+            "KCFLAGS=-D__ANDROID_COMMON_KERNEL__", "-j" + str(jobs)]
+    log = folder / "build.log"
+    print("KERNEL_BUILD_LOG", log, flush=True)
+    with log.open("xb") as stream:
+        def kmake(*options):
+            subprocess.run(make + list(options), env=env, stdout=stream, stderr=subprocess.STDOUT,
+                           timeout=4 * 3600, check=True)
+
+        kmake("olddefconfig")
+        pinned(config, KCONFIG)
+        kmake("Image", "modules")
+        need((out / "include/config/kernel.release").read_text().strip() == KREL, "kernel.release")
+        pinned(config, KCONFIG)
+        pinned(out / "modules.order", "8eec9c696ecc384f4ca9e4347af4dd3ef439b055c57a7c2cc4656fe081e52098")
+        expected = gzip.decompress(pinned(KERNEL / "Module.symvers.gz",
+            "b63841a310e5f575b502867e8ed57b61cee58746d4f0e635ffd78e071167a73c").read_bytes())
+        need(sorted((out / "Module.symvers").read_bytes().splitlines()) == sorted(expected.splitlines()),
+             "기본 커널 심벌 불일치")
+        for name, origin in (("e850-vbus", BASE / "modules"), ("e850-cpuhp", KERNEL)):
+            dest = out / ("ext-" + name)
+            dest.mkdir()
+            for f in ("Kbuild", name + ".c"):
+                shutil.copyfile(origin / name / f, dest / f)
+            kmake("M=" + str(dest), "modules")
+    image = out / "arch/arm64/boot/Image"
+    need(image.read_bytes()[56:60] == b"ARM\x64", "ARM64 Image")
+    print("KERNEL_BASE", KREL, image.stat().st_size, sha(image.read_bytes()), flush=True)
+
+
+def verify_clang(archive):
+    # Gitiles can re-compress the same tree. Authenticate every member first.
+    need(regular(archive) and 0 < archive.stat().st_size < 650_000_000, "컴파일러 아카이브")
+    entries = {}
+    size = 0
+    with tarfile.open(archive, "r|gz", bufsize=256 * 1024) as bundle:
+        for item in bundle:
+            name = PurePosixPath(item.name)
+            size += item.size
+            need(len(entries) < 6686 and size <= 1840330148 and str(name) == item.name
+                 and not name.is_absolute() and ".." not in name.parts and item.name not in entries,
+                 "컴파일러 경로와 용량")
+            if item.isreg():
+                h = hashlib.sha256()
+                with bundle.extractfile(item) as stream:
+                    while block := stream.read(512 * 1024):
+                        h.update(block)
+                data = h.hexdigest()
+            else:
+                need(item.isdir() or item.issym(), "컴파일러 항목 종류")
+                data = item.linkname
+            entries[item.name] = [item.type.decode("ascii"), item.mode, item.size, data]
+    content = json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()
+    need(sha(content) == CLANG_CONTENT, "컴파일러 내용 다름")
+
+
+def fetch_clang(folder):
+    archive = folder / "clang-r450784e.tar.gz"
+    with tempfile.NamedTemporaryFile(dir=folder) as tmp:
+        with build_opener(NoRedirect).open(CLANG_URL, timeout=120) as response:
+            need(response.status == 200 and response.url == CLANG_URL, "AOSP 경로")
+            while block := response.read(256 * 1024):
+                need(tmp.tell() + len(block) < 650_000_000, "컴파일러 크기")
+                tmp.write(block)
+        tmp.flush()
+        verify_clang(Path(tmp.name))
+        os.link(tmp.name, archive)
+    tools = folder / "clang-r450784e"
+    tools.mkdir(mode=0o700)
+    with tarfile.open(archive, "r:gz") as bundle:
+        bundle.extractall(tools, filter="data")
+    print("CLANG_CONTENT_OK", CLANG_CONTENT, flush=True)
+
+
+def linux_sources(folder):
+    folder.mkdir(mode=0o700)
+    print("LINUX_WORK", folder, flush=True)
+    source = folder / "vendor-src"
+    source.mkdir(mode=0o700)
+    git_at(source, "init", "-q")
+    git_at(source, "fetch", "--no-tags", "--depth=1", VENDOR, VENDOR_HEAD)
+    need(git_at(source, "rev-parse", "FETCH_HEAD^{tree}") == LINUX_TREE, "원본 커널 트리")
+    git_at(source, "checkout", "--detach", "-q", VENDOR_HEAD)
+    patch = pinned(KERNEL / "e850-base.patch",
+                   "c5f61d548ddea669561464ec6b873ac90ef07d36c8c655fbbce1d6036e7a969f")
+    git_at(source, "apply", "--unidiff-zero", "--index", patch)
+    need(git_at(source, "write-tree") == BASE_TREE, "커널 패치 결과")
+    print("BASE_TREE_OK", BASE_TREE, flush=True)
+    fetch_clang(folder)
+
+
+def kernel_command(work, jobs, offline):
+    need(not offline, "kernel은 고정한 벤더 원본과 컴파일러를 직접 취득합니다")
+    need(hasattr(tarfile, "data_filter"), "tarfile.data_filter가 필요합니다")
+    need(shutil.disk_usage(work).free >= 16 * 1024**3, "사용 가능한 디스크 공간을 확인하세요")
+    folder = work / "linux"
+    need(not os.path.lexists(folder), "기존 커널 작업을 보존합니다. 새 --work 폴더를 지정하세요")
+    linux_sources(folder)
+    build_base(folder, jobs)
+    print("KERNEL_BASE_ONLY", folder / "build", "TARGET_INSTALL_NOT_RUN")
+
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=["fetch", "prepare"])
+    cli.add_argument("action", choices=["fetch", "prepare", "kernel"])
+    cli.add_argument("--jobs", type=int, default=2, choices=range(1, 17), help="커널 병렬 빌드 수")
     cli.add_argument("--work", type=Path, default=Path.home() / "e850-build")
     cli.add_argument("--offline", action="store_true", help="검증된 로컬 캐시만 사용")
     args = cli.parse_args()
@@ -431,6 +586,9 @@ def main():
     work.mkdir(mode=0o700, parents=True, exist_ok=True)
     need(work.resolve(strict=True) == work and work.stat().st_uid == os.getuid()
          and not work.stat().st_mode & 0o077, "개인 작업 폴더가 필요합니다")
+    if args.action == "kernel":
+        kernel_command(work, args.jobs, args.offline)
+        return
     files, debs, system = inputs()
     paths = download(work / "cache", files, args.offline)
     if args.action == "fetch":
