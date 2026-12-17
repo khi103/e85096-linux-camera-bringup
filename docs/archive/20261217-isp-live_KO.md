@@ -1461,3 +1461,444 @@ OUTER
 ### 16:15 KST 결과
 
 f23b965 후 960쌍 연속 시험을 준비했다. 커널 링의 시작이 밀려도 완전한 동시 기록과 종료 시 실제 커널의 겹친 부분을 바이트 단위로 대조한다. 현물 실행 전이다. #42 링은 2290행이어서 수백 쌍 뒤에는 시험 시작 시점이 빠질 수 있다. 기존 Monitor가 실제로 읽고 검사한 레코드와 직전 seq 8274부터의 연결 구간을 이용한다. 마지막 실제 링이 겹치지 않거나 번호·바이트가 다르면 거부한다. 과거 성공과 조기 종료 원문에서 정상 8, 단절·변조 16, 8275번으로 들어온 기존 유형 오류, 이력 변조, IRQ 17경로 통과. 모의 ABI 5개 및 960요청, 창 닫기·로그 누락·76°C, 전송 47단계 최장 912 및 수신 전용 FTDI 115초 범위 검증. #41/42에서 R−G 48→23, B−G 33→13의 변화로부터 선형 근사해 1.06/1.15를 시험한다. CCM·감마·센서·배치는 유지했다. 제어 52 B 330dba260eb778a1df3fbaf007d791efcecb09f88c2c064c094e4ccb1630caa5, 제어기 b113dff0cd8e00e40e263fd27c91c58d9cd4c25d01afa3d3a7ff5a39775f5fc2. 960쌍 또는 32초 제한, 외부 39초 및 systemd 50초. 실제 오류 시 중단하고 동일 조건 재시도 없이 분석한다.
+
+### 개인 결과 회수 43
+
+WSL Ubuntu · SHA256 `9b3db35fd9cfbf3855722bef67725568975d897c7668db3670654915702e507d`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+import re,tarfile,io
+token,extent,expected='a90c2ab756d6',133120,'f4cead79430c5ee89c4d3f29fa9517f93f6f58796eea94c29c8cb16db9b3ed72'
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[a-f0-9]{12}',token) and re.fullmatch('[a-f0-9]{64}',expected)
+path='/dev/shm/e850-private-'+token+'/capture.tar'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(stat -c %a.%u.%h.%s '+path+')" = 600.1000.1.'+str(extent)+';test "$(sha256sum '+path+'|cut -c1-64)" = '+expected+'; cat '+path
+s.run(['sh','-n','-c',cmd],check=True)
+data=ssh(cmd)
+assert len(data)==extent<=16777216 and hashlib.sha256(data).hexdigest()==expected
+p=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-isp-observation-'))
+(p/'capture.tar').write_bytes(data)
+assert (p/'capture.tar').read_bytes()==data
+print('EVIDENCE',p.name,len(data),expected)
+allowed={'client.txt','timing.json','frame/4.nv12','frame/4.ba81','frame/960.nv12','frame/960.ba81','tail.kmsg','camera.kmsg','exception.txt','session.json','health.json','frame/m0p.nv12','frame/m0p.ppm','frame/review.json','frame/.m0p.part'}
+with tarfile.open(fileobj=io.BytesIO(data),mode='r:') as archive:
+ members=archive.getmembers()
+ assert set(a.name for a in members)<=allowed and len({a.name for a in members})==len(members)
+ for a in members:
+  assert a.isfile() and 0<=a.size<=8388608
+  b=archive.extractfile(a).read()
+  assert len(b)==a.size
+  f=p/a.name
+  if f.parent!=p:f.parent.mkdir(mode=0o700,exist_ok=True)
+  with f.open('xb') as of:of.write(b)
+  print(a.name,a.size,hashlib.sha256(b).hexdigest())
+  if a.name.endswith('.json') and a.name!='timing.json':print(json.loads(b))
+PY
+```
+
+### 커널과 종료 기록 판독 43
+
+WSL Ubuntu · SHA256 `bd02b12b8e401945e55387716899712cd0245e5d40f3b12508db53b235b612d8`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import re,hashlib,json
+d=P.home()/'.local/share/e850-evidence/e850-isp-observation-5rq7f32w'
+def sha(x):return hashlib.sha256(x).hexdigest()
+def rows(b):return re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+t=(d/'tail.kmsg').read_bytes()
+a=(d/'camera.kmsg').read_bytes()
+tail=rows(t)
+assert b''.join(tail)==t and b''.join(tail[1:]).startswith(a)
+first=int(tail[0].split(b',')[1])
+print('KMSG',first,first+len(tail)-1,len(tail),'trailing',len(tail)-len(rows(a))-1)
+base=None
+for n,r in enumerate(tail,first):
+ seq,tm=map(int,r.split(b',')[1:3])
+ assert n==seq
+ m=r.split(b';',1)[1].split(b'\n')[0].decode(errors='replace').replace('[@][0]','')
+ if 'stream on' in m:base=tm
+ if re.search(r'OV5647 preview|stream (?:on|off)|Stream (?:On|Off)|(?:3XP|M0P)\]\[F\d+\] DONE|fs\(\d+\), cl|error|fail|CorruptedIntr|RgbGamma|warning|timeout|invalid |NDONE|\[BUG\]|\[ERR\]|sensor mode|apply_setfile|([A-Z]+:-E)|IOMMU.*fault|\[OV5647\]',m,re.I):
+  print(seq,(tm-base)//100 if base else 0,re.sub(r'0x[0-9a-fA-F]{6,}','addr',m)[:117])
+if (d/'exception.txt').exists():print('STOP',(d/'exception.txt').read_text().splitlines()[-1][:162])
+PY
+```
+
+### 영상 쌍 집계 43
+
+WSL Ubuntu · SHA256 `00268cf547eebe89297494afa1268cc1c1e07174ee7f3d614a9c44199c2c4bfc`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import json,hashlib,tempfile,runpy,os,math,statistics as st
+os.umask(0o077)
+d=P.home()/'.local/share/e850-evidence/e850-isp-observation-5rq7f32w'
+def sha(b):return hashlib.sha256(b).hexdigest()
+assert sha((d/'capture.tar').read_bytes())=='f4cead79430c5ee89c4d3f29fa9517f93f6f58796eea94c29c8cb16db9b3ed72'
+out=P(tempfile.mkdtemp(prefix="e850-isp-view-"))
+print(out)
+dll=P('/tmp/e850-isp-preview-1y2j7lso/host-nv12.so')
+assert sha(dll.read_bytes())=='e6a08b1d8e9544743b98bf0a2fc68611d83dfff9c2279a5adf54bc1879b825ae'
+(out/'e850-nv12.so').symlink_to(dll)
+convert=runpy.run_path('tools/desktop/e850-preview.py')['convert_frame'](out,False)
+timing=json.loads((d/'timing.json').read_bytes())
+assert all(q[0]==i+1 and (not i or q[1]>timing[i-1][1] and q[2]>timing[i-1][2]) for i,q in enumerate(timing))
+print('matched',len(timing),[q[1] for q in timing[:24]])
+if len(timing)>1:
+ dur=(timing[-1][2]-timing[0][2])/1e9
+ print('span',round(dur,4),'Hz',round((len(timing)-1)/dur,2))
+prev={}
+for f in sorted((d/'frame').glob('*.nv12'),key=lambda f:int(f.stem)):
+ nv=f.read_bytes();ba=f.with_suffix('.ba81').read_bytes()
+ assert len(ba)==307200 and len(nv)==460800
+ (out/(f.stem+'.ppm')).write_bytes(convert(nv))
+ (out/(f.stem+'.pgm')).write_bytes(b'P5\n640 480\n255\n'+ba)
+ for k,x in [('31P',ba),('Y',nv[:307200])]:
+  mean=sum(x)/len(x)
+  print(f.stem,k,min(x),max(x),round(mean,2),'zero',x.count(0),'bottom', [round(sum(x[i:i+38400])/38400,2) for i in range(0,len(x),38400)],'changed',sum(a!=b for a,b in zip(prev.get(k,b''),x)))
+  prev[k]=x
+ print('UV',[(min(c),max(c),round(sum(c)/len(c),2)) for c in [nv[307200::2],nv[307201::2]]])
+PY
+```
+
+### 상태 대조와 원문 보존 43
+
+WSL Ubuntu · SHA256 `01028e9e7393e586355c029fea83876c702bb2f046492b4653f9bc7112bd1490`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","umask 077;python3 -IB -c 'import hashlib,stat,pathlib as p;f=p.Path(\"/run/e850-isp-archive-43\");t=f.lstat();assert stat.S_ISREG(t.st_mode) and t.st_uid==0 and t.st_mode&63==0 and 0<t.st_size<8388608;b=f.read_bytes();import re;n=re.findall(rb\"(?m)^\\d+,(\\d+),\\d+,[^;\\n]+;\",b);assert int(n[0])==8274 and list(map(int,n))==list(range(8274,8274+len(n)));print(\"OBS=RANGE:%s:%s:%s:%s\"%(n[0].decode(),n[-1].decode(),len(b),hashlib.sha256(b).hexdigest()))'","for d in /sys/bus/platform/devices/14430000.exynos_is /sys/bus/platform/devices/14410000.is_sensor1; do echo OBS=CAM:$(basename \"$d\"):$(cat \"$d\"/power/runtime_status):$(cat \"$d\"/power/runtime_usage);done;echo OBS=TAINT:$(cat /proc/sys/kernel/tainted);echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=SYS:$(systemctl is-system-running);echo OBS=MEM:$(wc -l </proc/modules);echo OBS=FW:$(cat /sys/module/firmware_class/parameters/path);echo OBS=JOBS:$(systemctl list-jobs --no-legend|wc -l)","awk '$1~/^[0-9]+:$/ && tolower($NF)~/(^csi|camif|^3a[0-9]|^itp|^mcs[0-9])/ {gsub(/:/,\"\",$1);print \"OBS=IRQ:\"$1\":\"$NF\":\"$2\",\"$3\",\"$4\",\"$5\",\"$6\",\"$7\",\"$8\",\"$9}' /proc/interrupts;echo OBS=FREQ:$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor):$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq);echo OBS=CONSOLE:$(cat /proc/sys/kernel/printk|tr -s '\\t' ,)","for i in $(awk '$NF~/^(3a[01]-|itp0-|mcs[01]-|CSI$|CAMIF)/ {gsub(/:/,\"\",$1);print $1}' /proc/interrupts);do p=/proc/irq/$i; echo OBS=MASK:$i:$(cat $p/smp_affinity_list):$(cat $p/effective_affinity_list):$(cat $p/affinity_hint);done;echo OBS=ONLINE:$(cat /sys/devices/system/cpu/online):$(cat /proc/irq/default_smp_affinity):$(systemctl show irqbalance -p ActiveState --value)","p=/proc/irq/139;echo OBS=CSI:$(cat /sys/kernel/irq/139/hwirq):$(wc -c </sys/kernel/irq/139/actions):$(cat \"$p/smp_affinity_list\"):$(cat \"$p/effective_affinity_list\"):$(cat \"$p/affinity_hint\")"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 후속 이력 회수 43
+
+WSL Ubuntu · SHA256 `882337bb0a538cecfb21b9b59d0146be22fbd347fb31fafc1172d99f635787da`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","umask 077; python3 -IB -c 'import os,hashlib; r=open(\"/run/e850-isp-archive-43\",\"rb\").read(); assert len(r)==66539 and hashlib.sha256(r).hexdigest()==\"9fe5ee9a94974fe524e382ba6ca09e7ced00a47f63c2889763d6c4ea6af7e83f\";f=open(\"/dev/shm/e850-history-9fe5ee9a9497\",\"xb\",buffering=0);assert f.write(r)==len(r);os.fchown(f.fileno(),1000,1000);f.close();print(\"OBS=PREFIX_OK\")'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+r=ssh('test "$(id -u)" = 1000 && test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d && cat /dev/shm/e850-history-9fe5ee9a9497')
+assert len(r)==66539 and hashlib.sha256(r).hexdigest()=='9fe5ee9a94974fe524e382ba6ca09e7ced00a47f63c2889763d6c4ea6af7e83f'
+d=P(tempfile.mkdtemp(prefix='e850-isp-history-',dir=P.home()/'.local/share/e850-evidence'))
+(d/'prefix.kmsg').write_bytes(r)
+assert (d/'prefix.kmsg').read_bytes()==r
+print(d.name,len(r))
+PY
+```
+
+### 원문 검증 및 구간 결합 43
+
+WSL Ubuntu · SHA256 `58eba340bdbcda104dbafcc5498f60ed53e77a46920f6102518b679ef8f3bd78`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,hashlib,re,runpy,json
+d=P.home()/'.local/share/e850-evidence'
+def sha(v):return hashlib.sha256(v).hexdigest()
+def need(x,why='check'):
+ if not x:raise RuntimeError(why)
+def split(raw,n,end):
+ a=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',raw)[1:]
+ need(b''.join(a)==raw and len(a)==end+1-n,'rows')
+ for i,q in enumerate(a,n):need(int(q.split(b',',2)[1])==i and q.endswith(b'\n'),'continuity')
+ return a
+def join(pre,history):
+ need(sha(pre)=='97e0f0d585982c3a53e839be68ff7ff6953fd24393730eb382caf43933b657e5','startup')
+ need(sha(history)=='8fe76e22e2228ea8977d58275ae1a4939ded2245f7cec9de963c974f21a1bc98','history')
+ a,b=split(pre,0,2020),split(history,1325,3314)
+ need(a[1325:]==b[:696],'overlap')
+ rows=a[:1325]+b
+ need(sha(b''.join(rows[2439:2725]))=='ec66cdbba3fa176b37c2f233f49912a9798b04b7e260892fdcec9f3c1fd8a4be','one')
+ need(sha(b''.join(rows[2769:3300]))=='1e04c7e9f401e3bfa97e34392b2900a09adb5a427bf7e10eac85013b32032a13','multiple')
+ return rows
+pre=(d/'e850-isp-pair-start-p9z4gei6').read_bytes()
+hist=(d/'e850-isp-history-qwk86kzf/prefix.kmsg').read_bytes()
+rows=join(pre,hist)
+def add(rows,b):
+ need(sha(b)=='1eea94ec632a64684d2ad8bde44a930a83273ff0ec40551973703c4e7f749fa5','archive 34')
+ c=split(b,1774,3737)
+ need(rows[1774:]==c[:1541],'overlap 34')
+ rows=rows[:1774]+c
+ need(sha(b''.join(rows[3333:3728]))=='63a3701e0d7862008c89fdb3f7c5dc7370c092738ac07fadde5a55cdd59a8f25','stream 34')
+ return rows
+rows=add(rows,(d/'e850-isp-history-79yk2se9/prefix.kmsg').read_bytes())
+def add35(rows,b):
+ need(sha(b)=='e14cbcc3d3f80f3b8beeef8029879d6c4d7db49edca1b9adf25e862a533f9286','archive 35')
+ c=split(b,2118,4070)
+ need(rows[2118:]==c[:1620],'overlap 35')
+ rows=rows[:2118]+c
+ need(sha(b''.join(rows[3783:4065]))=='ce63fb19e225be376d71e6756d5d6c4be75d2068794656ee1441244653e628a5','stream 35')
+ return rows
+rows=add35(rows,(d/'e850-isp-history-6nt9hmrz/prefix.kmsg').read_bytes())
+def add36(rows,b):
+ need(sha(b)=='a382e3ccc0664100a66dea82fe678f58c521865b310aacdbc55657c66a2b587c','archive 36')
+ c=split(b,2420,4401)
+ need(rows[2420:]==c[:1651],'overlap 36')
+ rows=rows[:2420]+c
+ need(sha(b''.join(rows[4091:4400]))=='02db5f2a61b5c04e0aaa8823a0e25a5c60f6d4bd1d692907ce96d904071f4c35','stream 36')
+ return rows
+rows=add36(rows,(d/'e850-isp-history-ujf4jzn3/prefix.kmsg').read_bytes())
+def add37(rows,b):
+ need(sha(b)=='a04ebd9c3a92906b012d31af62e4b685de95a79164169fbb108cef3e8fe94a84','archive 37')
+ c=split(b,2787,4793)
+ need(rows[2787:]==c[:1615],'overlap 37')
+ rows=rows[:2787]+c
+ need(sha(b''.join(rows[4429:4789]))=='b6b1146e0619ce8df71c21f15c9db16590c1c9dc520f38cb8792599f1f8cdd73','stream 37')
+ return rows
+rows=add37(rows,(d/'e850-isp-history-16on7j5_/prefix.kmsg').read_bytes())
+def add38(rows,b):
+ need(sha(b)=='6b0313ecefd13f45bd558e68df9d22ca6f5388a0bac9a13eab9f636896bc85a8','archive 38')
+ c=split(b,3407,5461)
+ need(rows[3407:]==c[:1387],'overlap 38')
+ rows=rows[:3407]+c
+ need(sha(b''.join(rows[4847:5461]))=='654f41a5b8260a89301e99e93cf758e24fc583b4c0be61e38e1b3a71cafe74a1','stream 38')
+ return rows
+rows=add38(rows,(d/'e850-isp-history-e_ytk0qh/prefix.kmsg').read_bytes())
+def add39(rows,b):
+ need(sha(b)=='aef84b0e054484905cd649bdaa7508787be8b7e2c87a26af7dc5fe80823a3810','archive 39')
+ c=split(b,3825,5911)
+ need(rows[3825:]==c[:1637],'overlap 39')
+ rows=rows[:3825]+c
+ need(sha(b''.join(rows[5507:5911]))=='848bdef73d317c0b76ea70bd7d378ca07102afe8b8e1c307501dfedf3adbdac5','stream 39')
+ return rows
+rows=add39(rows,(d/'e850-isp-history-sl068txw/prefix.kmsg').read_bytes())
+def add40(rows,b):
+ need(sha(b)=='cf8e02560d682595427986ebccedc326df7e785f52e4584088d1ab16141db2d9','archive 40')
+ c=split(b,4260,6378)
+ need(rows[4260:]==c[:1652],'overlap 40')
+ rows=rows[:4260]+c
+ need(sha(b''.join(rows[5940:6378]))=='302788dd3bda0c7a1a824f14516551234ffab870cecb4575bde8820d7bf65f90','stream 40')
+ return rows
+rows=add40(rows,(d/'e850-isp-history-10bqu56g/prefix.kmsg').read_bytes())
+def add41(rows,b):
+ need(sha(b)=='12bbe014bcc68da1a23fccbee8b298369fd40dc59f4a269ae15360870648860f','archive 41')
+ c=split(b,5046,7288)
+ need(rows[5046:]==c[:1333],'overlap 41')
+ rows=rows[:5046]+c
+ need(sha(b''.join(rows[6413:7283]))=='0c37b68fdbfca85410b7fe8b25d44cec409786b2566a562a8ab09a389a1b5122','stream 41')
+ return rows
+rows=add41(rows,(d/'e850-isp-history-au_nlt_i/prefix.kmsg').read_bytes())
+def add42(rows,b):
+ need(sha(b)=='cb9e36101fc613dee117067e2cf4a05140d3852ce2c7c3055177fe5349e472c4','archive 42')
+ c=split(b,5985,8274)
+ need(rows[5985:]==c[:1304],'overlap 42')
+ rows=rows[:5985]+c
+ need(sha(b''.join(rows[7342:8269]))=='1c5adc4a4091fc8a34d00d3d9b27efbec80ccf267472fbb03a5f0e48ce224286','stream 42')
+ return rows
+rows=add42(rows,(d/'e850-isp-history-7wot6n00/prefix.kmsg').read_bytes())
+def add43(rows,b):
+ need(sha(b)=='9fe5ee9a94974fe524e382ba6ca09e7ced00a47f63c2889763d6c4ea6af7e83f','archive 43')
+ c=split(b,8274,9226)
+ need(rows[8274:]==c[:1],'overlap 43')
+ rows=rows[:8274]+c
+ need(sha(b''.join(rows[8305:9227]))=='9a119987a6179defb06d2fede2cb641cacd8311c435159ef1a50837271d036be','stream 43')
+ return rows
+rows=add43(rows,(d/'e850-isp-history-uf6np8t0/prefix.kmsg').read_bytes())
+print('rows',len(rows),sha(b''.join(rows)))
+cam=runpy.run_path('tools/desktop/e850-camera.py')
+plan=json.loads((d/'e850-isp-package-5asrm8e3/startup-plan.json').read_bytes())
+fault=re.compile(r'itmon.*(?:error|timeout)|power supply.*fail|mmc.*timeout|Out of memory|ISP input .* unavailable before power|(?:load_cal_data|get_cal_data|apply.tune.set|create.tune.set|load.setfile|apply.setfile|is_lib_isp|is_ischain_open|is_group_start|is_group_shot|is_sensor_front_start|is_sensor_back_start|is_sensor_stream|is_hw_mcsc|is_video_s_ctrl|is_itf_open|is_itf_stream|is_itf_power|is_hw_3aa|is_hw_isp|sensor_module_ioctl|is_load_bin|is_resource_get).*(?:fail|invalid|timeout|unable|unavailable)|DTP detected|(?:3AA|MCSC|3AP|I0S|M0P|FIMC-IS|PABLO|DDK|RTA|OV5647|FIMC_IS|IS_HW).*(?:timed? ?out|overflow|fatal|assertion|iommu fault)|(?:IOMMU|S2MPU).*(?:violation|fault)|shot timeout|CINFIFO_(?:LINES_ERROR|TOTAL_SIZE_ERROR)|ISR_IrqCorruptedIntr|OV5647 preview (?:drain|standby select) failed|RgbGamma.*wrong tune value|CheckInputCritical.*failed|configured imagesize.*pixelCount|unhandled exception',re.I)
+system=re.compile(plan['fault'],re.I)
+benign=re.compile(plan['benign'])
+for n,r in enumerate(rows):
+ if n<=8274:continue
+ m=r.split(b';',1)[1].split(b'\n')[0].decode(errors='replace')
+ if (system.search(m) and not benign.search(m)) or cam['FAULT'].search(m) or fault.search(m):
+  print(n,m[:67])
+PY
+```
+
+### 불일치 표본과 X11 시각 회수
+
+WSL Ubuntu · SHA256 `5a058def00ee3da796306014c72885bfe95c0a8edc4581aea67b30187e9d5b5e`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import io,tarfile,stat,statistics
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d; cd /dev/shm/e850-x11-a90c2ab756d6; test "$(stat -c %a.%u .)" = 700.1000; set -- display.json; for i in 4 24 64; do for ext in ppm expected; do if test -f "$i.$ext"; then set -- "$@" "$i.$ext";fi;done;done; for f in "$@"; do test -f "$f" && ! test -L "$f" && test "$(stat -c %u.%h "$f")" = 1000.1 && test "$(stat -c %s "$f")" -le 921615;done; tar --format=ustar -cf - "$@"'
+s.run(['sh','-n','-c',cmd],check=True)
+a=ssh(cmd)
+assert 0<len(a)<6000000
+root=P.home()/'.local/share/e850-evidence/e850-isp-observation-5rq7f32w'
+assert root.is_dir() and not root.stat().st_mode&0o077
+d=root/'xfce'
+d.mkdir(0o700)
+def sha(b):return hashlib.sha256(b).hexdigest()
+with tarfile.open(fileobj=io.BytesIO(a),mode='r:') as tar:
+ for f in tar:
+  assert f.isfile() and f.name in ('4.ppm','24.ppm','64.ppm','4.expected','24.expected','64.expected','display.json')
+  b=tar.extractfile(f).read()
+  assert len(b)==f.size
+  if f.name.endswith(('.ppm','.expected')):assert len(b)==921615 and b.startswith(b'P6\n640 480\n255\n')
+  with (d/f.name).open('xb') as z:z.write(b)
+  assert sha((d/f.name).read_bytes())==sha(b)
+  print(f.name,len(b),sha(b))
+ts=json.loads((d/'display.json').read_bytes())
+capture=json.loads((root/'timing.json').read_bytes()) if (root/'timing.json').exists() else None
+assert all(type(t)is int and (not i or ts[i-1]<t) for i,t in enumerate(ts))
+if len(ts)>=2:
+ if capture is not None:assert capture[3][2]<=ts[0]
+ else:print('NO_FRAME_TIMESTAMP')
+ dt=[(b-a)/1e6 for a,b in zip(ts,ts[1:])]
+ print('DISPLAY',len(ts),'RATE',round(1000/statistics.mean(dt),3),'MAX_MS',round(max(dt),2),'MEDIAN_MS',round(statistics.median(dt),2))
+PY
+```
+
+### 보드 창과 원래 표시 RGB 차이의 경계
+
+WSL Ubuntu · SHA256 `e4008e8ffe2dfa302f06aa58a2fa04160d20866a32de1f4a0dd29a8288f09199`
+
+```bash
+python3 -IB - <<'PY'
+import statistics as s
+from pathlib import Path as P
+d=P.home()/'.local/share/e850-evidence/e850-isp-observation-5rq7f32w/xfce'
+for p in sorted(d.glob('*.ppm')):
+ a=p.read_bytes()[15:]
+ e=p.with_suffix('.expected')
+ if e.exists():
+  b=e.read_bytes()[15:]
+  diff=[i for i in range(307200) if a[i*3:i*3+3]!=b[i*3:i*3+3]]
+  print(p.name,len(diff),min(i%640 for i in diff),min(i//640 for i in diff),max(i%640 for i in diff),max(i//640 for i in diff),len(set(a[3*i:3*i+3] for i in diff)),len(set(b[3*i:3*i+3] for i in diff)))
+  print('mean changed',round(sum(abs(a[i*3+j]-b[i*3+j]) for i in diff for j in range(3))/(len(diff)*3),3))
+ else:b=a
+ for x,y,w,h in [(180,36,104,50),(280,62,74,34),(266,104,42,78)]:
+  v=[3*(y0*640+x0) for y0 in range(y,y+h,2) for x0 in range(x,x+w,2)]
+  w=[i for i in v if 90<=.299*b[i]+.587*b[i+1]+.114*b[i+2]<=220]
+  if w:print(p.name,x,len(w),[s.median(b[i+j] for i in w) for j in range(3)])
+PY
+```
+
+### 여러 물리 행을 포함한 마지막 커널 레코드 회귀
+
+WSL Ubuntu · SHA256 `c8b69ca634a894d11091688c91952f7f6d68dca1917f301eed80d4542c04a913`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import re
+d=P.home()/'.local/share/e850-evidence'
+for k,v in [('e850-isp-observation-ovodinqf',8268),('e850-isp-observation-5rq7f32w',9226)]:
+ b=(d/k/'tail.kmsg').read_bytes()
+ r=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+ assert b==b''.join(r) and all(a.endswith(b'\n') and int(a.split(b',')[1])==i for i,a in enumerate(r,v+1-len(r)))
+ print('TAIL',len(r),v,'direct_last_header',bool(re.match(rb'^\d+,',b.splitlines()[-1])))
+ assert ((d/k/'timing.json').exists())==(v!=9226)
+PY
+```
+
+### 16:18 KST 결과
+
+fdfe77b의 960요청은 192번 F249까지 반환 후 MCS0 시작·종료 동시 상태에서 중단했다. IRQ·콘솔·펌웨어·전원 복귀 확인. 동일 조건 재시도 없이 M2M 반환 검사를 보완한다. 첫 원인은 seq 9059 MCS0 0x3이다. is-hw-mcscaler-v3.c:107에서 경고 후 FS와 FE 두 분기를 각각 실행한다. 실제 FS/FE 3AA·CSI 254/254, ISP·MCS 251/251, MCS IRQ 385. 다음 M0P F251 DONE은 있었지만 사용자 요청과 DQ 검증이 끝나지 않아 통과 처리할 수 없다. 뒤이은 미반환 큐 4개는 즉시 중단 중 발생했다. 센서·메타 종료 0, 온도 최고 60°C, 복귀 53°C, DVFS 1, suspended/0 두 개, ext4 오류 0. 129회 표시 3.869108초. 실제 X11 표본 4·24는 둘 다 윗변 (186,0)~(288,2)의 단색 309픽셀이 달랐다. #64는 일치했고 추정 중성 영역 RGB 209/207/209. 외부 창 가림 등 원인 미확정. R216에 시각 누락과 집계기 오류, 성공 상태 판정 문제를 구분했다. 저장한 원문으로 8274~9226 이음 및 seq 0부터 전체 대조 성공. e850-platform-obs-a90c2ab756d6.json fdfe2c03264b80d82cddd99cd55f1cf9081df445320862cce6df608dac95550a, e850-isp-ftdi-2maq8y_e.log 9339 58b8e95338b9787cb7a8a913cf34840cfeac7fa57661afe3a1cc4afb25bb27fc, e850-isp-observation-5rq7f32w/capture.tar 133120 f4cead79430c5ee89c4d3f29fa9517f93f6f58796eea94c29c8cb16db9b3ed72, e850-platform-obs-c2f5faaf574b.json f52647d9390cce65463131115de176ad5775e0ef30a6045f74fc5895e635ed47, e850-platform-obs-2c78265dd49c.json 918ff2b847936a633ceb1178877cee485c4e22572d2aea2c617921445b6a791f, e850-isp-history-uf6np8t0/prefix.kmsg 8274 9226 66539 9fe5ee9a94974fe524e382ba6ca09e7ced00a47f63c2889763d6c4ea6af7e83f, 결합 SHA256 e9b512220b8e1057eddfce018a42de909774eae64b7648ceddc539e11f8f4bfe. Xfce 개인 증거 display.json 1935 74f20cced701347954ea41acd0d512784855f8eeb0d2f3777ddfc6357e97afb5, 4.ppm 921615 169e6cc41ba484d9665168cbf2f82dc0d5f2518dc1cd1b51b8ac6b2b9d548bf1, 4.expected 921615 7b5a485c5c43e9f41d33a37b480db66a33dd877fba32f3bab7fc755b5c431e82, 24.ppm 921615 c2740f1ddc384d8b51e69b5bc5ebb2630c6ee3829d463c3f7358dc327ff01ce6, 24.expected 921615 2ba12573517feb9a9780baf30cba682b00eac314a6b53673ca17a8c76fd8f7db, 64.ppm 921615 b4964c1c3de5efdb11d8fd2b7c1d93930b3673060358ca34608e86f47347b87d, NO_FRAME_TIMESTAMP, DISPLAY 129 RATE 33.083 MAX_MS 66.34 MEDIAN_MS 27.86.
