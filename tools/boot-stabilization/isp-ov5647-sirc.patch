@@ -1,0 +1,70 @@
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -942,0 +943,58 @@
++/* erd850 85a9df0, ISV8 PF01. TuneSetApply can report an incomplete
++ * read without changing its return value. Check both 3AA entries before
++ * power and again on the bytes that will be copied for this sensor.
++ */
++static int e850_setfile_input(const struct is_binary *bin, int ov5647)
++{
++	const union __setfile_header *h = bin->data;
++	const struct __setfile_table_entry *entry;
++	const u32 *map, *counts;
++	const unsigned char *p;
++	static const u32 sizes[] = { 327440, 327440, 972, 60, 60 };
++	u32 i, j, offset = 0;
++	int ret;
++
++	if (ov5647 && ((ulong)bin->data & 3))
++		return -EINVAL;
++	ret = e850_setfile_layout(bin);
++	if (ret || !ov5647)
++		return ret;
++
++	/* Only this sensor's reviewed SIRC R2.02.00 profile is supported. */
++	if (bin->size != 656956 || h->magic_number != SET_FILE_MAGIC_NUMBER ||
++	    h->ver_3.designed_bit != 0x608 ||
++	    memcmp(h->ver_3.version_code, "ISV8", 4) ||
++	    memcmp(h->ver_3.revision_code, "PF01", 4) ||
++	    h->ver_3.scenario_num != 70 || h->ver_3.subip_num != 3 ||
++	    h->ver_3.setfile_offset != 920)
++		return -EINVAL;
++
++	map = bin->data + sizeof(h->ver_3);
++	counts = map + 3 * 70;
++	if (counts[0] != 2 || counts[1] != 1 || counts[2] != 2)
++		return -EINVAL;
++	for (i = 0; i < 3; i++)
++		for (j = 0; j < 70; j++)
++			if (map[i * 70 + j] >= counts[i])
++				return -EINVAL;
++	entry = (const void *)(counts + 3);
++	for (i = 0; i < ARRAY_SIZE(sizes); i++) {
++		if (entry[i].offset != offset || entry[i].size != sizes[i])
++			return -EINVAL;
++		offset += sizes[i];
++	}
++
++	for (i = 0; i < counts[0]; i++) {
++		u32 header[2];
++
++		p = bin->data + h->ver_3.setfile_offset + entry[i].offset;
++		memcpy(header, p, sizeof(header));
++		if (header[0] != 0x35700068 || header[1] != 327429 ||
++		    memcmp(p + sizeof(header), "SIRC-ISP-SDK-R2.02.00",
++			   sizeof("SIRC-ISP-SDK-R2.02.00")) ||
++		    memcmp(p + entry[i].size - 3, "\0\0\0", 3))
++			return -EINVAL;
++	}
++	return 0;
++}
++
+@@ -987 +1045 @@
+-	ret = e850_setfile_layout(&bin);
++	ret = e850_setfile_input(&bin, module->sensor_id == SENSOR_NAME_OV5647);
+@@ -1005 +1063 @@
+-		minfo("Camera: the Setfile were applied successfully.\n", device);
++		minfo("Camera: setfile copied for tuning.\n", device);
+@@ -2925 +2983 @@
+-				ret = e850_setfile_layout(&bin);
++				ret = e850_setfile_input(&bin, 1);

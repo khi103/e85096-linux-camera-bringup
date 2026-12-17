@@ -1,5 +1,7 @@
 # 최종 실습 가이드의 기능 검증 증거
 
+[삼성 ARM64 함수와 커널 후보](archive/20261217-isp-arm64_KO.md). WSL 등록·조회와 기본 보정, 길이 1바이트 부족 오판 재현, e850-inactive-sirc-dFKm71of의 빌드·ABI 기록은 설계 근거다. 실제 영상·속도 증거에는 사용하지 않는다.
+
 [유선 복구 부팅과 실제 DMA](archive/20261217-isp-dma_KO.md) 2a066e9 이후 12:42~12:50 KST. e850-isp-wired-4dfzzycb.json은 두 아이콘 서비스와 원격 접속, e850-uart-move-tl2zarf4.log는 부팅 뒤의 별도 UART 수신, e850-acm-dma-link-4jwx8uhi.json과 e850-acm-dma-link-8_uxryiq.json은 합성 대조·실물 DMA와 오류 경로의 증거다. 사용자 사진 및 실제 센서 영상과 구분한다.
 
 [ISP 입력 확인](archive/20261217-isp-prepare_KO.md) 2baf364 이후 12:06 KST e850-isp-front-dc-yu02gebz.json은 독립 부팅의 DT·드라이버·장치 대응 및 일반 계정 권한 근거다. 향후 구조도의 연결 근거로 사용한다. 하드웨어 영상을 증명하지 않는다.
