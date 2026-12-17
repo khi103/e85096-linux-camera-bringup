@@ -262,10 +262,17 @@ def _check_controls(request, color):
 @contextmanager
 def _bind_preview(lib, check, request, color, pairs):
     _check_controls(request, color)
-    if not isinstance(pairs, (_Pair * 3, _Pair * 9)):
-        raise ValueError('expected one or three sets of plane pairs')
+    if not isinstance(pairs, (_Pair * 3, _Pair * 12)):
+        raise ValueError('expected one or four sets of plane pairs')
     ptr = ctypes.c_void_p
-    make = lib.e850_new_preview_ring if len(pairs) == 9 else lib.e850_new_setfile_preview
+    if len(pairs) > 3:
+        size = lib.e850_preview_depth
+        size.argtypes, size.restype = [], ctypes.c_uint
+        if 3 * size() != len(pairs):
+            raise ValueError('sensor queue ABI mismatch')
+        make = lib.e850_new_preview_ring
+    else:
+        make = lib.e850_new_setfile_preview
     make.argtypes = [ctypes.POINTER(ptr), ctypes.POINTER(ptr), ctypes.POINTER(_Pair),
                      ctypes.c_uint32, ctypes.POINTER(Color)]
     make.restype = ctypes.c_int
@@ -292,7 +299,7 @@ def preview_buffers(lib, check, request, color, *, depth=1):
     raw shot bytes or private tuning blobs from an unprivileged GUI.
     """
     _check_controls(request, color)
-    if type(depth) is not int or depth not in (1, 3) or (depth == 3 and request != 1):
+    if type(depth) is not int or depth not in (1, 4) or (depth > 1 and request != 1):
         raise ValueError('unsupported sensor queue')
     path = Path('/dev/dma_heap') / _HEAP
     check()

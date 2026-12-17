@@ -7,7 +7,7 @@
  * this order and keeps them alive until teardown. No implicit default profile.
  * Never call configure before validating firmware, calibration and recovery. */
 enum e850_node_id { SS1, VC0, S31, P31, I0S, M0P, M0S, E850_NODES };
-enum { E850_SLOTS = 4, E850_PIPE_DEPTH = 3, E850_RAW10 = 384000 };
+enum { E850_SLOTS = 4, E850_PIPE_DEPTH = E850_SLOTS, E850_RAW10 = 384000 };
 struct e850_session {
     struct e850_trial *trial;
     int fatal;
@@ -39,8 +39,10 @@ struct e850_trial {
 int e850_new_setfile_preview(struct e850_session **session, struct e850_trial **trial,
                              const struct e850_pair pairs[3], uint32_t request,
                              const struct e850_color *color);
-/* Three independent sets of SS1, 31P and M0P pairs. One I0S job at a time.
- * The first request is 1. Use only with e850_run_preview and count >= 3. */
+/* One independent set of SS1, 31P and M0P pairs per negotiated slot.
+ * The first request is 1. Use e850_run_preview with count >= E850_PIPE_DEPTH.
+ * The ISP still has only one outstanding M2M job. */
+unsigned e850_preview_depth(void);
 int e850_new_preview_ring(struct e850_session **session, struct e850_trial **trial,
                           const struct e850_pair pairs[3 * E850_PIPE_DEPTH],
                           uint32_t request, const struct e850_color *color);
@@ -68,7 +70,7 @@ int e850_collect_one(struct e850_session *s, struct e850_trial *t,
                      int (*check)(void *), void *ctx, int dirfd,
                      struct e850_observation *result);
 
-/* A single stream with one or three sensor requests in flight. Both planes are
+/* A single stream with one or E850_PIPE_DEPTH requests in flight. Both planes are
  * borrowed for the duration of publish() only. Copy the newest NV12 into
  * an independent display buffer. Return 1 for orderly close or <0 on error.
  * The optional BA81 pointer is for paired diagnostics after I0S DQBUF. */

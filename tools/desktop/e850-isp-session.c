@@ -200,6 +200,11 @@ struct e850_ring {
     struct e850_isp_slot slots[E850_PIPE_DEPTH];
 };
 
+unsigned e850_preview_depth(void)
+{
+    return E850_PIPE_DEPTH;
+}
+
 static unsigned depth(const struct e850_session *s)
 {
     return s->ring ? E850_PIPE_DEPTH : 1;
