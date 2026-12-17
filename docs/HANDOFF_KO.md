@@ -1,10 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 15:59 KST)
-- [ISP 실물 시험 준비](archive/20261217-isp-window_KO.md) 6aa7acc 네 슬롯에서 46쌍 48.98 fps, 24회 표시 중 픽셀 비교 예외로 조기 종료. 커널 신규 결함 0, CSI 63/63, ISP·MCS 61/61. X11 동기화 수정 후 실제 Xfce 시험 패턴 67장·표본 5장 통과. 다음은 ISP 192회다.
-- [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 커널 두 모듈과 삼성 DDK 사이의 노출·게인 여섯 조회가 WSL에서 통과했다. 다음은 실물 시험 진입부와 모듈·펌웨어 격리 및 복구 준비다. 보드 ISP는 아직 미기동이다.
-- [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) OV5647 ID 219의 커널 → DDK·RTA 등록 슬롯과 초기 보정 분기 모형 11건 일치. 다음은 초기 표 적용과 센서 제어 콜백 대조다. 실물 ISP 미기동.
-- [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
+## 현재 재개 지점 (2026-12-17 16:03 KST)
+- [ISP 실물 시험 준비](archive/20261217-isp-window_KO.md) 188c786에서 하드웨어 ISP 192/192쌍과 Xfce 134회, X11 3장 픽셀 대조·종료 통과. 4초 실측이며 상시 설치 전이다. 다음은 장시간 안정성, 색 편차, 유선 PC의 실제 원격 표시와 아이콘 통합이다.
+- 선행 [ARM64 시험](archive/20261217-isp-arm64_KO.md), [초기 보정 입력](archive/20261217-isp-from_KO.md), [제어 준비](archive/20261217-isp-prepare_KO.md), [시험 부팅](archive/20261217-isp-eof_KO.md)과 [12쌍 수신](archive/20261217-isp-stream_KO.md)은 완료했다. 현물은 1회 부팅의 32dcebb7/dc79716a, initramfs f2083f3a 구성이다. 원래 b6609ba6 및 환경은 보존했다. 기본 부팅의 RAW 아이콘과 별도로 이 부팅에서 검증 중이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
 - 첫 DC 차단 때 RTC가 2022년으로 돌아가 Wi-Fi 인증서의 유효 기간 오류가 발생했다. 955086c에서 정상 종료 시각을 복원해 첫 독립 기동을 확인했다. 이후 systemd-timesyncd와 Asia/Seoul을 설정하고 다시 DC를 차단한 뒤 정상 인증과 시각 동기화를 확인했다.
 - [현재 실습 절차](START_HERE_KO.md#원격-화면에서-파일-열기와-보드-종료). 두 아이콘 설치기 18ba3c3d…는 workspace를 먼저 준비한다. 사용자 인증은 Windows SSH 전용 창에서만 한다. 일반 계정 비대화식 관리자 권한은 없다. 실물 복구가 필요한 시험 전에 현물 상태부터 확인한다.
