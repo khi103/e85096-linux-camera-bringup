@@ -1972,3 +1972,162 @@ OUTER
 ### 18:25 KST 결과
 
 동일 부팅에서 Wi-Fi·인증·e850-access가 active로 복귀했다. 이제 ISP 21초 후 RAW 3초를 실행한다. 다음 부팅용 networkd 설정은 아직 보드 미적용이다. e850-platform-obs-e48cb21ae061.json 1d6c9ae0cd20b04b5856be5ccf31da83abf836b53e862ef594a9755429062345. #0~2377 02f92cc2eb44fd0ad1bc8f38a397189b073b95ef51cd18e85794d2a62caa1a09, 48°C, WLAN_MMC_READBACK_OK seq=2162, wlan0 up, OVR clean. [Debian 12 systemd.network](https://manpages.debian.org/bookworm/systemd/systemd.network.5.en.html) 기준 30-e850-link-owner.conf 4a11d91cca38f58c8f504b0356299177a8f7daba9e37d889a26cff28197f6e77는 DHCP와 기존 온라인 요구를 유지하며 IFF_UP 설정을 기존 검증 서비스로 모은다. 다음 실측 모의 1건 수용 12건 거부, 실제 이전 표시 결과 재사용, 수신 전용 FTDI, 44개 최대 962 B. 클라이언트·관측기 SHA256 12f600e09468f1dce721b53ea6d50805bd1abeb1dbcb62cdc30391dcb21fc2e2 및 3edddd98bed85b352274c3c517f6e5e5def509d5acdf1ac26649031b45f29010.
+
+### 같은 촬영의 로그·화면·성능 시간축과 IRQ·전력 상태 회수
+
+WSL Ubuntu · SHA256 `055c3513d2f03219b60607eb799254a11fb6dd03f70f8aff939fe9c5ff247cce`
+
+```bash
+set -uo pipefail
+stats=$(
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for n in 131 133 135 139; do p=/sys/kernel/irq/$n; q=/proc/irq/$n;echo OBS=IRQ:$n:$(cat $p/hwirq):$(cat $p/chip_name):$(cat $p/actions|tr ' ' '_'):$(test -d \"$q\" && echo dir || echo absent);for a in smp_affinity_list affinity_hint effective_affinity_list;do echo OBS=AFF:$n:$a:$(if test -f \"$q/$a\";then cat \"$q/$a\";else echo absent;fi);done;done;echo OBS=DFLT:$(cat /proc/irq/default_smp_affinity)","for p in 14410000.is_sensor1 14430000.exynos_is;do d=/sys/bus/platform/devices/$p;echo OBS=CAM:$p:$(cat $d/power/runtime_status):$(cat $d/power/runtime_usage);done;echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=CAMERA:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=HEAP:$(stat -c %a.%u.%g /dev/dma_heap/system-uncached);echo OBS=START:$(wc -c </run/e850-platform-startup.kmsg);echo OBS=TAINT:$(cat /proc/sys/kernel/tainted)","echo OBS=FW:$(cat /sys/module/firmware_class/parameters/path);echo OBS=PRINTK:$(cat /proc/sys/kernel/printk|tr '\\t' '_');echo OBS=ISP:$(systemctl is-active e850-isp@e850):$(systemctl is-active e850-isp-icon@e850):$(systemctl is-active e850-xfce@e850);echo OBS=ROUTED:$(journalctl -b -u e850-isp@e850 -o cat --no-pager|grep -c '^CSI_ROUTED 139 4'||true);echo OBS=RELEASE:$(journalctl -b -u e850-isp@e850 -o cat --no-pager|grep -c '^ISP_RELEASED '||true);echo OBS=RESTART:$(systemctl show e850-isp@e850 -p NRestarts --value)","umask 077;cd /run/e850-check-3c914b320b57;test \"$(sha256sum check.py|cut -c1-64)\" = 3edddd98bed85b352274c3c517f6e5e5def509d5acdf1ac26649031b45f29010;test \"$(stat -c %u.%a .)\" = 0.700;echo OBS=OLD:$(stat -c %s ring.kmsg 2>/dev/null||echo absent);set -C;journalctl -b -u e850-isp@e850 -o short-monotonic --no-pager >service.log;test -s service.log;test -s continuity.kmsg;test -s check.py.log;test \"$(df -k --output=avail /dev/shm|tail -1)\" -gt 32768","umask 077;cd /run/e850-check-3c914b320b57;set -C;printf %s 'eNpNkMFPwjAYxe/7KxoubcMyUGRZFvCAciASRvBkjCHd9oF1W7u0RdD4x/t1GPC2vff66+uTTauNI9oGu3KqbaRbUIwOSvgcVI3d0xC1bLt5zFbLl5/ue5WtZsvs4YkH+FtbgIrtynAYDnmwF62dvr4FR+neSUfqiZ0DE3lUL+yd8h4nwhJ9cGlAdtoQSaQiRqg9sJt4lNxx1IkzX2nuyxgQpYfH4/Eo5ujAqYDWkVmti0qq/SKbG6NNmmOw+mcbXYFayxbONjrEV4tEi51KhtdHDuqacc/EQhZwghrr+hSfTEe3Xi+0clIdILhEciJUSa7HJ8koSeJhggkvHo10wHKEAu6SGiEtkM0BKc25Ces2K2ptAZ/Fgz+sP9uJ5ZlvI+uEY/S6HeUoba38hvth0Bqp0M1mz9P5erGep7RvnWGX/rxPUWJ0S6MPLRVrR' > after.z64","umask 077;cd /run/e850-check-3c914b320b57;set -C;printf %s 'MswEJ5NgqtTpRVQfP0vz2Sjqg==' >> after.z64","umask 077;cd /run/e850-check-3c914b320b57;set -C;python3 -IB -c 'import zlib,base64;print(zlib.decompress(base64.b64decode(open(\"after.z64\",\"rb\").read(),validate=True)).decode(),end=\"\")' >after.py; test \"$(sha256sum after.py|cut -c1-64)\" = 8e600c77bbf6980b2d708a54b357e4227de65ff158e431055b6c0c6cb075b7ff;python3 -IB after.py 2>after.err || { echo OBS=KERR:$(tail -1 after.err|cut -c1-90|tr -c 'a-zA-Z0-9_' '_');exit 92; };echo OBS=RING:$(stat -c %s after.kmsg)","umask 077;cd /run/e850-check-3c914b320b57;d=/dev/shm/e850-private-3c914b320b57;mkdir -m 700 \"$d\";tar --format=ustar -cf \"$d/capture.tar\" continuity.kmsg after.kmsg service.log check.py.log display.txt;cd \"$d\";test \"$(stat -c %s capture.tar)\" -lt 16777216;test \"$(stat -c %a.%h capture.tar)\" = 600.1;echo OBS=DATA:3c914b320b57:$(stat -c %s capture.tar):$(sha256sum capture.tar|cut -c1-64);chown 1000 capture.tar;chown 1000 ."]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+)
+rc=$?
+set -e
+printf '%s\n' "$stats"
+test "$rc" = 0
+IFS=: read -r marker nonce n h < <(printf '%s\n' "$stats"|grep '^DATA:')
+[[ "$marker" = DATA && "$nonce" = 3c914b320b57 && "$n" =~ ^[0-9]+$ && "$h" =~ ^[0-9a-f]{64}$ ]]
+python3 -I - read "$nonce" "$n" "$h" <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+import re,tarfile,io
+import sys
+token,extent,expected=sys.argv[2],int(sys.argv[3]),sys.argv[4]
+boot='7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a'
+assert re.fullmatch('[a-f0-9]{12}',token) and re.fullmatch('[a-f0-9]{64}',expected)
+path='/dev/shm/e850-private-'+token+'/capture.tar'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(stat -c %a.%u.%h.%s '+path+')" = 600.1000.1.'+str(extent)+';test "$(sha256sum '+path+'|cut -c1-64)" = '+expected+'; cat '+path
+s.run(['sh','-n','-c',cmd],check=True)
+data=ssh(cmd)
+assert len(data)==extent<=16777216 and hashlib.sha256(data).hexdigest()==expected
+p=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-isp-observation-'))
+(p/'capture.tar').write_bytes(data)
+assert (p/'capture.tar').read_bytes()==data
+print('EVIDENCE',p.name,len(data),expected)
+allowed={'continuity.kmsg','after.kmsg','service.log','check.py.log','display.txt'}
+with tarfile.open(fileobj=io.BytesIO(data),mode='r:') as archive:
+ members=archive.getmembers()
+ assert set(a.name for a in members)==allowed and len({a.name for a in members})==len(members)
+ for a in members:
+  assert a.isfile() and 0<=a.size<=8388608
+  b=archive.extractfile(a).read()
+  assert len(b)==a.size
+  f=p/a.name
+  if f.parent!=p:f.parent.mkdir(mode=0o700,exist_ok=True)
+  with f.open('xb') as of:of.write(b)
+  print(a.name,a.size,hashlib.sha256(b).hexdigest())
+  if a.name.endswith('.json') and a.name!='timing.json':print(json.loads(b))
+PY
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import io,tarfile,stat,statistics
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a; cd /dev/shm/e850-x11-3c914b320b57; test "$(stat -c %a.%u .)" = 700.1000; set -- display.json; if test -f raw.json;then set -- "$@" raw.json;fi; for i in 4 90 280; do for ext in ppm expected; do if test -f "$i.$ext"; then set -- "$@" "$i.$ext";fi;done;done; for f in "$@"; do test -f "$f" && ! test -L "$f" && test "$(stat -c %u.%h "$f")" = 1000.1 && test "$(stat -c %s "$f")" -le 921615;done; tar --format=ustar -cf - "$@"'
+s.run(['sh','-n','-c',cmd],check=True)
+a=ssh(cmd)
+assert 0<len(a)<6000000
+root=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-isp-boot-xfce-'))
+print('PRIVATE',root.name)
+assert root.is_dir() and not root.stat().st_mode&0o077
+d=root/'xfce'
+d.mkdir(0o700)
+def sha(b):return hashlib.sha256(b).hexdigest()
+with tarfile.open(fileobj=io.BytesIO(a),mode='r:') as tar:
+ for f in tar:
+  assert f.isfile() and f.name in ('4.ppm','90.ppm','280.ppm','4.expected','90.expected','280.expected','display.json','raw.json')
+  b=tar.extractfile(f).read()
+  assert len(b)==f.size
+  if f.name.endswith(('.ppm','.expected')):assert len(b)==921615 and b.startswith(b'P6\n640 480\n255\n')
+  with (d/f.name).open('xb') as z:z.write(b)
+  assert sha((d/f.name).read_bytes())==sha(b)
+  print(f.name,len(b),sha(b))
+assert {p.name for p in d.iterdir()}=={'4.ppm','90.ppm','280.ppm','display.json','raw.json'}
+ts=json.loads((d/'display.json').read_bytes())
+capture=json.loads((root/'timing.json').read_bytes()) if (root/'timing.json').exists() else None
+assert all(type(t)is int and (not i or ts[i-1]<t) for i,t in enumerate(ts))
+if len(ts)>=2:
+ if capture is not None:assert capture[3][2]<=ts[0]
+ else:print('NO_FRAME_TIMESTAMP')
+ dt=[(b-a)/1e6 for a,b in zip(ts,ts[1:])]
+ print('DISPLAY',len(ts),'RATE',round(1000/statistics.mean(dt),3),'MAX_MS',round(max(dt),2),'MEDIAN_MS',round(statistics.median(dt),2))
+if (d/'raw.json').exists():
+ t=json.loads((d/'raw.json').read_bytes())
+ assert all(type(x) is int and (not i or t[i-1]<x) for i,x in enumerate(t))
+ if len(t)>=2:print('RAW_WINDOW',len(t),round((len(t)-1)*1.e9/(t[-1]-t[0]),3))
+PY
+powershell.exe -NoProfile -NonInteractive -Command '
+$ErrorActionPreference="Stop"
+$ssh = @(Get-Process -Name ssh -ErrorAction SilentlyContinue)
+$vnc = @(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+"SSH "+$ssh.Count+" VIEWER "+$vnc.Count
+$tcp = @(Get-NetTCPConnection -ErrorAction Stop)
+"SSH_UP "+@($tcp|Where-Object {$ssh.Id -contains $_.OwningProcess -and $_.RemotePort -eq 2222 -and $_.State -eq "Established"}).Count
+"TUNNEL "+@($tcp|Where-Object {$ssh.Id -contains $_.OwningProcess -and $_.LocalAddress -eq "127.0.0.1" -and $_.LocalPort -eq 15990 -and $_.State -eq "Listen"}).Count
+"VIEW "+@($tcp|Where-Object {$vnc.Id -contains $_.OwningProcess -and $_.RemoteAddress -eq "127.0.0.1" -and $_.RemotePort -eq 15990 -and $_.State -eq "Established"}).Count
+'
+```
+
+### 18:26 KST 결과
+
+실물 1517cafd 후보에서 VTS 1050을 읽고 ISP 643/643, Xfce 418회·21.029105초·서로 다른 세 표본 일치, 닫은 뒤 RAW 62/62·화면 60회·3.010676초를 확인했다. 두 세션 모두 정상 반환, 최대 56°C이다. 기본 부팅 전환 전에 증거를 회수한다. 208ad10. e850-platform-obs-3c914b320b57.json e7ba6d016a646762f997d7b1993830e1dd3f1faa2fc21e6e64219e16f0f1d9ef. e850-isp-ftdi-mktb07j_.log 13927 B 8cd8fa2261ae8aafcdb394af591f8412fef732070e8b543bb66aa9d157f0b83b. CSI_ROUTED 139 4 한 번, ISP_RELEASED 643 643 420 22106482 56000 0 [690000] 4023, CAM_REQUEST 650000 670000 670000, CAM_RELEASE 650000, RELEASED 62 62 3.219 55000 4346. 연속 기록 6b4a4acdb1e007f32ab33ec6875ff01417b27aa302f7763c70d3699b763236e2. 커널 패닉·BUG·ITMON·SysMMU·ext4 오류·CSIS 문자열 FTDI에서 0건. 자동 화면 관측은 PC에서 사용자가 클릭하는 독립 검증과 구분한다.
