@@ -229,6 +229,10 @@ def view(fd, ppm, title, *, live=False):
     window.resizable(False, False)
     left = max(0, (window.winfo_screenwidth() - W) // 2)
     top = max(0, (window.winfo_screenheight() - H) // 2)
+    # On the 800x600 Xfce desktop a panel popup extends down to y=82.
+    # Leave room for it above the image and for the bottom window frame.
+    if live and (window.winfo_screenwidth(), window.winfo_screenheight()) == (800, 600):
+        top += 10
     window.geometry(f'{W}x{H}+{left}+{top}')
     panel = tk.Label(window, borderwidth=0, highlightthickness=0)
     panel.pack()

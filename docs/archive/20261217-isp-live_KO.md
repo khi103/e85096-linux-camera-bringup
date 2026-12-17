@@ -2981,3 +2981,101 @@ PY
 ### 16:27 KST 결과
 
 001f22a에서 960/960쌍 49.984쌍/s와 정상 종료 통과. Xfce 528회 갱신, X11 윗변 같은 309픽셀 불일치로 표시 대조 실패. 다음은 카메라 없이 X11 가림 분리, 실제 서비스·아이콘 구현이다. 19.186007초 F1~1200 전수 M0P DONE·슬롯·반환 일치, 중앙 18.509 ms, p99 36.369, 최대 43.465. 동시 비트 재발 0건으로 실물 동시 상태 판정은 미입증이다. 957개 전송, 19.082863초 528회 갱신(27.616회/s). 3AA·CSI 1202, MCS·ISP 1200 FS=FE, IRQ 원복, 센서와 코어 suspended/0, 최고 72°C, 반환 58°C, 전원 보호 유지. seq 0~12255 연속으로 커널 링 용량을 넘어도 남았다. 960번 BGGR 189/186/185/188, RGB 208/207/209, UV 129/128 (1194 지점). 4700 K 행렬 R/B 1.06/1.15를 이 조명의 후보로 유지한다. 실제 창 표본 모두 x186~288 y0~2만 단색으로 다르며 나머지 픽셀은 일치한다. R216 의도대로 시험 단위 e850-isp-ready-127a0e6ea212.service만 실패 상태(1, 재시도 0), wifi·access·플랫폼·Xfce·종료 소켓 active. 이 일회성 실패 기록만 보존 후 정리한다. e850-platform-obs-127a0e6ea212.json cec7a06b28629c6fc7b509e1a0f2e665820699d4df5b3896dd8815808840892d, e850-isp-ftdi-dp83yycg.log 23303 d7a792d5f1115c2ec348d2f1490687208012645c230198b7a07f63441746d645, e850-isp-observation-zx00qgdl/capture.tar 1935360 d244834459548da236a72a7e45590463298657e2415e695add8357e8e14cbe25, e850-platform-obs-41a6ab34e5a0.json eba9f3a2036936a38527df286620444fe243e3eb3f1c80bc6e503ae157722f89, e850-platform-obs-423cc670c06a.json 6d7186fe5fa896744110aa491641630da2ba515d602e7904414b7730dfabc30d, e850-isp-history-a6za4cpz/prefix.kmsg 9226 12255 188400 7f0a4a15d9a62e168a9d790a59331e3076d12d14e143b3a66560a22680b631ff, 결합 SHA256 fb819176d552fe35fee795021d51197755035fbf27dc0e8e6ce82ae57e4e7aee. Xfce 개인 증거 display.json 7920 c379af440d6d09b05af3c3b273a346dd17ad6c4e0843ca00f91be027b5beba3f, 4.ppm 921615 2fac724d05586d54317ac2da753f4bb3e767594ef9c81b6497b3b1e0fd81d995, 4.expected 921615 47efd0e01ef98baa7d35fd1027f7aa3bc187a79519af57698ba053e7bf3643c7, 24.ppm 921615 f1f369f5f9966ccf5743cd93f9cc0bb30b27237924efaa22fcc4ae5ad9cc6f36, 24.expected 921615 3515667ad116b772832d43b62d06092073ebbaec28139790e2b5a5bc54187681, 64.ppm 921615 1d22754d5abe4ad5ef44315c0a68047b8a310166995296657af7144802d37fbd, 64.expected 921615 43fe84d72070050f467fab4ed58f93cb14d0a6adeec3c54c2f949a30ad329cb6, DISPLAY 528 RATE 27.616 MAX_MS 81.77 MEDIAN_MS 36.11.
+
+### 보존 완료한 실험 단위의 실패 상태만 정리
+
+WSL Ubuntu · SHA256 `830060cbf0ffabef4c4fbc21703836fab89dcaab69eaf60bf213ba508d4dcced`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","u=e850-isp-ready-127a0e6ea212.service;test \"$(systemctl list-units --failed --plain --no-legend --no-pager|awk '{print $1}')\" = \"$u\" && test \"$(systemctl show \"$u\" -p Result --value)\" = exit-code && test \"$(systemctl show \"$u\" -p ExecMainStatus --value)\" = 1 && test \"$(systemctl show \"$u\" -p NRestarts --value)\" = 0 && systemctl reset-failed \"$u\" && test \"$(systemctl is-system-running)\" = running && echo OBS=RESET_FAILED_ONLY:running"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 카메라 없는 X11 패턴과 가림 위치
+
+WSL Ubuntu · SHA256 `c23ec951e19fc44d667ef8e7a5510d6a07f9da9588c9bcb9db8e8a7efd699c4f`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+cmd="import ctypes as c,os,subprocess as sp,hashlib\nfrom pathlib import Path as P\nassert os.getuid()==os.getgid()==1000\nassert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_text().strip().encode()).hexdigest()=='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'\nos.environ.update(DISPLAY=':90',XAUTHORITY='/run/e850-desktop-e850/Xauthority')\nimport tkinter as tk,time,sys\nassert all(sp.run(['systemctl','is-active','--quiet',v]).returncode==0 for v in ('e850-xfce@e850','e850-wifi','e850-platform'))\nlib=c.CDLL('libX11.so.6')\nptr=c.c_void_p\ndef fn(name,restype,*args):\n f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f\nop=fn('XOpenDisplay',ptr,c.c_char_p)\ngrab=fn('XGetImage',ptr,ptr,c.c_ulong,c.c_int,c.c_int,c.c_uint,c.c_uint,c.c_ulong,c.c_int)\npixel=fn('XGetPixel',c.c_ulong,ptr,c.c_int,c.c_int)\ndispose=fn('XDestroyImage',c.c_int,ptr)\nclose=fn('XCloseDisplay',c.c_int,ptr)\nclass XImage(c.Structure):\n _fields_=[(k,c.c_int) for k in ('width','height','offset','format')]+[('data',ptr)]+[(k,c.c_int) for k in ('order','unit','bitorder','pad','depth','stride','bpp')]+[(k,c.c_ulong) for k in ('r','g','b')]\ndef pixels(panel):\n assert panel.winfo_viewable() and panel.winfo_width()==640 and panel.winfo_height()==480 and panel.winfo_depth()==24\n d=op(None)\n assert d\n try:\n  p=grab(d,panel.winfo_id(),0,0,640,480,0xffffff,2)\n  assert p\n  try:\n   x=XImage.from_address(p)\n   assert (x.width,x.height,x.offset,x.format,x.order,x.depth,x.stride,x.bpp,x.r,x.g,x.b)==(640,480,0,2,0,24,2560,32,0xff0000,0xff00,0xff)\n   b=c.string_at(x.data,x.stride*x.height)\n   rgb=bytearray(640*480*3)\n   rgb[0::3],rgb[1::3],rgb[2::3]=b[2::4],b[1::4],b[0::4]\n   return b'P6\\n640 480\\n255\\n'+bytes(rgb)\n  finally:dispose(p)\n finally:close(d)\nroot=fn('XDefaultRootWindow',c.c_ulong,ptr)\nget=fn('XQueryTree',c.c_int,ptr,c.c_ulong,ptr,ptr,ptr,ptr)\ngeom=fn('XGetGeometry',c.c_int,ptr,c.c_ulong,ptr,ptr,ptr,ptr,ptr,ptr,ptr)\nprops=fn('XGetWindowAttributes',c.c_int,ptr,c.c_ulong,ptr)\nfree=fn('XFree',c.c_int,ptr)\nu=c.c_int\nclass Attr(c.Structure):\n _fields_=[('base',u*6),('visual',ptr),('root',c.c_ulong),('rest',u*4),('bitplanes',c.c_ulong),('pixel',c.c_ulong),('save',u),('map',c.c_ulong),('installed',u),('state',u),('tail',c.c_byte*256)]\n\ntranslate=fn('XTranslateCoordinates',c.c_int,ptr,c.c_ulong,c.c_ulong,c.c_int,c.c_int,ptr,ptr,ptr)\ndef which(d,x,y):\n z=c.c_ulong();a=c.c_int();b=c.c_int()\n assert translate(d,root(d),root(d),x,y,c.byref(a),c.byref(b),c.byref(z))\n assert z.value\n r=Attr()\n assert props(d,z.value,c.byref(r))\n return z.value,tuple(r.base[:4])\ndef draw():\n w=tk.Tk();w.title('OV5647 ISP')\n w.resizable(False,False)\n assert (w.winfo_screenwidth(),w.winfo_screenheight())==(800,600)\n w.geometry('640x480+80+60')\n p=tk.Label(w,borderwidth=0,highlightthickness=0)\n p.pack()\n ppm=b'P6\\n640 480\\n255\\n'+b''.join(bytes((24+i//4,64,120+y//6)) for y in range(480) for i in range(640))\n data=tk.PhotoImage(data=ppm,format='PPM')\n p.configure(image=data);p.image=data;w.update()\n d=op(None)\n assert d\n try:\n  base=time.monotonic()\n  for tick in (.22,.86,1.7,2.3):\n   while time.monotonic()-base<tick:w.update();time.sleep(.009)\n   left,top=p.winfo_rootx(),p.winfo_rooty()\n   w.winfo_pointerxy()\n   assert left>=0 and top>=0 and left+640<=800 and top+480<=600\n   center,_=which(d,left+320,top+240)\n   corner,rect=which(d,left+230,top+1)\n   a=pixels(p)[15:];b=ppm[15:]\n   diff=[i for i in range(307200) if a[i*3:i*3+3]!=b[i*3:i*3+3]]\n   print('AREA',tick,left,top,len(diff),center!=corner,rect)\n   if diff:\n    print('BBOX',min(i%640 for i in diff),min(i//640 for i in diff),max(i%640 for i in diff),max(i//640 for i in diff))\n   if tick==1.7 and diff:w.geometry('640x480+80+80')\n finally:\n  close(d);w.destroy()\ndraw()"
+compile(cmd,'GUI','exec')
+print(ssh('/usr/bin/python3 -IB -',cmd.encode()).decode('ascii'))
+PY
+```
+
+### 실제 ISP 표시 함수에 합성 스트림 연결
+
+WSL Ubuntu · SHA256 `94b10d97130a45cc7c44a7b6f4d2078c16b2e36f7b47b692db9d881c2d7c6971`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+source=P('tools/desktop/e850-preview.py').read_bytes()
+assert hashlib.sha256(source).hexdigest()=='7b0ac625ad74b247eb74f99c32348362e7ef8c4f3e97d31abdfc8e40043883d8'
+compile(source,'preview','exec')
+cmd="import ctypes as c,os,subprocess as sp,hashlib\nfrom pathlib import Path as P\nassert os.getuid()==os.getgid()==1000\nassert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_text().strip().encode()).hexdigest()=='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'\nos.environ.update(DISPLAY=':90',XAUTHORITY='/run/e850-desktop-e850/Xauthority')\nimport tkinter as tk,time,sys\nassert all(sp.run(['systemctl','is-active','--quiet',v]).returncode==0 for v in ('e850-xfce@e850','e850-wifi','e850-platform'))\nlib=c.CDLL('libX11.so.6')\nptr=c.c_void_p\ndef fn(name,restype,*args):\n f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f\nop=fn('XOpenDisplay',ptr,c.c_char_p)\ngrab=fn('XGetImage',ptr,ptr,c.c_ulong,c.c_int,c.c_int,c.c_uint,c.c_uint,c.c_ulong,c.c_int)\npixel=fn('XGetPixel',c.c_ulong,ptr,c.c_int,c.c_int)\ndispose=fn('XDestroyImage',c.c_int,ptr)\nclose=fn('XCloseDisplay',c.c_int,ptr)\nclass XImage(c.Structure):\n _fields_=[(k,c.c_int) for k in ('width','height','offset','format')]+[('data',ptr)]+[(k,c.c_int) for k in ('order','unit','bitorder','pad','depth','stride','bpp')]+[(k,c.c_ulong) for k in ('r','g','b')]\ndef pixels(panel):\n assert panel.winfo_viewable() and panel.winfo_width()==640 and panel.winfo_height()==480 and panel.winfo_depth()==24\n d=op(None)\n assert d\n try:\n  p=grab(d,panel.winfo_id(),0,0,640,480,0xffffff,2)\n  assert p\n  try:\n   x=XImage.from_address(p)\n   assert (x.width,x.height,x.offset,x.format,x.order,x.depth,x.stride,x.bpp,x.r,x.g,x.b)==(640,480,0,2,0,24,2560,32,0xff0000,0xff00,0xff)\n   b=c.string_at(x.data,x.stride*x.height)\n   rgb=bytearray(640*480*3)\n   rgb[0::3],rgb[1::3],rgb[2::3]=b[2::4],b[1::4],b[0::4]\n   return b'P6\\n640 480\\n255\\n'+bytes(rgb)\n  finally:dispose(p)\n finally:close(d)\nroot=fn('XDefaultRootWindow',c.c_ulong,ptr)\nget=fn('XQueryTree',c.c_int,ptr,c.c_ulong,ptr,ptr,ptr,ptr)\ngeom=fn('XGetGeometry',c.c_int,ptr,c.c_ulong,ptr,ptr,ptr,ptr,ptr,ptr,ptr)\nprops=fn('XGetWindowAttributes',c.c_int,ptr,c.c_ulong,ptr)\nfree=fn('XFree',c.c_int,ptr)\nu=c.c_int\nclass Attr(c.Structure):\n _fields_=[('base',u*6),('visual',ptr),('root',c.c_ulong),('rest',u*4),('bitplanes',c.c_ulong),('pixel',c.c_ulong),('save',u),('map',c.c_ulong),('installed',u),('state',u),('tail',c.c_byte*256)]\n\ntranslate=fn('XTranslateCoordinates',c.c_int,ptr,c.c_ulong,c.c_ulong,c.c_int,c.c_int,ptr,ptr,ptr)\ndef which(d,x,y):\n z=c.c_ulong();a=c.c_int();b=c.c_int()\n assert translate(d,root(d),root(d),x,y,c.byref(a),c.byref(b),c.byref(z))\n assert z.value\n r=Attr()\n assert props(d,z.value,c.byref(r))\n return z.value,tuple(r.base[:4])\nimport threading,socket\nfrom pathlib import Path as P\npreview={}\nexec(compile(@SOURCE@,'e850-preview.py','exec'),preview)\na,b=socket.socketpair()\nassert preview['SIZE']==460800\nexpected=b'P6\\n640 480\\n255\\n'+b'\\x21\\x56\\xb2'*307200\ndef send():\n try:\n  for i in range(42):\n   b.sendall(bytes([i])*preview['SIZE'])\n   time.sleep(.085)\n finally:b.close()\norig=tk.Tk.update_idletasks\nstats=[]\ndef update(w):\n orig(w)\n p,=w.winfo_children()\n if not getattr(p,'image',None):return\n left,top=p.winfo_rootx(),p.winfo_rooty()\n w.winfo_pointerxy()\n if len(stats)>0:\n  d=op(None)\n  try:\n   mid,_=which(d,left+320,top+240)\n   _,rect=which(d,left+230,81)\n   assert 0<=left<=160 and 83<=top<=120\n   assert pixels(p)==expected\n   stats.append((left,top,rect))\n  finally:close(d)\n else:stats.append(None)\ntk.Tk.update_idletasks=update\nt=threading.Thread(target=send,daemon=True);t.start()\ntry:\n n=preview['view'](a.fileno(),lambda raw:expected,'OV5647 ISP',live=True)\nfinally:a.close()\nt.join(1)\nassert not t.is_alive() and n==len(stats) and n>24\nprint('FULL_VISIBLE',n-1,sorted(set(stats[1:]))[:8])".replace('@SOURCE@',repr(source))
+compile(cmd,'UI','exec')
+print(ssh('/usr/bin/python3 -IB -',cmd.encode()).decode('ascii'))
+PY
+```
+
+### 16:30 KST 결과
+
+f4b300f의 화면 불일치는 Xfce 103×45 창이 영상 윗변 3행을 가린 현상으로 재현했다. ISP 창을 10픽셀 내린 후보를 실물 Xfce에서 센서 없이 검증한다. 임시 단위 하나만 Result=exit-code, 상태 1 및 NRestarts=0임을 확인했다. 다른 실패가 없을 때 그 단위에만 reset-failed를 적용했고 시스템은 running이다. 재시작이나 로그 삭제 없음. e850-platform-obs-163afea07c30.json 3d372d0fb25eb15cd4be82a12cf769485ec05b8810e3f497ae9465b73f9fc69a. 같은 GUI의 패턴 창 원점 (81,80)에서 0.22·0.86·1.7초에는 차이가 없다. 2.3초에는 (274,38) 크기 103×45인 별도 최상위 창과 겹쳤고 x193~295 y0~2에 차이가 309픽셀 생겼다. 800×600의 ISP live만 y=70으로 바꾸고 RAW는 보존한다. e850-preview.py 17038 B 7b0ac625ad74b247eb74f99c32348362e7ef8c4f3e97d31abdfc8e40043883d8. 사진·카메라·USB 없이 합성 프레임을 전송하는 진입부와 실제 표시 소스 결합을 WSL에서 컴파일했다.
