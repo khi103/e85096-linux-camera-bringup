@@ -5650,3 +5650,7 @@ c49de04 후 SSH 255, COM12 PnP 열거 성공 직후 OPEN:IOException으로 명�
 ## 2026-12-17 17:03 KST · [PC 연결 상실과 USB 열거의 구분](archive/20261217-isp-default_KO.md)
 
 13c130d에서 1-11 COM12 열거 정상, 1-12 FTDI Attached와 ttyUSB0 문자 장치, PC SSH와 뷰어 각각 0. FTDI 수신·등록 VPN 연결 확인 중이다. USB 1-1의 별도 0000:0002는 열거 실패가 보이나 COM12와 버스가 다르다. Linux UART 권한 660 0.20. SSH 진단에서만 포트 가정 오류를 R221로 보정. 이전 접속기 실측 255와 구분한다. FTDI 738951a1… O_RDONLY·소유 확인·115200 수신 함수 재사용, TX 코드 없음, dry 길이 1510. 재부팅 없음.
+
+## 2026-12-17 17:08 KST · [연속 UART와 EMS 패닉 진단기 분기 확인](archive/20261217-isp-default_KO.md)
+
+c1c7638 이후 FTDI 연속 출력과 실제 ems.ko 대조에서 패닉 통지기 내부의 무한 반복 정황 확인. 정상 종료 수단은 없다. 기존 기본 파일 유지, FTDI 수신만 준비 후 사용자의 현장 RESET 1회가 필요하다. SSH 2222 timed out, 기존 짝 1개 Online이지만 최근 handshake 16:57:20, PC 터널과 GUI 없음. e850-isp-ftdi-tro6_1p2.log 183534 B SHA256 50b6ff8b326879f387aa056b6d6bd5a4203d4f4eae74ff61041a21bf0d8714e6. 16초간 개행 0, 주기 96, cpus_ptr에 해당하는 8바이트 1911회와 sugov:0 패턴. 일반 텍스트로 읽힌 원인은 없다. ems.ko 5bea9741…의 ems_panic_notifier_call에서 16ee0 → 16ee4가 첫 DL 노드를 다시 읽어 16eb0으로 분기한다. 원본 kernel/sched/ems/main.c 80–88행과 일치. 이 결함은 패닉 뒤 진단 루프이며 최초 패닉 원인은 미정이다. 직전 종료 때 ISP와 RAW 모두 닫혔고 부팅 파일은 변경하지 않았다. 현재 온도·미기록 쓰기 여부는 확인 불가하다. WSL 복구용 20개와 Image·DTB·기본 initramfs의 CRC32·SHA256 일치. [보드 설명서](https://www.96boards.org/documentation/consumer/e850-96b/hardware-docs/files/e850-96b-hardware-user-manual.pdf#page=12), [직전 현장 복구](20261216-isp-remaining_KO.md) 참조. 전원 유지, RESET은 비정상 종료이며 미기록 데이터 유실 가능. UART O_RDONLY, 기본 부팅만 감시, 강제 전환·송신 없음. 새 부팅 후 /proc/last_kmsg와 ext4, 정상 기본 서비스부터 대조한다.

@@ -718,3 +718,141 @@ exit 0
 ### 17:03 KST 결과
 
 13c130d에서 1-11 COM12 열거 정상, 1-12 FTDI Attached와 ttyUSB0 문자 장치, PC SSH와 뷰어 각각 0. FTDI 수신·등록 VPN 연결 확인 중이다. USB 1-1의 별도 0000:0002는 열거 실패가 보이나 COM12와 버스가 다르다. Linux UART 권한 660 0.20. SSH 진단에서만 포트 가정 오류를 R221로 보정. 이전 접속기 실측 255와 구분한다. FTDI 738951a1… O_RDONLY·소유 확인·115200 수신 함수 재사용, TX 코드 없음, dry 길이 1510. 재부팅 없음.
+
+### 비공개 UART 데이터의 행 여부 확인
+
+WSL Ubuntu · SHA256 `ae61cdfc788a91bd6a083f664354e799a22acfcbb8b3cc406f9a64ba58bacfbe`
+
+```bash
+python3 -IB - <<'PY'
+import collections,re,hashlib
+from pathlib import Path as P
+b=(P.home()/'.local/share/e850-evidence/e850-isp-ftdi-tro6_1p2.log').read_bytes()
+assert hashlib.sha256(b).hexdigest()=='50b6ff8b326879f387aa056b6d6bd5a4203d4f4eae74ff61041a21bf0d8714e6'
+rows=b.decode('ascii','replace').splitlines()
+print(len(rows),sum(32<=v<=126 for v in b),max(map(len,rows)))
+def filt(s):
+ s=re.sub(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|[0-9]+(?:\.[0-9]+){3}|\S{22,}', '<x>',s,flags=re.I)
+ if re.search('pass|ssid|identity|secret|auth|token|key=',s,re.I):return '<private>'
+ return s[:172]
+print(*[filt(q) for q in rows[1:3]+rows[-3:-1]],sep='\n')
+data=collections.Counter(re.sub(r'[0-9]+','N',filt(x)) for x in rows)
+print(data.most_common(5))
+PY
+```
+
+### 비공개 수신 분포 확인
+
+WSL Ubuntu · SHA256 `152161c7089fb6d4eb12dd9bc086e171acf54e68b9229ad9685662587a1b357c`
+
+```bash
+python3 -IB - <<'PY'
+import collections,re,hashlib
+from pathlib import Path as P
+b=(P.home()/'.local/share/e850-evidence/e850-isp-ftdi-tro6_1p2.log').read_bytes()
+assert hashlib.sha256(b).hexdigest()=='50b6ff8b326879f387aa056b6d6bd5a4203d4f4eae74ff61041a21bf0d8714e6'
+print('HEAD',b[:32].hex(),'TAIL',b[-32:].hex())
+print('TOP',collections.Counter(b).most_common(16),'distinct',len(set(b)))
+for off in [0,40000,80000,120000,160000]:
+ a=b[off:off+22000]
+ print(off,a[:12].hex(),collections.Counter(a).most_common(5),len(set(a)),min((sum(m!=n for m,n in zip(a,a[k:])),k) for k in range(1,65)))
+PY
+```
+
+### 주기와 반복 부분 확인
+
+WSL Ubuntu · SHA256 `f27dbb5c098e8b24a1d25cf1f71164e9ab9356b7bbb311fcda7820e2db9a0e1a`
+
+```bash
+python3 -IB - <<'PY'
+import collections,re,hashlib
+from pathlib import Path as P
+b=(P.home()/'.local/share/e850-evidence/e850-isp-ftdi-tro6_1p2.log').read_bytes()
+assert hashlib.sha256(b).hexdigest()=='50b6ff8b326879f387aa056b6d6bd5a4203d4f4eae74ff61041a21bf0d8714e6'
+def shifts(a,l,top=7):return sorted(((sum(i==j for i,j in zip(a,a[k:])),k) for k in l),reverse=True)[:top]
+print(shifts(b[:9000],range(1,600)))
+print('sequence',b[8000:8390].hex(' '))
+print('word',[(x.hex(),n) for x,n in collections.Counter(b[i:i+8] for i in range(len(b))).most_common(7)])
+PY
+```
+
+### 반복 틀에서 시간·고정 필드 구별
+
+WSL Ubuntu · SHA256 `a2a7e8277e1fd2978eac60968c4a7cb90ec3a01b8a531b5afe062afdd586903f`
+
+```bash
+python3 -IB - <<'PY'
+import collections,re,hashlib
+from pathlib import Path as P
+b=(P.home()/'.local/share/e850-evidence/e850-isp-ftdi-tro6_1p2.log').read_bytes()
+assert hashlib.sha256(b).hexdigest()=='50b6ff8b326879f387aa056b6d6bd5a4203d4f4eae74ff61041a21bf0d8714e6'
+from collections import Counter
+snips=b.split(bytes.fromhex('ebababab'))
+print(len(snips),Counter(map(len,snips)).most_common(3))
+a=[s for s in snips[1:-1] if len(s)==92]
+for i in range(92):
+ h=Counter(s[i] for s in a)
+ v,c=h.most_common(1)[0]
+ print('%d:%02x(%d)'%(i,v,len(h)),end=' ')
+print()
+print(Counter(s[:52] for s in a).most_common(1)[0][1])
+PY
+```
+
+### 원래 모듈의 반복 분기와 직전 커널 보존 설정
+
+WSL Ubuntu · SHA256 `c0456fd41fc1a648ee4017103b8deb95e865c4f615ec3ad201ff30f07d36fcf5`
+
+```bash
+set -eu
+E="$HOME/.local/share/e850-evidence/e850-early-pair-ct54k0_e/candidate"
+test "$(sha256sum "$E/core/ems.ko" | cut -c1-64)" = 5bea974116876c48b8634500eb447ae0f5a185f4d2d81bf1f3eac0894cab44c5
+strings "$E/core/ems.ko" |grep -F 'comm=%s pid=%d prio=%d isa=%s cpus_ptr=%*pbl'
+"$HOME/soc-project/toolchains/clang-r450784e/bin/llvm-objdump" -d --no-show-raw-insn --start-address=0x16eb0 --stop-address=0x16ee8 "$E/core/ems.ko"
+dtc -qqq -I dtb -O dts "$E/ov5647.dtb"|grep last_kmsg
+grep -nE 'panic_notifier_list|next_node =|cpus_ptr=' "$HOME/soc-project/linux510-vendor/kernel/sched/ems/main.c"
+```
+
+### 기존 기본 파일 검증과 송신 없는 현장 복구 수신
+
+WSL Ubuntu · SHA256 `07dca1e5e480172c98dece69bf7826c12c76e7b8386c3e953486f4996aca483b`
+
+```bash
+python3 -I - live <<'PY'
+from pathlib import Path as P
+import os,sys,subprocess as sp,hashlib
+from pathlib import Path as P
+import gzip,hashlib,json,zlib
+sha=lambda b:hashlib.sha256(b).hexdigest()
+root=P.home()/'.local/share/e850-evidence'
+old=root/'e850-early-pair-ct54k0_e'
+orig=(old/'target.json').read_bytes()
+assert sha(orig)=='63c600989a01f63a55a4215311fc8b596060aa33ea9b2116e951f077dbbf31c9'
+bootmap=json.loads(orig)
+assert len(bootmap)==20 and all(sha((old/'candidate'/name).read_bytes())==h for name,h in bootmap.items())
+name='trial-initramfs.cpio.gz'
+oldsha='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643'
+assert bootmap[name]==oldsha
+image=P.home()/'soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/arch/arm64/boot/Image'
+meta=json.loads((old/'candidate'/'boot-identity.json').read_bytes())
+for k in ('Image-r3','ov5647.dtb',name):
+ b=(image if k=='Image-r3' else (old/'candidate'/k)).read_bytes()
+ assert (len(b),sha(b),'%08x'%zlib.crc32(b))==(meta[k]['bytes'],meta[k]['sha256'],meta[k]['crc32'])
+assert meta[name]['crc32']=='8a763079' and meta['ov5647.dtb']['crc32']=='a9438ca7' and meta['Image-r3']['crc32']=='7ab0f2cf'
+print('BACKUP_OK',len(bootmap),flush=True)
+body="from pathlib import Path as P\nimport hashlib,os,sys,time,runpy,termios,select,tempfile,stat\nos.umask(0o077)\np=P('tools/functional-acceptance/e850-wifi-recovery-reboot.py')\nassert hashlib.sha256(p.read_bytes()).hexdigest()=='738951a10697eb64c35201b14240136dd9f9918117aa5927dc24af33f6ac3940'\nns=runpy.run_path(str(p))\nbase=P.home()/'.local/share/e850-evidence'\nuid=int(sys.argv[1]);gid=int(sys.argv[2])\nassert uid>0 and gid>0 and base.stat().st_uid==uid and not base.stat().st_mode&0o022 and base.resolve()==base\nfd,attrs=ns['uart']()\ntry:\n os.setgroups([]);os.setgid(gid);os.setuid(uid)\n assert os.geteuid()==uid\n k,n=tempfile.mkstemp(dir=base,prefix='e850-isp-panic-rx-',suffix='.log')\n path=P(n)\n with os.fdopen(k,'wb',buffering=0) as out:\n  start=time.monotonic()\n  new=None\n  buf=b''\n  first=True\n  end=start+1500\n  while time.monotonic()<end and out.tell()<21000000:\n   if select.select([fd],[],[],.25)[0]:\n    b=os.read(fd,8192)\n    if not b:raise RuntimeError('FTDI lost')\n    if out.write(b)!=len(b):raise RuntimeError('storage')\n    buf=(buf+b)[-1048576:]\n    if first and (out.tell()>=32768 or b'U-Boot' in buf):\n     first=False\n     print('RX_ONLY_READY',path.name,out.tell(),buf.count(bytes.fromhex('c1d5cd7dc1d1c9f5')),flush=True)\n    if new is None and any(q in buf for q in (b'U-Boot ',b'BL2 Build',b'Starting kernel',b'Linux version 5.10',b'Booting Linux')):\n     new=time.monotonic();end=new+135\n     print('FRESH_RX',out.tell(),flush=True)\n    if new and (b'login:' in buf or b'Kernel panic' in buf or b'E850_BOOT_LOAD_FAILED' in buf):break\n   if first and time.monotonic()>start+6:\n    print('RX_NO_PATTERN',path.name,out.tell(),flush=True);break\n  os.fsync(out.fileno())\nfinally:\n termios.tcsetattr(fd,termios.TCSANOW,attrs)\n os.close(fd)\nb=path.read_bytes()\nprint('RX_END',path.name,len(b),hashlib.sha256(b).hexdigest(),{q.decode():b.count(q) for q in (b'U-Boot ',b'Linux version',b'Starting kernel',b'Kernel panic',b'BUG:',b'Call trace:',b'E850_BOOT_LOAD_FAILED',b'EXT4-fs error',b'recovery complete',b'login:')},flush=True)"
+compile(body,'receive','exec')
+assert "os.write(fd" not in body and "ns['uart']()" in body
+p=P('tools/functional-acceptance/e850-wifi-recovery-reboot.py')
+assert hashlib.sha256(p.read_bytes()).hexdigest()=='738951a10697eb64c35201b14240136dd9f9918117aa5927dc24af33f6ac3940'
+assert 'os.open(UART, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)' in p.read_text()
+cmd=['wsl.exe','--distribution','Ubuntu-24.04','--user','root','--exec','/usr/bin/env','HOME='+str(P.home()),'/usr/bin/python3','-I','-',str(os.getuid()),str(os.getgid())]
+if sys.argv[1]=='dry':print('RX_BINDING_OK',len(body));sys.exit()
+assert sys.argv[1]=='live'
+sp.run(cmd,input=body.encode(),timeout=1700,check=True)
+PY
+```
+
+### 17:08 KST 결과
+
+c1c7638 이후 FTDI 연속 출력과 실제 ems.ko 대조에서 패닉 통지기 내부의 무한 반복 정황 확인. 정상 종료 수단은 없다. 기존 기본 파일 유지, FTDI 수신만 준비 후 사용자의 현장 RESET 1회가 필요하다. SSH 2222 timed out, 기존 짝 1개 Online이지만 최근 handshake 16:57:20, PC 터널과 GUI 없음. e850-isp-ftdi-tro6_1p2.log 183534 B SHA256 50b6ff8b326879f387aa056b6d6bd5a4203d4f4eae74ff61041a21bf0d8714e6. 16초간 개행 0, 주기 96, cpus_ptr에 해당하는 8바이트 1911회와 sugov:0 패턴. 일반 텍스트로 읽힌 원인은 없다. ems.ko 5bea9741…의 ems_panic_notifier_call에서 16ee0 → 16ee4가 첫 DL 노드를 다시 읽어 16eb0으로 분기한다. 원본 kernel/sched/ems/main.c 80–88행과 일치. 이 결함은 패닉 뒤 진단 루프이며 최초 패닉 원인은 미정이다. 직전 종료 때 ISP와 RAW 모두 닫혔고 부팅 파일은 변경하지 않았다. 현재 온도·미기록 쓰기 여부는 확인 불가하다. WSL 복구용 20개와 Image·DTB·기본 initramfs의 CRC32·SHA256 일치. [보드 설명서](https://www.96boards.org/documentation/consumer/e850-96b/hardware-docs/files/e850-96b-hardware-user-manual.pdf#page=12), [직전 현장 복구](20261216-isp-remaining_KO.md) 참조. 전원 유지, RESET은 비정상 종료이며 미기록 데이터 유실 가능. UART O_RDONLY, 기본 부팅만 감시, 강제 전환·송신 없음. 새 부팅 후 /proc/last_kmsg와 ext4, 정상 기본 서비스부터 대조한다.
