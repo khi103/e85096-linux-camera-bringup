@@ -1,6 +1,6 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[ISP 후보 빌드](archive/20261217-isp-arm64_KO.md)는 프레임 제어 2dcee40e…에 isp-no-setfile-build.patch → isp-ov5647-sirc.patch 순서로 적용해 32dcebb7…를 얻었다. 보드 설치본과 분리한다. V3 ISV8 PF01, SIRC R2.02.00 크기 검사는 입력 호환성의 일부다.
+[ISP 후보 빌드](archive/20261217-isp-arm64_KO.md)는 프레임 제어 2dcee40e…에 isp-no-setfile-build.patch → isp-ov5647-sirc.patch 순서로 적용해 32dcebb7…를 얻었다. 보드 설치본과 분리한다. V3 ISV8 PF01, SIRC R2.02.00 크기 검사는 입력 호환성의 일부다. [단일 부팅 시험용 구성](archive/20261217-isp-integration_KO.md)은 기존 b6609ba6…에 [조립기](../tools/boot-stabilization/e850-isp-boot-package.py)로 서비스와 HDMI 선택을 추가한 8f58b2a1…이다. fimc-is.ko 32dcebb7…와 is-cis-ov5647.ko c46d27f2…는 보드에서 비활성으로 보관한다. 현재 일반 설치 목록에는 넣지 않았다.
 
 [ISP 버퍼 준비](archive/20261217-isp-prepare_KO.md)의 e850-isp-frame.c·h와 e850-isp-session.c·h는 하나의 ABI로 다시 빌드하는 실험 코드다. 기존 배포본과 섞지 않는다.
 

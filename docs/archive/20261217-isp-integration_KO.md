@@ -659,3 +659,7 @@ PY
 ### 13:51 KST 결과
 
 일반 계정 SSH로 /dev/shm의 입력 6개 전송·읽기 대조 완료. 기존 배치기의 새 프로필 경로와 선택 차단 7조건 확인 후 /opt 별도 경로를 준비한다. fbbe2bd 이후 10520818 B 9dc80562061e95d7f31379a421fb5f4137c267696beed31c0057b4b31255802e. 보드 ISP_RAM_CHECKED. e850-isp-stage.py 48c1199d…에서 파생된 7109 B 1a40497745fdc2194af3767f557784c16d717ab5381a11277fd965223a6f984f는 프로필 7개·현행 서비스·기동 파일·TMU·저장 상태를 검증하고 후보만 작성한다. startup.py의 state(False)·dt_preflight·files 21개 선확인 뒤에만 후보 authorized 작성. WSL 실제 파일과 모의 소유권·시스템·커널 의존성 조건에서 정상, 변조, 심볼릭 링크, 중단, 잘못된 모듈 경로, 기존 경로, 온도 실패 총 7건을 확인했다. COM12 dry 16줄 최대 910 B. 이 시점까지 실물 쓰기는 RAM만 완료했다.
+
+### 13:52 KST 결과
+
+실물 6e17c2ff…에서 /opt/e850-isp-32dcebb7-c46d27f2의 비활성 파일 9개와 플랫폼 모듈 21개 검사 통과. 다음은 UART 1회 선택과 부팅 전 점검이다. 현재 부팅은 기존 RAW다. 873a5df 이후 COM12 16/16 RC0, e850-platform-obs-3f17cc10b54c.json 97f2fcf6fa7eff2e471180ab8791d1bbc6bfbe4452de12866140ad71535e5b87. TMU 최대 49°C, ISP_ROOT_STAGE_PASS_21_NO_LOAD, HELD_NO_ACTIVATION 9. 기존 플랫폼의 startup.py·snapshot.ko·authorized는 검증 후 사본을 사용했다. 서비스, HDMI, 두 카메라 모듈과 계획, 시험용 initramfs를 포함해 전부 읽기 대조했다. systemd running, ext4 오류 0, 실제 fimc_is note SHA256 a853f7f2… 불변. 펌웨어·setfile 활성화와 부팅 변경, 장치 열기, ISP 촬영 미실시. 원본은 비공개 WSL, Library 미연결.
