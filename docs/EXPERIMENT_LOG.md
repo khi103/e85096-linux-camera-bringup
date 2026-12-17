@@ -5752,3 +5752,7 @@ f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장�
 ## 2026-12-17 18:18 KST · [ISP 30 fps 시험 부팅](archive/20261217-isp-vblank_KO.md)
 
 759f010의 ISP 전용 30 fps 후보로 단발 부팅했다. 실제 모듈·서비스와 PC 원격 상태를 확인하고 ISP → RAW 전환을 검증한다. FTDI e850-isp-once-1x8xl06r, 제어 e850-platform-obs-7bc8b2ef7fc5.json SHA256 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. FTDI_READY 2288, CONTROL 0, FRESH_PROMPT, THREE_CRC_FDT_OK, KERNEL_ACM_ORDER_OK. 영구 부팅 구성 변경이나 촬영 판정은 아직 없다. 다음 확인은 이전 부팅과 다른 boot ID 및 대상 파일로 한정한다.
+
+## 2026-12-17 18:19 KST · [실물 기동 및 무선 확인](archive/20261217-isp-vblank_KO.md)
+
+30 fps 후보 부팅 7bbac878에서 7개 실행 파일·모듈 식별값과 ISP·Xfce·아이콘 3개를 확인했다. e850-wifi 기동 실패로 PC 터널이 없어 COM12로 해당 서비스 상태를 확인한다. FTDI session.log 151344 B cb762978ec6c1c8b3640cb21ebc79256bbf06f6b74bbc1a6ca9aa2693a660dc9, progress.log 4371 B f95f3cd899ccca78a6a3a44abf1d453381fd17afef01afda69c74d2f2104843f. e850-platform-obs-d68b97fd6d69.json f2b8733908e6ac3f0ffded15583bdfe50248356b5c423d7b4e3be6858fde3db7. 77개 적재, deferred 0, DVFS 1, 센서와 IS suspended 0, 41/40/39°C, ext4 0, p24 381480 KiB 여유, e850-access inactive, PC SSH·VNC 0. 기존 단독 RAW 서비스는 소유권 분리로 exec-condition이다. 사용자 조작이나 재부팅 없이 기동 실패 지점을 확인한다.
