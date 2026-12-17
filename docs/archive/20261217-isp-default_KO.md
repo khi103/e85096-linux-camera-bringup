@@ -1230,3 +1230,171 @@ PY
 ### 17:11 KST 결과
 
 c151cd5의 새 부팅 07d9c623…에서 COM12 root, 기본 b6609ba6…, 77개 모듈과 Wi-Fi·Xfce·RAW 복귀 확인. ext4 오류 0, 가용 245048 KiB로 쓰기를 보류했다. e850-platform-obs-6ccba75cb375.json SHA256 6d3d221b3b14ab037c05d7db42913cb3c908431c9362f79c5e59725c2d9902ce. 5/5, 84초 42/42/41°C, running, jobs·failed·deferred 0, link 1, UDC configured, 센서 suspended. ext4 recovery complete 1. 넓은 KLOG 매칭 4개는 원문 대조 전이다. 직전 DSS 2097152 B SHA256 0c93c07a6a927cacb8b7309a87919cbb7593a4f4562b1ae7b4a3cd5eb84d53d1, 광역 매칭 0. 등록된 SSH 대상에서 두 원문을 비공개 회수하고 과거 작업 결과와 파티션 범위를 읽는다. COM12 건식 4개 최대 805자. 부팅 경로·서비스 변경과 로그 삭제는 없다.
+
+### DSS 전체 원문과 현재 시작 로그 대조
+
+WSL Ubuntu · SHA256 `3e46b398e797a2c4ebb39558c5851fa92eee38442c5d532f17e3cf8264245e8c`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import re,hashlib,collections
+d=P.home()/'.local/share/e850-evidence'
+for k,h in [('e850-last-kmsg-edokeun8','0c93c07a6a927cacb8b7309a87919cbb7593a4f4562b1ae7b4a3cd5eb84d53d1'),('e850-current-kmsg-d7gprnrj','b2bfd29316986539dd0840aa386f8bd5a2deedcd14882d52ad47c0ca2df032f1')]:
+ b=(d/k).read_bytes()
+ assert hashlib.sha256(b).hexdigest()==h
+ lines=b.replace(b'\0',b'').decode(errors='replace').splitlines()
+ ev=re.compile(r'I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|BUG:|Oops:|lockup|rcu.*stall|Out of memory|Unable to handle|watchdog:|Internal error:|recovery complete|Kernel Booting SEQ|Call trace:|SCHED-SNAPSHOT|emergency restart',re.I)
+ def clean(s):return re.sub(r'(?:[a-f0-9]{2}:){4,}[a-f0-9]{2}|\b[a-f0-9]{9,}\b|\b(\d{1,3}\.){3}\d{1,3}\b','ID',s,flags=re.I)[:148]
+ events=[(n,clean(x)) for n,x in enumerate(lines) if ev.search(x)]
+ print(k,len(b),len(lines),len(events))
+ for n,x in events[:9]:print(n,x)
+ if 'last-' in k:
+  print('HEAD_TAIL',clean(lines[0]),clean(lines[-1]))
+  print('TASKS',collections.Counter(m.group(1) if m.group(1).startswith('sugov:') else 'other' for x in lines if (m:=re.search(r'comm=(\S+) pid=',x))).most_common(4))
+  print('OTHER',len([x for x in lines if 'cpus_ptr=' not in x]))
+PY
+```
+
+### 직전 부팅 ID를 대조하고 현재 및 직전 커널 기록만 tmpfs에 확보
+
+WSL Ubuntu · SHA256 `cf9ad18b3fa627d04c5359c3fee089b7f811a2f948d72099febd37abd69a84e7`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","prev=$(journalctl -b -1 -k -n 1 -o json --no-pager|python3 -IB -c 'import hashlib,json,sys,uuid; x=json.load(sys.stdin);print(hashlib.sha256(str(uuid.UUID(x[\"_BOOT_ID\"])).encode()).hexdigest())'); test \"$prev\" = 73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d && test \"$(findmnt -n -o FSTYPE /run)\" = tmpfs && test \"$(df -k --output=avail /run|tail -1)\" -gt 131072 && test \"$(id -u e850)\" = 1000 && test \"$(id -g e850)\" = 1000 || exit 21; umask 077; mkdir -m 700 /run/e850-kernel-66574f413e858cf9; echo OBS=PREVIOUS:$prev","d=/run/e850-kernel-66574f413e858cf9;test \"$(stat -c %u.%a \"$d\")\" = 0.700 || exit 22; umask 077; set -C; journalctl -k -b -1 --no-pager -o short-monotonic >\"$d/previous\"; journalctl -k -b 0 --no-pager -o short-monotonic >\"$d/current\";for n in previous current;do test -s \"$d/$n\";echo OBS=$n:$(stat -c %s \"$d/$n\"):$(sha256sum \"$d/$n\"|cut -c1-64);done; chgrp 1000 \"$d/previous\" \"$d/current\" \"$d\";chmod 640 \"$d/previous\" \"$d/current\"; chmod 710 \"$d\"","echo OBS=FAULT:$(grep -iEc \"kernel panic|Oops:|watchdog:|\\[SCHED-SNAPSHOT\\]|Unable to handle|Out of memory|Call trace:\" /run/e850-kernel-66574f413e858cf9/previous||true);echo OBS=ROOT:$(stat -c %u.%g.%a /run); echo OBS=FREE:$(df -k --output=avail /boot|tail -1|tr -d \" \");echo OBS=STABLE:$(systemctl is-system-running);echo OBS=PREVMARK:$(journalctl -b -1 --no-pager -n1 -o short-monotonic|cut -d']' -f1|tr -dc '0-9.')"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 길이·해시·순서 해석기 회귀
+
+WSL Ubuntu · SHA256 `eba7bba0ce94dde397fd51abe555573302f9f669b53afbe4679bc8ce18043974`
+
+```bash
+python3 -I - dry <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+import re,sys
+directory='/run/e850-kernel-66574f413e858cf9'
+batch='set -eu;test "$(id -u)" = 1000 && test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30 || exit 29; cd '+directory+';test "$(stat -c %a.%u.%g .)" = 710.0.1000 || exit 28;for n in previous current;do test "$(stat -c %a.%u.%g.%h "$n")" = 640.0.1000.1 || exit 27; stat -c %s "$n"; sha256sum "$n" | cut -c1-64; cat "$n";done'
+s.run(['sh','-n','-c',batch],check=True)
+def split(data):
+ out={}
+ for k in ('previous','current'):
+  n,h,data=data.split(b'\n',2);assert n.isdigit() and 0<int(n)<33554432
+  chunk,data=data[:int(n)],data[int(n):]
+  assert len(chunk)==int(n) and hashlib.sha256(chunk).hexdigest().encode()==h
+  out[k]=chunk
+ assert not data
+ return out
+if os.sys.argv[1]=='dry':
+ x=b'3\n'+hashlib.sha256(b'abc').hexdigest().encode()+b'\nabc'
+ assert split(x+x)=={'previous':b'abc','current':b'abc'}
+ for y in (x,x+x+b'!',x+x[:-1],x.replace(b'abc',b'xyz')+x):
+  try:split(y)
+  except (ValueError,AssertionError):continue
+  raise AssertionError
+ print('JOURNAL_PARSER_OK');sys.exit(0)
+root=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-kernel-pair-'))
+data=split(ssh(batch))
+for k,b in data.items():
+ with (root/k).open('xb') as f:
+  assert f.write(b)==len(b)
+  f.flush();os.fsync(f.fileno())
+ assert (root/k).read_bytes()==b
+ print(root.name,k,len(b),hashlib.sha256(b).hexdigest())
+PY
+```
+
+### 기존 SSH 키로 두 로그를 개인 WSL로 회수
+
+WSL Ubuntu · SHA256 `67cb6cec6b5be52596cb40fce727ff7ecf2d2c90230431c80162234106594381`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import re
+directory='/run/e850-kernel-66574f413e858cf9'
+batch='set -eu;test "$(id -u)" = 1000 && test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30 || exit 29; cd '+directory+';test "$(stat -c %a.%u.%g .)" = 710.0.1000 || exit 28;for n in previous current;do test "$(stat -c %a.%u.%g.%h "$n")" = 640.0.1000.1 || exit 27; stat -c %s "$n"; sha256sum "$n" | cut -c1-64; cat "$n";done'
+s.run(['sh','-n','-c',batch],check=True)
+def split(data):
+ out={}
+ for k in ('previous','current'):
+  n,h,data=data.split(b'\n',2);assert n.isdigit() and 0<int(n)<33554432
+  chunk,data=data[:int(n)],data[int(n):]
+  assert len(chunk)==int(n) and hashlib.sha256(chunk).hexdigest().encode()==h
+  out[k]=chunk
+ assert not data
+ return out
+if os.sys.argv[1]=='dry':
+ x=b'3\n'+hashlib.sha256(b'abc').hexdigest().encode()+b'\nabc'
+ assert split(x+x)=={'previous':b'abc','current':b'abc'}
+ for y in (x,x+x+b'!',x+x[:-1],x.replace(b'abc',b'xyz')+x):
+  try:split(y)
+  except (ValueError,AssertionError):continue
+  raise AssertionError
+ print('JOURNAL_PARSER_OK');sys.exit(0)
+root=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-kernel-pair-'))
+data=split(ssh(batch))
+for k,b in data.items():
+ with (root/k).open('xb') as f:
+  assert f.write(b)==len(b)
+  f.flush();os.fsync(f.fileno())
+ assert (root/k).read_bytes()==b
+ print(root.name,k,len(b),hashlib.sha256(b).hexdigest())
+PY
+```
+
+### 17:13 KST 결과
+
+27adbd6 후 SSH 복귀, 직전 DSS 전체 22075행이 sugov:0 반복이다. 직전 journal의 종료 구간은 별도로 남아 부팅 해시 확인 후 회수한다. e850-isp-panic-rx-6f6y58wv.log 634781 B SHA256 41d05b12c7173ece423746d9bf71e3530cdd6dccbc8dd048caac83b0a7a6add3. 새 U-Boot 1회, recovery complete 1회. e850-last-kmsg-edokeun8 SHA256 0c93c07a6a927cacb8b7309a87919cbb7593a4f4562b1ae7b4a3cd5eb84d53d1, 7789.414945–7973.362183초에 22075행 전부 동일 작업이라 최초 원인 없음. e850-current-kmsg-d7gprnrj SHA256 b2bfd29316986539dd0840aa386f8bd5a2deedcd14882d52ad47c0ca2df032f1, 새 부팅에서 debug:를 뺀 기존 광역 조건 일치 0. e850-platform-obs-30b257218f38.json SHA256 63ad25e569489f0ed1801b785e9cb087e126f1e1d19ef4545a13e3770951c9c7. COM12 4/4, 42/42/41°C. ext4 4096 B 단위 가용 61263, 파티션 113184672 sectors, journal 158.9 MiB. 직전 journal 마지막 7253.709772초, 광역 일치 106, 기존 작업 CHECK 결과 0. 부팅 ID 검증과 해시 기반 원문 회수 분기 대역 정상 1·거부 4. /run만 사용, 4개 최대 891자. 사용자 식별 정보와 원문은 GitHub에서 제외한다.
