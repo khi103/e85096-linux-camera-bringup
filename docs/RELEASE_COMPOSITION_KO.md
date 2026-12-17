@@ -1,6 +1,6 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-**실험용 ISP 수신기**. `175598f`에서 SS1·M0P의 완료를 먼저 기다려 실제 31P와 M0P를 10쌍 얻었다. 후속 후보는 P31·I0S의 버퍼 상태를 QUERYBUF로 확인한다. `/run` 시험이며 기본 부팅과 배포 앱은 변경하지 않았다. [이력](archive/20261217-isp-stream_KO.md)
+**실험용 ISP 수신기**. `3ef8aab`의 후보는 SS1·M0P의 poll과 31P·I0S의 QUERYBUF를 조합한다. 현재 DT의 csi SPI 142와 카메라 전용 IRQ 이름, 온라인 CPU와 원래 배치를 대조한 후 촬영 동안만 3AA1·ISP·MCS0·CSI를 별도 코어로 분리한다. IRQ 번호는 새 보드에서 다시 식별한다. 12쌍을 수신하고 설정이 복구됐다. 기본 부팅은 그대로다. [세부 구성과 명령](archive/20261217-isp-stream_KO.md)
 
 [별도 ISP 시험 부팅](archive/20261217-isp-eof_KO.md)은 Image-r3 및 DTB 30f86673…를 유지한다. b6609ba6… 기반 시험 initramfs f2083f3a…의 1회 바인드로 fimc-is 32dcebb7…와 CIS dc79716a…를 조합한다. 직접 작성한 [종료 동기화](../tools/boot-stabilization/ov5647-isp-frame-end.patch)는 이 CIS에만 적용했다. [제어 라이브러리](../tools/desktop/e850-isp-frame.c) da588f06…는 이전과 같은 d8ac4d82…에 4700 K 컬러 제어 52 B f433a78d…와 TONEMAP_MODE_FAST를 사용한다. 아래 수동 곡선 입력은 이전 시험에 해당한다. 실물 출력의 화질 불량으로 배포 대상에서 보류했다.
 
