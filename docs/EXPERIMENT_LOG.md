@@ -5710,3 +5710,7 @@ d00ef76의 시험 부팅 96c3959e에서 EMS·ISP·CIS 식별자와 플랫폼 7�
 ## 2026-12-17 17:48 KST · [첫 카메라 실행의 CSI 등록 동기화](archive/20261217-isp-default_KO.md)
 
 fd57eb3의 실측 결과는 CSI 소유자가 없을 때만 /proc/irq/139가 아직 없는 상태였다. 실측 로그를 적용해 서비스 동기화를 고쳤다. 다음은 수정본의 실보드 배치와 미실행 상태인 첫 촬영이다. e850-platform-obs-d223db6e1efb.json SHA256 30cf15d165dc33143940d185400a7a6990dca0d689b28aa048aa2718c5556216. 131, 133, 135는 0-7/00/0이고 139는 GIC-0 hwirq 174, actions 비어 있음, 기본 ff다. 기존 실패의 FTDI e850-isp-ftdi-6pn6o88o.log 2745 B SHA256 907a6c4b5b1f58e2578d9a57da0775c9f5f4cd12e219c3b013caa3e1f4960f82. 벤더 is-device-sensor_v2.c:3829, is-device-csi_v4.c:2075·1968, kernel/irq/manage.c:1722와 proc.c:338을 대조했다. e850-isp-session.c의 e850_begin이 SENSOR_STREAM을 반환한 뒤 첫 await_frame에서 실제 소유자에 동기화한다. 전역 마스크 변경 없음. tools/desktop/e850-isp.py 19690 B SHA256 973f74b244e7ff9de2ec1b60e6f5d3b4f8eec40beaff66197432f2b598604453. WSL에서 기존 오류 재현 및 정상 두 경로, 오류 14개, 전송 파일·구문·Windows 경로를 확인했다. 실제 촬영은 아직 미실행이다.
+
+## 2026-12-17 17:50 KST · [CSI 상태 판정 수정본 전송 및 사전 검증](archive/20261217-isp-default_KO.md)
+
+6e7eff7 수정본의 개인 RAM 전송에서 19690 B와 원본 해시가 일치했다. 원본을 별도로 보존하고 카메라 서비스만 교체한 뒤 처음 여는 ISP와 이어지는 RAW 반환을 검증한다. 현재 부팅 96c3959e, 원본 ac358ea4, 수정본 973f74b2. 활성 서비스의 미사용 확인과 새 코드의 실제 모듈 결합, 온도·로그 연속성, 정지·시작, 복구 사본 생성과 기존 파일 불변 조건을 검사한다. WSL에서 실제 두 소스와 파일 교체 성공 및 여덟 실패를 모의 검증했다. 대상 28527 B SHA256 33ef9dd6da183395c92d7cd4e802a6040bb954b4c7fa5c496f09ebd333770f7c, FTDI 수신 전용과 ACM 45개 최대 912 B. 카메라만 잠시 중지한다. 실물 변경 및 촬영은 이 시점에 실행 전이다.
