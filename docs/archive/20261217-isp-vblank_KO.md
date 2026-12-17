@@ -1653,3 +1653,56 @@ PY
 ### 18:19 KST 결과
 
 30 fps 후보 부팅 7bbac878에서 7개 실행 파일·모듈 식별값과 ISP·Xfce·아이콘 3개를 확인했다. e850-wifi 기동 실패로 PC 터널이 없어 COM12로 해당 서비스 상태를 확인한다. FTDI session.log 151344 B cb762978ec6c1c8b3640cb21ebc79256bbf06f6b74bbc1a6ca9aa2693a660dc9, progress.log 4371 B f95f3cd899ccca78a6a3a44abf1d453381fd17afef01afda69c74d2f2104843f. e850-platform-obs-d68b97fd6d69.json f2b8733908e6ac3f0ffded15583bdfe50248356b5c423d7b4e3be6858fde3db7. 77개 적재, deferred 0, DVFS 1, 센서와 IS suspended 0, 41/40/39°C, ext4 0, p24 381480 KiB 여유, e850-access inactive, PC SSH·VNC 0. 기존 단독 RAW 서비스는 소유권 분리로 exec-condition이다. 사용자 조작이나 재부팅 없이 기동 실패 지점을 확인한다.
+
+### 실패로 판정된 seq 2162와 인접 기록 및 이전 단계의 무선 상태
+
+WSL Ubuntu · SHA256 `0f9936abeed8a40a38add24ee559fc27a0921c8d7f0852529e76fe84fbf624bd`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","python3 -IB -c 'exec(\"import os,re,hashlib\\nfd=os.open(\\\"/dev/kmsg\\\",os.O_RDONLY|os.O_NONBLOCK)\\nfor _ in range(12000):\\n try:b=os.read(fd,8192)\\n except BlockingIOError:break\\n i=int(b.split(b\\\",\\\")[1])\\n if i==2162 or i==0:print(\\\"OBS=EV:\\\",i,hashlib.sha256(b).hexdigest(),sep=\\\":\\\")\\n if i in range(2160,2166):\\n  s=re.sub(r\\\"([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}|([^ ]*(?:ssid|passw|identity)\\\\S*)\\\",\\\"private\\\",b.decode(errors=\\\"replace\\\").strip(),flags=re.I)\\n  print(\\\"OBS=MSG:\\\"+re.sub(\\\"[^0-9a-zA-Z./+=_:@,-]\\\",\\\"_\\\",s)[:245])\\n if i>2165:break\")'","echo OBS=IF:$(cat /sys/class/net/wlan0/flags):$(cat /sys/class/net/wlan0/operstate);echo OBS=SC:$(cat /sys/module/scsc_mx/parameters/disable_recovery_handling);echo OBS=NV:$(cat /proc/sys/kernel/tainted):$(wc -l </proc/modules);echo OBS=WK:$(cat /sys/class/net/wlan0/ifindex);echo OBS=HS:$(sha256sum /etc/systemd/system/e850-wifi.service.d/20-verified-init.conf|cut -c1-64);echo OBS=SYS:$(systemctl show e850-wifi -p RemainAfterExit,Type --value|tr '\\n' ,)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 18:20 KST 결과
+
+이번 부팅의 Wi-Fi는 인증 전에 WLAN_BOOT_STOP kernel fault signature at seq 2162로 중단됐다. 해당 커널 이벤트로 공통 장애 여부와 이미 적재된 모듈을 유지할 복구 방법을 구분한다. COM12 e850-platform-obs-fd11da86a820.json b4accb5ad89951fa415dc44cf9548889c70092988cf4cbd22f293f4eb15e391a. 07632eaf… 실행 파일, before_phy 최대 57°C, 1225번 초기 MMC 검토 후 2162번 중단, wlan0 down, supplicant·원격 의존 서비스 미실행. 이미 모듈을 올린 단계를 그대로 다시 실행하지 않는다.

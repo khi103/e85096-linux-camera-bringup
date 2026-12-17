@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 18:19 KST)
-- [ISP 실물 시험 준비](archive/20261217-isp-vblank_KO.md) 30 fps 후보 부팅 7bbac878에서 7개 실행 파일·모듈 식별값과 ISP·Xfce·아이콘 3개를 확인했다. e850-wifi 기동 실패로 PC 터널이 없어 COM12로 해당 서비스 상태를 확인한다.
+## 현재 재개 지점 (2026-12-17 18:20 KST)
+- [ISP 실물 시험 준비](archive/20261217-isp-vblank_KO.md) 이번 부팅의 Wi-Fi는 인증 전에 WLAN_BOOT_STOP kernel fault signature at seq 2162로 중단됐다. 해당 커널 이벤트로 공통 장애 여부와 이미 적재된 모듈을 유지할 복구 방법을 구분한다.
 - 선행 [ARM64 시험](archive/20261217-isp-arm64_KO.md), [초기 보정 입력](archive/20261217-isp-from_KO.md), [제어 준비](archive/20261217-isp-prepare_KO.md), [시험 부팅](archive/20261217-isp-eof_KO.md)과 [12쌍 수신](archive/20261217-isp-stream_KO.md)은 완료했다. 현물은 1회 부팅의 32dcebb7/dc79716a, initramfs f2083f3a 구성이다. 원래 b6609ba6 및 환경은 보존했다. 기본 부팅의 RAW 아이콘과 별도로 이 부팅에서 검증 중이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
 - 첫 DC 차단 때 RTC가 2022년으로 돌아가 Wi-Fi 인증서의 유효 기간 오류가 발생했다. 955086c에서 정상 종료 시각을 복원해 첫 독립 기동을 확인했다. 이후 systemd-timesyncd와 Asia/Seoul을 설정하고 다시 DC를 차단한 뒤 정상 인증과 시각 동기화를 확인했다.

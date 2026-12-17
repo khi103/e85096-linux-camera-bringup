@@ -5756,3 +5756,7 @@ f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장�
 ## 2026-12-17 18:19 KST · [실물 기동 및 무선 확인](archive/20261217-isp-vblank_KO.md)
 
 30 fps 후보 부팅 7bbac878에서 7개 실행 파일·모듈 식별값과 ISP·Xfce·아이콘 3개를 확인했다. e850-wifi 기동 실패로 PC 터널이 없어 COM12로 해당 서비스 상태를 확인한다. FTDI session.log 151344 B cb762978ec6c1c8b3640cb21ebc79256bbf06f6b74bbc1a6ca9aa2693a660dc9, progress.log 4371 B f95f3cd899ccca78a6a3a44abf1d453381fd17afef01afda69c74d2f2104843f. e850-platform-obs-d68b97fd6d69.json f2b8733908e6ac3f0ffded15583bdfe50248356b5c423d7b4e3be6858fde3db7. 77개 적재, deferred 0, DVFS 1, 센서와 IS suspended 0, 41/40/39°C, ext4 0, p24 381480 KiB 여유, e850-access inactive, PC SSH·VNC 0. 기존 단독 RAW 서비스는 소유권 분리로 exec-condition이다. 사용자 조작이나 재부팅 없이 기동 실패 지점을 확인한다.
+
+## 2026-12-17 18:20 KST · [인증 전 무선 진단](archive/20261217-isp-vblank_KO.md)
+
+이번 부팅의 Wi-Fi는 인증 전에 WLAN_BOOT_STOP kernel fault signature at seq 2162로 중단됐다. 해당 커널 이벤트로 공통 장애 여부와 이미 적재된 모듈을 유지할 복구 방법을 구분한다. COM12 e850-platform-obs-fd11da86a820.json b4accb5ad89951fa415dc44cf9548889c70092988cf4cbd22f293f4eb15e391a. 07632eaf… 실행 파일, before_phy 최대 57°C, 1225번 초기 MMC 검토 후 2162번 중단, wlan0 down, supplicant·원격 의존 서비스 미실행. 이미 모듈을 올린 단계를 그대로 다시 실행하지 않는다.
