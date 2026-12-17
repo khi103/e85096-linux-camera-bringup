@@ -5450,3 +5450,11 @@ UART 명령 65개 기록 재생과 잘못된 입력 6개 거부 통과. 다음�
 ## 2026-12-17 14:01 KST · [실물 정상 재부팅 전 점검 통과](archive/20261217-isp-integration_KO.md)
 
 실물 check에서 PREBOOT_CHECK_OK 2817. 기존 기본 부팅을 저장한 채 독립 FTDI 수신을 먼저 확보해 한 번만 시험 모듈을 선택한다. 아직 전환 전이다. c698fd2 이후 COM12 16/16 RC0 e850-platform-obs-2ef7128b060a.json 3fcdd0a2cfced213f86fa0442f9b19b791b3dbb2c054a4be0dba65106fbfa8ab. 원본과 후보, U-Boot 환경, 커널 기록, 세션·작업 및 동기화 후 I/O 정지 조건 통과. 독립 표본 최고 51°C, Monitor 최고 50°C, 가용 263972 KiB. 기존 acm_external_start의 FTDI 단독 수신 확인 후 최신 부팅 ID·가용 시간 한정으로 재검사한다. 64초 내에 정상 재부팅을 요청하고 fresh countdown 90초 안에서만 1회 UART 입력한다. 기존 사본과 현재 기본 이미지 SHA256·CRC 확인, UART 제어와 셸 컴파일 및 COM12 1줄 최대 731 B dry 통과. 예외 시 강제 RESET·자동 재시도·저장 환경 변경을 하지 않는다. ISP 펌웨어 등록과 촬영은 이 단계에 포함하지 않는다.
+
+## 2026-12-17 14:03 KST · 시험 부팅 진행과 복귀 관측
+
+6f78526의 FTDI_READY 뒤 COM12 정상 재시작 요청 1/1. e850-platform-obs-27b8fc1eda1a.json 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. FRESH_PROMPT → THREE_CRC_FDT_OK → KERNEL_ACM_ORDER_OK → RECONNECT_PENDING. 저장 환경을 변경하지 않았다. 같은 부팅 거래의 후속 관측은 이전 부팅이면 중단하며 COM12 dry 5줄 최대 861 B를 확인했다. 적재 프로필, Wi-Fi와 원격 GUI는 별도 대조 중이다.
+
+## 2026-12-17 14:04 KST · [실제 단일 부팅으로 새 드라이버 적재와 원격 접속 확인](archive/20261217-isp-integration_KO.md)
+
+실제 시험 부팅 c58a9e26…에 fimc-is 32dcebb7…와 CIS c46d27f2… 적재. Wi-Fi·SSH·Xfce와 PC 뷰어 복귀. 기존 RAW는 이 부팅에서만 비활성이다. 다음은 저장 여유와 ISP 실험 진입 조건이다. e850-isp-once-mw393nur의 session.log 150654 B a6c53282a6e15ec094daf0b98f9a6b0d290a78ba329b65e5b667e149376258a0, progress.log 4372 B 9efd1e772afa7649e9bbac186eed3897c5a2e358e3b56c194ae933791fac0898. 실제 주소별 CRC 7ab0f2cf·a9438ca7·2e34bb99, 선택 문구 1, 기존 구성 선택 및 패닉 0. COM12 5/5 RC0 e850-platform-obs-48da4a38afd9.json 8eff57a1ac200bfd76272a87dee9a71d80d38d02836ca51ae13851b993f2a8ca, 부팅 48초 시점 48/48/47°C. 적재 note 16896cd5…·bcb8736a…, 서비스 5f83d801…, HDMI 2268d74b…, 환경 01b99e84…, 77개, 대기 0, 오류 0, 두 장치 suspended·usage 0, DVFS 1. SSH에서 e850-isp-pair-start-zyonxp_q 159808 B 335b62085992eb85d7e3f30b6ce36366ed71297795dcb8b9287bb34b8fb3d61e 순번 0~2018 보존, Windows 뷰어·루프백 터널 각각 1. 시험 부팅에서 /boot 가용 254000 KiB로 기존 256 MiB 전환 조건에 못 미쳐 해당 원인을 확인한다. COM12 조회 dry 3줄 최대 805 B. 펌웨어 적재·촬영 미실시.
