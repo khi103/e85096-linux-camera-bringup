@@ -250,3 +250,114 @@ guard13 → guard14 · SHA256 `4e4f25ed2396832bfe8ad2d98fa18d18df44ea2a643b515ec
 ### 14:12 KST 결과
 
 시험 부팅 c58a9e26…의 eMMC 가용 292040 KiB로 256 MiB 복구 기준 충족. 다음은 기존 일회 촬영기와 실제 모듈·입력의 결합이다. 55ad18b의 동일 명령 COM12 12/12, 47/46/45°C, systemd 작업 rc 0. 과거 .journal~ 여섯 개에서 원문과 속성 대조 후 38936576 B 회수했다. 원문 해시열 SHA256 b501ad956d27c5350a4edec51329b573e22718115273ab3049c05a907deba1c3. 사후 가용 299053056 B. e850-platform-obs-b2380f08c520.json SHA256 2b88ee5078607b9ad3fbaae06539851e7ab29ce9c784a758cb4f2207ec4951f1. 영구 로그 삭제, 부팅 파일·커널 및 열 보호 변경 없음.
+
+### NV12 수집기와 중립 제어 세트 조립의 초기 경로 오류
+
+WSL Ubuntu · SHA256 `2a86bcfc62b32d7c2fa87dc58f4b2d66723275aac315afc9f2e1de1a172d131e`
+
+```bash
+set -eu
+python3 -I - dry <<'PY'
+from pathlib import Path as P
+import ctypes,hashlib,subprocess,os,sys,json,struct,runpy,tempfile
+os.umask(0o077)
+def sha(b):return hashlib.sha256(b).hexdigest()
+boot='c58a9e26cc89a0b4c3a562388c721afc48b56d8f2e20d252a00e21560d51265d'
+d=P.home()/'.local/share/e850-evidence'
+p=P('tools/desktop')
+lib=P('/tmp/e850-isp-preview-1y2j7lso')
+pins={
+ 'isp.so':(lib/'arm64-real.so','8e3fecf882ec368b708c6d39c577300e29600e7c4d56427e0e149b79c99f1927'),
+ 'e850-nv12.so':(lib/'arm64-nv12.so','9e2bc92b0253e297107711e8ec131f342a47bdd40675bda5afe24bf5ab6fbeda'),
+ 'color.py':(p/'e850_ov5647_color.py','f8873d2a55bd60350d5a8f0db901c22633a9c4aa0b3d008805bbf348502872ce'),
+ 'camera.py':(p/'e850-camera.py','19a53b672e6bfca8049fd65430a132ba6e9993301d9ab14c6323970bfa176728'),
+ 'display.py':(p/'e850-preview.py','ec4a9dd4c2233116067c4f994786f658a33e2792c1364b756ce856a82984d072'),
+ 'setfile_ov5647.bin':(d/'e850-offline-neutral-deh667q8/ov5647-neutral-4700K.candidate','d8ac4d82c19960d39d84db4e0cb00591412bf5958e0fce9e74e22260279c780c')}
+data={}
+for name,(path,h) in pins.items():
+ raw=path.read_bytes()
+ assert path.resolve()==path and sha(raw)==h,name
+ if name.endswith('.so'):
+  assert raw[:6]==b'\x7fELF\x02\x01' and int.from_bytes(raw[18:20],'little')==183
+ if name.endswith('.py'):compile(raw,name,'exec')
+ data[name]=raw
+src=P('/tmp/e850-color-bVjudNUM/ov5647.json')
+cm=runpy.run_path(str(pins['color.py'][0]))
+param=bytes(cm['reference_color'](src,4700))+bytes(cm['reference_tonemap'](src))
+assert len(param)==308 and sys.byteorder=='little'
+data['controls']=param
+parts={k:[len(b),sha(b)] for k,b in data.items()}
+blob=b''.join(data.values())
+ram='/dev/shm/e850-nv-'+sha(blob)[:16]
+root='/run/e850-nv-'+sha(blob)[:16]
+print('INPUT',ram,len(blob),sha(blob),parts['controls'][1],flush=True)
+import shlex
+cmd='set -eu; umask 077; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(findmnt -n -o FSTYPE --target /dev/shm)" = tmpfs; test "$(df -k --output=avail /dev/shm|tail -1)" -gt 32768; '
+cmd+='set -- /sys/class/thermal/thermal_zone[0-9]*;test "$#" = 3; for f in "$@";do test "$(cat "$f/mode")" = enabled; t=$(cat "$f/temp");test "$t" -ge 5000 && test "$t" -lt 76000 && test "$t" != 10000 || exit 11;done; '
+cmd+='mkdir -m700 '+ram+'; cd '+ram+'; '
+for key,(n,h) in parts.items():
+ assert shlex.quote(key)==key
+ cmd+=f'head -c {n} > {key}; test "$(sha256sum {key}|cut -c1-64)" = {h}; '
+cmd+='for f in "$@";do t=$(cat "$f/temp");test "$t" -ge 5000 && test "$t" -lt 76000 && test "$t" != 10000 || exit 12;done; echo ISP_RAM_CHECKED'
+subprocess.run(['sh','-n','-c',cmd],check=True)
+print('input',len(blob),sha(blob),len(cmd))
+if sys.argv[1]=='dry':sys.exit()
+assert sys.argv[1]=='send'
+import subprocess as s
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+actual=ssh(cmd,blob)
+assert actual.strip()==b'ISP_RAM_CHECKED'
+print(actual.decode().strip())
+PY
+```
+
+pkg16 → pkg17 · SHA256 `d26ebd91c4107125c28b903ba3ec7af5236d86a6c39925c66fd283e4c8e39e46`
+
+```diff
+--- pkg16
++++ pkg17
+@@ -8,3 +8,3 @@
+ d=P.home()/'.local/share/e850-evidence'
+-p=P('tools/desktop')
++p=P.cwd()/'tools/desktop'
+ lib=P('/tmp/e850-isp-preview-1y2j7lso')
+```
+
+pkg17 → pkg18 · SHA256 `595628aa8d9a2237c61b9c1a22ec4bbecaf264280ade7d43aa3aa4707dd2f85a`
+
+```diff
+--- pkg17
++++ pkg18
+@@ -25,2 +25,7 @@
+  data[name]=raw
++with tempfile.TemporaryDirectory() as t:
++ origin=P(t)/'input';origin.write_bytes(data['color.py'])
++ alias=P(t)/'alias';alias.symlink_to(origin)
++ assert sha(alias.read_bytes())==sha(data['color.py']) and origin.resolve()==origin and alias.resolve()!=alias
++ assert sha(data['color.py'][:-1])!=pins['color.py'][1]
+ src=P('/tmp/e850-color-bVjudNUM/ov5647.json')
+```
+
+pkg18 → tx18 · SHA256 `61c6604feeefa6948a236c632e91fe8e8e6e41c4cdfc88eb19d1326a402028de`
+
+```diff
+--- pkg18
++++ tx18
+@@ -1,3 +1,3 @@
+ set -eu
+-python3 -I - dry <<'PY'
++python3 -I - send <<'PY'
+ from pathlib import Path as P
+```
+
+### 14:15 KST 결과
+
+eMMC 285 MiB 가용. 일회 NV12 시험 입력 일곱 개를 묶었다. Wi-Fi SSH로 비활성 RAM에만 전송한 뒤 COM12에서 기존 촬영기를 연결한다. 7384906에서 R204 수정. pkg18 WSL 건식 852628 B 6896ec7a6fdaa2b69052c0920939c1c190cf07f936ea2f1c6aec4c8b7a1761b1. ARM64 실물용 8e3fecf8…와 NV12 표시 9e2bc92b…, 하루 전의 교차 시험용 가상 ioctl은 제외. OV5647 원본 9a0026dd… 기반 4700 K 제어 308 B c043468565a4af7cdfd83eadbbfa98f7fd22597ddc8a6f748077a3311924f660, 중립 후보 d8ac4d82…를 구분했다. 전송 명령 1703자 구문 확인. 이전 모듈용 서비스와 기존 /lib/firmware는 유지한다. 실물 센서 입력 전.
