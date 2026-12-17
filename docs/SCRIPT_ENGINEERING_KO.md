@@ -1029,3 +1029,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R221 · 등록된 SSH 포트로 상태 조회
 
 [ISP 실물 경로](archive/20261217-isp-default_KO.md) 진단에서 일반 SSH 포트 22를 가정해 ssh -G 결과 검사에서 멈췄다. 실제 설치기와 Open-E850.ps1은 등록된 VPN 대상의 2222만 사용한다. 같은 설정 파일, 단일 대상, StrictHostKeyChecking과 BatchMode를 유지하고 양쪽 소스와 실제 유효 설정을 대조한다. 가상 2222와 22 불일치로 회귀 확인. 이 오류 이전의 연결 실패는 원래 정상 설정으로 실행된 독립 관찰이다.
+
+### R222 · 새 ISP 서비스의 첫 부팅 이력에 포함된 Default
+
+[ISP 실물 경로](archive/20261217-isp-default_KO.md) 오프라인에서 실제 Monitor.attach를 호출하자 두 커널 시작 기록의 162번 iommu: Default domain type: Translated가 fault 부분 문자열로 탐지됐다. drivers/iommu/iommu.c의 기본 변환 모드 안내다. 이번 실물 시험은 이전 기록을 검토한 커서로 시작해 이 결함이 드러나지 않았다. 단어 Default 안의 fault만 제외하고 같은 줄의 별개 fault, violation과 IOMMU_PAGE_FAULT·TranslationFault 등은 검출한다. 개별 메시지를 삭제하지 않는다. 실물 2021개 행 중첩, 손상과 단절, 오류 동반 시 중단까지 회귀한다. 종전 실제 패닉과 독립된 문제다.

@@ -219,7 +219,9 @@ ISP_FAULT = re.compile(
     r'is_video_s_ctrl|is_itf_open|is_itf_stream|is_itf_power|is_hw_3aa|is_hw_isp|sensor_module_ioctl|'
     r'is_load_bin|is_resource_get).*(?:fail|invalid|timeout|unable|unavailable)|DTP detected|(?:3AA|'
     r'MCSC|3AP|I0S|M0P|FIMC-IS|PABLO|DDK|RTA|OV5647|FIMC_IS|IS_HW).*(?:timed? ?out|overflow|fatal|'
-    r'assertion|iommu fault)|(?:IOMMU|S2MPU).*(?:violation|fault)|shot timeout|CINFIFO_(?:LINES_ERROR|'
+    # iommu_init prints "Default domain type". Keep scanning the same message
+    # for a separate fault, including names such as IOMMU_PAGE_FAULT.
+    r'assertion|iommu fault)|(?:IOMMU|S2MPU).*(?:violation|(?<!\bde)fault)|shot timeout|CINFIFO_(?:LINES_ERROR|'
     r'TOTAL_SIZE_ERROR)|ISR_IrqCorruptedIntr|OV5647 preview (?:drain|standby select) failed|'
     r'RgbGamma.*wrong tune value|CheckInputCritical.*failed|configured imagesize.*pixelCount|'
     r'unhandled exception', re.I)

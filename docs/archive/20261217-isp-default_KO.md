@@ -856,3 +856,250 @@ PY
 ### 17:08 KST 결과
 
 c1c7638 이후 FTDI 연속 출력과 실제 ems.ko 대조에서 패닉 통지기 내부의 무한 반복 정황 확인. 정상 종료 수단은 없다. 기존 기본 파일 유지, FTDI 수신만 준비 후 사용자의 현장 RESET 1회가 필요하다. SSH 2222 timed out, 기존 짝 1개 Online이지만 최근 handshake 16:57:20, PC 터널과 GUI 없음. e850-isp-ftdi-tro6_1p2.log 183534 B SHA256 50b6ff8b326879f387aa056b6d6bd5a4203d4f4eae74ff61041a21bf0d8714e6. 16초간 개행 0, 주기 96, cpus_ptr에 해당하는 8바이트 1911회와 sugov:0 패턴. 일반 텍스트로 읽힌 원인은 없다. ems.ko 5bea9741…의 ems_panic_notifier_call에서 16ee0 → 16ee4가 첫 DL 노드를 다시 읽어 16eb0으로 분기한다. 원본 kernel/sched/ems/main.c 80–88행과 일치. 이 결함은 패닉 뒤 진단 루프이며 최초 패닉 원인은 미정이다. 직전 종료 때 ISP와 RAW 모두 닫혔고 부팅 파일은 변경하지 않았다. 현재 온도·미기록 쓰기 여부는 확인 불가하다. WSL 복구용 20개와 Image·DTB·기본 initramfs의 CRC32·SHA256 일치. [보드 설명서](https://www.96boards.org/documentation/consumer/e850-96b/hardware-docs/files/e850-96b-hardware-user-manual.pdf#page=12), [직전 현장 복구](20261216-isp-remaining_KO.md) 참조. 전원 유지, RESET은 비정상 종료이며 미기록 데이터 유실 가능. UART O_RDONLY, 기본 부팅만 감시, 강제 전환·송신 없음. 새 부팅 후 /proc/last_kmsg와 ext4, 정상 기본 서비스부터 대조한다.
+
+### 현장 RESET 전후 수신 상태 요약
+
+WSL Ubuntu · SHA256 `cadddf1dd011556c8baba09e242c845a1ffdf2400a1f3fedb4e69e70d3e5fe17`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path
+p=Path.home()/'.local/share/e850-evidence/e850-isp-panic-rx-6f6y58wv.log'
+b=p.read_bytes()
+print(len(b),b[-49152:].count(bytes.fromhex('c1d5cd7dc1d1c9f5')), {q.decode():b.count(q) for q in [b"U-Boot ",b"Starting kernel",b"Linux version",b"login:",b"Kernel panic",b"EXT4-fs error",b"recovery complete"]})
+PY
+```
+
+### 새 기본 부팅 표지와 스토리지 확인
+
+WSL Ubuntu · SHA256 `6532022f33ab77827261304a2cad9884512a5c57572e028f54074565c71b5cc1`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path
+p=Path.home()/'.local/share/e850-evidence/e850-isp-panic-rx-6f6y58wv.log'
+b=p.read_bytes()
+import re,hashlib
+assert b.count(b'U-Boot ')==1
+s=b[b.index(b'U-Boot '):].decode(errors='replace')
+print('len',len(b),'boot',len(s))
+print('EVENTS',[(k,s.count(k)) for k in ['Starting kernel','Linux version','Kernel panic','EXT4-fs error','recovery complete','I/O error','ttyGS0','login:','E850_CORE','e850-platform','mmcblk0p24','Reached target','failed to start']])
+print(re.findall(r'\d+ bytes read',s)[:5],re.findall(r'^\[\s*(\d+)\.',s,re.M)[-1:])
+print('TAIL',re.sub(r'[^\s]+[:=@./][^\s]+|[a-zA-Z0-9_]{16,}','...',s.splitlines()[-1])[:93])
+PY
+```
+
+### 수정 전 ISP 초기 기록 재생 실패
+
+WSL Ubuntu · SHA256 `59130eebecb8979daac2ce2f141710b06be0ba36fcb3a34eb085e8830b19d705`
+
+```bash
+python3 -IB - <<'PY'
+import re,hashlib,runpy,os,types
+from pathlib import Path as P
+from unittest.mock import patch
+d=P.home()/'.local/share/e850-evidence'
+b=(d/'e850-isp-pair-start-p9z4gei6').read_bytes()
+assert hashlib.sha256(b).hexdigest()=='97e0f0d585982c3a53e839be68ff7ff6953fd24393730eb382caf43933b657e5'
+p=P('tools/desktop/e850-isp.py')
+assert hashlib.sha256(p.read_bytes()).hexdigest()=='90f4135411e890d22a197c860dd8ac6d89d37be4dbbf2bb7005876d1e1995b83'
+svc=runpy.run_path(str(p))
+rows=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+assert len(rows)==2021 and b''.join(rows)==b
+def shot(extra):
+ with patch.object(svc['cam'],'thermal',return_value=48000),patch.object(P,'stat',return_value=types.SimpleNamespace(st_uid=0,st_mode=0o600,st_size=len(b))),patch.object(P,'resolve',lambda x,strict:x),patch.object(P,'exists',lambda x:x.name=='e850-platform-startup.kmsg'),patch.object(P,'read_bytes',return_value=b),patch.object(os,'read',side_effect=extra+[BlockingIOError()]):
+  m=svc['Monitor'](-1)
+  m.attach()
+  return m.last
+assert shot(rows[2010:])==2020
+for test in [[],[rows[-1].replace(b';',b';X',1)],rows[-1:]+[b'3,2021,100,-;MCSC overflow\n'],rows[-1:]+[b'6,2022,100,-;later\n'],rows[-1:]+[b'3,2021,102,-;EXT4-fs error\n']]:
+ try:shot(test)
+ except RuntimeError as ex:print('REJECT',str(ex).split()[0])
+ else:raise AssertionError
+print('STARTUP_HISTORY_OK',len(rows))
+PY
+```
+
+### 두 부팅에서 원인 문자열 확인
+
+WSL Ubuntu · SHA256 `653eef82f244ae0f1ec2efb1c4ee17785d662ab5a1d5c2b1c7cd456886a070a7`
+
+```bash
+python3 -IB - <<'PY'
+import runpy,re,hashlib
+from pathlib import Path as P
+d=P.home()/'.local/share/e850-evidence'
+svc=runpy.run_path('tools/desktop/e850-isp.py')
+for p in sorted(d.glob('e850-isp-pair-start-*')):
+ b=p.read_bytes()
+ rows=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+ for n,r in enumerate(rows):
+  msg=r.split(b';',1)[1].split(b'\n',1)[0].decode(errors='replace')
+  m=svc['ISP_FAULT'].search(msg)
+  if m: print(hashlib.sha256(b).hexdigest()[:8],n,m.group()[:100])
+PY
+```
+
+### 실물 시작 이력의 중첩 및 실제 오류 검출 회귀
+
+WSL Ubuntu · SHA256 `7ca5aacb7f788b7f38297501cedbd9a276e39457c1796b53dd48b6ed65e49ba9`
+
+```bash
+python3 -IB - <<'PY'
+import re,hashlib,runpy,os,types
+from pathlib import Path as P
+from unittest.mock import patch
+d=P.home()/'.local/share/e850-evidence'
+b=(d/'e850-isp-pair-start-p9z4gei6').read_bytes()
+assert hashlib.sha256(b).hexdigest()=='97e0f0d585982c3a53e839be68ff7ff6953fd24393730eb382caf43933b657e5'
+p=P('tools/desktop/e850-isp.py')
+assert hashlib.sha256(p.read_bytes()).hexdigest()=='ac358ea43b8b6946459f8adf23021fb5e76077d185945aed738ec7014e85f992'
+svc=runpy.run_path(str(p))
+rows=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',b)[1:]
+assert len(rows)==2021 and b''.join(rows)==b
+def shot(extra):
+ with patch.object(svc['cam'],'thermal',return_value=48000),patch.object(P,'stat',return_value=types.SimpleNamespace(st_uid=0,st_mode=0o600,st_size=len(b))),patch.object(P,'resolve',lambda x,strict:x),patch.object(P,'exists',lambda x:x.name=='e850-platform-startup.kmsg'),patch.object(P,'read_bytes',return_value=b),patch.object(os,'read',side_effect=extra+[BlockingIOError()]):
+  m=svc['Monitor'](-1)
+  m.attach()
+  return m.last
+assert shot(rows[2010:])==2020
+for test in [[],[rows[-1].replace(b';',b';X',1)],rows[-1:]+[b'3,2021,100,-;MCSC overflow\n'],rows[-1:]+[b'6,2022,100,-;later\n'],rows[-1:]+[b'3,2021,102,-;EXT4-fs error\n']]:
+ try:shot(test)
+ except RuntimeError as ex:print('REJECT',str(ex).split()[0])
+ else:raise AssertionError
+for msg in ('iommu: Default domain type: Translated ','iommu: Default domain type: Passthrough (set via kernel command line)'):
+ assert shot([rows[-1],('6,2021,101,-;'+msg+'\n').encode()])==2021
+for msg in ('iommu: Default domain type: Translated fault','S2MPU_ACCESS_VIOLATION','IOMMU_PAGE_FAULT','IOMMU: fault','IOMMU: TranslationFault','S2MPU Default permission fault','IOMMU: Default domain violation','iommu: Default domain type: Translated, page fault at 0'):
+ try:shot([rows[-1],('3,2021,101,-;'+msg+'\n').encode()])
+ except RuntimeError as e:assert 'fault' in str(e).lower() or 'violation' in str(e).lower()
+ else:raise AssertionError(msg)
+print('STARTUP_HISTORY_OK',len(rows))
+PY
+```
+
+### 새 부팅에서만 허용할 상태 및 직전 DSS 식별 조회
+
+WSL Ubuntu · SHA256 `0a564012a46536b934d8aae060d809836b082f5ad2a6c4a7fdf58bcffc8362a8`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","echo OBS=BOOT:$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64);echo OBS=EXT4:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=LINK:$(cat /sys/class/net/wlan0/carrier);echo OBS=DSS:$(sha256sum /proc/last_kmsg|cut -c1-64);echo OBS=AGE:$(cut -d. -f1 /proc/uptime)","for u in e850-platform e850-wifi wpa_supplicant@wlan0 e850-access e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850;do echo OBS=UNIT:$u:$(systemctl is-active \"$u\"||true);done;echo OBS=FAIL:$(systemctl --failed --no-legend|wc -l);echo OBS=MODULES:$(wc -l </proc/modules);echo OBS=PM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_status)","echo OBS=LAST:$(wc -c </proc/last_kmsg);echo OBS=KLOG:$(dmesg |grep -Eic \"I/O error|EXT4-fs error|mmc.*timeout|Kernel panic|BUG:|Oops:\");echo OBS=REPLAY:$(dmesg|grep -ci \"recovery complete\");echo OBS=LASTLOG:$(grep -aEic \"I/O error|EXT4-fs error|Kernel panic|BUG:|Oops:|lockup|Call trace|rcu.*stall|Out of memory\" /proc/last_kmsg)","echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ');echo OBS=INIT:$(sha256sum /boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz|cut -c1-64);echo OBS=STATE:$(systemctl is-system-running || true);echo OBS=JOBS:$(systemctl list-jobs --no-legend|wc -l);echo OBS=DEFER:$(wc -l </sys/kernel/debug/devices_deferred);echo OBS=UDC:$(cat /sys/class/udc/13600000.dwc3/state)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 직전 원문 길이와 해시·부팅 ID 대역 검증
+
+WSL Ubuntu · SHA256 `e57fb3514aed31b93100f3191bb83bf888cb7f81ee874a051140b486b7895f95`
+
+```bash
+python3 -I - dry <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=18)
+ if r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-retrieve-err-',delete=False) as f:
+   f.write(r.stderr);print(P(f.name).name)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re,gzip
+prior='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+query=r'''set -eu
+test "$(id -u)" = 1000
+test "$(cat /proc/1/comm)" = systemd
+boot=$(head -c36 /proc/sys/kernel/random/boot_id | sha256sum |cut -c1-64)
+test "$boot" != PRIOR
+test "$boot" = EXPECTED
+printf '%s\n' "$boot"
+cat /sys/fs/ext4/mmcblk0p24/errors_count
+if ! test -r /proc/last_kmsg;then echo NO_READ;exit 0;fi
+sha256sum /proc/last_kmsg | cut -c1-64
+head -c 2097153 /proc/last_kmsg
+'''.replace("PRIOR",prior)
+s.run(['sh','-n','-c',query],check=True)
+def unpack(raw):
+ b,e,h,body=raw.split(b'\n',3)
+ assert re.fullmatch(rb'[a-f0-9]{64}',b) and b.decode()!=prior and e.isdigit()
+ if h==b'NO_READ' and not body:return b,e,None
+ assert re.fullmatch(rb'[a-f0-9]{64}',h)
+ data=body
+ assert len(data)==2097152 and hashlib.sha256(data).hexdigest().encode()==h
+ return b,e,data
+if sys.argv[-1]=='dry':
+ d=(P.home()/'.local/share/e850-evidence/e850-vga-start-z2s_6jqh').read_bytes()
+ assert hashlib.sha256(d).hexdigest()=='47c35950969a0f64dbdc33ee18fa99770b35184a702dd43ca4b0e38a5a427d61'
+ d=d.rjust(2097152,b'\0')
+ a=b'f'*64+b'\n0\n'
+ p=a+hashlib.sha256(d).hexdigest().encode()+b'\n'+d
+ assert unpack(p)[2]==d and unpack(a+b'NO_READ\n')[2] is None
+ for case in [p[:-3],p.replace(a,prior.encode()+b'\n0\n'),p[:67]+b'0'*64+p[131:],p[:67]+b'NO_READ\nbad']:
+  try:unpack(case)
+  except (AssertionError,ValueError,EOFError,gzip.BadGzipFile):continue
+  raise RuntimeError('bad input accepted')
+ print('DRY_ONLY 2 valid 4 rejected');quit()
+assert sys.argv[-1]=='read'
+b,e,data=unpack(ssh(query))
+assert b==b'EXPECTED' and hashlib.sha256(data).hexdigest()=='PRIORHASH'
+print(b.decode(), 'EXT4',e.decode())
+assert data is not None
+if data is None:print('DSS unavailable to current user');quit()
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-last-kmsg-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name,len(data),hashlib.sha256(data).hexdigest())
+q='set -eu; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+b.decode()+';cat /run/e850-platform-startup.kmsg'
+now=ssh(q)
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-current-kmsg-',delete=False) as f:
+ f.write(now)
+ print(P(f.name).name,len(now),hashlib.sha256(now).hexdigest())
+
+PY
+```
+
+### 17:10 KST 결과
+
+RX_ONLY_READY 이후 운영자 RESET 1회 확인. 기본 부팅의 U-Boot와 Linux, ext4 recovery complete를 수신했다. 지금은 복구 후 서비스 상태·DSS 원문 확인 단계다. 6fe9c93 이후 e850-isp-panic-rx-6f6y58wv.log. 접수 전 32903 B에 고정 패턴 343회, 물리 RESET 이후 U-Boot 한 번, Image 46926148 B·DT 161412 B·기존 initramfs 2764600 B, 38초까지 UART에 새 panic·EXT4-fs error·I/O error 0. 전원 차단 없음. R222 별도 소프트웨어 결함 수정. tools/desktop/e850-isp.py 17538 B SHA256 ac358ea43b8b6946459f8adf23021fb5e76077d185945aed738ec7014e85f992, WSL 실제 시작 로그 대역 성공 2021행과 새 오류 거부. 보드의 /opt/e850-isp는 아직 기존 90f41354…이다. 직전 원문 수신 WSL PowerShell 대역 2개 정상·4개 거부, 새 부팅 전용 COM12 건식 5개 최대 806자.
