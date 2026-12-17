@@ -16,6 +16,8 @@ enum {
  * caller must identify the device and handle cleanup on any failure. */
 enum e850_role { E850_31P = 22, E850_I0S = 30, E850_M0P = 70 };
 int e850_set_format(int fd, enum e850_role role);
+/* One CPU access boundary. Never treat a failed DMA sync as DQBUF readiness. */
+int e850_dma_sync(int fd, uint64_t flags);
 
 /* N23 front preview. 31S and M0S use OTF, not additional DMA queues.
  * One zero-initialized state per set of configured, allocated, open fds.
@@ -34,7 +36,9 @@ int e850_start_queues(struct e850_streams *q, int ss1, int vc0, int p31,
 int e850_stop_queues(struct e850_streams *q);
 
 /* Feed the result of DQBUF together with the original mapped CAPTURE pair.
- * The capture index and the paired leader index need not be identical. */
+ * The capture index and the paired leader index need not be identical.
+ * Keep capture metadata in a CPU READ interval through its last consumer
+ * (submit for 31P, finish for M0P). The slot manages its own shot sync. */
 struct v4l2_buffer;
 struct e850_pair {
     int image_fd, meta_fd;

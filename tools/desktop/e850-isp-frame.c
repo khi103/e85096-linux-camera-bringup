@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <time.h>
+#include <linux/dma-buf.h>
 #include <linux/videodev2.h>
 #define EXYNOS_CAMERA_CONFIG_H__
 #include "fimc-is-metadata_exynos3830.h"
@@ -68,6 +69,20 @@ static void group(Shot *s, uint32_t leader, uint32_t fmt,
 static bool plane(const void *p, size_t size)
 {
     return p && size >= E850_META && (uintptr_t)p % _Alignof(Shot) == 0;
+}
+
+int e850_dma_sync(int fd, uint64_t flags)
+{
+    struct dma_buf_sync sync = {.flags = flags};
+    if (ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync) == 0)
+        return 0;
+    /* Only this interruptible sync may restart once. No camera operation
+     * may be replayed or mistaken for a nonblocking DQBUF. */
+    if (errno != EAGAIN && errno != EINTR)
+        return -errno;
+    if (ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync) == 0)
+        return 0;
+    return errno == EAGAIN ? -EBUSY : -errno;
 }
 
 int e850_set_format(int fd, enum e850_role role)
@@ -456,9 +471,14 @@ int e850_submit_isp(int fd, struct e850_isp_slot *slots, unsigned count,
             (request && p->request == request))
             return -EINVAL;
     }
-    int rc = e850_i0s(slot->shot, slot->shot_size, p31, request, leader_flags);
+    int rc = e850_dma_sync(slot->shot_fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_START);
     if (rc)
         return rc;
+    rc = e850_i0s(slot->shot, slot->shot_size, p31, request, leader_flags);
+    uint32_t frame = rc ? 0 : ((Shot *)slot->shot)->shot.dm.request.frameCount;
+    int end = e850_dma_sync(slot->shot_fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_END);
+    if (rc || end)
+        return rc ? rc : end;
     struct v4l2_plane planes[2] = {
         {.m.fd = slot->image_fd, .length = E850_BA81, .bytesused = E850_BA81},
         {.m.fd = slot->shot_fd, .length = E850_META, .bytesused = E850_META}
@@ -466,7 +486,7 @@ int e850_submit_isp(int fd, struct e850_isp_slot *slots, unsigned count,
     struct v4l2_buffer buf = i0s_buffer(planes);
     buf.index = index;
     slot->request = request;
-    slot->frame = ((Shot *)slot->shot)->shot.dm.request.frameCount;
+    slot->frame = frame;
     /* An ambiguous failure leaves ownership pinned until STREAMOFF. */
     if (ioctl(fd, VIDIOC_QBUF, &buf) < 0)
         return -errno;
@@ -525,9 +545,15 @@ int e850_finish_isp(int fd, struct e850_isp_slot *slots, unsigned count,
             return -EPROTO;
         p->returned = 1;
     }
-    int rc = e850_m0p(slot->shot, slot->shot_size, out, slot->request,
-                      slot->frame, 0, nv12);
-    if (!rc)
+    int rc = e850_dma_sync(slot->shot_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
+    if (rc)
+        return rc;
+    rc = e850_m0p(slot->shot, slot->shot_size, out, slot->request,
+                  slot->frame, 0, nv12);
+    int end = e850_dma_sync(slot->shot_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END);
+    if (rc || end)
+        *nv12 = NULL;
+    else
         slot->request = slot->frame = slot->returned = 0;
-    return rc;
+    return rc ? rc : end;
 }

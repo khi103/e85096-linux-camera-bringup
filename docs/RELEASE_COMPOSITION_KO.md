@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[ISP 버퍼 준비](archive/20261217-isp-prepare_KO.md)의 e850-isp-frame.c·h와 e850-isp-session.c·h는 하나의 ABI로 다시 빌드하는 실험 코드다. 기존 배포본과 섞지 않는다.
+
 [독립 DC 시험](archive/20261217-independent-power_KO.md)에서 기본 부팅 경로는 /boot/e850-r3-tmu-trial, DTB 30f86673…, initramfs b6609ba6…다. 검증한 3센서 초기 검사와 Debian에서 각 76°C 이상을 중단 조건으로 사용한다. 무선 설정은 [실습 설정](#독립-전원과-자동-접속)을 참고한다.
 
 [단독 점유·종료 감시](archive/20261217-isp-owner_KO.md)는 WSL 대역에서만 확인했다. 설치된 RAW 앱 287b3bef…를 유지하고 전용 ISP 서비스가 실측되기 전 두 아이콘을 함께 실행하지 않는다.

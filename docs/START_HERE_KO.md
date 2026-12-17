@@ -2,6 +2,8 @@
 
 [독립 DC 시험](archive/20261217-independent-power_KO.md)에서 기본 부팅 경로는 /boot/e850-r3-tmu-trial, DTB 30f86673…, initramfs b6609ba6…다. 검증한 3센서 초기 검사와 Debian에서 각 76°C 이상을 중단 조건으로 사용한다. 무선 설정은 [실습 설정](#독립-전원과-자동-접속)을 참고한다.
 
+현재 무선 구성에서는 [카메라 경로 확인](archive/20261217-isp-prepare_KO.md)까지 SSH로 진행할 수 있다. 일반 계정의 DMA 힙 권한은 변경하지 않는다. 실습자는 기존 컬러 아이콘을 사용한다.
+
 [단독 점유·종료 감시](archive/20261217-isp-owner_KO.md)는 WSL 대역에서만 확인했다. 설치된 RAW 앱 287b3bef…를 유지하고 전용 ISP 서비스가 실측되기 전 두 아이콘을 함께 실행하지 않는다.
 
 [고정 광원과 중립 비교](archive/20261217-isp-fixed_KO.md)에서 기존 RAW 4장으로 밝기 상한 초과를 확인했다. 두 파일은 WSL 실험용이다. 실제 Xfce 앱의 RAW 색 변환은 CPU의 NumPy와 LUT를 사용한다. Mali-G52 OpenCL의 기존 연산 검증과 하드웨어 ISP 촬영은 별개다.

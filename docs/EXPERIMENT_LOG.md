@@ -5310,3 +5310,11 @@ f60c02684d0e6a13f975801bc02dab3c5f155d5b8bcea2660965f3c00470048e  tools/desktop/
 a950dc2a3ea9b384926d78e2b8922c03546d47c6f0662a7814d9b9e3f56a54bc  tools/desktop/e850-poweroff@.service
 899083291ceefbb5d3b78b82713471c27eb8590da34f7c72ba251d8dce9c761c  tools/desktop/xfce-file-manager-packages.json
 ```
+
+## 2026-12-17 12:06 KST · [OV5647 ISP 준비](archive/20261217-isp-prepare_KO.md)
+
+a8de9c23… 부팅의 OV5647 DT 속성 12개와 DTB 30f86673…가 일치했다. SSH로 영상 노드 7개와 모듈 ID를 확인했다. 일반 계정의 system-uncached DMA 힙 접근은 불가하다. 현 상태를 유지하며 별도 ISP 버퍼 준비를 진행한다. 시작·종료 40°C, 센서와 IS 모두 suspended, systemd running. SS1/VC0/31S/31P/I0S/M0P/M0S 각각의 이름·장치 번호와 접근 가능 여부를 대조했다. 열거나 ioctl을 실행하지 않았다. 카메라 앱 287b3bef…, fimc_is a853f7f2…, is_cis_ov5647 140593b7…. DT의 보정 관련 자식과 CIS sysfs 이름만으로 물리 OTP 유무를 결론내릴 수 없다. WSL 비공개 e850-isp-front-dc-yu02gebz.json 1190 B, SHA256 `23ca193aba02cb1b9c0222e74438149f3f379428676a46e097dc88fbd1fc0422`. 독립 복구와 입력 조합 검증 전에는 장치를 열지 않는다.
+
+## 2026-12-17 12:15 KST · [ISP 메타데이터 DMA 접근과 오류 처리](archive/20261217-isp-prepare_KO.md)
+
+현재 DC 부팅에서 DT 12개·영상 노드 7개를 대조했다. ISP 메타데이터 동기화와 겹침 차단은 WSL·ARM64 대역 각각 167건을 통과했다. 다음은 권한을 유지한 6개 버퍼의 준비와 회수다. 2baf364의 잘못된 성공을 메타 접근 누락으로 재현했다. 정상 지연 16, 장치 오류 61, 불일치 18, 합성 2, 관측 오류 15, 지속 동기화 실패 30, 일시 중단 20, 길이 2, 주소 3. 양쪽에서 두 결과 파일과 0600 일치. ASan·LSan·UBSan은 WSL에서 실행했다. 실물 ISP 미가동. R193에 대역 오류와 교정 기록. e850-isp-frame.c dee97226…, e850-isp-session.c 1595a008….

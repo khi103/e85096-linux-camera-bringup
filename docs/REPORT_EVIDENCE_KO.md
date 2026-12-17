@@ -1,5 +1,7 @@
 # 최종 실습 가이드의 기능 검증 증거
 
+[ISP 입력 확인](archive/20261217-isp-prepare_KO.md) 2baf364 이후 12:06 KST e850-isp-front-dc-yu02gebz.json은 독립 부팅의 DT·드라이버·장치 대응 및 일반 계정 권한 근거다. 향후 구조도의 연결 근거로 사용한다. 하드웨어 영상을 증명하지 않는다.
+
 [GUI 종료와 두 번째 독립 기동](archive/20261217-independent-power_KO.md). 11:49:23 KST 4701487a3866.json은 종료 후 루트 ro 및 마지막 UTC 저장, 11:53:17 Windows 로그 857 B는 자동 뷰어 복귀를 보여 준다. `e850-dc-clock-72swixlo.json`은 이동 후 NTP 동기화와 종료 아이콘 시작 실패가 함께 들어 있는 원본이다. 이를 `e850-ui-result-qtd778c5`와 대조하면 수정된 두 설치기와 실패 0, Xfce 무중단을 확인할 수 있다. 두 부팅은 각각 76283b10…과 a8de9c23…이다. 955086c 이후 PowerOff.desktop 278fcdba…, e850-power.py b5b79c59…, install-icon.py 18ba3c3d…를 적용했다.
 
 [DC와 OV5647만으로 시작한 실기기](archive/20261217-independent-power_KO.md)에서 2026-12-17 11:27~11:30 KST POWER 1회와 PC 자동 Xfce 표시, 아이콘 실행 및 종료를 확인했다. 기본 부팅 변경 b4b6395, 시각 복원 적용 전 소스 기준 13d816d, OV5647 앱 287b3bef…와 PC 5bbf2897…를 사용했다. WSL 비공개 `e850-dc-visible-kxbys9ze`의 `xfce-first.png`와 `xfce-final.png`는 같은 창의 시점 차이, `preview-640x480.bggr10le`는 센서 입력, `metrics.json`은 창 갱신 및 주파수·온도 표본을 보여 준다. 전체 경로는 RAW10 → NumPy/LUT → Xvnc → SSH 터널 → PC 뷰어다. 19.33 fps는 공유 버퍼 수신 속도, 19.6 fps는 앱이 보고한 표시 속도다.

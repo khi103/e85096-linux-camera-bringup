@@ -15,6 +15,8 @@ struct e850_session {
     struct e850_streams streams;
     unsigned attempted, configured, allocated, started, ended;
     int sensor_attempted, sensor_stop_error;
+    unsigned meta_active;
+    int meta_stop_error;
     unsigned failed_node;
     unsigned long failed_op;
 };

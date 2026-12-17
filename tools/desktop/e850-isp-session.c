@@ -52,7 +52,9 @@ static int configure_format(int fd, unsigned id)
         return -errno;
     if (f.type != kind(id) || p->width != E850_WIDTH || p->height != E850_HEIGHT ||
         p->pixelformat != V4L2_PIX_FMT_SBGGR10 || p->num_planes != 2 ||
-        p->field != V4L2_FIELD_NONE)
+        p->field != V4L2_FIELD_NONE ||
+        p->plane_fmt[0].sizeimage != E850_RAW10 ||
+        p->plane_fmt[1].sizeimage != E850_META)
         return -EPROTO;
     return 0;
 }
@@ -161,7 +163,7 @@ int e850_configure(struct e850_session *s, const int fd[E850_NODES])
     return 0;
 }
 
-static int transfer(int fd, unsigned id, const struct e850_pair *pair,
+static int transfer(struct e850_session *s, unsigned id, const struct e850_pair *pair,
                     unsigned long op, struct e850_capture *out, uint32_t *flags)
 {
     struct v4l2_plane p[2] = {0};
@@ -178,7 +180,7 @@ static int transfer(int fd, unsigned id, const struct e850_pair *pair,
             p[1].bytesused = E850_META;
         }
     }
-    if (ioctl(fd, op, &b) < 0)
+    if (ioctl(s->fd[id], op, &b) < 0)
         return -errno;
     if (op == VIDIOC_QBUF)
         return 0;
@@ -195,7 +197,23 @@ static int transfer(int fd, unsigned id, const struct e850_pair *pair,
         *flags = b.flags;
         return 0;
     }
+    int rc = e850_dma_sync(pair->meta_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
+    if (rc)
+        return rc;
+    s->meta_active |= 1u << id;
     return e850_capture_info(id == P31 ? E850_31P : E850_M0P, &b, pair, 1, out);
+}
+
+static int release_meta(struct e850_session *s, unsigned id)
+{
+    if (!(s->meta_active & (1u << id)))
+        return 0;
+    int fd = id == P31 ? s->trial->p31.meta_fd : s->trial->m0p.meta_fd;
+    s->meta_active &= ~(1u << id);
+    int rc = e850_dma_sync(fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END);
+    if (rc && !s->meta_stop_error)
+        s->meta_stop_error = rc;
+    return rc;
 }
 
 static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t request)
@@ -203,7 +221,8 @@ static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t re
     const struct e850_pair *pairs[] = {&t->ss1, &t->p31, &t->m0p};
     const unsigned lengths[] = {E850_RAW10, E850_BA81, E850_NV12};
     int fd[6];
-    const void *ptr[6];
+    uintptr_t ptr[6];
+    size_t len[6];
     if (t->returned || t->request || t->nv12 || t->frame)
         return -EBUSY;
     for (unsigned i = 0; i < 3; ++i) {
@@ -213,20 +232,28 @@ static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t re
             return -EINVAL;
         fd[2*i] = p->image_fd;
         fd[2*i+1] = p->meta_fd;
-        ptr[2*i] = p->image;
-        ptr[2*i+1] = p->meta;
+        ptr[2*i] = (uintptr_t)p->image;
+        ptr[2*i+1] = (uintptr_t)p->meta;
+        len[2*i] = p->image_capacity;
+        len[2*i+1] = p->meta_capacity;
     }
     for (unsigned i = 0; i < 6; ++i) {
-        if (fd[i] < 0 || !ptr[i])
+        if (fd[i] < 0 || !ptr[i] || ptr[i] > UINTPTR_MAX - len[i])
             return -EINVAL;
         for (unsigned j = 0; j < E850_NODES; ++j)
             if (s->fd[j] == fd[i])
                 return -EINVAL;
         for (unsigned j = 0; j < i; ++j)
-            if (fd[i] == fd[j] || ptr[i] == ptr[j])
+            if (fd[i] == fd[j] ||
+                (ptr[i] < ptr[j] + len[j] && ptr[j] < ptr[i] + len[i]))
                 return -EINVAL;
     }
-    return e850_validate_31s(t->ss1.meta, t->ss1.meta_capacity, request);
+    int rc = e850_dma_sync(t->ss1.meta_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
+    if (rc)
+        return rc;
+    rc = e850_validate_31s(t->ss1.meta, t->ss1.meta_capacity, request);
+    int end = e850_dma_sync(t->ss1.meta_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END);
+    return rc ? rc : end;
 }
 
 int e850_end(struct e850_session *s)
@@ -235,9 +262,11 @@ int e850_end(struct e850_session *s)
         return -EINVAL;
     if (!s->ended && s->sensor_attempted)
         s->sensor_stop_error = control(s->fd[SS1], SENSOR_STREAM, 0);
+    release_meta(s, M0P);
+    release_meta(s, P31);
     s->ended = 1;
     int rc = e850_stop_queues(&s->streams);
-    return s->sensor_stop_error ? s->sensor_stop_error : rc;
+    return s->sensor_stop_error ? s->sensor_stop_error : rc ? rc : s->meta_stop_error;
 }
 
 static int abort_trial(struct e850_session *s, int rc)
@@ -274,7 +303,7 @@ int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request)
     s->failed_op = VIDIOC_QBUF;
     for (unsigned i = 0; i < 3; ++i) {
         s->failed_node = ids[i];
-        rc = transfer(s->fd[ids[i]], ids[i], pairs[i], VIDIOC_QBUF, NULL, NULL);
+        rc = transfer(s, ids[i], pairs[i], VIDIOC_QBUF, NULL, NULL);
         if (rc)
             return abort_trial(s, rc);
     }
@@ -301,7 +330,7 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
             break;
         s->failed_node = id;
         s->failed_op = VIDIOC_DQBUF;
-        int rc = transfer(s->fd[id], id, pairs[i], VIDIOC_DQBUF,
+        int rc = transfer(s, id, pairs[i], VIDIOC_DQBUF,
                           id == M0P ? &t->output : &t->intermediate, &t->leader_flags);
         if (rc == -EAGAIN) {
             if (id == M0P)
@@ -320,7 +349,8 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
         s->failed_op = VIDIOC_QBUF;
         int rc = e850_submit_isp(s->fd[I0S], &t->slot, 1, 0, &t->intermediate,
                                  t->request, t->leader_flags);
-        return rc ? abort_trial(s, rc) : -EAGAIN;
+        int end = release_meta(s, P31);
+        return rc || end ? abort_trial(s, rc ? rc : end) : -EAGAIN;
     }
     s->failed_node = I0S;
     s->failed_op = VIDIOC_DQBUF;
@@ -328,8 +358,11 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
     int rc = e850_finish_isp(s->fd[I0S], &t->slot, 1, &t->output, &t->nv12);
     if (rc == -EAGAIN)
         return rc;
-    if (rc)
-        return abort_trial(s, rc);
+    int end = release_meta(s, M0P);
+    if (rc || end) {
+        t->nv12 = NULL;
+        return abort_trial(s, rc ? rc : end);
+    }
     s->failed_op = 0;
     s->failed_node = E850_NODES;
     t->frame = frame;
@@ -359,12 +392,11 @@ static int copy_output(const struct e850_trial *t, uint8_t *dst)
 {
     if (!t->frame || t->nv12 != t->m0p.image || t->output.used != E850_NV12)
         return -EPROTO;
-    struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START };
-    if (ioctl(t->m0p.image_fd, DMA_BUF_IOCTL_SYNC, &sync) < 0)
-        return -errno;
+    int rc = e850_dma_sync(t->m0p.image_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
+    if (rc)
+        return rc;
     memcpy(dst, t->nv12, E850_NV12);
-    sync.flags = DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END;
-    return ioctl(t->m0p.image_fd, DMA_BUF_IOCTL_SYNC, &sync) < 0 ? -errno : 0;
+    return e850_dma_sync(t->m0p.image_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END);
 }
 
 static void measure(const uint8_t *p, struct e850_observation *r)
