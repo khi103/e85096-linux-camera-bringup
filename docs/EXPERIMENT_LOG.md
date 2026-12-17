@@ -5764,3 +5764,7 @@ f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장�
 ## 2026-12-17 18:22 KST · [PHY 시작 구간과 저장 진행 확인](archive/20261217-isp-vblank_KO.md)
 
 2162번은 WLBT DBUS_BAAW begin과 end 사이의 dwmmc0 IRQ 지연이다. wlan0가 UP 상태가 된 시각과 실제 저장 진행을 검사한다. e850-platform-obs-385d08c7b178.json 8b316555eb2daf82acac576a41d8d7911c9f9db3439c8472c5aa6794cb1b3076. 원문 SHA256 c96da241915495f8b3a79dc3ea8a32a841f8aef13affbba00eb2733610915feb 재구성 일치, 기존 pending_irq_record=True, IF 0x1003, PHY 미인증. before_phy 1회만 기록됐다. 기존 검증기 자체 파일의 첫 4096 B 직접 읽기와 블록 읽기 카운터 증가·ext4 결함을 함께 검사한다. 사전 길이 검사에서 초과 명령을 분리했다.
+
+## 2026-12-17 18:24 KST · [무선 초기화 경합과 실물 복구 준비](archive/20261217-isp-vblank_KO.md)
+
+기존 networkd가 32.092초에 wlan0 설정을 시작했고 3회 준비 중 1회만 끝났다. WLBT가 이미 기동 중이어서 기존 기동기가 멈췄고 34.700초에 Link UP이 기록됐다. 현재 PHY를 재시작하지 않고 인증과 원격 서비스를 복구한다. e850-platform-obs-fe3c7c362d3c.json 8b5d89c1577c471bc7c78bff61c54a6cf9895e33787255df70c1211657c4cd03. systemd 252, 2개 지연(초기 1225, PHY 2162), 저장 결함 0, 직접 4096 B 일치, 카운터 증가, ext4 오류 0, 모듈 Live와 채널 1·미연결 확인. 관측 시계와 커널 시계의 소수점 차이를 원인으로 단정하지 않는다. R230. 기존 설치본 꼬리 코드 일치, 지연 원문 재구성, 인접 변형 4개·CRC 거부, 23개 최대 963 B. 새 부팅 설정은 아직 변경하지 않는다. 현재 회복은 /run의 단발 ExecStart에서 원래 검증·원문 연속성·저장 진행을 요구하고 원래 ExecStartPost를 통해 인증한다. finally에서 실행 정의를 복원한다.
