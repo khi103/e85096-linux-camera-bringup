@@ -195,7 +195,28 @@ int e850_configure(struct e850_session *s, const int fd[E850_NODES])
     return 0;
 }
 
-static int transfer(struct e850_session *s, unsigned id, const struct e850_pair *pair,
+struct e850_ring {
+    struct e850_trial trials[E850_PIPE_DEPTH];
+    struct e850_isp_slot slots[E850_PIPE_DEPTH];
+};
+
+static unsigned depth(const struct e850_session *s)
+{
+    return s->ring ? E850_PIPE_DEPTH : 1;
+}
+
+static unsigned slot_index(const struct e850_session *s, const struct e850_trial *t)
+{
+    return s->ring ? (unsigned)(t - s->ring->trials) : 0;
+}
+
+static struct e850_isp_slot *isp_slots(struct e850_session *s, struct e850_trial *t)
+{
+    return s->ring ? s->ring->slots : &t->slot;
+}
+
+static int transfer(struct e850_session *s, unsigned id, unsigned index,
+                    const struct e850_pair *pair,
                     unsigned long op, struct e850_capture *out, uint32_t *flags)
 {
     struct v4l2_plane p[2] = {0};
@@ -203,6 +224,7 @@ static int transfer(struct e850_session *s, unsigned id, const struct e850_pair 
         .type = kind(id), .memory = V4L2_MEMORY_DMABUF, .m.planes = p, .length = 2
     };
     if (op == VIDIOC_QBUF) {
+        b.index = index;
         p[0].m.fd = pair->image_fd;
         p[1].m.fd = pair->meta_fd;
         p[0].length = sizes[id];
@@ -218,7 +240,7 @@ static int transfer(struct e850_session *s, unsigned id, const struct e850_pair 
         return 0;
     if (b.flags & V4L2_BUF_FLAG_ERROR)
         return -EIO;
-    if (b.index || b.type != kind(id) || b.memory != V4L2_MEMORY_DMABUF ||
+    if (b.index != index || b.type != kind(id) || b.memory != V4L2_MEMORY_DMABUF ||
         b.length != 2 || p[0].m.fd != pair->image_fd || p[1].m.fd != pair->meta_fd ||
         p[0].length != sizes[id] || p[1].length != E850_META ||
         p[0].data_offset || p[1].data_offset)
@@ -233,7 +255,12 @@ static int transfer(struct e850_session *s, unsigned id, const struct e850_pair 
     if (rc)
         return rc;
     s->meta_active |= 1u << id;
-    return e850_capture_info(id == P31 ? E850_31P : E850_M0P, &b, pair, 1, out);
+    struct e850_pair pairs[E850_PIPE_DEPTH] = {0};
+    pairs[index] = *pair;
+    rc = e850_capture_info(id == P31 ? E850_31P : E850_M0P, &b, pairs, depth(s), out);
+    if (!rc && out->leader_index != index)
+        return -EPROTO;
+    return rc;
 }
 
 static int release_meta(struct e850_session *s, unsigned id)
@@ -248,18 +275,22 @@ static int release_meta(struct e850_session *s, unsigned id)
     return rc;
 }
 
-static int check_layout(const struct e850_session *s, const struct e850_trial *t)
+static int check_layout(const struct e850_session *s, const struct e850_trial *t,
+                        unsigned count)
 {
-    const struct e850_pair *pairs[] = {&t->ss1, &t->p31, &t->m0p};
     const unsigned lengths[] = {E850_RAW10, E850_BA81, E850_NV12};
-    int fd[6];
-    uintptr_t ptr[6];
-    size_t len[6];
-    if (t->returned || t->request || t->nv12 || t->frame)
-        return -EBUSY;
-    for (unsigned i = 0; i < 3; ++i) {
-        const struct e850_pair *p = pairs[i];
-        if (p->image_capacity < lengths[i] || p->meta_capacity < E850_META ||
+    int fd[6 * E850_PIPE_DEPTH];
+    uintptr_t ptr[6 * E850_PIPE_DEPTH];
+    size_t len[6 * E850_PIPE_DEPTH];
+    if (!count || count > E850_PIPE_DEPTH)
+        return -EINVAL;
+    for (unsigned i = 0; i < 3 * count; ++i) {
+        const struct e850_trial *item = &t[i / 3];
+        if (item->returned || item->request || item->nv12 || item->frame)
+            return -EBUSY;
+        const struct e850_pair *pairs[] = {&item->ss1, &item->p31, &item->m0p};
+        const struct e850_pair *p = pairs[i % 3];
+        if (p->image_capacity < lengths[i % 3] || p->meta_capacity < E850_META ||
             (uintptr_t)p->meta % 8)
             return -EINVAL;
         fd[2*i] = p->image_fd;
@@ -269,7 +300,7 @@ static int check_layout(const struct e850_session *s, const struct e850_trial *t
         len[2*i] = p->image_capacity;
         len[2*i+1] = p->meta_capacity;
     }
-    for (unsigned i = 0; i < 6; ++i) {
+    for (unsigned i = 0; i < 6 * count; ++i) {
         if (fd[i] < 0 || !ptr[i] || ptr[i] > UINTPTR_MAX - len[i])
             return -EINVAL;
         for (unsigned j = 0; s && j < E850_NODES; ++j)
@@ -311,7 +342,7 @@ int e850_new_setfile_preview(struct e850_session **session, struct e850_trial **
     p->trial.ss1 = pairs[0];
     p->trial.p31 = pairs[1];
     p->trial.m0p = pairs[2];
-    int rc = check_layout(NULL, &p->trial);
+    int rc = check_layout(NULL, &p->trial, 1);
     if (!rc)
         rc = prepare_shot(&pairs[0], request, color);
     if (rc) {
@@ -323,6 +354,38 @@ int e850_new_setfile_preview(struct e850_session **session, struct e850_trial **
     return 0;
 }
 
+int e850_new_preview_ring(struct e850_session **session, struct e850_trial **trial,
+                          const struct e850_pair pairs[3 * E850_PIPE_DEPTH],
+                          uint32_t request, const struct e850_color *color)
+{
+    if (!session || !trial || !pairs || request != 1 || !color)
+        return -EINVAL;
+    *session = NULL;
+    *trial = NULL;
+    struct pipeline {
+        struct e850_session session;
+        struct e850_ring ring;
+    } *p = calloc(1, sizeof(*p));
+    if (!p)
+        return -ENOMEM;
+    for (unsigned i = 0; i < E850_PIPE_DEPTH; ++i) {
+        p->ring.trials[i].ss1 = pairs[3*i];
+        p->ring.trials[i].p31 = pairs[3*i+1];
+        p->ring.trials[i].m0p = pairs[3*i+2];
+    }
+    int rc = check_layout(NULL, p->ring.trials, E850_PIPE_DEPTH);
+    for (unsigned i = 0; !rc && i < E850_PIPE_DEPTH; ++i)
+        rc = prepare_shot(&p->ring.trials[i].ss1, request + i, color);
+    if (rc) {
+        free(p);
+        return rc;
+    }
+    p->session.ring = &p->ring;
+    *session = &p->session;
+    *trial = p->ring.trials;
+    return 0;
+}
+
 void e850_free_preview(struct e850_session *session)
 {
     free(session); /* First member of the preview allocation. */
@@ -330,7 +393,7 @@ void e850_free_preview(struct e850_session *session)
 
 static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t request)
 {
-    int rc = check_layout(s, t);
+    int rc = check_layout(s, t, 1);
     if (rc)
         return rc;
     rc = e850_dma_sync(t->ss1.meta_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
@@ -364,8 +427,12 @@ static int abort_trial(struct e850_session *s, int rc)
 
 static int queue_request(struct e850_session *s, struct e850_trial *t, uint32_t request)
 {
+    unsigned index = slot_index(s, t);
+    struct e850_isp_slot *slot = &isp_slots(s, t)[index];
+    if (slot->request || slot->frame || slot->returned)
+        return abort_trial(s, -EBUSY);
     t->request = request;
-    t->slot = (struct e850_isp_slot) {
+    *slot = (struct e850_isp_slot) {
         .image_fd = t->p31.image_fd, .shot_fd = t->ss1.meta_fd,
         .image = t->p31.image, .shot = (void *)t->ss1.meta, .shot_size = E850_META
     };
@@ -374,7 +441,7 @@ static int queue_request(struct e850_session *s, struct e850_trial *t, uint32_t 
     s->failed_op = VIDIOC_QBUF;
     for (unsigned i = 0; i < 3; ++i) {
         s->failed_node = ids[i];
-        int rc = transfer(s, ids[i], pairs[i], VIDIOC_QBUF, NULL, NULL);
+        int rc = transfer(s, ids[i], index, pairs[i], VIDIOC_QBUF, NULL, NULL);
         if (rc)
             return abort_trial(s, rc);
     }
@@ -388,7 +455,11 @@ int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request)
         return -EINVAL;
     if (s->started || s->ended)
         return -EBUSY;
-    int rc = check_trial(s, t, request);
+    if (s->ring && (t != s->ring->trials || request != 1))
+        return -EINVAL;
+    int rc = check_layout(s, t, depth(s));
+    for (unsigned i = 0; !rc && i < depth(s); ++i)
+        rc = check_trial(s, t + i, request + i);
     if (rc)
         return rc;
     s->started = 1;
@@ -398,9 +469,11 @@ int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request)
                             s->fd[P31], s->fd[I0S], s->fd[M0P]);
     if (rc)
         return abort_trial(s, rc);
-    rc = queue_request(s, t, request);
-    if (rc)
-        return rc;
+    for (unsigned i = 0; i < depth(s); ++i) {
+        rc = queue_request(s, t + i, request + i);
+        if (rc)
+            return rc;
+    }
     s->failed_op = VIDIOC_S_CTRL;
     s->sensor_attempted = 1;
     rc = control(s->fd[SS1], SENSOR_STREAM, 1);
@@ -414,22 +487,25 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
 {
     if (!s || !t || !s->started || s->trial != t || s->ended || t->nv12)
         return -EINVAL;
+    unsigned index = slot_index(s, t);
+    struct e850_isp_slot *slots = isp_slots(s, t);
+    struct e850_isp_slot *slot = &slots[index];
     const unsigned ids[] = {SS1, P31, M0P};
     const struct e850_pair *pairs[] = {&t->ss1, &t->p31, &t->m0p};
     for (unsigned i = 0; i < 3; ++i) {
         unsigned id = ids[i];
         if (t->returned & (1u << id))
             continue;
-        if (id == M0P && !t->slot.request)
+        if (id == M0P && !slot->request)
             break;
         if (id == P31) {
-            int ready = query_slot(s, id, 0, 1);
+            int ready = query_slot(s, id, index, 1);
             if (ready)
                 return ready == -EAGAIN ? ready : abort_trial(s, ready);
         }
         s->failed_node = id;
         s->failed_op = VIDIOC_DQBUF;
-        int rc = transfer(s, id, pairs[i], VIDIOC_DQBUF,
+        int rc = transfer(s, id, index, pairs[i], VIDIOC_DQBUF,
                           id == M0P ? &t->output : &t->intermediate, &t->leader_flags);
         if (rc == -EAGAIN) {
             if (id == M0P)
@@ -440,24 +516,24 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
             return abort_trial(s, rc);
         t->returned |= 1u << id;
     }
-    if (!t->slot.request) {
+    if (!slot->request) {
         unsigned both = (1u << SS1) | (1u << P31);
         if ((t->returned & both) != both)
             return -EAGAIN;
         s->failed_node = I0S;
         s->failed_op = VIDIOC_QBUF;
-        int rc = e850_submit_isp(s->fd[I0S], &t->slot, 1, 0, &t->intermediate,
+        int rc = e850_submit_isp(s->fd[I0S], slots, depth(s), index, &t->intermediate,
                                  t->request, t->leader_flags);
         int end = release_meta(s, P31);
         return rc || end ? abort_trial(s, rc ? rc : end) : -EAGAIN;
     }
-    int ready = query_slot(s, I0S, 0, 1);
+    int ready = query_slot(s, I0S, index, 1);
     if (ready)
         return ready == -EAGAIN ? ready : abort_trial(s, ready);
     s->failed_node = I0S;
     s->failed_op = VIDIOC_DQBUF;
-    uint32_t frame = t->slot.frame; /* finish clears the matched slot */
-    int rc = e850_finish_isp(s->fd[I0S], &t->slot, 1, &t->output, &t->nv12);
+    uint32_t frame = slot->frame; /* finish clears the matched slot */
+    int rc = e850_finish_isp(s->fd[I0S], slots, depth(s), &t->output, &t->nv12);
     if (rc == -EAGAIN)
         return rc;
     int end = release_meta(s, M0P);
@@ -502,7 +578,8 @@ static int await_frame(struct e850_session *s, struct e850_trial *t,
          * M0P CAPTURE after I0S submission. An empty nonblocking DQBUF
          * prints an error through the vendor console on this kernel.
          * Neither readiness nor a wakeup substitutes for checking DQBUF. */
-        unsigned id = t->slot.request ? M0P : SS1;
+        struct e850_isp_slot *slot = &isp_slots(s, t)[slot_index(s, t)];
+        unsigned id = slot->request ? M0P : SS1;
         if (!(t->returned & (1u << id))) {
             struct pollfd p = { .fd = s->fd[id], .events = id == SS1 ? POLLOUT : POLLIN };
             s->failed_node = id;
@@ -519,7 +596,7 @@ static int await_frame(struct e850_session *s, struct e850_trial *t,
         rc = e850_advance(s, t);
         if (rc != -EAGAIN)
             return rc;
-        if (t->slot.request && !(t->returned & (1u << M0P)))
+        if (slot->request && !(t->returned & (1u << M0P)))
             continue;
         const struct timespec wait = { .tv_nsec = 1000000 };
         if (nanosleep(&wait, NULL))
@@ -559,16 +636,22 @@ int e850_run_preview(struct e850_session *s, struct e850_trial *t,
     if (!r)
         return -EINVAL;
     *r = (struct e850_observation){0};
-    if (!s || !t || !color || !check || !publish || !count || !deadline_ns ||
+    if (!s || !t || !color || !check || !publish || count < depth(s) || !deadline_ns ||
         !s->configured || (paired != 0 && paired != 1))
         return r->capture_error = -EINVAL;
     if (s->started || s->ended)
         return r->capture_error = -EBUSY;
 
     int rc = observe(check, ctx, deadline_ns, r);
+    uint32_t issued = depth(s);
+    int draining = 0;
     if (!rc)
         rc = e850_begin(s, t, 1);
     while (!rc) {
+        if (s->ring)
+            t = &s->ring->trials[r->request % depth(s)];
+        s->trial = t;
+        struct e850_isp_slot *slot = &isp_slots(s, t)[slot_index(s, t)];
         rc = await_frame(s, t, check, ctx, deadline_ns, r);
         if (rc)
             break;
@@ -576,7 +659,7 @@ int e850_run_preview(struct e850_session *s, struct e850_trial *t,
          * Its frame count must advance, but need not equal the request. */
         if (t->request != r->request + 1 || t->frame <= r->frame ||
             t->returned != ((1u << SS1) | (1u << P31) | (1u << M0P)) ||
-            t->slot.request || t->slot.frame || t->slot.returned || s->meta_active ||
+            slot->request || slot->frame || slot->returned || s->meta_active ||
             s->fatal || s->ended || s->meta_stop_error) {
             rc = -EPROTO;
             break;
@@ -584,19 +667,26 @@ int e850_run_preview(struct e850_session *s, struct e850_trial *t,
         rc = observe(check, ctx, deadline_ns, r);
         if (rc)
             break;
-        rc = publish_frame(t, publish, ctx, paired);
+        if (!draining)
+            rc = publish_frame(t, publish, ctx, paired);
         if (rc < 0)
             break;
         r->request = t->request;
         r->frame = t->frame;
-        if (rc == 1 || r->request == count) {
+        if (rc == 1) {
+            /* A viewer close drains only the already queued sensor frames. */
+            draining = 1;
+            count = issued;
             rc = 0;
-            break;
         }
+        if (r->request == count)
+            break;
+        if (issued == count)
+            continue;
         /* All four buffers have returned. Only the DMA mappings survive
          * into the next shot. No stale dynamic metadata or request ids. */
         *t = (struct e850_trial){ .ss1 = t->ss1, .p31 = t->p31, .m0p = t->m0p };
-        uint32_t next = r->request + 1;
+        uint32_t next = ++issued;
         rc = prepare_shot(&t->ss1, next, color);
         if (!rc)
             rc = check_trial(s, t, next);
@@ -672,7 +762,7 @@ int e850_collect_one(struct e850_session *s, struct e850_trial *t,
     if (!r)
         return -EINVAL;
     *r = (struct e850_observation){ .request = request };
-    if (!s || !t || !check || !deadline_ns || dirfd < 0 || !s->configured)
+    if (!s || !t || s->ring || !check || !deadline_ns || dirfd < 0 || !s->configured)
         return r->capture_error = -EINVAL;
     if (s->started || s->ended)
         return r->capture_error = -EBUSY;

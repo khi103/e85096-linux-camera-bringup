@@ -7,7 +7,7 @@
  * this order and keeps them alive until teardown. No implicit default profile.
  * Never call configure before validating firmware, calibration and recovery. */
 enum e850_node_id { SS1, VC0, S31, P31, I0S, M0P, M0S, E850_NODES };
-enum { E850_SLOTS = 4, E850_RAW10 = 384000 };
+enum { E850_SLOTS = 4, E850_PIPE_DEPTH = 3, E850_RAW10 = 384000 };
 struct e850_session {
     struct e850_trial *trial;
     int fatal;
@@ -19,10 +19,11 @@ struct e850_session {
     int meta_stop_error;
     unsigned failed_node;
     unsigned long failed_op;
+    struct e850_ring *ring;
 };
 int e850_configure(struct e850_session *s, const int fd[E850_NODES]);
 /* Caller owns all DMA-BUF mappings. One outstanding frame per trial.
- * All buffers use index zero. The shot must be prepared with e850_31s.
+ * A single trial uses index zero. The shot must be prepared with e850_31s.
  * VC0 is an OTF junction, not an additional RAW capture request. */
 struct e850_trial {
     struct e850_pair ss1, p31, m0p;
@@ -38,6 +39,11 @@ struct e850_trial {
 int e850_new_setfile_preview(struct e850_session **session, struct e850_trial **trial,
                              const struct e850_pair pairs[3], uint32_t request,
                              const struct e850_color *color);
+/* Three independent sets of SS1, 31P and M0P pairs. One I0S job at a time.
+ * The first request is 1. Use only with e850_run_preview and count >= 3. */
+int e850_new_preview_ring(struct e850_session **session, struct e850_trial **trial,
+                          const struct e850_pair pairs[3 * E850_PIPE_DEPTH],
+                          uint32_t request, const struct e850_color *color);
 void e850_free_preview(struct e850_session *session);
 int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request);
 /* Caller enforces temperature, driver health and monotonic deadline on
@@ -62,7 +68,7 @@ int e850_collect_one(struct e850_session *s, struct e850_trial *t,
                      int (*check)(void *), void *ctx, int dirfd,
                      struct e850_observation *result);
 
-/* A single stream with at most one request in flight. Both planes are
+/* A single stream with one or three sensor requests in flight. Both planes are
  * borrowed for the duration of publish() only. Copy the newest NV12 into
  * an independent display buffer. Return 1 for orderly close or <0 on error.
  * The optional BA81 pointer is for paired diagnostics after I0S DQBUF. */

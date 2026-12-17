@@ -262,10 +262,10 @@ def _check_controls(request, color):
 @contextmanager
 def _bind_preview(lib, check, request, color, pairs):
     _check_controls(request, color)
-    if not isinstance(pairs, _Pair * 3):
-        raise ValueError('expected three plane pairs')
+    if not isinstance(pairs, (_Pair * 3, _Pair * 9)):
+        raise ValueError('expected one or three sets of plane pairs')
     ptr = ctypes.c_void_p
-    make = lib.e850_new_setfile_preview
+    make = lib.e850_new_preview_ring if len(pairs) == 9 else lib.e850_new_setfile_preview
     make.argtypes = [ctypes.POINTER(ptr), ctypes.POINTER(ptr), ctypes.POINTER(_Pair),
                      ctypes.c_uint32, ctypes.POINTER(Color)]
     make.restype = ctypes.c_int
@@ -285,21 +285,23 @@ def _bind_preview(lib, check, request, color, pairs):
 
 
 @contextmanager
-def preview_buffers(lib, check, request, color):
-    """Fresh heap allocations and one typed shot. No camera node or firmware.
+def preview_buffers(lib, check, request, color, *, depth=1):
+    """Independent heap allocations and typed shots. No camera node or firmware.
 
     Run in the controlled owner process. Do not pass through arbitrary fds,
     raw shot bytes or private tuning blobs from an unprivileged GUI.
     """
     _check_controls(request, color)
+    if type(depth) is not int or depth not in (1, 3) or (depth == 3 and request != 1):
+        raise ValueError('unsupported sensor queue')
     path = Path('/dev/dma_heap') / _HEAP
     check()
     dev = _device(path, Path('/sys/class/dma_heap') / _HEAP)
     identities = set()
     with preview_lifetime(identities) as mapped, ExitStack() as buffers:
         heap = _open_device(buffers, path, dev)
-        pairs = (_Pair * 3)()
-        for i, n in enumerate((384000, 307200, 460800)):
+        pairs = (_Pair * (3 * depth))()
+        for i, n in enumerate((384000, 307200, 460800) * depth):
             check()
             image, ip = _allocate_plane(buffers, heap, n, identities)
             if not i:
@@ -312,7 +314,7 @@ def preview_buffers(lib, check, request, color):
 
 
 @contextmanager
-def prepare_preview(check, *, lib, request, color):
+def prepare_preview(check, *, lib, request, color, depth=1):
     """prepare(check) for guarded_observation after its external preflight.
 
     Opening the nodes can affect hardware. No automatic caller or fallback.
@@ -330,7 +332,7 @@ def prepare_preview(check, *, lib, request, color):
         devices.append((path, dev))
     if len(set(dev for path, dev in devices)) != len(devices):
         raise RuntimeError('aliased video nodes')
-    with preview_buffers(lib, check, request, color) as owner, ExitStack() as nodes:
+    with preview_buffers(lib, check, request, color, depth=depth) as owner, ExitStack() as nodes:
         fds = (ctypes.c_int * len(devices))()
         for i, (path, dev) in enumerate(devices):
             check()
