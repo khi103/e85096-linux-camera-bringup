@@ -348,7 +348,7 @@ def plan(access=False,fixture=None):
     inputs=dict(BOOT=boot,WORKER=wlan['CORRECTED_SHA'],DEBS=DEBS,TGZ=TGZ,BIN=BIN,
         UNIT=checked(HERE/'e850-tailscaled.service','2b215d6b83fb6a9d7ed24c4142a24666643f8ab99940ecc4774d611fd489b6da'),
         DNS=checked(HERE/'e850-dhcp-dns.py','60cebf0efdfb0e3e6f2abd069a5737b27bf83473982e1221f9f1440e08b687be'),
-        DNSUNIT=checked(HERE/'e850-remote-dns.service','a177f9ec242660979e2d9b467f51264bb2fc7e041a7b975541109006b49fc506'),
+        DNSUNIT=checked(HERE/'e850-remote-dns.service','f2e4a5558385d5f3cd4751312f479bc10281b486d03ccd914622f36c5bf559b5'),
         GATEWAY=checked(HERE/'40-remote-gateway.conf','189a341575428d22d25b500c93edb9ee6a6fe0888da950536ae0e6ba1cf87990'))
     body=(''.join(k+'='+repr(v)+'\n' for k,v in inputs.items())+common+idle['IDLE']+'\n'+TARGET).encode()
     if access:

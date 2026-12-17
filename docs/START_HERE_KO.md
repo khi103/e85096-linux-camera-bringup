@@ -1,6 +1,6 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
-[독립 DC 시험](archive/20261217-independent-power_KO.md)은 Windows 로그인·유선망·Tailscale과 등록된 보드 Wi-Fi를 이용한다. 자동 Xfce 접속 뒤 사용자가 카메라 아이콘을 실행한다. 초기 3센서 후보 b6609ba6…는 시험 전이며 현재 기본 부팅본은 bf3c887b…다.
+[독립 DC 시험](archive/20261217-independent-power_KO.md)에서 기본 부팅 경로는 /boot/e850-r3-tmu-trial, DTB 30f86673…, initramfs b6609ba6…다. 검증한 3센서 초기 검사와 Debian에서 각 76°C 이상을 중단 조건으로 사용한다. 무선 설정은 [실습 설정](#독립-전원과-자동-접속)을 참고한다.
 
 [단독 점유·종료 감시](archive/20261217-isp-owner_KO.md)는 WSL 대역에서만 확인했다. 설치된 RAW 앱 287b3bef…를 유지하고 전용 ISP 서비스가 실측되기 전 두 아이콘을 함께 실행하지 않는다.
 
@@ -685,3 +685,16 @@ Explicit INSPECT-ECT approval for one RAM-only staging + load of existing verifi
 ## 최종 동작 기준
 
 보드에 DC 전원과 센서만 연결하고 POWER를 한 번 누르면 Debian·Wi-Fi·SSH·Xfce가 기동하고, 로그인된 유선 실습 PC에서 인증 터널과 뷰어가 자동으로 열려 보드 바탕화면이 나타나야 한다. HDMI·USB·UART, PC 접속 명령 및 뷰어 수동 실행 없이 접속해야 한다. 카메라는 자동으로 켜지지 않는다. 원격 Xfce 바탕화면의 카메라 아이콘을 사용자가 누를 때만 실시간 컬러 프리뷰를 시작한다. 창을 닫으면 촬영을 종료하고 자원을 해제한다. 실제 원격 제어·파일 전송과 일시 단절 후 재접속도 확인한다. 최초 인증 설정은 별도다. 전체 동작은 미검증이다.
+
+## 독립 전원과 자동 접속
+
+초기 등록한 WPA2-Enterprise 네트워크에서 한 채널의 약한 AP만 선택하면 GUI가 떠도 원격에서 접속할 수 없다. 보드의 `iw phy` 결과에서 2.4 GHz 채널 1~11이 사용 가능함을 확인한 후 root 소유 0600인 `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf`의 해당 network 블록에서 다음 두 줄을 적용한다. 기존 인증서, 서버 도메인, EAP와 CCMP 검증을 유지한다. 개인 인증 정보와 장치 주소는 각 보드에 별도로 등록하고 저장소에 넣지 않는다.
+
+```ini
+scan_freq=2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462
+freq_list=2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462
+```
+
+[e850-remote-dns.service](../tools/desktop/e850-remote-dns.service)는 networkd가 wlan0에 라우팅 가능한 IPv4를 부여할 때까지 기다린 뒤 WPA 완료와 해당 DHCP 임대의 DNS를 점검한다. 이때까지 Tailscale과 SSH가 대기한다. AP가 없으면 원격 연결도 대기한다. DNS 검사는 90초, 실행 제한은 100초다. 서비스 설치 위치는 `/etc/systemd/system/e850-remote-dns.service`이며 `systemctl daemon-reload` 뒤 다음 기동부터 적용된다. 기존 [설치 코드](../tools/desktop/install-remote.py)에는 이 유닛의 SHA256을 반영했다. 과거 보드 전용 검사기를 신규 설치에 바로 사용하지 않는다.
+
+Windows는 등록한 사용자로 로그인하고 유선 인터넷과 Tailscale을 유지한다. E850 Remote 시작 바로가기가 연결을 기다린다. 독립 기동 시험에서는 USB·UART·HDMI 없이 POWER 한 번으로 시작하고 자동 뷰어에 Xfce가 나타난 뒤에만 카메라 아이콘을 누른다. 수동 재접속과 콘솔 복구는 이 시험의 성공에 포함하지 않는다.

@@ -1,7 +1,7 @@
 [Unit]
 Description=E850 private DHCP resolver for remote access
 After=e850-wifi.service systemd-networkd.service
-Requires=systemd-networkd.service
+Requires=e850-wifi.service systemd-networkd.service
 
 [Service]
 Type=oneshot
@@ -9,5 +9,8 @@ RemainAfterExit=yes
 RuntimeDirectory=e850-remote-dns
 RuntimeDirectoryMode=0700
 UMask=0077
-ExecStart=/usr/bin/python3 -I /opt/e850-remote/e850-dhcp-dns.py
-TimeoutStartSec=100
+# Association can take longer than the resolver check. Wait for this
+# interface's IPv4 route without restarting the radio or the supplicant.
+ExecStartPre=/lib/systemd/systemd-networkd-wait-online --interface=wlan0:routable --ipv4 --timeout=0
+TimeoutStartSec=infinity
+ExecStart=/usr/bin/timeout 100 /usr/bin/python3 -I /opt/e850-remote/e850-dhcp-dns.py

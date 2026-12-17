@@ -1,6 +1,6 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[독립 DC 시험](archive/20261217-independent-power_KO.md)은 Windows 로그인·유선망·Tailscale과 등록된 보드 Wi-Fi를 이용한다. 자동 Xfce 접속 뒤 사용자가 카메라 아이콘을 실행한다. 초기 3센서 후보 b6609ba6…는 시험 전이며 현재 기본 부팅본은 bf3c887b…다.
+[독립 DC 시험](archive/20261217-independent-power_KO.md)에서 기본 부팅 경로는 /boot/e850-r3-tmu-trial, DTB 30f86673…, initramfs b6609ba6…다. 검증한 3센서 초기 검사와 Debian에서 각 76°C 이상을 중단 조건으로 사용한다. 무선 설정은 [실습 설정](#독립-전원과-자동-접속)을 참고한다.
 
 [단독 점유·종료 감시](archive/20261217-isp-owner_KO.md)는 WSL 대역에서만 확인했다. 설치된 RAW 앱 287b3bef…를 유지하고 전용 ISP 서비스가 실측되기 전 두 아이콘을 함께 실행하지 않는다.
 
@@ -311,3 +311,16 @@ eMMC boot1의 이중 U-Boot 환경 영역과 user area 끝의 보조 GPT는 위 
 ## PC 자동 접속과 카메라 수동 실행
 
 최종 인수 조건은 18:03의 자동 영상 실행 기록을 정정한다. 최초 보드 Wi-Fi·PC 인증 설정 뒤 로그인한 Windows PC에서 유선 네트워크와 Tailscale을 사용한다. 로그인 시 연결 대기 프로그램을 자동 시작하고 화면이 잠기지 않은 세션에서 대기한다. DC와 센서만 연결한 보드의 POWER를 한 번 누르면 Wi-Fi·SSH·Xfce가 기동하고 PC에서 인증된 뷰어가 자동으로 보드 바탕화면을 표시해야 한다. HDMI·USB·UART와 PC 접속 명령, PuTTY·WSL·PowerShell 창, 뷰어 수동 기동은 필요 없어야 한다. 카메라 자동 실행 금지. 보드의 Xfce 바탕화면 카메라 아이콘을 눌러 프리뷰를 시작하고 창을 닫으면 촬영과 장치 사용을 종료한다. 제어·전송·통신 단절 후 복귀와 전체 실측은 별도 검증 대상이다.
+
+## 독립 전원과 자동 접속
+
+초기 등록한 WPA2-Enterprise 네트워크에서 한 채널의 약한 AP만 선택하면 GUI가 떠도 원격에서 접속할 수 없다. 보드의 `iw phy` 결과에서 2.4 GHz 채널 1~11이 사용 가능함을 확인한 후 root 소유 0600인 `/etc/wpa_supplicant/wpa_supplicant-wlan0.conf`의 해당 network 블록에서 다음 두 줄을 적용한다. 기존 인증서, 서버 도메인, EAP와 CCMP 검증을 유지한다. 개인 인증 정보와 장치 주소는 각 보드에 별도로 등록하고 저장소에 넣지 않는다.
+
+```ini
+scan_freq=2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462
+freq_list=2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462
+```
+
+[e850-remote-dns.service](../tools/desktop/e850-remote-dns.service)는 networkd가 wlan0에 라우팅 가능한 IPv4를 부여할 때까지 기다린 뒤 WPA 완료와 해당 DHCP 임대의 DNS를 점검한다. 이때까지 Tailscale과 SSH가 대기한다. AP가 없으면 원격 연결도 대기한다. DNS 검사는 90초, 실행 제한은 100초다. 서비스 설치 위치는 `/etc/systemd/system/e850-remote-dns.service`이며 `systemctl daemon-reload` 뒤 다음 기동부터 적용된다. 기존 [설치 코드](../tools/desktop/install-remote.py)에는 이 유닛의 SHA256을 반영했다. 과거 보드 전용 검사기를 신규 설치에 바로 사용하지 않는다.
+
+Windows는 등록한 사용자로 로그인하고 유선 인터넷과 Tailscale을 유지한다. E850 Remote 시작 바로가기가 연결을 기다린다. 독립 기동 시험에서는 USB·UART·HDMI 없이 POWER 한 번으로 시작하고 자동 뷰어에 Xfce가 나타난 뒤에만 카메라 아이콘을 누른다. 수동 재접속과 콘솔 복구는 이 시험의 성공에 포함하지 않는다.

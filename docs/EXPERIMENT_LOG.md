@@ -5145,3 +5145,39 @@ e1913d3에서 사용자 요청을 반영했다. [이전 제외 사유와 재개 
 [기록과 명령](archive/20261217-independent-power_KO.md). 31208d08… 유지, 원격 SSH·VNC와 COM12·FTDI 인식, 40~43°C, p24 오류 0, 카메라 유휴. 초기 3센서 실측용 기존 별도 후보 b6609ba6…를 선택했다. 기존 종료용 가드 b92009f2…를 기반으로 세 경로와 별도 기동 전 상태 검사를 추가했다. 94a5332a… 호스트 컴파일과 기존 ACM 호출 대역 20줄 최대 915 B. 이 시점에서 전원·재부팅 미실시.
 
 정상 재부팅 요청 전 94a5332a…의 초기 기록 끝 1993과 현재 시작 6090이 겹치지 않아 `uncovered history`에서 중지했다. 하드웨어 결함 판정은 없다. 같은 부팅에서 저널 7232건, 순번 6106의 시간 앞에 정확히 6106건, journald 누락 경고 0, 상주 카메라 서비스 가동·재시작 0. 원본 시작·끝과 저널을 대조하는 제한된 종료 검사 1c6d369c…를 준비했다. WSL 대역 정상 1 및 실패 10건, ACM 23줄 최대 915 B. 실물 해당 검사와 부팅은 아직 미실시다.
+
+1c6d369c… 23개 전송 후 앞선 사전 검사 실패 유닛으로 systemctl is-system-running이 1을 반환해 중단했다. e850-platform-obs-c7772f3b940b.json 4fff5b08a75a7b8626e54b9a7af47ab6db5bc30d8cfbe6fdf73009b49dc12a00. 위 두 일시 검사 유닛만 실패했고 로그가 있을 때 해당 유닛의 종료 상태만 정리한 뒤 같은 검사로 이어간다. 재부팅 요청 없음.
+
+## 2026-12-17 10:38 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+31208d08…에서 1c6d369c…의 EARLY_GUARDS_OK를 확인했다. 다음은 연결 상태에서 b6609ba6…를 RAM에 읽는 일회 부팅이다. 이 시점에 케이블 분리 금지. 두 임시 진단 실패만 확인해 상태를 정리하고 로그 보존. 저널 1994~6116 양단 각 64건 대조, 커널 원본 7250까지, 최고 50°C, 저장 환경과 3경로 확인. e850-platform-obs-fdf12f0ae5f8.json a784994caa88ee52ef608da614700538209f9bdae280fa9d4b06237fdca2e092. WSL에서 실제 기동 코드의 28개 UART 명령과 CRC 오류 세 가지, COM12 665 B 한 줄의 dry 분기 통과. 저장 환경과 기본 부팅 파일은 변경하지 않는다.
+
+## 2026-12-17 10:39 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+기본 부팅본을 보존한 채 b6609ba6…를 RAM에 읽었다. FTDI에서 U-Boot 세 파일 CRC 및 커널 ACM 순서 통과. SSH와 초기 온도 원본을 대조한다. WSL e850-fit-boot-78j8nhvg, e850-platform-obs-6cf595e2100c.json 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. 구버전 자동 실행 프로세스 0. PowerShell 상태 확인의 마지막 따옴표 위치를 고친 뒤 bash -n 확인. 기존 Windows 시작 바로가기와 잠금을 확인한 뒤 등록된 새 버전을 시작한다.
+
+## 2026-12-17 10:44 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+1798db48… 초기 3센서 9회 38~41°C, 코어와 Xfce·카메라 유휴 서비스 기동. 무선 탐색이 2412 MHz로 고정돼 관측된 2432 MHz 강한 AP를 선택하지 못했다. 124.810초에 개인 DNS가 먼저 종료해 SSH와 뷰어는 대기 중이다. 정상 종료와 분리 보류. FTDI session.log 150672 B 63e900b0c9f91fb7d40ffbd24703fd27a8fce2d58e81bb8235ee00712e16a560. 기존 프로필의 일치 신호 2412 −86, 2432 −57, 199·209·220초 DISCONNECTED. iw 확인 결과 2412~2462 MHz 11개가 20 dBm 가능. 등록 프로필 1개와 미접속 조건에서 기존 보안·인증을 유지해 RAM에서만 주파수 두 항목을 바꾼다. WSL 구문 및 ACM 4줄 최대 824 B. 5 GHz와 no IR 채널은 추가하지 않는다.
+
+e850-platform-obs-0a2fe5a3886a.json 0521f840ee9ce1325dd938ea724288ea60beef56ee80e3e2cca5c99d84e8fc61에서 기존 ASSOCIATING 단계여서 변경 0건. 기존 접속이 끝나는지 8초 이내 확인하도록 RAM 설정 시점을 조정했다.
+
+## 2026-12-17 10:45 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+1798db48… RAM에서 1~11채널 설정을 읽어 확인했다. 서비스 복구는 WPA2-EAP·CCMP와 해당 DHCP 임대가 확인된 경우에만 진행한다. d95348198621.json a77a8e8cae12c51ba4193ba882242212eda7d3e9072ac57d41cff4d16b6add6d. 344초 시점 SCANNING. 기존 프로필 파일 변경 없음.
+
+## 2026-12-17 10:49 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+RAM에서 채널을 넓힌 뒤 349.979초 EAP, 350.001초 연결, 355.067초 DHCP. 2432 MHz −58 dBm. 이미 실패한 DNS부터 원격 종속 서비스를 현장 복구했다. Windows 시작 프로그램에서 자동 Xfce 1개 응답 및 SSH, 3센서·8 CPU와 부팅 원본 0~2021 일치. 아직 독립 POWER 통과가 아니다. 새 DNS f2e4a555…의 networkd 252 wlan0:routable --ipv4 실제 준비 확인. 권한이 없는 일반 SSH 파일 조회와 root 소유권을 구분했다. WSL 가상 프로필 1+6, 디렉터리 교환·복귀와 가드 거부, systemd-analyze verify 통과. 26개 전송 줄 최대 915 B. 실물 사전 검사 e854a295… 예정.
+
+## 2026-12-17 10:49 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+실물 DEPLOY_READY 2908, 최고 49°C. 전원 조작 전에 e854a295…의 switch 분기에서 이번에 검증한 3센서 부팅본·무선 주파수·네트워크 준비 대기를 적용한다. e850-platform-obs-c266b6630317.json 701663a670a597275e69adf0ab45dddb10564c3858ac82b275aec6d9fa881424. 기존 커널 원본과 2021번까지 대조한 뒤 2908번까지 연속 판정. DNS 및 프로필 이전 파일은 보드 root만 접근할 수 있는 보존 디렉터리로 복사한다. 교환 후 기본 경로가 b6609ba6…이며 별도 경로가 bf3c887b…인지 확인한다. 기존 환경변수와 DTB는 유지한다.
+
+## 2026-12-17 10:50 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+1798db48… 적용 완료. switch에서 NETWORK_CONFIG_OK 2회와 DC_DEFAULT_OK 2909, 최고 50°C, p24 오류 0, running, carrier 1. 기본 initramfs b6609ba6…와 보존본 bf3c887b…, DNS f2e4a555… 대조. UART에서 정상 종료가 확인되기 전 DC·USB 분리 금지. e850-platform-obs-314152b137a1.json 43a90e8ffa928e5b1d6df35a1b7f34a21bd61e9773083adf67f19011e50fd8d3. root 전용 /var/backups/e850-remote-1798db48/에 기존 네트워크 두 파일 보존. 자격증명은 외부 전송하지 않는다. 복구 시 기존 U-Boot의 정상 항목과 동일한 방식으로 /boot/e850-early-b6609ba6/에서 bf3c887b… 복구본을 일회 읽어 검증하고 전환 전후 해시가 맞을 때만 역교환한다. 종료 관측 코드는 기존 수신 전용 분기와 새 부팅 ID를 대조했다. c76bc4ea… UART 송신 0, COM12 최대 728 B dry. 정상 종료 요청은 이 시점에서 미실시다.
+
+## 2026-12-17 10:52 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+10:51 KST FTDI가 파일시스템 읽기 전용 전환·전체 해제·Powering off·Power down을 수신했다. 정상 종료 완료. PC 대기 확인 후 사용자만 케이블을 분리하고 독립 기동한다. e850-ov-poweroff-xjirhwhf/session.log, e850-platform-obs-a048a2847f04.json 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. 종료 요청의 COM12 전송 성공과 실제 UART 종료 관측을 구분했다. 기본 부팅본 b6609ba6…와 DNS f2e4a555…를 적용했다. 설치 코드 30daed3038c93c1a04eb1ee4572aa57d77556885ee95a21f840703cef86e9545.
