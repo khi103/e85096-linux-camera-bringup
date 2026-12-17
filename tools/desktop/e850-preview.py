@@ -219,7 +219,10 @@ def convert_frame(directory, narrow):
     return ppm
 
 
-def view(fd, ppm, title):
+def view(fd, ppm, title, *, live=False):
+    import queue
+    import select
+    import threading
     import tkinter as tk
     window = tk.Tk()
     window.title(title)
@@ -229,41 +232,80 @@ def view(fd, ppm, title):
     window.geometry(f'{W}x{H}+{left}+{top}')
     panel = tk.Label(window, borderwidth=0, highlightthickness=0)
     panel.pack()
-    pending = bytearray()
+    # The socket reader owns the converter. Only the Tk thread touches images.
+    # Keep the newest complete live frame, never splice byte streams.
+    latest = queue.Queue(maxsize=1)
+    stop, finished = threading.Event(), threading.Event()
+    errors = []
     count = 0
-    failure = None
 
-    def receive(source, mask):
-        nonlocal count, failure
+    def receive():
+        pending = bytearray()
+        received = 0
         try:
-            data = os.read(source, SIZE - len(pending))
-            if not data:
-                if pending or not count:
-                    raise ValueError('empty or truncated NV12 stream')
+            while not stop.is_set():
+                if not select.select([fd], [], [], .08)[0]:
+                    continue
+                data = os.read(fd, SIZE - len(pending))
+                if not data:
+                    if pending or not received:
+                        raise ValueError('empty or truncated NV12 stream')
+                    break
+                pending.extend(data)
+                if len(pending) != SIZE:
+                    continue
+                ready = ppm(bytes(pending))
+                pending.clear()
+                received += 1
+                while not stop.is_set():
+                    try:
+                        latest.put(ready, timeout=.08 if not live else 0)
+                        break
+                    except queue.Full:
+                        if live:
+                            try:
+                                latest.get_nowait()
+                            except queue.Empty:
+                                pass
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            finished.set()
+
+    def draw():
+        nonlocal count
+        try:
+            data = latest.get_nowait()
+        except queue.Empty:
+            if finished.is_set() and latest.empty():
                 window.quit()
                 return
-            pending.extend(data)
-            if len(pending) == SIZE:
-                image = tk.PhotoImage(data=ppm(bytes(pending)), format='PPM')
+        else:
+            try:
+                image = tk.PhotoImage(data=data, format='PPM')
                 panel.configure(image=image)
                 panel.image = image
-                pending.clear()
                 count += 1
                 window.update_idletasks()
-        except Exception as exc:
-            failure = exc
-            window.quit()
+            except Exception as exc:
+                errors.append(exc)
+                window.quit()
+                return
+        window.after(8, draw)
 
+    worker = threading.Thread(target=receive, name='nv12-rgb')
     window.protocol('WM_DELETE_WINDOW', window.quit)
     window.bind('<Escape>', lambda event: window.quit())
-    window.tk.createfilehandler(fd, tk.READABLE, receive)
+    worker.start()
     try:
+        window.after(0, draw)
         window.mainloop()
     finally:
-        window.tk.deletefilehandler(fd)
+        stop.set()
+        worker.join()
         window.destroy()
-    if failure:
-        raise failure
+    if errors:
+        raise errors[0]
     return count
 
 
@@ -313,8 +355,9 @@ def isp():
         reason = 'Hardware capture is unavailable.'
         try:
             rows, endpoint = isp_status()
-            ready = all(v == 'Present' for _, v in rows[:-1]) and rows[-1][1] == 'Available'
-            if ready:
+            # A root producer validates its private binaries before streaming.
+            # The desktop has no access to the temporary firmware directory.
+            if rows[-1][1] == 'Available':
                 # The producer owns exclusive sensor access, validated firmware,
                 # health monitoring and stream teardown when the client closes.
                 convert = convert_frame(Path(__file__).resolve().parent, False)
@@ -328,7 +371,8 @@ def isp():
                     if client.recv(1) != b'R':
                         raise ConnectionError('ISP unavailable')
                     client.setblocking(True)
-                    view(client.fileno(), convert, title)
+                    count = view(client.fileno(), convert, title, live=True)
+                    print('ISP_DISPLAY', count, flush=True)
                     return
         except (OSError, ValueError) as exc:
             reason = 'Cannot start hardware capture.'

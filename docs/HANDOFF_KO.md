@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 15:35 KST)
-- [ISP 실물 시험 준비](archive/20261217-isp-stream_KO.md) 3ef8aab 하드웨어 ISP 12/12쌍 수신·종료 통과. F1→35 0.547422초, 20.09 fps, 53°C. 분홍 기운 있음. 다음은 별도 Xfce ISP 창을 임시 RAM에서 열어 지속 수신·표시·종료를 실측한다.
+## 현재 재개 지점 (2026-12-17 15:42 KST)
+- [ISP 실물 시험 준비](archive/20261217-isp-window_KO.md) 000337f의 12쌍 실측 후 ISP 전용 소켓·표시를 분리했다. 다음은 96회 수신, 별도 Xfce 창 표시, X11 픽셀 3개 표본 비교, 종료·복귀 실물 시험이다.
 - [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 커널 두 모듈과 삼성 DDK 사이의 노출·게인 여섯 조회가 WSL에서 통과했다. 다음은 실물 시험 진입부와 모듈·펌웨어 격리 및 복구 준비다. 보드 ISP는 아직 미기동이다.
 - [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) OV5647 ID 219의 커널 → DDK·RTA 등록 슬롯과 초기 보정 분기 모형 11건 일치. 다음은 초기 표 적용과 센서 제어 콜백 대조다. 실물 ISP 미기동.
 - [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
