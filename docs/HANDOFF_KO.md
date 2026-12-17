@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 14:18 KST)
-- [ISP 실물 시험 준비](archive/20261217-isp-active_KO.md) 현재 부팅 확인 후 인증 SSH로 /dev/shm에 852628 B 전송, 일곱 입력의 실물 SHA256 일치. 다음은 COM12에서 root 전용 RAM 검증이다.
+## 현재 재개 지점 (2026-12-17 14:23 KST)
+- [ISP 실물 시험 준비](archive/20261217-isp-active_KO.md) 보드에서 ISP 기동 직전 단계 통과. 일회용 RAM /run/e850-nv-6896ec7a6fdaa2b6, 기동 해시 c58a9e26…. 다음은 UART 수신 전용 기록을 병행한 첫 실물 요청이다.
 - [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 커널 두 모듈과 삼성 DDK 사이의 노출·게인 여섯 조회가 WSL에서 통과했다. 다음은 실물 시험 진입부와 모듈·펌웨어 격리 및 복구 준비다. 보드 ISP는 아직 미기동이다.
 - [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) OV5647 ID 219의 커널 → DDK·RTA 등록 슬롯과 초기 보정 분기 모형 11건 일치. 다음은 초기 표 적용과 센서 제어 콜백 대조다. 실물 ISP 미기동.
 - [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
