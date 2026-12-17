@@ -138,6 +138,13 @@ int e850_configure(struct e850_session *s, const int fd[E850_NODES])
                 rc = control(fd[id], SENSOR_SIZE, (E850_WIDTH << 16) | E850_HEIGHT);
             if (rc)
                 return rc;
+            /* The last group S_INPUT creates 3AA/ISP objects. Their sensor
+             * callbacks read cfg->ex_mode, which SS1 S_FMT initializes
+             * using SENSOR_SIZE. Do not defer it to the buffer loop. */
+            s->failed_op = VIDIOC_S_FMT;
+            rc = configure_format(fd[id], id);
+            if (rc)
+                return rc;
         }
     }
     s->failed_node = I0S;
@@ -150,10 +157,13 @@ int e850_configure(struct e850_session *s, const int fd[E850_NODES])
         if (!sizes[id])
             continue;
         s->failed_node = id;
-        s->failed_op = VIDIOC_S_FMT;
-        rc = configure_format(fd[id], id);
-        if (!rc)
-            rc = configure_buffers(s, id);
+        if (id != SS1) {
+            s->failed_op = VIDIOC_S_FMT;
+            rc = configure_format(fd[id], id);
+            if (rc)
+                return rc;
+        }
+        rc = configure_buffers(s, id);
         if (rc)
             return rc;
     }
