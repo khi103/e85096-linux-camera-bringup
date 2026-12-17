@@ -1,0 +1,184 @@
+#!/bin/busybox sh
+BB=/bin/busybox
+NR=/newroot
+export PATH=/bin
+exec 3>/dev/kmsg
+log() { printf '<6>[stage1-storage] %s\n' "$*" >&3; }
+USB_OK=0
+hold() {
+    log "$*"
+    while :; do
+        "$BB" sleep 10
+        log "Held: $*"
+    done
+}
+recover() {
+    log "$*"
+    [ "$USB_OK" = 1 ] || hold "No recovery ACM"
+    while :; do
+        set -- /sys/class/udc/*
+        if [ "$#" = 1 ] && [ -c /dev/ttyGS0 ] &&
+           [ "$("$BB" cat "$1/state" 2>/dev/null)" = configured ]; then
+            "$BB" setsid -c "$BB" sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1 || :
+        fi
+        "$BB" sleep 2
+    done
+}
+# USB preparation returns after gadget/VBUS setup, not after host connection.
+/bin/stage1-load usb || hold "USB module load failed"
+/bin/stage1-usb --setup-only || hold "USB setup failed"
+USB_OK=1
+MODE=off
+DEV=
+MODE_COUNT=0
+ROOT_COUNT=0
+for arg in $("$BB" cat /proc/cmdline); do
+    case "$arg" in
+        e850.storage=*) MODE=${arg#e850.storage=}; MODE_COUNT=$((MODE_COUNT+1)) ;;
+        root=*) DEV=${arg#root=}; ROOT_COUNT=$((ROOT_COUNT+1)) ;;
+    esac
+done
+case " $(cat /proc/cmdline) " in
+  *" e850.core_test=1 "*) if ! /bin/busybox sh /e850-r3-core/core.sh; then recover "Core test failed; do not continue"; while :; do /bin/busybox sleep 60; done; fi ;;
+esac
+case "$MODE" in verify|boot) ;; *) recover "Storage disabled; MMC not loaded" ;; esac
+[ "$MODE_COUNT" = 1 ] && [ "$ROOT_COUNT" = 1 ] || recover "Ambiguous storage arguments"
+case "$DEV" in /dev/mmcblk0p*) N=${DEV#/dev/mmcblk0p} ;; *) recover "Explicit eMMC partition required" ;; esac
+case "$N" in ''|*[!0-9]*) recover "Invalid partition number" ;; esac
+[ "$N" != 0 ] || recover "Partition zero rejected"
+# No storage writes in verify mode: explicit device, UUID check, ro,noload.
+# Loading/probing MMC can itself fail or panic; ONLY test with physical access.
+/bin/stage1-load mmc || recover "MMC module load failed"
+i=0
+while [ ! -b "$DEV" ]; do
+    i=$((i+1)); [ "$i" -lt 30 ] || recover "Root device not found"
+    "$BB" sleep 1
+done
+[ -f "/sys/class/block/${DEV##*/}/partition" ] || recover "Not a partition"
+sectors=$("$BB" cat "/sys/class/block/${DEV##*/}/size") || recover "Cannot read partition size"
+case "$sectors" in ''|*[!0-9]*) recover "Invalid partition size" ;; esac
+[ "$sectors" -ge 6291456 ] || recover "Partition too small for 3 GiB rootfs"
+# BusyBox in the original archive has no blkid. Read ONLY the first 4 KiB
+# of the explicitly selected partition; ext4 magic and UUID are in superblock.
+"$BB" dd if="$DEV" of=/tmp/root.sb bs=4096 count=1 || recover "Superblock read failed"
+[ "$("$BB" wc -c </tmp/root.sb)" -eq 4096 ] || recover "Short superblock read"
+magic=$("$BB" od -An -tx1 -j 1080 -N 2 /tmp/root.sb | "$BB" tr -d ' \n')
+uuid=$("$BB" od -An -tx1 -j 1128 -N 16 /tmp/root.sb | "$BB" tr -d ' \n')
+[ "$magic" = 53ef ] && [ "$uuid" = @ROOT_UUID_HEX@ ] || recover "Unexpected ext4 magic/UUID"
+log "Root identity matched: $DEV"
+"$BB" mkdir -p "$NR" || recover "Cannot prepare root mount"
+"$BB" mount -t ext4 -o ro,noload "$DEV" "$NR" || recover "Read-only root mount failed"
+check_root() {
+    [ -x "$NR/lib/systemd/systemd" ] &&
+    [ "$("$BB" readlink "$NR/sbin/init")" = /lib/systemd/systemd ] &&
+    [ -d "$NR/lib/modules/$("$BB" uname -r)" ] &&
+    [ -f "$NR/etc/fstab" ] || return 1
+    for p in dev proc sys; do
+        [ -d "$NR/$p" ] && [ ! -L "$NR/$p" ] || return 1
+    done
+}
+if ! check_root; then
+    "$BB" umount "$NR" || hold "Invalid root and unmount failed"
+    recover "Root contents do not match expected Debian image"
+fi
+if [ "$MODE" = verify ]; then
+    "$BB" umount "$NR" || hold "Verify unmount failed"
+    recover "READ-ONLY ROOT VERIFY PASS; no switch_root"
+fi
+# boot mode is intentionally different: journal replay/systemd may write.
+# Use only after a separately approved installation and recovery review.
+"$BB" umount "$NR" || hold "Cannot release validation mount"
+"$BB" mount -t ext4 -o ro "$DEV" "$NR" || recover "Root boot mount failed"
+check_root || { "$BB" umount "$NR" || hold "Unmount failed"; recover "Root recheck failed"; }
+# Restore validated PMIC RTC before starting systemd; retain boot path on RTC failure.
+if [ -d /sys/bus/platform/devices/s2mpu12-rtc ] && "$BB" grep -q '^s2mpu12_mfd ' /proc/modules; then
+    if "$BB" grep -q '^rtc_s2mpu12 ' /proc/modules || "$BB" insmod /bin/e850-rtc-s2mpu12.ko; then
+        epoch=$("$BB" cat /sys/class/rtc/rtc0/since_epoch 2>/dev/null)
+        case "$epoch" in ''|*[!0-9]*) log "EARLY RTC FAIL: unreadable time" ;;
+        *) if [ "$epoch" -ge 1796705153 ] && [ "$("$BB" cat /sys/class/rtc/rtc0/hctosys 2>/dev/null)" = 1 ]; then
+               log "EARLY RTC RESTORED: $epoch"
+           else log "EARLY RTC FAIL: invalid time or hctosys"; fi ;;
+        esac
+    else log "EARLY RTC FAIL: module load"; fi
+else log "EARLY RTC FAIL: PMIC child absent"; fi
+log "Moving mount trees to Debian root"
+# Keep kernel log fd open while /dev is moved. Roll back partial moves.
+# Moving /sys carries its configfs submount; gadget remains bound.
+moved=
+for p in dev sys proc; do
+    if "$BB" mount -o move "/$p" "$NR/$p"; then
+        moved="$p $moved"
+    else
+        for q in $moved; do
+            "$BB" mount -o move "$NR/$q" "/$q" || hold "Mount rollback failed: $q"
+        done
+        "$BB" umount "$NR" || hold "Root rollback unmount failed"
+        recover "Mount handover failed: $p"
+    fi
+done
+# Single-boot OV trial. The ordinary initramfs never selects this unit.
+isp_match() {
+    [ -f "$1" ] && [ ! -L "$1" ] &&
+    [ "$("$BB" readlink -f "$1")" = "$1" ] &&
+    [ "$("$BB" sha256sum "$1" | "$BB" cut -d ' ' -f1)" = "$2" ]
+}
+isp_candidate() {
+    root="$NR/opt/e850-isp-32dcebb7-25a25ef3"
+    [ "$("$BB" stat -c '%u:%g:%a' "$root")" = 0:0:700 ] || return 1
+    dir="$root/platform"
+    hdmi="$NR/opt/e850-hdmi-init/startup.py"
+    isp_match "$hdmi" 5076b72bdf1780bfb0bc6fc22e236fd5b70f66ecc5f77637ebf4db2ce992fe3e || return 1
+    isp_match "$root/hdmi.py" @ISP_HDMI_SHA256@ || return 1
+    dest="$NR/etc/systemd/system/e850-platform.service"
+    [ "$("$BB" stat -c '%u:%g:%a' "$dir")" = 0:0:700 ] || return 1
+    isp_match "$dest" ff018d056d52e474b2871bff19c4737c50649a70b25c33dd47ac939467496ee2 || return 1
+    isp_match "$dir/e850-platform.service" 7a4679f45d9d0a3b21a068dcebe9fa310af78d3d34556ad92d55611d4eb759b5 || return 1
+    isp_match "$dir/startup.py" c23044083492de52ce850f90d7af37a1d9bea4218c995cb3690ce5f9bab5bc8f || return 1
+    isp_match "$dir/startup-plan.json" e6ac98335ac9f6ebca48073a86a36631868ed45b5cf7e3764edaa5492d225a9a || return 1
+    isp_match "$dir/fimc-is.ko" 32dcebb72fda1f6226be3899517ae5245862c759aab251710ba82df634e5e2fa || return 1
+    isp_match "$dir/is-cis-ov5647.ko" 25a25ef339a19d0ed9eabf6327ea60b94d01c3352bc26762639bda60a8708040 || return 1
+    isp_match "$dir/snapshot.ko" bd4ad7a5ae90daf77330064af03de2134ceb35e89410c1dcac49545ccc20341a || return 1
+    isp_match "$dir/authorized" eadd3962ab87ac9a3b4b70cd18880d9ba3e3557169e40f99b2a0cdf818a0d632 || return 1
+    "$BB" cmp "$dir/authorized" "$NR/opt/e850-platform/authorized" || return 1
+    "$BB" mount -o bind "$dir/e850-platform.service" "$dest" || return 1
+    if ! "$BB" mount -o bind "$root/hdmi.py" "$hdmi"; then
+        "$BB" umount "$dest" || hold "ISP trial rollback failed"
+        return 1
+    fi
+}
+isp_unit() {
+    root="$NR/opt/e850-ov-4796ad7d"
+    [ "$("$BB" stat -c '%u:%g:%a' "$root")" = 0:0:700 ] || return 1
+    dir="$root/platform"
+    hdmi="$NR/opt/e850-hdmi-init/startup.py"
+    isp_match "$hdmi" 5076b72bdf1780bfb0bc6fc22e236fd5b70f66ecc5f77637ebf4db2ce992fe3e || return 1
+    isp_match "$root/hdmi.py" 5c7708ffbf589e38867662f8133f886ba256183621be45e9d90cbecb2c2645b7 || return 1
+    dest="$NR/etc/systemd/system/e850-platform.service"
+    [ "$("$BB" stat -c '%u:%g:%a' "$dir")" = 0:0:700 ] || return 1
+    isp_match "$dest" ff018d056d52e474b2871bff19c4737c50649a70b25c33dd47ac939467496ee2 || return 1
+    isp_match "$dir/e850-platform.service" 6978d498088371ef4c5a9d3b8d6102600fb64b7db2177ac85ed8c424b0c106cb || return 1
+    isp_match "$dir/startup.py" c23044083492de52ce850f90d7af37a1d9bea4218c995cb3690ce5f9bab5bc8f || return 1
+    isp_match "$dir/startup-plan.json" ded111eed2c85b3d94c45a47477254595b0cfbd67cf9f4e88b5863acf694ac2c || return 1
+    isp_match "$dir/fimc-is.ko" 4225e64c21ab6ecb9bdb01884c4823685f9cf4b64d25bbb7c72a08ee1f47c04b || return 1
+    isp_match "$dir/is-cis-ov5647.ko" 4796ad7d3fabf2a1b43bbc07d79c91ac0bce118b6b330993b6d9d01f0183adde || return 1
+    isp_match "$dir/snapshot.ko" bd4ad7a5ae90daf77330064af03de2134ceb35e89410c1dcac49545ccc20341a || return 1
+    "$BB" cmp "$dir/authorized" "$NR/opt/e850-platform/authorized" || return 1
+    "$BB" mount -o bind "$dir/e850-platform.service" "$dest" || return 1
+    if ! "$BB" mount -o bind "$root/hdmi.py" "$hdmi"; then
+        "$BB" umount "$dest" || hold "OV trial rollback failed"
+        return 1
+    fi
+}
+if isp_candidate; then
+    log "OV5647 ISP modules selected for this boot"
+elif isp_unit; then
+    log "OV5647 trial unit selected 4796ad7d"
+else
+    log "OV5647 trial selection failed, saved unit retained"
+fi
+log "Handing PID1 to /sbin/init (systemd)"
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# switch_root must be PID1 and is irreversible once it frees initramfs.
+# There is no guaranteed recovery if the new init fails after this point.
+exec 3>&-
+exec "$BB" switch_root "$NR" /sbin/init

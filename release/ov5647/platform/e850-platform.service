@@ -1,0 +1,18 @@
+[Unit]
+Description=E850-96 reviewed platform initialization (candidate)
+After=local-fs.target systemd-udevd.service
+ConditionKernelCommandLine=maxcpus=8
+ConditionKernelCommandLine=e850.core_test=1
+ConditionPathExists=/opt/e850-platform/authorized
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/e850-isp-32dcebb7-25a25ef3/platform/startup.py --activate
+RemainAfterExit=yes
+StandardOutput=append:/run/e850-platform-startup.log
+StandardError=inherit
+Restart=no
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,51 @@
+#!/bin/busybox sh
+
+BB=/bin/busybox
+
+log()
+{
+    printf '<6>[stage1-loader] %s\n' "$*" > /dev/kmsg
+}
+
+GROUP="$1"
+
+case "$GROUP" in
+    base|usb|vbus|mmc) ;;
+    *) log "Invalid group: $GROUP"; exit 1 ;;
+esac
+
+PLAN="/etc/stage1/$GROUP.plan"
+
+if [ ! -f "$PLAN" ]; then
+    log "Missing plan: $PLAN"
+    exit 1
+fi
+
+LOADED=0
+SKIPPED=0
+
+log "BEGIN $GROUP"
+
+while read -r name path
+do
+    [ -n "$name" ] || continue
+
+    if $BB grep -q "^$name " /proc/modules; then
+        SKIPPED=$((SKIPPED + 1))
+        continue
+    fi
+
+    log "Loading $name"
+
+    if $BB insmod "$path" > /tmp/module-error.log 2>&1; then
+        LOADED=$((LOADED + 1))
+        log "OK: $name"
+    else
+        log "FAIL: $name"
+        log "$($BB cat /tmp/module-error.log)"
+        exit 1
+    fi
+
+done < "$PLAN"
+
+log "END $GROUP: loaded=$LOADED skipped=$SKIPPED"

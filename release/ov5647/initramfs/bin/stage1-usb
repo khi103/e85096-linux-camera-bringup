@@ -1,0 +1,170 @@
+#!/bin/busybox sh
+
+set -eu
+
+BB=/bin/busybox
+REQUESTED_MODE=${1:-}
+
+log()
+{
+    printf '<6>[stage1-usb] %s\n' "$*" > /dev/kmsg
+}
+
+fail()
+{
+    log "FAIL: $*"
+    exit 1
+}
+
+run()
+{
+    if ! "$@" > /tmp/usb-error.log 2>&1; then
+        log "$($BB cat /tmp/usb-error.log)"
+        fail "$*"
+    fi
+}
+
+put()
+{
+    printf '%s\n' "$2" > "$1" || fail "Write: $1"
+}
+
+log "USB gadget initialization"
+
+run $BB mkdir -p /sys/kernel/config
+run $BB mount -t configfs configfs /sys/kernel/config
+
+i=0
+
+while true
+do
+    set -- /sys/class/udc/*
+
+    if [ -e "$1" ]; then
+        [ "$#" -eq 1 ] || fail "Multiple UDC devices"
+
+        UDC_PATH="$1"
+        UDC=${UDC_PATH##*/}
+        break
+    fi
+
+    i=$((i + 1))
+
+    [ "$i" -lt 60 ] || fail "No UDC found"
+
+    $BB sleep 1
+done
+
+log "UDC: $UDC"
+
+G=/sys/kernel/config/usb_gadget/e850stage1
+
+run $BB mkdir "$G"
+
+put "$G/idVendor" 0x1d6b
+put "$G/idProduct" 0x0104
+put "$G/bDeviceClass" 0x02
+put "$G/bDeviceSubClass" 0x02
+put "$G/bDeviceProtocol" 0x00
+
+run $BB mkdir -p "$G/strings/0x409"
+put "$G/strings/0x409/serialnumber" E850-STAGE1
+put "$G/strings/0x409/manufacturer" E850-LAB
+put "$G/strings/0x409/product" "E850-96 Stage1 ACM"
+
+run $BB mkdir -p "$G/configs/c.1/strings/0x409"
+put "$G/configs/c.1/strings/0x409/configuration" ACM
+
+run $BB mkdir "$G/functions/acm.usb0"
+
+run $BB ln -s \
+    "$G/functions/acm.usb0" \
+    "$G/configs/c.1/acm.usb0"
+
+PORT=$($BB cat "$G/functions/acm.usb0/port_num") \
+    || fail "Cannot read ACM port"
+
+case "$PORT" in
+    ''|*[!0-9]*) fail "Invalid ACM port" ;;
+esac
+
+GS="/dev/ttyGS$PORT"
+
+# The UDC is registered before the Exynos OTG state machine is ready.
+# Wait for the initial peripheral idle state, never for a PC to connect.
+case " $($BB cat /proc/cmdline) " in
+    *" e850.vbus=1 "*)
+        [ "$UDC" = 13600000.dwc3 ] || fail "Unexpected Exynos UDC"
+        OTG=/sys/bus/platform/devices/13600000.usb
+        i=0
+        while true
+        do
+            if [ -r "$OTG/state" ]; then
+                state=$($BB cat "$OTG/state") || fail "Cannot read OTG state"
+                case "$state" in
+                    b_idle)
+                        # On the pinned 5.10 platform bus this read takes the
+                        # same device lock as probe. B_IDLE alone may precede
+                        # otg_set_peripheral. Never write driver_override.
+                        $BB timeout 3 "$BB" cat "$OTG/driver_override" >/dev/null ||
+                            fail "Cannot synchronize Exynos OTG probe"
+                        [ "$($BB readlink -f "$OTG/driver")" = /sys/bus/platform/drivers/exynos-dwc3 ] ||
+                            fail "Exynos OTG driver not bound"
+                        log "Exynos OTG probe synchronized"
+                        [ "$($BB cat "$OTG/id")" = 1 ] &&
+                        [ "$($BB cat "$OTG/b_sess")" = 0 ] &&
+                        [ "$($BB cat "$OTG/state")" = b_idle ] ||
+                            fail "OTG role changed before ACM"
+                        log "OTG peripheral idle before ACM"
+                        break
+                        ;;
+                    "(null)"|UNDEFINED) ;;
+                    *) fail "Unexpected OTG state before ACM" ;;
+                esac
+            fi
+            i=$((i + 1))
+            [ "$i" -lt 6 ] || fail "Exynos OTG readiness timeout"
+            $BB sleep 1
+        done
+        ;;
+esac
+
+put "$G/UDC" "$UDC"
+
+log "ACM gadget bound: $GS"
+
+case " $($BB cat /proc/cmdline) " in
+    *" e850.vbus=1 "*)
+        /bin/stage1-load vbus || fail "VBUS module load"
+        ;;
+    *)
+        log "VBUS override disabled"
+        ;;
+esac
+
+if [ "$REQUESTED_MODE" = "--setup-only" ]; then
+    [ "$PORT" = 0 ] || fail "Expected ttyGS0"
+    log "ACM setup complete; no host wait"
+    exit 0
+fi
+
+log "Waiting for USB host configuration"
+
+while true
+do
+    STATE=$($BB cat "$UDC_PATH/state" 2>/dev/null \
+        || printf unknown)
+
+    if [ "$STATE" = "configured" ] && [ -c "$GS" ]; then
+        log "ACM shell ready: $GS"
+
+        $BB setsid -c "$BB" sh -i \
+            < "$GS" > "$GS" 2>&1 \
+            || log "ACM shell exited with error"
+
+        $BB sleep 2
+    else
+        log "Waiting: UDC state=$STATE"
+        $BB sleep 10
+    fi
+done

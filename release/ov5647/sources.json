@@ -1,0 +1,107 @@
+{
+  "boot/ldfw.img": {
+    "bytes": 4112384,
+    "sha256": "b9695a932133e3a85996ca88b0cd4ec85a04b99fda77d836ec877b946b9749be",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850-prebuilts/-/raw/8a0deab968d773f34ffdd605178e1ad47c2e0ba8/ldfw.img"
+  },
+  "camera/is_lib.bin": {
+    "bytes": 5581712,
+    "sha256": "86a640aa0a18a1deb0c6a1a8991f06acee31e089c35291fbd8057b7ad10e4968",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/raw/b15a82a94da414496f2ff2d283e368f9d4c008bd/firmware/camera/is_lib.bin"
+  },
+  "camera/is_rta.bin": {
+    "bytes": 2496320,
+    "sha256": "7877773020f9f82c28019c93992f937217ee3fb7777e095ae146bfeb7ddc5137",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/raw/b15a82a94da414496f2ff2d283e368f9d4c008bd/firmware/camera/is_rta.bin"
+  },
+  "camera/ov5647.json": {
+    "bytes": 35389,
+    "sha256": "9a0026dd6159e3c3752c54f6b0613a12beab4a42b9eee16fb22f66edabd61817",
+    "url": "https://raw.githubusercontent.com/raspberrypi/libcamera/670581c2f85fed5b4596bc19275748a7b8316579/src/ipa/rpi/vc4/data/ov5647.json"
+  },
+  "camera/setfile_5e9.bin": {
+    "bytes": 656956,
+    "sha256": "cc0a4868315151bf0f42a5501a5a4812289afe58c9ed3812357db96be980fd0a",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/raw/b15a82a94da414496f2ff2d283e368f9d4c008bd/firmware/camera/setfile_5e9.bin"
+  },
+  "headers/fimc-is-metadata_exynos3830.h": {
+    "bytes": 77001,
+    "sha256": "4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb/exynos/camera/N23/core/src/9xxx/fimc-is-metadata_exynos3830.h"
+  },
+  "notices/erd850-LICENSE": {
+    "bytes": 10690,
+    "sha256": "7b2b93d24efc2bd6f706209213997e300ff4dafa5c21371f1feb15fae05b418d",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/raw/b15a82a94da414496f2ff2d283e368f9d4c008bd/LICENSE"
+  },
+  "notices/erd850-NOTICE": {
+    "bytes": 10690,
+    "sha256": "7a6744a241796b8a05762340a0f77241e076e0f20a69e55fd1782fde4a2d6a95",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850/-/raw/b15a82a94da414496f2ff2d283e368f9d4c008bd/NOTICE"
+  },
+  "notices/ldfw-LICENSE": {
+    "bytes": 10690,
+    "sha256": "7b2b93d24efc2bd6f706209213997e300ff4dafa5c21371f1feb15fae05b418d",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/device/samsung/erd850-prebuilts/-/raw/8a0deab968d773f34ffdd605178e1ad47c2e0ba8/LICENSE"
+  },
+  "notices/n23-LICENSE": {
+    "bytes": 10690,
+    "sha256": "7b2b93d24efc2bd6f706209213997e300ff4dafa5c21371f1feb15fae05b418d",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb/LICENSE"
+  },
+  "notices/wlbt-LICENSE": {
+    "bytes": 10690,
+    "sha256": "7b2b93d24efc2bd6f706209213997e300ff4dafa5c21371f1feb15fae05b418d",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/LICENSE"
+  },
+  "wifi/mx140.bin": {
+    "bytes": 1573792,
+    "sha256": "3cc63fe34e1d65f60a9f2262474748fcd99d5b121283d6c74f6248e229d4ddba",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140.bin"
+  },
+  "wifi/mx140/conf/bluetooth/bt.hcf": {
+    "bytes": 14,
+    "sha256": "64a48af16859a8b26a611f17e8c6790707ccfb4eb13d722d5f641d3ef1f6fc7b",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/conf/bluetooth/bt.hcf"
+  },
+  "wifi/mx140/conf/common/common.hcf": {
+    "bytes": 20,
+    "sha256": "cf26b0366dddf51cd083152b50e1fd29008c1d6a993232e8face57e026e83c57",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/conf/common/common.hcf"
+  },
+  "wifi/mx140/conf/wlan/wlan.hcf": {
+    "bytes": 3664,
+    "sha256": "d2c9e31f92b333e2f3f9aee40b8acc2400e7d96af5bbcfa54155328b23554294",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/conf/wlan/wlan.hcf"
+  },
+  "wifi/mx140/conf/wlan/wlan_sw.hcf": {
+    "bytes": 274,
+    "sha256": "1ecbe00f2f81a2d7af1c9cd1072ec059b25167133e128500d1819e49a43fa5aa",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/conf/wlan/wlan_sw.hcf"
+  },
+  "wifi/mx140/conf/wlan/wlan_t.hcf": {
+    "bytes": 3676,
+    "sha256": "3b9567ff83bb58398d8ee029d132ee7d141a8c2b35809854371db80887eb744d",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/conf/wlan/wlan_t.hcf"
+  },
+  "wifi/mx140/conf/wlan/wlan_t_sw.hcf": {
+    "bytes": 292,
+    "sha256": "986f27b22366969d3191855ad762e9c025eae55e6ce4d4c636be57da17a1fed9",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/conf/wlan/wlan_t_sw.hcf"
+  },
+  "wifi/mx140/debug/common/log-strings.bin": {
+    "bytes": 848574,
+    "sha256": "41b0f301f4eb431732706dee631dbdc643e708927d835575ffc3c50064b4b59a",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/debug/common/log-strings.bin"
+  },
+  "wifi/mx140/debug/hardware/moredump/moredump.bin": {
+    "bytes": 857836,
+    "sha256": "e1cc17e4ee4ddae35771dcbfcd74f5fc77a3b2c95d4dd016d35a2db86c311d42",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/nacho_s612/mx140/debug/hardware/moredump/moredump.bin"
+  },
+  "wifi/slsi_reg_database.bin": {
+    "bytes": 6640,
+    "sha256": "98dbbb5f60eba916be85955c69a0fe9a755e9532184bad78e4b9d566a74b9f58",
+    "url": "https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/raw/35c08c7ca1ad4993784af6af073f7d65e2487428/mx140/firmware/slsi_reg_database.bin"
+  }
+}

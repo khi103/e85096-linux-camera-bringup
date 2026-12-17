@@ -1,0 +1,18 @@
+unit	role	sha256	evidence	source
+e850-access.service	SSH 접근 제어와 원격 연결 준비	90ae3f4ecae74691424ffc2c62978da9ebe81fc608898a39f817855c7f05a95e	독립 부팅	tools/desktop/e850-access.service
+e850-camera-icon@.service	이전 RAW 전용 아이콘 설치기	89aac9cec992917c3d72b2708cd9919d3620fd3b06b6f36648a9d2f0fc50ccc0	독립 부팅	tools/desktop/e850-camera-icon@.service
+e850-camera@.service	이전 RAW 전용 서비스	99f06b4cabd404b2ece35f52524f149d8d93532e104173fa68ab49b74132c4d6	독립 부팅	tools/desktop/e850-camera@.service
+e850-debug-kinfo.service	커널 디버그 메타데이터 연결	5aaea26fc5233f80164c426f51ffcd7ec99cb677e4b53b2f275f4ad8656ecd61	독립 부팅	tools/platform/e850-debug-kinfo.service
+e850-desktop@.service	Xvnc와 Openbox 기본 세션	05ba6fbc3001b19f72b26643d8b79e47e05d167c9f01a0a117cd7a5bc5ab7509	독립 부팅	tools/desktop/e850-desktop@.service
+e850-hdmi-init.service	LT8912B 브리지 초기화	eaab01c5b8ea0c333ad869847a2ab0cf6f1ba948d66de9da51bf2fb7f53f0760	독립 부팅	-
+e850-hdmi.service	이전 HDMI 서비스	16ce11f6d0ae7ef66ea32daf96c866e5079d3ddac1cef0ffcfe81e063d921a21	독립 부팅	-
+e850-isp-icon@.service	두 프리뷰 아이콘 설치	685ce0388800c3606c0cdab1e989c89ababd5755c4cb53fcd537381b7c792bbe	독립 부팅	tools/desktop/e850-isp-icon@.service
+e850-isp@.service	ISP와 RAW 중 하나에 센서 할당	436fe9525423254d850f2df24df146762a698adc52e0151521097072118222ff	독립 부팅	tools/desktop/e850-isp@.service
+e850-platform.service	TMU 확인과 플랫폼 모듈 기동	7a4679f45d9d0a3b21a068dcebe9fa310af78d3d34556ad92d55611d4eb759b5	UART 재부팅	release/ov5647/platform/e850-platform.service
+e850-power-icon@.service	종료 아이콘 설치	8c7543454628314e71c150058ba3cb03b725ac08c63d5c32fdf2698b3a5e3493	독립 부팅	tools/desktop/e850-power-icon@.service
+e850-poweroff.socket	로컬 종료 요청 대기	f60c02684d0e6a13f975801bc02dab3c5f155d5b8bcea2660965f3c00470048e	독립 부팅	tools/desktop/e850-poweroff.socket
+e850-poweroff@.service	요청별 종료 확인 처리	a950dc2a3ea9b384926d78e2b8922c03546d47c6f0662a7814d9b9e3f56a54bc	독립 부팅	tools/desktop/e850-poweroff@.service
+e850-remote-dns.service	WLAN DHCP 이후 원격 접속용 DNS 준비	f2e4a5558385d5f3cd4751312f479bc10281b486d03ccd914622f36c5bf559b5	독립 부팅	tools/desktop/e850-remote-dns.service
+e850-tailscaled.service	사설망 연결	2b215d6b83fb6a9d7ed24c4142a24666643f8ab99940ecc4774d611fd489b6da	독립 부팅	tools/desktop/e850-tailscaled.service
+e850-wifi.service	무선 모듈 초기화와 인증 시작	764c3a412469036d13263a964e660d22107f3089abcf2056fdd2192e5433364c	독립 부팅	-
+e850-xfce@.service	비루트 Xvnc와 Xfce 바탕화면	19569ed34e59f06da47e605c792ad43da649a0d595e3978c4eef4ab3bdfe854c	독립 부팅	tools/desktop/e850-xfce@.service
