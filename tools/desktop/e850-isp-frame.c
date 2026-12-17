@@ -36,7 +36,7 @@ _Static_assert(offsetof(Shot, shot.ctl.color.transform) == 2876 &&
                offsetof(Shot, shot.dm.aa.awbMode) == 13192, "PABLO color");
 _Static_assert(offsetof(Shot, shot.ctl.request.frameCount) == 3588 &&
                offsetof(Shot, shot.dm.request.frameCount) == 14136, "PABLO counters");
-_Static_assert(TONEMAP_MODE_CONTRAST_CURVE == 1 &&
+_Static_assert(TONEMAP_MODE_CONTRAST_CURVE == 1 && TONEMAP_MODE_FAST == 2 &&
                sizeof(struct e850_tonemap) == 256 &&
                offsetof(Shot, shot.ctl.tonemap.curveBlue) == 3980 &&
                offsetof(Shot, shot.ctl.tonemap.curveGreen) == 4236 &&
@@ -320,10 +320,10 @@ int e850_set_color(void *shot, size_t size, const struct e850_color *color)
     return 0;
 }
 
-int e850_preview_shot(void *shot, size_t size, uint32_t request,
-                       const struct e850_color *color, const struct e850_tonemap *curve)
+int e850_setfile_preview_shot(void *shot, size_t size, uint32_t request,
+                              const struct e850_color *color)
 {
-    if (!plane(shot, size) || !request || !color || !curve)
+    if (!plane(shot, size) || !request || !color)
         return -EINVAL;
     /* N23 ExynosCameraMetadataConverter, adapted for DT mode 0, fixed
      * focus and no flash. OV5647 keeps its own AEC/AGC, no manual writes. */
@@ -354,8 +354,9 @@ int e850_preview_shot(void *shot, size_t size, uint32_t request,
     int rc = e850_31s(s, size, request, V4L2_PIX_FMT_SBGGR12);
     if (!rc)
         rc = e850_set_color(s, size, color);
-    if (!rc)
-        rc = e850_set_tonemap(s, size, request, curve);
+    /* N23 manual curves replace the setfile grid and violate the SIRC
+     * endpoint condition at 31/32. Let the DDK select its tuned grid. */
+    s->shot.ctl.tonemap.mode = TONEMAP_MODE_FAST;
     return rc ? rc : e850_validate_31s(s, size, request);
 }
 

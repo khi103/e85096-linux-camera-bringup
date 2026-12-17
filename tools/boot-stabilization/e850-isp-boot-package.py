@@ -20,7 +20,7 @@ SAVED = '/opt/e850-ov-4796ad7d'
 BASE = 'b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643'
 MODULES = {
     'fimc_is': ('fimc-is.ko', '32dcebb72fda1f6226be3899517ae5245862c759aab251710ba82df634e5e2fa'),
-    'is_cis_ov5647': ('is-cis-ov5647.ko', 'c46d27f29c73beed3bc6de9dff85b2ec9f9169277fe3eeff079006d957ea61fa'),
+    'is_cis_ov5647': ('is-cis-ov5647.ko', 'dc79716a8383e9381a3f9c1579ff07a72355b1f81053f0ebd756967b62e124da'),
 }
 DEST = '/opt/e850-isp-' + '-'.join(h[:8] for _, h in MODULES.values())
 

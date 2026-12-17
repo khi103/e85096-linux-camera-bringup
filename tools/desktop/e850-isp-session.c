@@ -261,11 +261,11 @@ static int check_layout(const struct e850_session *s, const struct e850_trial *t
     return 0;
 }
 
-int e850_new_preview(struct e850_session **session, struct e850_trial **trial,
-                     const struct e850_pair pairs[3], uint32_t request,
-                     const struct e850_color *color, const struct e850_tonemap *curve)
+int e850_new_setfile_preview(struct e850_session **session, struct e850_trial **trial,
+                             const struct e850_pair pairs[3], uint32_t request,
+                             const struct e850_color *color)
 {
-    if (!session || !trial || !pairs || !request || !color || !curve)
+    if (!session || !trial || !pairs || !request || !color)
         return -EINVAL;
     *session = NULL;
     *trial = NULL;
@@ -283,8 +283,8 @@ int e850_new_preview(struct e850_session **session, struct e850_trial **trial,
     if (!rc)
         rc = e850_dma_sync(fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_START);
     if (!rc) {
-        rc = e850_preview_shot((void *)pairs[0].meta, pairs[0].meta_capacity,
-                               request, color, curve);
+        rc = e850_setfile_preview_shot((void *)pairs[0].meta, pairs[0].meta_capacity,
+                                       request, color);
         int end = e850_dma_sync(fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_END);
         if (!rc)
             rc = end;

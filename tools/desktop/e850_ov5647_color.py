@@ -253,28 +253,28 @@ def _map_plane(stack, fd, length, identities):
     return fd, ctypes.addressof(ctypes.c_char.from_buffer(buf))
 
 
-def _check_controls(request, color, curve):
+def _check_controls(request, color):
     if (type(request) is not int or not 0 < request < 2**32
-            or not isinstance(color, Color) or not isinstance(curve, ToneMap)):
+            or not isinstance(color, Color)):
         raise ValueError('invalid preview controls')
 
 
 @contextmanager
-def _bind_preview(lib, check, request, color, curve, pairs):
-    _check_controls(request, color, curve)
+def _bind_preview(lib, check, request, color, pairs):
+    _check_controls(request, color)
     if not isinstance(pairs, _Pair * 3):
         raise ValueError('expected three plane pairs')
     ptr = ctypes.c_void_p
-    make = lib.e850_new_preview
+    make = lib.e850_new_setfile_preview
     make.argtypes = [ctypes.POINTER(ptr), ctypes.POINTER(ptr), ctypes.POINTER(_Pair),
-                     ctypes.c_uint32, ctypes.POINTER(Color), ctypes.POINTER(ToneMap)]
+                     ctypes.c_uint32, ctypes.POINTER(Color)]
     make.restype = ctypes.c_int
     free = lib.e850_free_preview
     free.argtypes, free.restype = [ptr], None
     session, trial = ptr(), ptr()
     check()
     rc = make(ctypes.byref(session), ctypes.byref(trial), pairs, request,
-              ctypes.byref(color), ctypes.byref(curve))
+              ctypes.byref(color))
     if rc:
         raise OSError(-rc, 'ISP buffer preparation')
     try:
@@ -285,13 +285,13 @@ def _bind_preview(lib, check, request, color, curve, pairs):
 
 
 @contextmanager
-def preview_buffers(lib, check, request, color, curve):
+def preview_buffers(lib, check, request, color):
     """Fresh heap allocations and one typed shot. No camera node or firmware.
 
     Run in the controlled owner process. Do not pass through arbitrary fds,
     raw shot bytes or private tuning blobs from an unprivileged GUI.
     """
-    _check_controls(request, color, curve)
+    _check_controls(request, color)
     path = Path('/dev/dma_heap') / _HEAP
     check()
     dev = _device(path, Path('/sys/class/dma_heap') / _HEAP)
@@ -307,12 +307,12 @@ def preview_buffers(lib, check, request, color, curve):
             check()
             meta, mp = _allocate_plane(buffers, heap, 51200, identities)
             pairs[i] = _Pair(image, meta, ip, mp, n, 51200)
-        with _bind_preview(lib, check, request, color, curve, pairs) as owner:
+        with _bind_preview(lib, check, request, color, pairs) as owner:
             yield owner
 
 
 @contextmanager
-def prepare_preview(check, *, lib, request, color, curve):
+def prepare_preview(check, *, lib, request, color):
     """prepare(check) for guarded_observation after its external preflight.
 
     Opening the nodes can affect hardware. No automatic caller or fallback.
@@ -330,7 +330,7 @@ def prepare_preview(check, *, lib, request, color, curve):
         devices.append((path, dev))
     if len(set(dev for path, dev in devices)) != len(devices):
         raise RuntimeError('aliased video nodes')
-    with preview_buffers(lib, check, request, color, curve) as owner, ExitStack() as nodes:
+    with preview_buffers(lib, check, request, color) as owner, ExitStack() as nodes:
         fds = (ctypes.c_int * len(devices))()
         for i, (path, dev) in enumerate(devices):
             check()
