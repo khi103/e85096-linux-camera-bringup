@@ -5690,3 +5690,7 @@ EMS 패치의 적용 후 파일이 앞서 빌드한 소스와 바이트 단위 �
 ## 2026-12-17 17:33 KST · [ISP·EMS 일회 부팅 입력과 원본 보호](archive/20261217-isp-default_KO.md)
 
 d2e57af 후 후보 입력 RAM 전송 일치, 실물 기존 RAW 활성과 보존용 커널·문서 대조. 다음은 별도 경로 배치와 유휴 확인이다. 현재 후보로 기동하지 않았다. e850-platform-obs-6a403ea152aa.json SHA256 e7786ef3dac1189eb36d5b189467b73eed2cc62d8bd622939b77193beacd649e. 4/4, 42/41/40°C, 77개, jobs·inhibitors·비관리 로그인·카메라 사용 0. 3842536 B tmpfs SHA256 41bc629146759d19b758e04c918e52fc5757375018b66c950a1391c96963758d. 기본 ems 노트 3f9fce80…, fimc_is a853f7f2…, CIS 140593b7…. 기존 UART 65개 재생과 CRC·범위·경로 오류 거부 6/6. 호스트의 실물 목록 대역 20개·변경 5개, 음성 7건, systemctl --root 두 링크와 분기 check·restart 및 거부 11건 확인. R224. 배치 원문 20318 B 72e9c63f11861e715fb381dc413d9c31bc7f169cfc5fc7e251476a2faf47b62f. COM12 건식 34개 최대 912자. 실행되는 check 분기는 별도 경로와 기존 미구동 ISP 앱의 사본, 변경한 앱·두 unit만 배치하고 현행 RAW·커널과 활성 부팅 디렉터리는 유지한다.
+
+## 2026-12-17 17:36 KST · [ISP·EMS 후보와 서비스 실물 배치](archive/20261217-isp-default_KO.md)
+
+38c8379의 별도 후보 배치와 서비스 검증이 실보드에서 성공했다. 기본 부팅은 원본 그대로다. 다음은 FTDI로 한 번만 후보를 선택하고 새 EMS, 카메라 서비스, GUI를 확인한다. 07d9c623에서 두 서비스 파일 검증·등록, /opt/e850-isp/e850-isp.py 수정본 교체와 복구본 보관, 별도 /boot/e850-isp-ems-f0f430e3의 20개 파일 검사를 통과했다. PREBOOT_CHECK_OK에서 47°C, 남은 공간 400604 KiB. e850-platform-obs-71ab92b9817a.json SHA256 9fbe0033110a9cfa735440eec24a2d8f1a8212dbb61496399c3e997b54fe6649. UART 실행기는 기존 재생 시험에 쓴 본체에 실제 RAM 검사기 경로와 SHA를 결합해 bash와 내외부 Python 구문, ACM 한 줄 727 B를 검증했다. 실제 시험 부팅은 아직 실행 전이다. FTDI 수신과 원본 보존을 확인한 후 정상 재시작한다. U-Boot에서 크기·CRC·DT 불일치, 보드 이상 시 멈추며 저장 환경은 변경하지 않는다.
