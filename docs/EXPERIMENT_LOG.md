@@ -5850,3 +5850,7 @@ RAW 실측을 기다리는 동안 같은 독립 기동에서 eMMC 파티션 구�
 ## 2026-12-17 18:53 KST · [기본 부팅 UART 로그 대조](archive/20261217-isp-vblank_KO.md)
 
 독립 POWER → Wi-Fi → 유선 PC 자동 Xfce → ISP와 RAW 수동 표시 → 절전 복귀 통과. UART는 앞선 정상 재부팅에서 따로 받았다. [두 부팅별 증거](REPORT_EVIDENCE_KO.md). FTDI 수신 원본 e850-isp-default-jhyaq6cy/session.log와 WSL 개인 사본 e850-ov5647-default-uart-9745b4d0.log는 249578 B로 바이트가 같고 SHA256 9745b4d0d2c707660aa1487f6190ada0f604756eaa6aaa2ca11225b79f0520b7이다. U-Boot, Linux, 루트 확인과 PID 1 인계를 순서대로 확인했다. login 프롬프트와 독립 DC 부팅의 직렬 기록은 없다. 원본 비공개, 별도 Library 저장 미확인. 종료 방법을 안내했다. 추가 부팅, 종료, 재연결은 수행하지 않았다.
+
+## 2026-12-17 19:09 KST · [공개용 실측 직렬 로그와 개인 보존본](archive/20261217-isp-vblank_KO.md)
+
+기본 설정의 [UART 공개본](evidence/ov5647-default-uart-20261217.log#L232)을 추가했다. DC 단독 POWER와 ISP·RAW 실측은 별도 부팅이며 통과 상태를 유지한다. 원본 249578 B 중 U-Boot는 18728 바이트부터다. 기존 Minicom 두 파일과 첫 6줄이 일치한다. 공개본은 식별 정보·긴 16진수·제어 문자를 처리한 뒤 244404 B, SHA256 a040fdd09887f24d95ad758536024a56ced139dd8a3cdded72eb0b97711b5ce7. 원본 대비 error, fail, warning, panic, lost, timeout, call trace, Oops, BUG:, failed, unavailable 문자열 수가 같다. 개인용 E850-UART-Boot.raw.log 230850 B d8b7483300ce8b4e18909f57e28cba75bcaafd4bae3af3323cdc07a69e7bbde8. 최초 보기용 생성에서 ANSI 5개 검출로 기록 전에 정지했다. ESC[K만 검증 후 제거한 E850-UART-Boot.txt 230840 B 284bee6eac0e905b913417cdd5b8517894157d5924c18b223965613cb239426f. 전원 전환이나 촬영 반복 없음.

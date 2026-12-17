@@ -30,6 +30,8 @@
 
 ## 소스와 검증 자료
 
+- **[기본 부팅 UART 로그 바로 보기](docs/evidence/ov5647-default-uart-20261217.log#L232)** · [부팅 단계와 독립 전원 시험 구분](docs/REPORT_EVIDENCE_KO.md#기본-설정에서-수집한-두-부팅의-증거)
+
 - [실험 기록](docs/EXPERIMENT_LOG.md)에서 실행 코드, 입력·출력, 변경 이유와 실패 복구 이력을 찾을 수 있습니다.
 - [보고서 검증 증거](docs/REPORT_EVIDENCE_KO.md)에서 실제 로그·측정·영상 자료와 최종 통합 시험에서 확보할 항목을 확인할 수 있습니다.
 - [스크립트 검증 표준](docs/SCRIPT_ENGINEERING_KO.md)과 [저장소 협업 규칙](AGENTS.md)은 개발과 장비 검증에 적용됩니다.
