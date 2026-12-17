@@ -12,6 +12,10 @@ import re
 import runpy
 import shutil
 import stat
+import struct
+import secrets
+import sys
+import time
 import subprocess
 import tarfile
 import tempfile
@@ -356,3 +360,446 @@ def module_chain(folder, tmp, tree, rows):
     new_text(hdmi, previous, replace_pin(previous, line, "MANIFEST=" + repr(manifest)))
     print("DRIVER_PATHS_OK", len(used), "WLAN", sum(r["phase"] == "wifi" for r in rows.values()),
           flush=True)
+
+def digest(path):
+    need(regular(path), "일반 파일 필요 " + str(path))
+    with path.open("rb") as src:
+        return hashlib.file_digest(src, "sha256").hexdigest()
+
+
+def boot_commands(dest, tree):
+    # Keep reference addresses/paths. Do not reuse lengths, UUID or saved environment.
+    template = pinned(profile / "platform/uboot-reference.txt", environment_sha)
+    env = dict(s.split("=", 1) for s in template.read_text().splitlines())
+    need(len(env) == 12, "U-Boot 변수 개수")
+    files = {"e850_kernel": ("boot/Image-r3", 0x80000000, 0x8c000000),
+             "e850_dtb": (bootdir + "/ov5647.dtb", 0x8c000000, 0x8c300000),
+             "e850_initrd": (bootdir + "/trial-initramfs.cpio.gz", 0x8c300000, 0x90000000)}
+    for name, (path, address, ceiling) in files.items():
+        image = tree / path
+        size = image.stat().st_size
+        need(regular(image) and 0 < size < ceiling - address - 0x1000, "RAM 크기 " + name)
+        prefix = 'ext4load mmc 0:18 %x /%s && test "${filesize}" = '
+        prefix = prefix % (address, path)
+        need(env[name].startswith(prefix), "U-Boot 경로 " + name)
+        old = env[name][len(prefix):]
+        need(re.fullmatch("[a-f0-9]+", old), "이전 길이")
+        env[name] = prefix + format(size, "x")
+        if name == "e850_initrd":
+            env["bootcmd"] = replace_pin(env["bootcmd"], ":0x" + old + " ",
+                                         ":0x%x " % size)
+    # Only text for human review at the console. Never send commands or saveenv.
+    need((profile / "platform/bootargs.txt").read_text().strip().endswith(" " + env["bootargs"]),
+         "커널 인자")
+    for mode in ("verify", "boot"):
+        args = env["bootargs"].replace("e850.storage=boot", "e850.storage=" + mode)
+        lines, current = [], ""
+        for word in args.split():
+            if len(current) + len(word) > 102:
+                lines.append("setenv bootargs " + current)
+                current = '"${bootargs}"'
+            current = (current + " " + word).strip()
+        lines.append("setenv bootargs " + current)
+        for name, value in env.items():
+            if name != "bootargs":
+                need("'" not in value and "\n" not in value, "U-Boot 인용")
+                lines.append("setenv %s '%s'" % (name, value))
+        need(all(len(line) < 240 for line in lines) and args.count("e850.storage=" + mode) == 1,
+             "콘솔 길이 또는 부팅 방식")
+        add_bytes(dest, "u-boot-" + mode + ".txt", ("\n".join(lines) + "\n").encode(), 0o600)
+
+
+def setup_tree(root, tmp, folder, inputs, ident, dest):
+    tree = root / "rootfs"
+    dtb = build_board(folder, tmp)
+    rows = module_inputs(folder, tmp)
+    ram = build_early(folder, tmp, inputs, rows, ident)
+    module_chain(folder, tmp, tree, rows)
+    image = folder / "build/arch/arm64/boot/Image"
+    need(regular(image) and image.stat().st_size == 46926148, "Linux Image")
+    data = image.read_bytes()
+    need(data[56:60] == b"ARM\x64" and b"Linux version " + release.encode() + b" " in data,
+         "ARM64 Linux 릴리스")
+    add_bytes(tree, "boot/Image-r3", data)
+    add_bytes(tree, bootdir + "/ov5647.dtb", dtb.read_bytes())
+    add_bytes(tree, bootdir + "/trial-initramfs.cpio.gz", ram)
+    boot_commands(dest, tree)
+    add_bytes(dest, "module-build.json", (json.dumps(rows, sort_keys=True, indent=2) + "\n").encode())
+    add_bytes(dest, "Open-E850.ps1", (root / "windows/Open-E850.ps1").read_bytes())
+    setup = pinned(profile / "first-setup.py",
+                   "e232058bfd2d6ce2ae27270dc2e45f4ecf63ad4d340d539a13b2a38e5bfb9991")
+    install_pc = pinned(profile / "Connect-PC.ps1",
+                        "74b798df2097f17d9a45d7c6b5476b311842439d5339d7b7eb7244580b559fdb")
+    pinned(dest / "Open-E850.ps1", "5bbf2897a9e4420625ffacde8d850c9e5fd141ed175be22af3cdf8849ac26d10")
+    add_bytes(tree, "usr/local/sbin/e850-setup.py", setup.read_bytes(), 0o600)
+    add_bytes(dest, "Connect-PC.ps1", install_pc.read_bytes())
+    api["check_entrypoints"](root)
+    entries = api["catalog"](root)
+    # Restore modes from the installer's catalogue, independent of the host umask.
+    overlay = {}
+    for name, (kind, mode, pin) in entries.items():
+        if name == "rootfs" or not name.startswith("rootfs/"):
+            continue
+        p = root / name
+        if kind != "link":
+            p.chmod(mode)
+        overlay[name[7:]] = [kind, mode, pin]
+    add_bytes(dest, "installed-files.json",
+              (json.dumps(overlay, sort_keys=True, indent=2) + "\n").encode())
+    return tree
+
+
+# All paths in this section live under a fresh build directory. No mount or
+# chroot is used. fakeroot supplies numeric uid/gid to e2fsprogs on the host.
+def set_account(tree, secret):
+    etc = tree / "etc"
+    data = {}
+    for db in ("passwd", "shadow", "group", "gshadow"):
+        p = etc / db
+        need(regular(p) and p.stat().st_nlink == 1, db)
+        records = [s.split(":") for s in p.read_text().splitlines()]
+        data[db] = {r[0]: r for r in records}
+        need(len(records) == len(data[db]) and "e850" not in data[db], "계정 중복")
+    for db in ("passwd", "group"):
+        need(all(r[2] != "1000" for r in data[db].values()), "기본 사용자 1000 충돌")
+    need(all(r[1].startswith(("!", "*")) for r in data["shadow"].values()),
+         "기본 암호를 허용하지 않습니다")
+    need(re.fullmatch(r"\$6\$[a-zA-Z0-9./]{1,16}\$[a-zA-Z0-9./]{86}", secret),
+         "최초 암호 형식")
+    data["passwd"]["e850"] = "e850:x:1000:1000:E850:/home/e850:/bin/bash".split(":")
+    data["shadow"]["e850"] = ["e850", secret, "0", "0", "99999", "7", "", "", ""]
+    data["group"]["e850"] = ["e850", "x", "1000", ""]
+    data["gshadow"]["e850"] = ["e850", "!", "", ""]
+    for group in ("sudo", "video"):
+        for db in ("group", "gshadow"):
+            item = data[db][group]
+            need(len(item) == 4 and "e850" not in item[3].split(","), group)
+            item[3] = (item[3] + ",e850").lstrip(",")
+    for db, records in data.items():
+        (etc / db).write_text("".join(":".join(row) + "\n" for row in records.values()))
+    need(stat.S_IMODE((etc / "shadow").stat().st_mode) in (0o600, 0o640), "shadow 권한")
+    home = tree / "home/e850"
+    home.mkdir(mode=0o700)
+    for path in (etc / "skel").iterdir():
+        need(regular(path), "기본 홈 파일")
+        shutil.copyfile(path, home / path.name)
+        (home / path.name).chmod(0o600)
+        os.chown(home / path.name, 1000, 1000)
+    os.chown(home, 1000, 1000)
+
+
+def configure(tree, ident, secret):
+    etc = tree / "etc"
+    for path in ("etc", "home", "usr", "usr/lib", "etc/systemd/system", "usr/lib/systemd/system"):
+        need((tree / path).resolve(strict=True) == tree / path, path)
+    need(os.readlink(tree / "lib") == "usr/lib" and os.readlink(tree / "sbin") == "usr/sbin",
+         "Debian usrmerge")
+    need(regular(etc / "fstab") and
+         not any(line.split("#")[0].strip() for line in (etc / "fstab").read_text().splitlines()),
+         "기존 마운트 설정 발견")
+    (etc / "fstab").write_text("UUID=%s / ext4 defaults,noatime 0 1\n" % ident)
+    for conf in ("hostname", "hosts"):
+        path = etc / conf
+        need(regular(path) and path.read_text().count("e850") == 1, conf)
+        path.write_text(path.read_text().replace("e850", "e850-96"))
+    set_account(tree, secret)
+    clock = etc / "fake-hwclock.data"
+    need(not os.path.lexists(clock) or regular(clock), "fake-hwclock")
+    clock.write_text(time.strftime("%Y-%m-%d %H:%M:%S\n", time.gmtime()))
+    clock.chmod(0o644)
+    root = etc / "systemd/system"
+    vendor = tree / "usr/lib/systemd/system"
+    for unit in ("ssh.service", "ssh.socket", "serial-getty@ttySAC0.service"):
+        for link in root.glob("*.wants/" + unit):
+            need(link.is_symlink(), "기본 서비스 경로")
+            link.unlink()
+        (root / unit).symlink_to("/dev/null")
+    # Do not hold multi-user.target pending while J1 is absent. Only the
+    # local ACM login process waits for a configured controller, with PAM.
+    add_bytes(root, "serial-getty@ttyGS0.service.d/connection.conf",
+              b"[Service]\nExecStart=\n"
+              b"ExecStart=-/bin/sh -ec 'until grep -qx configured /sys/class/udc/*/state; "
+              b"do sleep 1; done; exec /sbin/agetty -L --keep-baud 115200 %I'\n")
+    # A profile is private, created only after the owner enrols this board.
+    add_bytes(root, "e850-wifi.service.d/clock.conf", b"[Unit]\nAfter=fake-hwclock.service\n")
+    targets = {
+        "multi-user.target": ["e850-" + name + ".service" for name in (
+            "platform", "debug-kinfo", "wifi", "hdmi-init", "desktop@e850", "xfce@e850",
+            "isp@e850")] + ["systemd-networkd.service"],
+        "sockets.target": ["e850-poweroff.socket", "systemd-networkd.socket"],
+        "getty.target": ["serial-getty@ttyGS0.service"],
+        "e850-xfce@e850.service": ["e850-isp-icon@e850.service", "e850-power-icon@e850.service"],
+    }
+    fake = vendor / "fake-hwclock.service"
+    wanted = re.findall(r"(?m)^WantedBy=([A-Za-z-]+\.target)$", fake.read_text())
+    need(len(wanted) == 1, "시각 복원 서비스")
+    targets.setdefault(wanted[0], []).append(fake.name)
+    for target, units in targets.items():
+        folder = root / (target + ".wants")
+        folder.mkdir(exist_ok=True)
+        need(folder.resolve() == folder, "서비스 경로")
+        for name in units:
+            base = re.sub(r"@(?:e850|ttyGS0)\.", "@.", name)
+            unit = (root if base.startswith("e850-") else vendor) / base
+            need(regular(unit), "유닛 누락 " + base)
+            path = folder / name
+            if not os.path.lexists(path):
+                path.symlink_to(os.path.relpath(unit, folder))
+            link = os.readlink(path)
+            dest = tree / link[1:] if link.startswith("/") else folder / link
+            need(dest.resolve(strict=True) == unit, "서비스 경로 " + name)
+    need(not list((etc / "ssh").glob("ssh_host_*")) and not (etc / "machine-id").read_bytes()
+         and not (etc / "wpa_supplicant/wpa_supplicant-wlan0.conf").exists()
+         and not (tree / "var/lib/tailscale/tailscaled.state").exists(), "장치별 설정 혼입")
+    need((tree / "usr/bin/sudo").stat().st_mode & stat.S_ISUID, "sudo 권한")
+    need("e850" in (etc / "group").read_text().split("\nsudo:")[1].splitlines()[0], "sudo 그룹")
+    print("FACTORY_ACCOUNT_AND_UNITS_OK", sum(map(len, targets.values())), flush=True)
+
+
+def filesystem(tmp, ident):
+    # Reject a real root invocation. fakeroot changes libc results only.
+    need(os.geteuid() == 0 and os.getenv("FAKEROOTKEY") and
+         int(re.search(r"(?m)^Uid:\s+(\d+)", Path("/proc/self/status").read_text())[1]) != 0,
+         "일반 계정의 fakeroot만 사용합니다")
+    need(tmp.is_absolute() and tmp.resolve(strict=True) == tmp and
+         tmp.name.startswith(".image-") and not tmp.stat().st_mode & 0o077, "임시 폴더")
+    os.umask(0o022)
+    tree = tmp / "tree"
+    tree.mkdir()
+    archive = tmp.parent / "debian-arm64.tar"
+    need(regular(archive), "Debian 경로")
+    subprocess.run(["/usr/bin/tar", "--numeric-owner", "--same-owner", "--acls", "--xattrs",
+                    "--xattrs-include=*", "-xpf", archive, "-C", tree], check=True, timeout=1200)
+    tree.chmod(0o755)
+    overlay = tmp / "payload/rootfs"
+    install = json.loads((tmp / "out/installed-files.json").read_text())
+    for path, (kind, mode, pin) in install.items():
+        source, dest = overlay / inside(path), tree / path
+        need(dest.parent.resolve(strict=True) == dest.parent, "외부 경로 " + path)
+        if kind == "dir":
+            if os.path.lexists(dest):
+                need(dest.is_dir() and not dest.is_symlink() and stat.S_IMODE(dest.stat().st_mode)
+                     == mode, "기존 디렉터리 " + path)
+            else:
+                dest.mkdir(mode=mode)
+            continue
+        need(not os.path.lexists(dest), "기본 파일과 충돌 " + path)
+        if kind == "link":
+            need(os.readlink(source) == pin, path)
+            dest.symlink_to(pin)
+        else:
+            need(kind == "file" and digest(source) == pin, path)
+            shutil.copyfile(source, dest)
+            dest.chmod(mode)
+    secret = sys.stdin.readline().strip()
+    configure(tree, ident, secret)
+    image = tmp / "out/e850-ov5647.ext4"
+    with image.open("xb") as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.truncate(3 * 1024**3)
+    subprocess.run(["/usr/sbin/mke2fs", "-q", "-t", "ext4", "-b", "4096", "-U", str(ident),
+                    "-L", "rootfs", "-O", "^metadata_csum_seed,^orphan_file", "-E",
+                    "lazy_itable_init=0,lazy_journal_init=0", "-d", tree, image], check=True, timeout=1200)
+
+
+def inspect_ext4(tmp, ident, image):
+    need(regular(image) and image.stat().st_size == 3 * 1024**3, "ext4 용량")
+    with image.open("rb") as disk:
+        header = disk.read(4096)
+    need(header[1080:1082] == b"\x53\xef" and header[1128:1144] == ident.bytes
+         and header[1144:1160].rstrip(b"\0") == b"rootfs", "ext4 식별자")
+    check = subprocess.run(["/usr/sbin/e2fsck", "-fn", image], capture_output=True,
+                           env=api["host_env"](), timeout=600)
+    add_bytes(tmp / "out", "e2fsck.log", check.stdout + check.stderr, 0o600)
+    need(check.returncode == 0 and all(b"Pass %d:" % n in check.stdout for n in range(1, 6)),
+         "파일시스템 검사 실패")
+    expected = json.loads((tmp / "out/installed-files.json").read_text())
+    extra = {"etc/fstab": ("file", 0o644), "etc/shadow": ("file", None),
+             "etc/machine-id": ("file", None), "etc/passwd": ("file", 0o644),
+             "usr/bin/sudo": ("file", 0o4755), "usr/lib/systemd/systemd": ("file", 0o755),
+             "usr/sbin/init": ("link", 0o777), "home/e850": ("dir", 0o700),
+             "etc/systemd/system/ssh.service": ("link", 0o777),
+             "etc/systemd/system/ssh.socket": ("link", 0o777),
+             "etc/systemd/system/serial-getty@ttyGS0.service.d/connection.conf": ("file", 0o644)}
+    tree = tmp / "tree"
+    for p in (tree / "etc/systemd/system").glob("*.wants/*"):
+        if p.name.startswith(("e850-", "serial-getty@ttyGS0", "systemd-networkd.", "fake-hwclock.")):
+            extra[str(p.relative_to(tree))] = ("link", 0o777)
+    for name, (kind, mode) in extra.items():
+        path = tree / name
+        value = digest(path) if kind == "file" else os.readlink(path) if kind == "link" else ""
+        expected[name] = [kind, mode, value]
+    paths = sorted(expected)
+    commands = ["stat /" + inside(path) for path in paths]
+    copied = {name: "item-%04d" % n for n, name in enumerate(paths) if expected[name][0] == "file"}
+    commands += ["dump /" + name + " " + dest for name, dest in copied.items()]
+    # Never put credential content or raw board data in a log.
+    with tempfile.TemporaryDirectory(dir=tmp) as temp:
+        dump = Path(temp)
+        run = subprocess.run(["/usr/sbin/debugfs", "-f", "-", image], env=api["host_env"](),
+                             cwd=dump, input=("\n".join(commands) + "\n").encode(),
+                             capture_output=True, check=True, timeout=900)
+        need(len(run.stderr.splitlines()) == 1 and run.stderr.startswith(b"debugfs "), "debugfs 경고")
+        parts = run.stdout.decode().split("debugfs: ")[1:]
+        need(len(parts) == len(commands), "debugfs 응답 개수")
+        for path, part in zip(paths, parts):
+            kind, mode, pin = expected[path]
+            need(part.startswith("stat /" + path + "\n"), "이미지 응답 " + path)
+            fields = re.search(r"Type:\s+(\w+)\s+Mode:\s+([0-7]+)", part)
+            uid = re.search(r"User:\s+(\d+)\s+Group:\s+(\d+)", part)
+            need(fields and uid and fields[1] == {"dir": "directory", "file": "regular",
+                 "link": "symlink"}[kind], "항목 종류 " + path)
+            actual_mode = int(fields[2], 8)
+            owner, group = int(uid[1]), int(uid[2])
+            if path == "etc/shadow":
+                need(owner == 0 and group == int((tree / "etc/group").read_text().split(
+                     "\nshadow:x:")[1].split(":")[0]) and actual_mode in (0o600, 0o640),
+                     "shadow 권한")
+            else:
+                account = 1000 if path == "home/e850" else 0
+                need(owner == group == account and mode == actual_mode, "권한 또는 소유자 " + path)
+            if kind == "file":
+                need(digest(dump / copied[path]) == pin, "이미지 내용 " + path)
+            elif kind == "link":
+                need('Fast link dest: "' + pin + '"' in part, "링크 불일치 " + path)
+    print("EXT4_READBACK_OK", len(expected), "FILES", len(copied), flush=True)
+
+
+def sparse_layout(path):
+    # The same coverage contract as e850-prepare-flash-image.sh, without the
+    # historical image hash. DONT_CARE would leave old eMMC data in the range.
+    size = path.stat().st_size
+    with path.open("rb") as src:
+        header = src.read(28)
+        need(len(header) == 28, "sparse 헤더 길이")
+        magic, major, minor, fh, ch, bs, blocks, count, crc = struct.unpack("<I4H4I", header)
+        need((magic, major, minor, fh, ch, bs, blocks) ==
+             (0xed26ff3a, 1, 0, 28, 12, 4096, 786432) and 0 < count <= blocks + 1, "sparse 헤더")
+        total = 0
+        for _ in range(count):
+            head = src.read(12)
+            need(len(head) == 12, "sparse 청크 누락")
+            kind, reserved, n, length = struct.unpack("<2H2I", head)
+            need((kind == 0xcac1 and n and length == 12 + n*bs) or
+                 (kind == 0xcac2 and n and length == 16) or
+                 (kind == 0xcac4 and n == 0 and length == 16), "sparse 청크 또는 DONT_CARE")
+            total += n
+            need(total <= blocks and src.tell() + length - 12 <= size, "sparse 범위 초과")
+            src.seek(length - 12, 1)
+        need(total == blocks and src.tell() == size, "sparse 전체 범위")
+    return count
+
+
+def generate_filesystem(tmp, ident):
+    # One independent bootstrap credential per image. Force a change during
+    # the first local PAM login. Never put it in argv, the image or the log.
+    password = (secrets.token_hex(16) + "\n").encode()
+    secret = runner("/usr/bin/openssl", "passwd", "-6", "-stdin", data=password)
+    add_bytes(tmp / "out", "first-login.txt", password, 0o600)
+    subprocess.run(["/usr/bin/fakeroot", "--", sys.executable, "-I", Path(__file__).resolve(),
+                    "_filesystem", tmp, ident.hex], input=secret, check=True, env=api["host_env"](),
+                   timeout=2700)
+    image = tmp / "out/e850-ov5647.ext4"
+    inspect_ext4(tmp, ident, image)
+    sparse = tmp / "out/e850-ov5647.simg"
+    runner("img2simg", image, sparse, "4096", timeout=1200)
+    chunks = sparse_layout(sparse)
+    other = tmp / "readback.ext4"
+    runner("simg2img", sparse, other, timeout=1200)
+    need(regular(other) and other.stat().st_size == image.stat().st_size, "sparse 복원 길이")
+    pinned(other, digest(image))
+    print("SPARSE_ROUNDTRIP_OK", sparse.stat().st_size, "CHUNKS", chunks, flush=True)
+
+
+def publish(tmp, work, ident, debian_sha):
+    dest = tmp / "out"
+    details = {"root_uuid": str(ident), "system_packages": 375, "debian_tar_sha256": debian_sha,
+               "release": release, "kernel_tree": api["PLATFORM_TREE"], "module_count": 77,
+               "private_mali": (tmp / "payload/rootfs/opt/e850-gpu-r38p0/libmali.so").is_file(),
+               "source_revision": api["git_at"](api["BASE"], "rev-parse", "HEAD"),
+               "assembler_sha256": digest(Path(__file__).resolve()),
+               "installer_sha256": digest(tools / "e850-install.py"),
+               "image_bytes": 3 * 1024**3, "target_written": False, "target_boot_tested": False}
+    add_bytes(dest, "build.json", (json.dumps(details, sort_keys=True, indent=2) + "\n").encode(),
+              0o600)
+    lines = []
+    for path in sorted(dest.iterdir()):
+        need(regular(path), str(path))
+        path.chmod(0o600)
+        if path.name != "first-login.txt":
+            lines.append(digest(path) + "  " + path.name + "\n")
+    add_bytes(dest, "SHA256SUMS", "".join(lines).encode(), 0o600)
+    final = work / "e850-ov5647"
+    need(not os.path.lexists(final), "기존 이미지 보존")
+    dest.rename(final)
+    print("HOST_IMAGE_OK", final, "TARGET_INSTALL_NOT_RUN", flush=True)
+
+
+def mali_input(path):
+    package = path.expanduser().absolute()
+    need(regular(package) and package.stat().st_size == 13957120, "Arm 패키지 크기")
+    return pinned(package, "c41b6aec84a583d660ad84cbaad6080ea7b1ca687c5eec03e7fab874a2705186")
+
+
+def gpu_runtime(tree, package, drm):
+    # Use just the reviewed archive reader and constants. No reference ZIP,
+    # ACM transport, ODROID scripts, board files or global ld.so path.
+    reader = runpy.run_path(str(pinned(tools / "boot-stabilization/e850-stage-gpu-runtime.py",
+        "7cf743dfe45f073871547538a68f6d9cbe5e6dd25c09c393b0f1dcc2ecae6913")))
+    libs = {
+        "libEGL.so.1.4.0": [6024, "668d2adcbb964c5d789e46d1abaf0ab5854a484cafe6408cda4d69646890c986"],
+        "libGLESv1_CM.so.1.1.0": [6024, "846e547af499b5436021be83b18aad9b8a462579f541b3872bcc0f6b0c2e3648"],
+        "libGLESv2.so.2.1.0": [6024, "f7637eeb3bc76401ab4553b3132aad01a3e2a2e8096d4e49240f1cd3551b1f83"],
+        "libOpenCL.so.2.1.0": [6024, "9c8aa0becf6596838d86b00041c2834b05cf295b87cfad2284450f199e40184e"],
+        "libmali.so.0.38.0": [49102112, "65e2a9a53c2ae23946069fad81bea2baf2f3519b5077e32ac35782fdf3e1c9f2"],
+    }
+    raw = mali_input(package).read_bytes()
+    need(sha(raw) == reader["PACKAGE_ID"][1] and reader["FILES"] == libs.keys(), "Arm 파일 확인")
+    root = tree / "opt/e850-gpu-r38p0"
+    selected = reader["select"](raw, libs, reader["LINKS"])
+    for name, content in selected.items():
+        add_bytes(root, name, content, 0o600)
+    for name, dest in reader["LINKS"].items():
+        (root / inside(name)).symlink_to(inside(dest))
+    for name in reader["LINKS"]:
+        need((root / name).resolve(strict=True).parent == root, "Mali 외부 경로")
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as t:
+        licence = api["read_tar_member"](t, "./END_USER_LICENCE_AGREEMENT.txt", 2*1024**2)
+    add_bytes(tree, "usr/share/doc/e850-gpu/END_USER_LICENCE_AGREEMENT.txt", licence)
+    deps = tree / "opt/e850-gpu-r38p0-deps"
+    name = "libdrm.so.2.4.0"
+    content = api["deb_file"](drm, "usr/lib/aarch64-linux-gnu/" + name)
+    need(sha(content) == "2d9d3c8d24be2cabf6ff8af026928ffc6b1f7782d4b8f19f859f6a0918a40ab3",
+         "Mali DRM 라이브러리")
+    add_bytes(deps, name, content, 0o600)
+    (deps / "libdrm.so.2").symlink_to(name)
+    print("GPU_PRIVATE_RUNTIME", len(selected), "LINKS", len(reader["LINKS"]), "DRM_OK", flush=True)
+
+
+def compose(work, folder, paths, debs, system, debian_sha, mali):
+    need(not os.path.lexists(work / "e850-ov5647"), "기존 완성본을 보존합니다")
+    need(shutil.disk_usage(work).free >= 13 * 1024**3, "조립을 위한 공간 부족")
+    need(folder.resolve(strict=True) == folder and folder.stat().st_uid == os.getuid() and
+         not folder.stat().st_mode & 0o077, "커널 빌드 폴더 권한")
+    src = folder / "vendor-src"
+    need(api["git_at"](src, "rev-parse", "HEAD") == api["VENDOR_HEAD"]
+         and api["git_at"](src, "write-tree") == api["PLATFORM_TREE"], "소스 불일치")
+    api["git_at"](src, "diff", "--exit-code", "--")
+    need(not api["git_at"](src, "ls-files", "--others"), "추가 소스 발견")
+    with tempfile.TemporaryDirectory(dir=work, prefix=".image-") as temp:
+        tmp = Path(temp)
+        root, dest = tmp / "payload", tmp / "out"
+        root.mkdir()
+        dest.mkdir()
+        api["populate"](root, paths, debs, system, api["compile_camera"](paths, tmp))
+        if mali:
+            gpu_runtime(root / "rootfs", mali, paths[debs["libdrm2"]])
+        ident = uuid.uuid4()
+        setup_tree(root, tmp, folder, api["early_inputs"](paths, debs), ident, dest)
+        generate_filesystem(tmp, ident)
+        publish(tmp, work, ident, debian_sha)
+
+
+if __name__ == "__main__":
+    need(len(sys.argv) == 4 and sys.argv[1] == "_filesystem", "tools/e850-install.py image 사용")
+    filesystem(Path(sys.argv[2]), uuid.UUID(hex=sys.argv[3]))

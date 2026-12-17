@@ -5942,3 +5942,18 @@ WSL 도구의 platform_modules 진입부 f4bd3b7c…와 [배포 구성](../relea
 PC에서 기존 초기 RAM과 새 초기 RAM의 경로 집합이 일치했다. 77개 모듈의 새 식별자를 서비스에 연결했고 PC Debian 설치는 기존 실행에서 이어간다.
 
 WSL에서 6c75cad의 새 커널과 1f7ef982…의 서비스 자료를 사용했다. 초기 RAM은 2674593 B, SHA-256 6e5ba883e08957ebf0f2780f96c5228db03e55e400f33a96e46499805282a1c4. R239 이전의 130개 목록에 비어 있는 modules.devname을 복원했다. 수정 후 일반 파일 75개를 포함한 131개 경로의 차집합이 양방향으로 비었다. 모듈 이외의 내용 차이는 새 UUID·직접 배치에 따른 stage1-storage와 코어 모듈 해시 목록이다. BusyBox 구문과 적재 계획, 74개 modinfo 경로 및 개별 모듈 3개, 기동 계획 21개, Wi-Fi 6개, HDMI·디버그·카메라 참조 대조. 0바이트 대신 다른 내용과 고정값 0회 또는 2회는 거부했다. 조립 도구 c933d1f90656d5e3f1518c559b2124ff1e989bd3e765f5468d5c3b22f1610b10, 라이브러리 3917122c6d5f9e2a7f037ef789438e9ecc7538897501018a836e20ba6d02d4b1. R240의 수신 중단 후 별도 비공개 파일로 같은 컨테이너의 후속 진행 출력을 받았다. Debian 저장 완료는 아직 미판정이다. DVS는 독립 저장소 e85096-linux-dvs-bringup의 첫 커밋 e2c7e40부터 별도 작업이다. 보드 작업은 하지 않았다.
+
+## 2026-12-17 21:14 KST · PC 이미지 조립 경로와 별도 Mali 런타임
+
+WSL에서 사용자 공간 Mali 라이브러리와 전용 DRM을 확보했다. 503개 항목의 기본 배치와 U-Boot용 길이 계산을 확인했다. Debian은 패키지 설정 중이다.
+
+R240. 같은 빌드 출력의 143 종료를 추가 확인했다. 현재 빌드는 WSL에서 파일을 직접 열어 다시 수신한다. 이후 도구는 전용 0600 파일 두 개를 Docker에 연결한다. ARM64 오프라인 환경에서 실제 tar 10240 B 및 표지 쓰기 확인. dpkg 상태 정상·중복·버전·아키텍처·미설정, sparse 온전한 FILL·DONT_CARE·한 블록 누락·짧은 RAW 모의 입력을 구별했다. fakeroot에서 만든 32 MiB 시험 파일의 root 소유 setuid, UID/GID 1000 홈과 심볼릭 링크를 debugfs로 확인했다. 신규 UUID의 두 번째 설치 준비용 초기 RAM 2674596 B, U-Boot에는 initrd 길이 28cfa4와 DTB 길이 2783e가 반영되었다. 장치 명령은 전송하지 않았다.
+
+R241. 기존 원본의 /opt와 12월 14일 OpenCL 시험 로드 경로를 대조했다. [Arm 공식 취득처](https://developer.arm.com/Downloads/-/Mali%20GPUs%20User-Space%20Binary%20Drivers)의 BXODROIDN2PL-r38p0-01eac0.tar, SHA-256 c41b6aec84a583d660ad84cbaad6080ea7b1ca687c5eec03e7fab874a2705186. 라이브러리 5개·링크 10개와 libdrm.so.2.4.0의 해시 일치, 다른 입력 거부. ARM 이용 조건은 각자 확인한다. 공개물에 라이브러리나 과거 시험 ZIP을 넣지 않는다. 기기 시험 재실행 없음.
+
+## 2026-12-17 21:21 KST · Debian 패키지 설치와 신규 등록 설정 도구
+
+기존 ARM64 컨테이너에서 `Base system installed successfully.`, `ROOTFS_DPKG_OK`, `ROOTFS_FACTORY_EMPTY`를 수신했다. 375개 이름·버전·아키텍처 대조 및 dpkg --audit 통과. tar 전체 수신은 다음 검증으로 구분한다.
+
+- [WSL 설치 도구](../tools/e850-install.py) SHA-256 e8d6d7adadeaae9d9ae6dc90c05c3478cc50ef5fb9000642ba95107c3b4fd3d3, [파일시스템](../tools/e850_image.py) 5fe093a79d87fb7c7b1910b1306b34a113eb5f2681fcf832e6173b3de916e431, [별도 파일로 출력하는 셸](../release/ov5647/debian-build.sh) c09da544a850abfd2b0203e58a5fca148134a85c2b767b5cca932c27fbe9b1bc. 진행 중인 빌드에는 기존 3de17279ee38091ded2c13786e1234398e5e1af70304c7592417d24b976d98a4를 유지했다. 신규 출력 경로는 아직 전체 빌드로 검증하지 않았다.
+- [대상 초기 등록](../release/ov5647/first-setup.py) e232058bfd2d6ce2ae27270dc2e45f4ecf63ad4d340d539a13b2a38e5bfb9991. 가상 계정의 TTLS/PAP 설정, CA·도메인 검증, 주파수 11개, SSH 설정이 기존 접근 정책과 바이트 단위로 일치했다. 동일·외부 주소, 잘못된 키와 프로필 등 6개 거부. [PC 등록](../release/ov5647/Connect-PC.ps1) 74b798df2097f17d9a45d7c6b5476b311842439d5339d7b7eb7244580b559fdb. Windows PowerShell 5.1.26100.10248의 구문 분석기, 가상 노드·ED25519 키와 메모리 ACL 확인. 보드와 현재 PC의 등록, 키, 서비스는 변경하지 않았다.

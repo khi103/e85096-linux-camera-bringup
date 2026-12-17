@@ -4,3 +4,24 @@ tools/uart-oneclick/logs/
 *.swo
 .DS_Store
 __pycache__/
+
+# New host-assembled media, per-install credentials and local cache.
+*.ext4
+*.simg
+*.cpio.gz
+**/e850-ov5647-*.tar
+**/debian-arm64.tar
+**/BXODROIDN2PL-*.tar
+**/.bookworm-*/
+**/.image-*/
+**/.collect.*/
+**/first-login.txt
+**/e850_ed25519*
+**/ssh_host_*
+**/wpa_supplicant-wlan0.conf
+**/tailscaled.state
+**/e850-ov5647/SHA256SUMS
+**/e850-ov5647/build.json
+**/e850-ov5647/installed-files.json
+**/e850-ov5647/module-build.json
+**/e850-ov5647/u-boot-*.txt

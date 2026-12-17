@@ -1,5 +1,11 @@
 #!/bin/sh
 set -eu
+# Only two new 0600 host files are writable, never the host directory.
+for slot in /e850-output.tar /e850-events; do
+    test -f "$slot" && test ! -L "$slot" && test ! -s "$slot" || exit 34
+    test "$(stat -c %a "$slot")" = 600 || exit 34
+done
+exec >/e850-events 2>&1
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
 cp -a /tools/usr/share/debootstrap /bootstrap
@@ -63,5 +69,6 @@ echo ROOTFS_FACTORY_EMPTY >&2
 # /dev is a devtmpfs mounted by the initramfs. Avoid device nodes.
 tar --numeric-owner --sort=name --acls --xattrs --xattrs-include='*' --one-file-system \
     --exclude='./dev/*' --exclude='./proc/*' --exclude='./run/*' --exclude='./sys/*' --exclude='./tmp/*' \
-    -cpf - .
-echo ROOTFS_STREAM_OK >&2
+    -cpf /e850-output.tar .
+test -s /e850-output.tar
+echo ROOTFS_TAR_OK >&2

@@ -350,7 +350,8 @@ def populate(root, paths, debs, system, cams):
 def catalog(root):
     result = {}
     private = {"rootfs/opt/e850-isp/firmware", "rootfs/opt/e850-remote",
-               "rootfs/opt/e850-platform", "rootfs/opt/e850-hdmi-init"}
+               "rootfs/opt/e850-platform", "rootfs/opt/e850-hdmi-init",
+               "rootfs/opt/e850-gpu-r38p0", "rootfs/opt/e850-gpu-r38p0-deps"}
     for p in sorted(root.rglob("*")):
         name = inside(str(p.relative_to(root)))
         if p.is_symlink():
@@ -628,7 +629,7 @@ DEBOOTSTRAP = {
     "bytes": 45106, "sha256": "63f354316e9bbe747b143b7b0d83e5f237c90314a17734fba9ff202c2ef02760",
 }
 ARM64_IMAGE = "ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb"
-DEBIAN_BUILD = "3de17279ee38091ded2c13786e1234398e5e1af70304c7592417d24b976d98a4"
+DEBIAN_BUILD = "c09da544a850abfd2b0203e58a5fca148134a85c2b767b5cca932c27fbe9b1bc"
 
 
 def debian_inputs(work, paths, debs, system, mirror, offline):
@@ -677,12 +678,15 @@ def debian_inputs(work, paths, debs, system, mirror, offline):
     return tool
 
 
-def verify_debian(tar):
+def verify_debian(tar, system):
     need(regular(tar) and tar.stat().st_size > 250_000_000, "Debian 아카이브 크기")
     needed = {"etc/fstab", "etc/shadow", "etc/machine-id", "var/lib/dpkg/status",
               "usr/lib/systemd/systemd", "usr/sbin/sshd", "usr/bin/Xtigervnc",
               "usr/bin/xfce4-panel", "usr/bin/xfdesktop", "usr/bin/openbox", "usr/bin/python3.11", "usr/sbin/wpa_supplicant"}
     seen = set()
+    with tar.open("rb") as src:
+        src.seek(-1024, 2)
+        need(tar.stat().st_size % 512 == 0 and src.read() == bytes(1024), "Debian tar 짧은 수신")
     with tarfile.open(tar, mode="r:") as bundle:
         for member in bundle:
             path = PurePosixPath(member.name)
@@ -690,6 +694,15 @@ def verify_debian(tar):
             need(not path.is_absolute() and ".." not in path.parts and name not in seen
                  and (member.isreg() or member.isdir() or member.issym() or member.islnk()), "Debian 항목 경로 또는 종류")
             seen.add(name)
+            if member.islnk():
+                target = PurePosixPath(member.linkname)
+                need(not target.is_absolute() and ".." not in target.parts
+                     and str(target) in seen, "Debian 하드링크 경로")
+            if name == "var/lib/dpkg/status":
+                need(member.isreg() and member.size < 8*1024**2, "dpkg 상태 파일")
+                with bundle.extractfile(member) as state:
+                    count = package_status(state.read().decode(), system)
+                    print("DPKG_TREE_OK", count, flush=True)
             need(not name.startswith(("etc/ssh/ssh_host_", "root/.ssh/", "home/"))
                  and name not in {"var/lib/systemd/random-seed", "var/lib/tailscale/tailscaled.state"},
                  "공유할 수 없는 개인 설정")
@@ -715,49 +728,98 @@ def docker_cmd(engine):
     return ["/usr/bin/docker"]
 
 
+def package_status(raw, system):
+    # Cross-check the unpacked tree, not a count of debootstrap messages.
+    actual = {}
+    for paragraph in raw.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in paragraph.splitlines()
+                      if line and line[0] not in " \t" and ": " in line)
+        name = fields.get("Package", "")
+        need(name and name not in actual and fields.get("Status") == "install ok installed",
+             "Debian 패키지 상태 " + name)
+        actual[name] = (fields.get("Version"), fields.get("Architecture"))
+    need(actual == {k: tuple(v) for k, v in system.items()}, "설치된 Debian 버전·아키텍처 차이")
+    return len(actual)
+
+
+def save_debian(work, archive, log, system, *, streamed=False):
+    need(regular(log) and regular(archive) and archive.stat().st_uid == os.getuid()
+         and not (archive.stat().st_mode & 0o077), "Debian 산출물 소유권")
+    lines = log.read_text(errors="replace").splitlines()
+    end = "ROOTFS_STREAM_OK" if streamed else "ROOTFS_TAR_OK"
+    need(lines[-3:] == ["ROOTFS_DPKG_OK", "ROOTFS_FACTORY_EMPTY", end], "Debian 완료 표지")
+    with archive.open("rb") as src:
+        os.fsync(src.fileno())
+        digest = hashlib.file_digest(src, "sha256").hexdigest()
+    verify_debian(archive, system)
+    output = work / "debian-arm64.tar"
+    os.link(archive, output)
+    add_bytes(work, "debian-arm64.sha256", (digest + "  debian-arm64.tar\n").encode(), 0o600)
+    print("DEBIAN_BASE", output, output.stat().st_size, digest, "TARGET_INSTALL_NOT_RUN")
+
+
+def cached_debian(work, system):
+    archive = work / "debian-arm64.tar"
+    record = work / "debian-arm64.sha256"
+    for p in (archive, record):
+        need(regular(p) and p.stat().st_uid == os.getuid() and not (p.stat().st_mode & 0o077),
+             "개인용 Debian 캐시 경로 및 권한")
+    text = record.read_text()
+    need(re.fullmatch("[0-9a-f]{64}  debian-arm64[.]tar\n", text), "Debian 해시 형식")
+    pinned(archive, text[:64])
+    verify_debian(archive, system)
+    return text[:64]
+
+
 def debian_command(work, paths, debs, system, offline, engine):
     need(re.fullmatch(r"[/a-zA-Z0-9_.+-]+", str(work)), "Debian 작업 폴더 경로")
-    docker = docker_cmd(engine)
-    output = work / "debian-arm64.tar"
-    need(not os.path.lexists(output), "기존 Debian 산출물을 보존합니다")
+    need(not any(os.path.lexists(work / name) for name in
+                 ("debian-arm64.tar", "debian-arm64.sha256")), "기존 Debian 산출물을 보존합니다")
+    # Keep a completed container result even if the terminal disconnects.
+    # Do not start a second builder or reuse a partial byte stream.
+    prior = list(work.glob(".bookworm-*/events.log"))
+    if prior:
+        need(len(prior) == 1 and regular(prior[0]), "기존 빌드가 여럿입니다")
+        log = prior[0]
+        pinned(log.parent / "input/start", DEBIAN_BUILD)
+        save_debian(work, log.parent / "debian.tar", log, system)
+        return
     need(shutil.disk_usage(work).free > 5 * 1024**3, "Debian 빌드 공간 부족")
+    docker = docker_cmd(engine)
     subprocess.run(docker + ["image", "inspect", "--format", "{{.Id}}", ARM64_IMAGE],
                    check=True, timeout=45)
-    with tempfile.TemporaryDirectory(dir=work, prefix=".bookworm-") as scratch:
-        src = Path(scratch) / "input"
-        tools = debian_inputs(work, paths, debs, system, src, offline)
-        cmd = docker + ["run", "--rm", "--pull=never", "--platform", "linux/arm64",
-                        "--network=none", "--security-opt=no-new-privileges",
-                        "--mount", f"type=bind,source={tools},target=/tools,readonly",
-                        "--mount", f"type=bind,source={src},target=/input,readonly",
-                        ARM64_IMAGE, "/bin/sh", "/input/start"]
-        with tempfile.NamedTemporaryFile(dir=work, prefix="debian-", suffix=".log",
-                                         delete=False) as log:
-            print("DEBIAN_BUILD_LOG", log.name, flush=True)
-            archive = Path(scratch) / "debian.tar"
-            with archive.open("xb") as stream:
-                subprocess.run(cmd, stdout=stream, stderr=log, check=True, timeout=4 * 3600)
-                stream.flush()
-                os.fsync(stream.fileno())
-        text = Path(log.name).read_text(errors="replace").splitlines()
-        need(text[-3:] == ["ROOTFS_DPKG_OK", "ROOTFS_FACTORY_EMPTY", "ROOTFS_STREAM_OK"],
-             "Debian 완료 표지")
-        verify_debian(archive)
-        with archive.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        os.link(archive, output)
-        print("DEBIAN_BASE", output, output.stat().st_size, digest, "TARGET_INSTALL_NOT_RUN")
+    scratch = Path(tempfile.mkdtemp(dir=work, prefix=".bookworm-"))
+    src = scratch / "input"
+    tools = debian_inputs(work, paths, debs, system, src, offline)
+    archive, log = scratch / "debian.tar", scratch / "events.log"
+    for slot in (archive, log):
+        with slot.open("xb") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+    cmd = docker + ["run", "--rm", "--pull=never", "--platform", "linux/arm64",
+                    "--network=none", "--security-opt=no-new-privileges", "--log-driver=none",
+                    "--mount", f"type=bind,source={tools},target=/tools,readonly",
+                    "--mount", f"type=bind,source={src},target=/input,readonly",
+                    "--mount", f"type=bind,source={archive},target=/e850-output.tar",
+                    "--mount", f"type=bind,source={log},target=/e850-events",
+                    ARM64_IMAGE, "/bin/sh", "/input/start"]
+    print("DEBIAN_BUILD_LOG", log, flush=True)
+    subprocess.run(cmd, check=True, timeout=4 * 3600)
+    save_debian(work, archive, log, system)
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=["fetch", "prepare", "kernel", "debian", "modules"])
+    cli.add_argument("action", choices=["fetch", "prepare", "kernel", "debian", "modules", "image"])
     cli.add_argument("--jobs", type=int, default=2, choices=range(1, 17), help="커널 병렬 빌드 수")
     cli.add_argument("--work", type=Path, default=Path.home() / "e850-build")
     cli.add_argument("--offline", action="store_true", help="검증된 로컬 캐시만 사용")
     cli.add_argument("--engine", choices=("docker", "wsl"), default="docker",
                      help="격리 ARM64 빌드용 Docker 접근 방식")
+    cli.add_argument("--kernel-dir", type=Path, help="이미 완성된 별도 통합 빌드 폴더")
+    cli.add_argument("--mali", type=Path, help="직접 취득한 Arm BXODROIDN2PL-r38p0-01eac0.tar")
     args = cli.parse_args()
+    need(args.action == "image" or args.mali is None, "--mali는 image에서만 사용합니다")
+    need(args.action == "image" or args.kernel_dir is None, "--kernel-dir는 image에서만 사용합니다")
     need(os.geteuid() != 0, "WSL 일반 계정으로 실행하세요")
     need(sys.version_info >= (3, 11), "Python 3.11 이상 필요")
     os.umask(0o077)
@@ -774,6 +836,37 @@ def main():
         return
     files, debs, system = inputs()
     paths = download(work / "cache", files, args.offline)
+    if args.action == "image":
+        need(not os.path.lexists(work / "e850-ov5647"), "기존 완성본을 보존합니다")
+        for name in ("fakeroot", "mke2fs", "debugfs", "e2fsck", "img2simg", "simg2img",
+                     "openssl", "qemu-aarch64-static", "modinfo", "modprobe", "depmod",
+                     "dtc", "fdtoverlay", "patch", "aarch64-linux-gnu-objcopy"):
+            need(shutil.which(name, path=host_env()["PATH"]), "호스트 도구 누락 " + name)
+        recipe = runpy.run_path(str(TOOLS / "e850_image.py"))
+        if args.mali:
+            recipe["mali_input"](args.mali)
+        else:
+            print("GPU_USERSPACE_NOT_INCLUDED: --mali 인자가 없어서 OpenCL이 제외됩니다", flush=True)
+        folder = args.kernel_dir.expanduser().absolute() if args.kernel_dir else work / "linux"
+        if not os.path.lexists(folder):
+            need(args.kernel_dir is None, "지정한 통합 커널 경로가 없습니다")
+            kernel_command(work, args.jobs, args.offline)
+            platform_modules(folder, args.jobs)
+        else:
+            need(folder.resolve(strict=True) == folder and folder.stat().st_uid == os.getuid()
+                 and not folder.stat().st_mode & 0o077, "개인용 빌드 폴더 필요")
+            src = folder / "vendor-src"
+            need(src.is_dir() and not src.is_symlink(), "커널 소스 폴더 확인")
+            tree = git_at(src, "write-tree")
+            if tree == BASE_TREE and args.kernel_dir is None:
+                platform_modules(folder, args.jobs)
+            else:
+                need(tree == PLATFORM_TREE, "통합 빌드가 필요합니다")
+        if not os.path.lexists(work / "debian-arm64.tar"):
+            debian_command(work, paths, debs, system, args.offline, args.engine)
+        debian_sha = cached_debian(work, system)
+        recipe["compose"](work, folder, paths, debs, system, debian_sha, args.mali)
+        return
     if args.action == "debian":
         debian_command(work, paths, debs, system, args.offline, args.engine)
         return
