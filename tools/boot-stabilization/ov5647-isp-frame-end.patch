@@ -1,0 +1,134 @@
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+@@ -28,0 +29 @@
++#include "is-device-csi.h"
+@@ -275,0 +277,91 @@
++/* SC_CMMN_MISC_CTRL.fst_stby_ctr. Request sleep in vertical blank,
++ * not after a line in the middle of an OTF input frame. */
++#define OV5647_SC_MISC_CTRL	0x3021
++#define OV5647_STBY_AT_LINE	BIT(5)
++
++static struct is_device_csi *ov5647_preview_csi(struct v4l2_subdev *sd,
++					       struct is_cis *cis)
++{
++	struct is_device_sensor *sensor = v4l2_get_subdev_hostdata(sd);
++	struct is_device_csi *csi;
++
++	/* The approved sensor-only RAW path has no ischain. */
++	if (cis->cis_data->cur_width != 640 || cis->cis_data->cur_height != 480)
++		return NULL;
++	if (!sensor)
++		return ERR_PTR(-ENODEV);
++	if (!sensor->ischain || test_bit(IS_SENSOR_STAND_ALONE, &sensor->state))
++		return NULL;
++	if (sensor->sensor_id != SENSOR_NAME_OV5647 || !sensor->subdev_csi)
++		return ERR_PTR(-ENODEV);
++	csi = v4l2_get_subdevdata(sensor->subdev_csi);
++	return csi ? csi : ERR_PTR(-ENODEV);
++}
++
++static int ov5647_select_vblank(struct is_cis *cis)
++{
++	u8 high, low, old, value;
++	int ret;
++
++	ret = ov5647_read(cis, OV5647_REG_CHIPID_H, &high);
++	if (!ret)
++		ret = ov5647_read(cis, OV5647_REG_CHIPID_L, &low);
++	if (ret)
++		return ret;
++	if (((high << 8) | low) != OV5647_CHIP_ID)
++		return -ENODEV;
++	ret = ov5647_read(cis, OV5647_SC_MISC_CTRL, &old);
++	if (ret)
++		return ret;
++	if (old == 0xff)
++		return -EIO;
++	if (old & OV5647_STBY_AT_LINE) {
++		ret = ov5647_write(cis, OV5647_SC_MISC_CTRL, old & ~OV5647_STBY_AT_LINE);
++		if (ret)
++			return ret;
++	}
++	ret = ov5647_read(cis, OV5647_SC_MISC_CTRL, &value);
++	if (ret)
++		return ret;
++	if (value != (old & ~OV5647_STBY_AT_LINE))
++		return -EIO;
++	probe_info("OV5647 preview standby 3021=%02x->%02x\n", old, value);
++	return 0;
++}
++
++/* CSIS publishes vblank_count at frame end, after dropping vvalid. Keep
++ * both MIPI lanes and the clock available until FS and FE match and no
++ * new FS arrives for one nominal VGA period. A delay alone is not ACK. */
++static int ov5647_drain_preview(struct is_cis *cis, struct is_device_csi *csi)
++{
++	const u32 frame_us = cis->cis_data->min_frame_us_time;
++	int i, ret, count;
++	u8 state;
++
++	ret = ov5647_write(cis, OV5647_REG_SW_STANDBY, 0x00);
++	if (ret)
++		return ret;
++	if (frame_us < 15000 || frame_us > 17000)
++		return -ERANGE;
++	for (i = 0; i < 12; i++) {
++		count = atomic_read(&csi->fcount);
++		if (!count || atomic_read(&csi->vvalid) ||
++		    atomic_read(&csi->vblank_count) != count) {
++			usleep_range(frame_us / 4, frame_us / 4 + 500);
++			continue;
++		}
++		usleep_range(frame_us, frame_us + 1000);
++		if (atomic_read(&csi->vvalid) || atomic_read(&csi->vblank_count) != count ||
++		    atomic_read(&csi->fcount) != count)
++			continue;
++		ret = ov5647_read(cis, OV5647_REG_SW_STANDBY, &state);
++		if (ret)
++			return ret;
++		if (state & 1)
++			return -EIO;
++		probe_info("OV5647 preview CSI drained FS=FE=%d\n", count);
++		return 0;
++	}
++	return -ETIMEDOUT;
++}
++
+@@ -281,0 +374 @@
++	struct is_device_csi *csi;
+@@ -296,0 +390,11 @@
++	csi = ov5647_preview_csi(subdev, cis);
++	if (IS_ERR(csi))
++		return PTR_ERR(csi);
++	if (csi) {
++		ret = ov5647_select_vblank(cis);
++		if (ret) {
++			err("OV5647 preview standby select failed (%d)", ret);
++			return ret;
++		}
++	}
++
+@@ -316,0 +421,2 @@
++	struct is_device_csi *csi;
++	int drain = 0;
+@@ -323 +429,12 @@
+-
++	FIMC_BUG(!cis->cis_data);
++
++	csi = ov5647_preview_csi(subdev, cis);
++	if (IS_ERR(csi))
++		drain = PTR_ERR(csi);
++	else if (csi && cis->cis_data->stream_on)
++		drain = ov5647_drain_preview(cis, csi);
++	if (drain)
++		err("OV5647 preview drain failed (%d)", drain);
++
++	/* Keep the existing park sequence on errors. Never report a
++	 * successful shutdown after a missing frame end or I2C error. */
+@@ -329 +446,2 @@
+-	if (!ret && cis->cis_data->cur_width == 640 && cis->cis_data->cur_height == 480)
++	if (!ret && (!csi || IS_ERR(csi) || !cis->cis_data->stream_on) &&
++	    cis->cis_data->cur_width == 640 && cis->cis_data->cur_height == 480)
+@@ -333,0 +452,2 @@
++	if (drain)
++		return drain;
