@@ -1,0 +1,13 @@
+[Unit]
+Description=E850 local shutdown requests from the desktop user
+
+[Socket]
+ListenStream=/run/e850-poweroff.sock
+SocketUser=e850
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

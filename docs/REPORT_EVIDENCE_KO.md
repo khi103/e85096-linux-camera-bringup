@@ -1,12 +1,14 @@
 # 최종 실습 가이드의 기능 검증 증거
 
-[DC와 OV5647만으로 시작한 실기기](archive/20261217-independent-power_KO.md)에서 2026-12-17 11:27~11:30 KST POWER 1회와 PC 자동 Xfce 표시, 아이콘 실행 및 종료를 확인했다. 기본 부팅 변경 b4b6395, 시각 복원 적용 전 소스 기준 13d816d, OV5647 앱 287b3bef…와 PC 5bbf2897…를 사용했다. WSL 비공개 `e850-dc-visible-kxbys9ze`의 `xfce-first.png`와 `xfce-final.png`는 같은 창의 시점 차이, `preview-640x480.bggr10le`는 센서 입력, `metrics.json`은 창 갱신 및 주파수·온도 표본을 보여 준다. 전체 경로는 RAW10 → NumPy/LUT → Xvnc → SSH 터널 → PC 뷰어다. 19.33 fps는 공유 버퍼 수신 속도, 19.6 fps는 앱이 보고한 표시 속도다. 첫 시험의 외관 사진은 없다. 보드 이동 후 촬영할 `e850-dc-ov5647-remote.jpg`는 미확보다. 빈 J1·UART 단자와 DC 케이블, 카메라 리본, 실물 색 물체와 원격 창을 한 화면에 담는다. 장치 식별자·계정 정보는 가린다.
+[GUI 종료와 두 번째 독립 기동](archive/20261217-independent-power_KO.md). 11:49:23 KST 4701487a3866.json은 종료 후 루트 ro 및 마지막 UTC 저장, 11:53:17 Windows 로그 857 B는 자동 뷰어 복귀를 보여 준다. `e850-dc-clock-72swixlo.json`은 이동 후 NTP 동기화와 종료 아이콘 시작 실패가 함께 들어 있는 원본이다. 이를 `e850-ui-result-qtd778c5`와 대조하면 수정된 두 설치기와 실패 0, Xfce 무중단을 확인할 수 있다. 두 부팅은 각각 76283b10…과 a8de9c23…이다. 955086c 이후 PowerOff.desktop 278fcdba…, e850-power.py b5b79c59…, install-icon.py 18ba3c3d…를 적용했다.
+
+[DC와 OV5647만으로 시작한 실기기](archive/20261217-independent-power_KO.md)에서 2026-12-17 11:27~11:30 KST POWER 1회와 PC 자동 Xfce 표시, 아이콘 실행 및 종료를 확인했다. 기본 부팅 변경 b4b6395, 시각 복원 적용 전 소스 기준 13d816d, OV5647 앱 287b3bef…와 PC 5bbf2897…를 사용했다. WSL 비공개 `e850-dc-visible-kxbys9ze`의 `xfce-first.png`와 `xfce-final.png`는 같은 창의 시점 차이, `preview-640x480.bggr10le`는 센서 입력, `metrics.json`은 창 갱신 및 주파수·온도 표본을 보여 준다. 전체 경로는 RAW10 → NumPy/LUT → Xvnc → SSH 터널 → PC 뷰어다. 19.33 fps는 공유 버퍼 수신 속도, 19.6 fps는 앱이 보고한 표시 속도다.
 
 [ISP 창 실측](archive/20261217-isp-icon_KO.md). 2026-12-17 08:50 KST e850-isp-status-wq0w_v3b.png는 Xfce의 입력 누락·서비스 미기동 안내 화면이다. 98764bd 직후 변경분의 해시와 재현 명령은 실행 기록에 있다. 실제 ISP 영상과 색·속도·종료 실측은 미확보다.
 
-[독립 기동 전 확인](archive/20261216-power-ready_KO.md). 남은 증거는 전원과 OV5647만 연결된 보드 전체 사진, 한 번의 기동 전후 부트 식별자 변경, Windows 자동 연결 로그와 Xfce 아이콘, 아이콘으로 연 영상의 프레임 진행과 종료 복귀다. 최종 시험 시 주소·계정·주변 인물과 센서의 사생활 노출을 피하고 PC 창과 보드를 함께 기록한다.
+[독립 기동 준비](archive/20261216-power-ready_KO.md) 뒤 실물 사진은 보드를 옮긴 다음 사용자가 촬영했다. 11:53:17 KST 자동 연결, 12:00 KST 움직이는 컬러 영상과 촬영 여부를 사용자에게 확인했다. 원본 파일명·정확한 촬영 시각·사진 해시와 구도는 아직 미확인이다. 자료 관리용 권장 이름은 `e850-dc-ov5647-remote.jpg`다. 공개 전 계정·인물·네트워크 주소·기기 식별자·위치 메타데이터를 제거한다.
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 하드웨어 ISP는 [기술적 근거와 사용자 결정](archive/20261216-isp-decision_KO.md)에 따라 제외한다. [카메라 주파수 요청과 실측](archive/20261216-cam-request_KO.md)에서 Xfce 아이콘 실행 전후 CAM은 650000 → 670000 → 650000 kHz로 변했다. 독립 POWER와 PC 신규 로그인은 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 거쳐 [기본 부팅](archive/20261216-ov-fit-trial_KO.md)과 [독립 전원](archive/20261217-independent-power_KO.md)에서 원격 제어를 확인했다. [카메라 DVFS](archive/20261216-cam-request_KO.md)는 650000 → 670000 → 650000 kHz로 변했다. 새 Windows 로그인부터의 자동 시작은 아직 별도로 확인하지 않았다.
 
 WSL 비공개 e850-cam-qos-3l24cm42는 기본 부팅 31208d08…에서 변경된 서비스의 Xfce 실행 창과 주파수 35개 표본을 기록했다. e850-platform-obs-f3096801ca7d.json에서 7.255초 동안 DMA 137장, 공유 버퍼 게시 134장, 최고 48°C 및 대기 복귀를 확인했다. 표시 로그에서 변환 133장, Tk 표시 132회이며 표시창의 중간 측정값은 18.6 fps다. 드라이버의 cur_freq 보고값과 실제 전압·클럭 계측, PC 화면의 동영상 프레임 수를 구분한다. 별도 촬영을 반복하지 않고 최종 통합 시 케이블 없는 보드와 원격 창을 한 화면에 담는다.
 

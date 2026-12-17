@@ -14,7 +14,7 @@
 
 [OV5647 ISP 시험 아이콘](archive/20261217-isp-icon_KO.md)은 현재 세션에서 준비 상태만 확인했다. 실제 영상은 기존 OV5647 Camera 아이콘으로 본다. ISP 아이콘과 임시 파일은 정상 설치 목록에서 제외한다.
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. [카메라 주파수 요청과 실측](archive/20261216-cam-request_KO.md)에서 Xfce 아이콘 실행 전후 CAM은 650000 → 670000 → 650000 kHz로 변했다. 독립 POWER와 PC 신규 로그인은 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 거쳐 [기본 부팅](archive/20261216-ov-fit-trial_KO.md)과 [독립 전원](archive/20261217-independent-power_KO.md)에서 원격 제어를 확인했다. [카메라 DVFS](archive/20261216-cam-request_KO.md)는 650000 → 670000 → 650000 kHz로 변했다. 새 Windows 로그인부터의 자동 시작은 아직 별도로 확인하지 않았다.
 
 아이콘으로 프리뷰를 시작하면 카메라 서비스가 현재 보드의 전면 프리뷰용 DT 설정을 읽고 촬영 중에만 CAM에 최소 주파수를 요청한다. 창을 닫으면 요청을 해제한다. 보드 Linux 셸에서 `cat /sys/class/devfreq/17000040.devfreq_cam/cur_freq`로 시작 전·재생 중·종료 후의 드라이버 값을 비교할 수 있다. `journalctl -b -u e850-camera@e850 -o cat`에서 CAM_REQUEST, LIVE, CAM_RELEASE, RELEASED, READY 순서와 센서 대기 복귀를 확인한다. 파일이 없거나 정책이 다르면 DT와 devfreq 드라이버, misc 장치 제공 여부를 먼저 확인한다. 장치 권한이나 주파수 상한을 변경하지 않는다.
 
@@ -158,7 +158,7 @@ HDMI는 보드 Linux 셸에서 `systemctl status e850-hdmi-init.service --no-pag
 
 2026-12-15 현재 단일 설치 파일은 준비 중이다. [최종 설치 구성](RELEASE_COMPOSITION_KO.md)에서 지원 조건과 검증 계획을 확인한다. 설치가 끝난 U-Boot에서 시작해 PC에서 설치 파일을 한 번 실행하고, 보드 인식 결과와 쓰기 대상을 확인한 뒤 최초 네트워크와 계정을 등록하는 흐름이다. U-Boot만 있다는 사실로 Linux 영역의 존재나 크기를 판단할 수 없다. 파티션이 확인되기 전에는 과거 학생 보드의 쓰기 명령을 실행하지 않는다.
 
-학생 보드에서는 Wi-Fi 연결 후 유선 Windows PC의 `E850 Linux` 바로가기로 Openbox 화면과 `E850 $` 터미널을 열고 실제 입력을 확인했다. 전원만 연결한 상태의 자동 접속과 카메라 연속 영상은 최종 검증이 남아 있다.
+등록된 유선 Windows PC에서 [자동 접속과 카메라 연속 표시](archive/20261217-independent-power_KO.md)를 확인했다. 처음 설치할 때의 Openbox 터미널은 이후 Xfce 데스크톱과 패널을 추가했다.
 
 > **2026-12-12 18:46 KST 갱신:** r3/OV/DVS/Ethernet/BT 및 실제 EMS/TMU/진단 모듈, initramfs 구성과 설치 서비스의 비공개 입력 보존 PASS. 두 원본 증거를 실제 대조하여 동일 release/config delta 및 모듈 export CRC 호환성을 검증했다. 신규 실습자용 빌드 구성과 잔여 차단 조건은 [RELEASE_COMPOSITION_KO.md](RELEASE_COMPOSITION_KO.md) 우선. 독립 재현 및 최신 후보 실기기 검증은 미완료. 아래는 역사적 구현 경로이며 새 PC에서 그대로 실행할 설치기가 아니다.
 
@@ -217,7 +217,7 @@ git rev-parse HEAD
 | 17 | U-Boot env 저장 및 LDFW/자동 부팅 | e850-auto-v2.py, STEP29-4 | env reload, LDFW decryption, reset 자동 systemd boot |
 | 18 | Alternate GPT 복구 | e850-gpt-repair.py, STEP29-5 | 보조 7 sectors, primary CRC 유지, 오류 소멸 |
 | 19 | 잔여 Kernel/driver 개선 | e850-kernel-cleanup.py, STEP29-6 | host/실보드 r2 boot/autofs PASS |
-| 20 | POWER 단독 부팅, USB 접속, HDMI/OV5647 | 최신 [HANDOFF](HANDOFF_KO.md) | POWER/USB PASS; HDMI/OV5647 미검증, DVS 별도 |
+| 20 | POWER 단독 부팅, USB 접속, HDMI/OV5647 | 최신 [HANDOFF](HANDOFF_KO.md) | 독립 기동·자동 원격·수동 컬러 통과, HDMI는 별도 실측, DVS 보류 |
 
 ## 3. 실제 명령을 찾고 사용하는 방법
 
@@ -267,7 +267,7 @@ STEP25의 실제 승인된 readback 명령, STEP26의 두 수정 스크립트와
 
 ### 6.1 일반 계정 데스크톱
 
-12월 15일 14:46 현재 보드에서 서비스 설치와 실행을 확인했다. 아래는 새 보드에서 동일 파일을 적용하기 위한 명령 예시다. 기존 보드에 다시 적용하지 않는다. 별도 보드의 재현과 독립 POWER 후 자동 실행 검증은 남아 있다.
+12월 15일 14:46 현재 보드에서 서비스 설치와 실행을 확인했다. 아래는 새 보드에서 동일 파일을 적용하기 위한 명령 예시다. 기존 보드에 다시 적용하지 않는다. 이후 독립 POWER 후 자동 실행까지 확인했다. 별도 보드 재현은 남아 있다.
 
 1. Debian에서 `systemctl is-active e850-platform.service`가 active인지 확인한다. `getent passwd`에서 이 보드의 사용자가 관리하는 일반 로그인 계정(UID 1000 이상 60000 미만)을 찾는다. `command -v Xtigervnc tigervncpasswd xauth openbox xterm python3`와 로컬 TCP 15990 및 X :90 미사용을 확인한다.
 2. 관리자 셸에서 `account=일반계정명`에 본인의 계정을 지정한다. `runuser -u "$account" -- test -x /usr/local/bin`이 성공해야 한다. 기존 관리자 전용 libexec는 그대로 둔다. 설치할 두 파일, 서비스 인스턴스, 부팅 링크가 이미 있으면 설치를 중지하고 기존 설정을 대조한다.
@@ -300,7 +300,7 @@ Windows에서 `E850 Linux` 바로가기 또는 PowerShell `& "$env:LOCALAPPDATA\
 정상 종료 후 DC를 유지한 POWER 부팅에서 CPU8 Debian 및 HDMI 화면을 확인했다. DC를 완전히 분리한 뒤 다시 공급하는 조건과 수정 후 자동 Wi-Fi·원격 GUI 접속은 검증을 기다린다. 종료할 때는 Debian에서 `systemctl poweroff`로 정상 종료하고, 파일시스템 해제와 `Power down` 완료를 확인한 뒤 전원을 분리한다. 전원 표시등만으로 Linux 종료 여부를 판단하기 어렵다. 부팅 뒤에는 현재 DHCP 주소와 PC로 향하는 회신 경로를 확인한다.
 
 - 커널 원본과 WLAN 모듈 보정의 경로·해시·귀속은 [빌드 구성의 WLAN 항목](RELEASE_COMPOSITION_KO.md#6-wlan-원본수정적용-대응-2026-12-15)을 따른다. Debian 12 ARM64에서 이미 검증된 임시 802.1X TTLS/PAP 구성은 시스템 CA와 서버 도메인을 확인하고 IPv4 DHCP를 사용한다. 새 실습의 AP 및 계정은 해당 네트워크 운영자가 승인한 값을 현장에서 입력한다.
-- 학생 보드에서 WLAN 펌웨어 초기화, 저장한 계정의 WPA2-EAP/CCMP 인증과 실제 DHCPv4, 프로필·교체 모듈·DHCP 설정 저장, 새 인덱스 선택과 부팅 서비스 활성화를 확인했다. 수정된 부팅 프로그램도 보드에 반영했다. 별도 Xvnc/Openbox 구동이 확인됐다. 부팅 시 자동 연결, 승인된 유선 PC에서 SSH/SFTP 및 SSH 터널 경유 GUI와 카메라 확인, 링크 복구 및 최종 통합 프로필의 독립 POWER는 미완료다. 깨끗한 환경에서 실행할 설치·검증 절차와 적법한 펌웨어 취득 경로가 남아 있다.
+- 학생 보드에서 WLAN 펌웨어 초기화, 저장한 계정의 WPA2-EAP/CCMP 인증과 실제 DHCPv4, 프로필·교체 모듈·DHCP 설정 저장, 새 인덱스 선택과 부팅 서비스 활성화를 확인했다. 수정된 부팅 프로그램도 보드에 반영했다. 독립 POWER 후 SSH·SFTP·Xfce 자동 접속 및 카메라 수동 실행을 확인했다. 정상적인 일시 단절 후 재접속과 초기 구축은 구분한다.
 - 기존 실패에서 ACM 확인과 복구는 [HANDOFF](HANDOFF_KO.md), 실행 코드와 결과의 대응은 [실험 기록](EXPERIMENT_LOG.md)에서 확인한다. 기존 `/run` 경로와 대상 상태를 사용하는 진단기는 학생 보드의 이력 재개에 사용한다.
 - [보고서 증거 목록](REPORT_EVIDENCE_KO.md)은 재사용하는 실제 자료와 각 통합 검증에서 남길 사진·프레임·측정값을 연결한다.
 - Windows 유선 PC에는 OpenSSH와 `Find-NetRoute`가 있다. 실습 PC에서 보드 DHCP 주소의 선택 경로는 PowerShell `Find-NetRoute -RemoteIPAddress <board-ip>`로, 보드의 회신 경로는 Debian `ip -4 route get <pc-ip>`로 확인한다. Windows x64 뷰어 입력은 설치가 필요 없는 TigerVNC `vncviewer64-1.16.2.exe`다. 내려받은 파일에서 PowerShell `Get-AuthenticodeSignature`의 `Valid`와 SHA-256 `58396d99556026da6b906c9ed51ad6cb5c840cc3fb65e53653c52ca5a80bfad9`를 확인했다. 실제 GUI 조작은 인증된 SSH 터널의 로컬 수신 주소를 사용해 시험한다. [TigerVNC 1.16.2 공식 Windows 뷰어](https://sourceforge.net/projects/tigervnc/files/stable/1.16.2/vncviewer64-1.16.2.exe/download), [Microsoft Find-NetRoute](https://learn.microsoft.com/en-us/powershell/module/nettcpip/find-netroute)
@@ -684,7 +684,7 @@ Explicit INSPECT-ECT approval for one RAM-only staging + load of existing verifi
 
 ## 최종 동작 기준
 
-보드에 DC 전원과 센서만 연결하고 POWER를 한 번 누르면 Debian·Wi-Fi·SSH·Xfce가 기동하고, 로그인된 유선 실습 PC에서 인증 터널과 뷰어가 자동으로 열려 보드 바탕화면이 나타나야 한다. HDMI·USB·UART, PC 접속 명령 및 뷰어 수동 실행 없이 접속해야 한다. 카메라는 자동으로 켜지지 않는다. 원격 Xfce 바탕화면의 카메라 아이콘을 사용자가 누를 때만 실시간 컬러 프리뷰를 시작한다. 창을 닫으면 촬영을 종료하고 자원을 해제한다. 실제 원격 제어·파일 전송과 일시 단절 후 재접속도 확인한다. 최초 인증 설정은 별도다. 전체 동작은 미검증이다.
+보드에 DC 전원과 센서만 연결하고 POWER를 한 번 누르면 Debian·Wi-Fi·SSH·Xfce가 기동하고, 로그인된 유선 실습 PC에서 인증 터널과 뷰어가 자동으로 열려 보드 바탕화면이 나타나야 한다. HDMI·USB·UART, PC 접속 명령 및 뷰어 수동 실행 없이 접속해야 한다. 카메라는 자동으로 켜지지 않는다. 원격 Xfce 바탕화면의 카메라 아이콘을 사용자가 누를 때만 실시간 컬러 프리뷰를 시작한다. 창을 닫으면 촬영을 종료하고 자원을 해제한다. 실제 원격 제어·파일 전송과 일시 단절 후 재접속도 확인한다. 최초 인증 설정은 별도다. 학생 보드에서 로그인된 PC로의 자동 접속과 수동 촬영을 실측했다. 새 Windows 로그인부터의 자동 대기는 별도다.
 
 ## 독립 전원과 자동 접속
 
@@ -709,3 +709,28 @@ Windows는 등록한 사용자로 로그인하고 유선 인터넷과 Tailscale�
 4. 이후 기동에서 `journalctl -b -u fake-hwclock.service -o short-monotonic`과 `systemctl show fake-hwclock.service wpa_supplicant@wlan0.service -p ActiveEnterTimestampMonotonic`으로 시각 복원이 인증보다 빠른지 확인한다. 인증 지연 진단은 [실측 기록](archive/20261217-independent-power_KO.md)에서 확인한다.
 
 이 방법은 마지막 정상 종료 시각을 하한으로 복원한다. 전원이 꺼져 있던 시간은 계산하지 않는다. 장기간 보관하거나 인증서가 교체되어 저장 시각이 인증서 시작보다 이른 경우에는 관리 콘솔에서 정확한 UTC를 다시 설정하고 저장한다. `force` 옵션은 사용하지 않는다.
+
+### 원격 화면에서 파일 열기와 보드 종료
+
+기본 Xfce 설치 후 사용하는 일반 계정은 이 구성에서 `e850`이다. 새 보드에서 다른 계정을 사용한다면 `SocketUser`, 종료 프로그램의 계정 조회, 서비스의 인스턴스 이름을 같은 계정으로 맞춘다. 계정 번호·IP·기기 키는 복사하지 않는다. 기존에 운영하는 시스템에서는 설치된 파일과 서비스부터 대조하고 사용자의 변경을 덮어쓰지 않는다.
+
+1. **대상 Debian 관리자 셸**에서 `timedatectl set-timezone Asia/Seoul`로 표시 시간대를 지정한다. Debian의 `/etc/timezone`을 참조하는 도구를 쓰면 이 파일도 백업한 뒤 `Asia/Seoul` 한 줄로 맞춘다. `date +%Z%z`가 `KST+0900`인지 확인한다. 다른 지역에서는 해당 IANA 시간대를 사용한다. RTC 기준은 UTC로 유지한다.
+2. 별도 시각 동기화 공급자가 없는 Bookworm에 [검증한 패키지 구성](RELEASE_COMPOSITION_KO.md#네트워크-시각과-xfce-파일-관리자)을 적용한다. 최초 인증 이전의 `fake-hwclock`과 연결 이후의 `systemd-timesyncd`가 함께 필요하다. 이 보드는 DNS를 VPN 서비스에만 제공하므로 실험 당시 `time.google.com`의 IPv4 네 개를 `/etc/systemd/timesyncd.conf.d/60-e850.conf`에 넣었다. 신규 환경에서는 먼저 허용된 NTP 공급자와 주소를 확인한다. 같은 소스의 주소를 공백으로 구분하고 `[Time]` 아래에 `NTP=`로 지정한다. 다른 공급자와 혼용하지 않게 `FallbackNTP=`는 비운다. [Google 공개 시각 서비스](https://developers.google.com/time/faq)와 [Debian 설정 형식](https://manpages.debian.org/bookworm/systemd-timesyncd/timesyncd.conf.5.en.html)을 참고한다.
+3. **대상 Debian 관리자 셸**에서 `systemctl enable --now systemd-timesyncd.service` 후 `timedatectl show -p Timezone -p NTP -p NTPSynchronized`를 실행한다. 실제 연결 후 `Timezone=Asia/Seoul`, `NTP=yes`, `NTPSynchronized=yes`를 확인한다. `date -u`가 신뢰할 수 있는 PC 기준 시각과 맞을 때 `fake-hwclock save`를 실행한다. 오프라인 중의 오차는 정상적인 시각 응답을 받아야 보정된다.
+4. `Home`이나 `File System`에서 `could not find fallback FileManager application`이 뜨면 Thunar 외에 `xfce4-settings`와 `xfce4-helpers` 설치를 확인한다. 기본 MIME 캐시에 `inode/directory=thunar.desktop;`가 등록되어 있어도 Xfce helper가 필요하다. 대상 Xfce 터미널에서 `xfce4-mime-helper --query FileManager`의 예상값은 `thunar`다. 두 아이콘에서 각각 `workspace`와 `File System` 창이 열려야 한다. 이 세션의 HOME은 `/run/e850-desktop-e850/workspace`이며 재부팅 시 사라진다. 남길 작업은 종료 전에 SFTP 또는 별도 영구 디렉터리에 저장한다.
+5. **대상 Debian 관리자 셸**에서 이 저장소의 [tools/desktop](../tools/desktop) 파일을 배치한다. 아래는 종료 기능을 처음 설치하는 경우다. 운영 중인 카메라의 파일을 교체하지 않는다.
+
+```bash
+set -eu
+test ! -e /opt/e850-power
+install -d -m 0755 /opt/e850-power
+install -m 0644 PowerOff.desktop install-icon.py e850-power.py /opt/e850-power/
+install -m 0644 e850-poweroff.socket e850-poweroff@.service e850-power-icon@.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now e850-poweroff.socket e850-power-icon@e850.service
+systemctl is-active e850-poweroff.socket e850-power-icon@e850.service
+```
+
+두 줄이 모두 `active`여야 한다. `Power Off`를 열어도 확인 전에는 종료하지 않는다. 창의 X, Esc, 기본 Cancel 또는 40초 무응답은 취소한다. 저장 중인 프로그램과 카메라를 닫고 실제 종료할 때만 확인창의 `Power Off`를 누른다. 보드의 동작등 소등을 확인한 뒤 전원을 분리한다. PC 뷰어가 닫히거나 DC 어댑터 표시등이 켜진 것만으로 보드의 종료 여부를 판단할 수 없다. 오류가 표시되거나 동작등이 남아 있으면 DC를 유지한 채 관리 콘솔에서 원인을 확인한다.
+
+최종 `install-icon.py`는 `/opt/e850-camera/`와 `/opt/e850-power/`에서 같은 버전을 쓴다. 처음 설치할 때에는 두 디렉터리에 모두 0644로 배치한다. 두 서비스는 Xfce가 이미 시작됐어도 `workspace`가 없는 상태일 수 있다. 설치기가 보호된 런타임 디렉터리를 확인하고 사용자 소유 0700으로 두 폴더를 생성한다. 기존 아이콘 파일이 다르거나 링크가 감지되면 덮어쓰지 않는다. 기존 보드에서는 [실제 수정·복구 기록](archive/20261217-independent-power_KO.md)을 참고하고 파일을 백업한 뒤 바꾼다. 최종 설치기 SHA256은 `18ba3c3d0a4385c2fd0583a593e2fa24cd6d2bed52e22dae5e42d856f1d479fa`다.

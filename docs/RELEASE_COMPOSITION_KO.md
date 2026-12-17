@@ -14,7 +14,7 @@
 
 [OV5647 ISP 시험 아이콘](archive/20261217-isp-icon_KO.md)은 현재 세션에서 준비 상태만 확인했다. 실제 영상은 기존 OV5647 Camera 아이콘으로 본다. ISP 아이콘과 임시 파일은 정상 설치 목록에서 제외한다.
 
-[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. [카메라 주파수 요청과 실측](archive/20261216-cam-request_KO.md)에서 Xfce 아이콘 실행 전후 CAM은 650000 → 670000 → 650000 kHz로 변했다. 독립 POWER와 PC 신규 로그인은 미검증이다.
+[OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 거쳐 [기본 부팅](archive/20261216-ov-fit-trial_KO.md)과 [독립 전원](archive/20261217-independent-power_KO.md)에서 원격 제어를 확인했다. [카메라 DVFS](archive/20261216-cam-request_KO.md)는 650000 → 670000 → 650000 kHz로 변했다. 새 Windows 로그인부터의 자동 시작은 아직 별도로 확인하지 않았다.
 
 카메라 서비스 tools/desktop/e850-camera.py의 SHA256은 287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9이다. 기존 앱은 c4ca9b9c…다. 커널과 DT는 동일하다. 이 구현에는 DT의 exynos_is@14440000/is_dvfs/table0/front_preview_cam과 interactive devfreq, /dev/cam_throughput이 필요하다. 단일 전면 프리뷰의 CAM 요청만 적용한다. ISP와 INT·MIF 시나리오 전체는 활성화하지 않는다. 주파수 정책 변경 앱은 기본 부팅을 확인한 뒤 설치했으며 다음 독립 기동에서 서비스 시작을 확인한다.
 
@@ -336,3 +336,17 @@ Debian Bookworm arm64의 [공식 fake-hwclock 0.12+nmu1 패키지](https://deb.d
 | `/etc/fake-hwclock.data` | 각 보드의 최초 설정과 정상 종료 때 생성하는 UTC 하한. 배포본에 실험 시각을 넣지 않는다. |
 
 `sysinit.target` 이전에 load, 종료 시 save를 실행한다. [최초 설정과 복구 순서](START_HERE_KO.md#dc-차단-뒤-첫-wi-fi-인증을-위한-시각-복원)를 따른다. 이 시험에서만 사용한 ACM 종료 확인 훅과 저널 공간 회수는 새 보드 설치 구성에서 제외한다.
+
+### 네트워크 시각과 Xfce 파일 관리자
+
+1. Debian Bookworm arm64 [systemd-timesyncd 252.39-1~deb12u2](https://deb.debian.org/debian/pool/main/s/systemd/systemd-timesyncd_252.39-1~deb12u2_arm64.deb) 62172 B, SHA256 `700be69248209d27e58ee0736f1460bc8acb10c1e717efc985ebd23dd5fd7714`. 보드의 systemd와 libsystemd-shared도 이 버전이다. 새 rootfs에서는 systemd와 일치하는 패키지로 해결하며 기존 NTP 서비스와 충돌시키지 않는다. systemd-timesyncd.service 원본 `0e2cc5ea697a01cf8eef93cbadaaa029d23fb9759af459315ee0b3a349214303`을 유지했다. 설정 파일은 아래와 같다. 외부 네트워크 연결 전에도 로컬 시각 복원은 가능해야 하므로 네트워크 도달을 sysinit의 필수 조건으로 추가하지 않는다.
+
+```ini
+[Time]
+NTP=216.239.35.0 216.239.35.4 216.239.35.8 216.239.35.12
+FallbackNTP=
+```
+
+2. [Xfce 기본 패키지](../tools/desktop/xfce-packages.json)에 [누락된 패키지 6개](../tools/desktop/xfce-file-manager-packages.json)를 추가한다. 두 명세의 순서는 패키지 이름·버전·아키텍처·Debian 상대 경로·SHA256·바이트 수·설치 KiB다. 경로는 `https://deb.debian.org/debian/` 기준이다. 서명된 Bookworm arm64 색인과 대조한다. `xfce4-settings`가 실행할 helper와 `/etc/xdg/xfce4/helpers.rc`를 제공하고, `xfce4-helpers`가 Thunar 실행 규칙을 제공한다. `python3-urllib3`, `python3-six`, `libupower-glib3`, `libxklavier16`은 보드에서 빠진 종속성이다. 설치 시 합계 6517 KiB이며, 추가 데스크톱 세션을 시작하지 않는다.
+3. 서명된 저장소가 연결된 대상 Debian root라면 `apt-get install --no-install-recommends systemd-timesyncd xfce4-settings xfce4-helpers`로 설치할 수 있다. 실제 보드에서는 네트워크 시각 패키지와 Xfce 패키지를 나눠 설치했다. 오프라인에서는 각 묶음의 검증된 deb만 들어 있는 디렉터리에서 `dpkg --no-act --install ./*.deb` 후 `dpkg --install ./*.deb`와 `dpkg --audit`로 확인한다. 미충족 항목은 같은 배포판의 일치하는 패키지로 해결한다. 학교 인증 자료와 개인 파일은 포함하지 않는다.
+4. [Power Off](../tools/desktop/PowerOff.desktop) → [일반 사용자 확인창](../tools/desktop/e850-power.py) → [계정 전용 Unix 소켓](../tools/desktop/e850-poweroff.socket) → [단일 요청 서비스](../tools/desktop/e850-poweroff@.service) → `systemctl --no-block poweroff`. [아이콘 설치 유닛](../tools/desktop/e850-power-icon@.service)이 Xfce 기동 뒤 휘발성 바탕화면을 채운다. 응답할 계정은 e850으로 제한한다. 접근 권한은 해당 계정에 부여되며 확인창과 일회 값은 오조작과 재전송 방지 수단이다. 동일 계정의 다른 프로그램과 별도의 보안 경계를 만들지는 않는다. 종료 서비스는 임의 명령·강제 종료·재부팅을 받지 않는다. 관리자 암호, 전역 sudo 규칙이나 Xfce의 `NoNewPrivileges`는 변경하지 않았다. [설치 및 사용법](START_HERE_KO.md#원격-화면에서-파일-열기와-보드-종료), [적용 전후 실측](archive/20261217-independent-power_KO.md)을 참고한다.

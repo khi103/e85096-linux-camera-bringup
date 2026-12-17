@@ -1,0 +1,15 @@
+[Unit]
+Description=E850 single local shutdown request
+
+[Service]
+ExecStart=/usr/bin/python3 -IB /opt/e850-power/e850-power.py --serve
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=80
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0077

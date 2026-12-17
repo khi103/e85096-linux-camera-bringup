@@ -5248,3 +5248,65 @@ RAW10 17 1023
 ## 2026-12-17 11:33 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
 
 COM12 UID 0, 76283b10… 동일 부팅. 기존 앱과 보호는 유지하고 시간대·네트워크 시각·보드 종료 아이콘을 준비한다. e850-platform-obs-4ba1590994ad.json e1d4f009e20d9109c8c9b3b672d48d7ee619046460ff08f4c7b8b186acce6b19. systemd 및 libsystemd-shared 252.39-1~deb12u2, Tk 8.6, 한글 글꼴 없음. 상태 running, 저장 오류 0, 활성 서비스 5개, 저지 작업 0. Bookworm 서명과 arm64 Packages.xz에서 systemd-timesyncd 62172 B 700be69248209d27e58ee0736f1460bc8acb10c1e717efc985ebd23dd5fd7714와 일치. 이전 종료 관측 파일 689b9a1b… 하나 확인. 데스크톱 NoNewPrivileges 유지, 사용자의 명시적 확인 뒤 전용 소켓에서 고정 동작 하나만 허용하는 구조를 채택했다.
+
+## 2026-12-17 11:37 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+표준 시각 질의에 보드가 응답을 받았다. 관리자 설치 전 전달 대역과 실제 패키지, 시각 비교를 확인했다. [Google Public NTP](https://developers.google.com/time/faq) time.google.com의 조회 당시 주소 집합 중 216.239.35.0에서 stratum 1, 왕복 0.0642초, 1797474955와 PC 1797474956. 현재 DNS는 VPN 전용이므로 [Debian timesyncd.conf](https://manpages.debian.org/bookworm/systemd-timesyncd/timesyncd.conf.5.en.html)의 명시적 NTP 목록을 사용하며, 신규 환경에서는 해당 시점의 주소를 재확인한다. 전송 대상 SHA256 일치 1건, 변조·링크 2종·대용량 4건 거부. 기존 컨트롤러의 보호를 유지해 무송신 4줄 최대 826 B, 내부 경로 컴파일. 시각 서비스 설치에 정상 종료 호출은 없다.
+
+## 2026-12-17 11:43 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+보드 NTP 동기화와 한국 시간 확인. 사용자가 보고한 Home·File System 오류는 설치된 Thunar까지 연결하는 FileManager helper 누락이다. GUI 종료와 폴더 실행 수정을 함께 적용한다. e850-platform-obs-ef4760e25121.json 9917e5650256b63313e88455818b4705c7de02bf9a9901b4afa0c395c49d308e, 1a376a1a2cae.json b668c1fc540c50a97e1967e12dee9cb300bad449d3221793de2e54f718c2b2ca. NTP_FINISH 3745, 45°C, 288813056 B 여유, active 재시작 0, 동기화 yes, 11:38:00 KST. 구형 /etc/timezone은 별도 UTC. Thunar 4.18.4-1·MIME·ldd 정상, xfce4-mime-helper·helpers.rc·thunar.desktop helper 없음. 공식 6개 설치 6517 KiB. 제어 디렉터리 미생성을 수정해 원본 재사용. 호스트 소켓 송신 제한 후 실제 WSL socketpair에서 종료 모의 1+7, 보호 2+8. WSL 단독 유닛 확인은 플랫폼 정의 누락, SSH 비관리자의 정의 조회 권한 없음. 저장소 플랫폼 유닛을 포함해 검증했다. 배치 1469528 B 무송신 4줄 최대 835 B, 전송 1+4 통과. 실제 설치는 보드에서 의존성·dpkg 모의 설치 확인 뒤 수행하며 종료는 호출하지 않는다.
+
+## 2026-12-17 11:45 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+시각대 파일의 상대 링크를 절대 문자열과 비교한 설치 검사 오류를 수정했다. 설치 전에 막혀 패키지는 미변경이며 이미 전달한 RAM 입력을 그대로 재사용한다. ec779b372731.json 9917e5650256b63313e88455818b4705c7de02bf9a9901b4afa0c395c49d308e, e11d674b5dac.json fb0010083d19e05f7dd6d696ff9ad3b3ef1162a64170d553d97f94f8525c4c16, 224a9c2324e7.json 842f0875532c6b50cba79233756fadf1ef4c0dfde0cf9a2b9d7320a789959ac6. 최초 검사 로그 5752fde22e30bac7d78eda655755b57926f1559447d4de2be346c0984b404974. 실물 ../usr/share/zoneinfo/Asia/Seoul, 최종 대상·배포본 해시·+0900 일치. 해당 검사 유닛만 reset-failed 후 running.
+
+## 2026-12-17 11:47 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+설치 직전 별도 함수의 shutil 이름 누락을 수정했다. 실제 패키지 설치 전이며 기존 RAM 전달본을 그대로 활용한다. 31af6f23c544.json 28985d4341b9b6dd4ad56061ea9dbb571a408aa46263f7da6975d77b62196f37, d0635a46de5c.json 0893e11145a30f7a1aaba4f55f3e1cd0358432bbc6a1962c1bf930d7451a9065. 실패 원문과 같은 2c4d55ba…의 누락 전역 1개, 수정본 0개. WSL에서 전체 전달 코드의 전역과 중첩 코드 대조, 무송신 6줄 최대 934 B.
+
+## 2026-12-17 11:48 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+기본 파일 관리자가 thunar로 연결됐다. Power Off 아이콘 0700, 선택 계정 전용 소켓 0600, 확인 후 취소 응답과 자동 활성화 통과. 사용자 종료 전 실제 폴더 창을 점검한다. a6ed921f8632.json 5aa1c624d83efd759f2474cc22f696d5266a0755610013d2dbe9d33d52787e18, e871b6645d00.json ba5531c03e688b94764d92c3e1cd8f084c00a2179d0e1207a0768a599652b74f, 이전 실패 로그 db4c7870f0d9abc1dbeef87951277fac941228286cd7e8b50cbfa0348ce1b585. 실제 systemd 의존성, dpkg 무기록 검사, 설치, reload, 활성화 각 rc 0. DESKTOP_FINISH 3808, 46°C, 280903680 B 여유. KST와 /etc/timezone 모두 Asia/Seoul, NTP yes, running, failed 0. /var/backups/e850-power-76283b10에 이전 시각 설정과 종료 관측본 보존. 현재 종료 관측은 이번 부팅에 한정한다. CHECK 이후 취소, FileManager thunar, 카메라 아이콘 해시 유지.
+
+## 2026-12-17 11:48 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+Xfce 기본 FileManager를 통해 Home과 File System이 각각 실제 Thunar 창으로 열리고 두 시험 창만 닫혔다. J1에서는 이번 부팅의 종료 관측만 준비한다. 종료는 보드 이동을 위한 GUI 확인 동작으로만 요청한다. 11:48 KST 기존 창 0개. Home workspace rc 0, 창 제목 SHA256 8d5e3d2d58883e4851d3af4fba39c8525e5171dffe0d3e320ac93ebe9907ed2a. File System rc 0, 2ce3e3d8db0c078b5e6dcb0c011bb37329df7a92d4a35b4bf7d1aab26466ecdd. 종료 뒤 0, 42→41°C. 종료 관측 PowerShell 파서와 무송신 경로 2줄 최대 763 B. GUI에서는 실제 파일을 저장한 다음 Power Off로 확인한다. 원격 창 소실만으로 DC 차단을 허용하지 않는다.
+
+## 2026-12-17 11:49 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+**사용자가 Xfce Power Off를 눌러 정상 종료한 실기기 검증 통과.** J1으로 루트 읽기 전용과 시각 저장을 확인했고 사용자가 동작등 소등을 확인했다. 보드 이동 후 DC만으로 자동 재연결과 새 NTP·아이콘의 영구 적용을 확인한다. 76283b10…에서 11:49:08 KST 수신 준비. 사용자 확인 버튼 뒤 11:49:23 KST LAST:ROOT_RO_CLOCK_SAVED:1797475763. e850-platform-obs-4701487a3866.json SHA256 9afbb96297515c3ca159be61a338a2aea39b23eb2e987b6c7b8f5b4c0406dbac. 11:49:24.691 KST viewer=disconnected. COM12·FTDI 0, 자동 대기 1. 모니터는 수신만 담당하며 종료를 지시하지 않았다. 일반 운용에는 J1이 필요하지 않다. LED는 사용자 관찰이고 UART 커널의 최종 문장과 전기적인 0 V는 계측하지 않았다.
+
+## 2026-12-17 11:53 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+**이동 후에도 POWER 한 번, Windows 뷰어 자동 접속 성공.** 11:53:17.149 KST session=0 desktop=True, 자동 부모 및 터널 연결 1개, 수동 실행 0, COM12 없음. 새 서비스와 시각의 실제 기동을 확인한다. 사용자가 DC 외 통신선을 분리하고 POWER 한 번으로 동작등이 켜졌다고 확인했다. E850 Remote의 Windows 기록 857 B 90195fe094030fe1cadd1d36733479f4c8507c673c1d3c5abaf4ef36bd440c6d, Windows 프로그램 5bbf2897…, 응답 정상. 대기 시간은 이동과 촬영 준비를 포함하므로 부팅 속도로 해석하지 않는다.
+
+## 2026-12-17 11:55 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+새 부팅 a8de9c23…에서 NTP·KST·Wi-Fi·자동 PC 접속 및 파일 관리자·카메라 아이콘을 확인했다. 종료 소켓은 active, 종료 아이콘만 workspace 생성 전 실행되어 실패했다. 일반 계정으로 현재 아이콘을 되살리고 다음 부팅의 선행 조건을 고친다. e850-dc-clock-72swixlo.json 2193 B 01e98989a254251f4aeed49a06526884c07b69547160526a69ae9afcc401d2ae. RTC·시스템·PC 일치, 1797476076.681초는 호스트 구간 [1797476075.095, 1797476076.831] 안이다. fake-hwclock 14.122초, NTP 서비스 15.080초, SSH 42.402초, 동기화 표시 yes, USB 분리, 37~39°C, ext4 오류 0. 최초 조회에서 is-system-running rc 1을 예외로 처리하여 개별 상태가 출력되지 않았다. e850-retrieve-err-0rs0kou4 537 B 1c948afb299b74e5e41272b45958fd9e106f8e03857b58acddcc6d70d592b113. 원본 유지, 재시작 없이 세부 상태부터 저장했다. Xfce Type=simple 32.706초, 종료 아이콘 32.715~32.921초 FileNotFoundError(workspace), 카메라 아이콘 32.838~33.044초 성공. 해당 계정의 Xfce 작업 폴더가 생성된 뒤 같은 설치 경로만 호출한다.
+
+## 2026-12-17 11:58 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+현재 화면에 Power Off를 복원했고 종료 없는 소켓 응답 확인도 통과했다. 두 아이콘 설치기가 신뢰한 runtime 하위에 workspace를 직접 준비하도록 수정했다. 사용자가 선택한 Windows SSH 개인 인증으로 영구 적용한다. 설치기 이전 버전 5a3c0dd0…, 이전 카메라 설치기 30698c8의 26d2fd72…와 실물 일치. 오류 기록 589 B 3868e8b58a821910583688cd5d76ecbd5821da97f809b092f486de7383cb59ad. 기존 오류 재현, 반대 순서 2·동시 3·거부 5건 WSL 통과. 수정한 설치기 18ba3c3d0a4385c2fd0583a593e2fa24cd6d2bed52e22dae5e42d856f1d479fa. 기존 SSH 관리자 명령의 TTY·그룹·계정·키 검증을 재사용했다. PowerShell 구문과 전송 본문 무송신 확인, 실물 적용 본문 c64f6b93afb03df5a705676288166ef938d46319d6b2c3a2c797916a99200376. 사용자 인증 정보는 PC SSH 창에서만 입력한다.
+
+## 2026-12-17 11:59 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+사용자 PC SSH 창이 정상 종료됐다. 보드 관리자 명령 rc 0. 실제 적용 파일과 현재 바탕화면을 비교하고 별도 빈 폴더로 최초 생성 순서를 확인한다. SSH_WINDOW_READY, SSH_EXIT=0. 인증 입력을 출력하거나 저장하지 않았다. 이전 두 설치기와 종료 실험 전용 훅은 /var/backups/e850-icons-a8de9c23로 보존하도록 적용했다. Xfce와 카메라 서비스 재시작이나 보드 전원 조작은 없다.
+
+## 2026-12-17 12:01 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+**독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 현재 a8de9c23…, USB·UART 없이 DC와 센서로 운용 중이다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다. 두 설치기 모두 18ba3c3d…로 확인, 종료 아이콘 서비스 active·status 0, Xfce 시작 시각 32.706809초 유지. 실제 보드에서 빈 임시 작업 폴더에 같은 소스와 경로만 분리해 종료 아이콘 선행 및 동시 생성을 확인했다. e850-ui-result-qtd778c5 312 B 6d202999f957b7080d1ba1c33279110d834d1be8a156a6f4df54918c0703f1a6. 변경 뒤 새 부팅에서 종료 아이콘 재생성, Windows 신규 로그인, 사용자 사진 파일의 이름·해시는 미확인이다. 사진이나 기존 통과 기록을 위해 전원 시험을 반복하지 않는다. 기존 두 설치기와 실험용 종료 훅은 백업에 보존했다.
+
+## 2026-12-17 12:03 KST · 설치 파일과 재현 문서 정리
+
+[독립 DC 상세 기록](archive/20261217-independent-power_KO.md)에서 WSL 명령 99개 해시와 바깥 셸을 확인했다. 종료 소켓·아이콘·실제 사용자 확인, 실패 이력과 실물 A/B를 [인수인계](HANDOFF_KO.md), [실습 가이드](START_HERE_KO.md), [구성](RELEASE_COMPOSITION_KO.md), [증거](REPORT_EVIDENCE_KO.md)에 구분했다. 이전 인수인계는 955086c에 온전히 남아 있다. 설치기 변경 후 별도 전원 시험은 하지 않았다. 주요 파일의 SHA256은 다음과 같다.
+
+```text
+278fcdba27a949d9ea6f3ba2e8da6feba973b99f0032502eaea1bce78cb678d8  tools/desktop/PowerOff.desktop
+18ba3c3d0a4385c2fd0583a593e2fa24cd6d2bed52e22dae5e42d856f1d479fa  tools/desktop/install-icon.py
+b5b79c59f41a9411e9e06f5b68f593b4211a8182f30cc876fefab31b03f9a79f  tools/desktop/e850-power.py
+8c7543454628314e71c150058ba3cb03b725ac08c63d5c32fdf2698b3a5e3493  tools/desktop/e850-power-icon@.service
+f60c02684d0e6a13f975801bc02dab3c5f155d5b8bcea2660965f3c00470048e  tools/desktop/e850-poweroff.socket
+a950dc2a3ea9b384926d78e2b8922c03546d47c6f0662a7814d9b9e3f56a54bc  tools/desktop/e850-poweroff@.service
+899083291ceefbb5d3b78b82713471c27eb8590da34f7c72ba251d8dce9c761c  tools/desktop/xfce-file-manager-packages.json
+```

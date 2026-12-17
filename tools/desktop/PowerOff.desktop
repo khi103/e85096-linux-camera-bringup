@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Power Off
+Name[ko]=보드 종료
+Comment=Save your work and shut down the E850 board
+Icon=system-shutdown
+Exec=/usr/bin/python3 -I /opt/e850-power/e850-power.py
+Terminal=false
+StartupNotify=false
