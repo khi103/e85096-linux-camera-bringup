@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 13:17 KST)
-- [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) OV5647 입력 검사를 추가한 비활성 모듈 32dcebb7… 빌드와 ABI 대조, 실제 ARM64 길이 검사 통과. 다음은 색 처리 구역과 상위 호출자 대조다.
+## 현재 재개 지점 (2026-12-17 13:19 KST)
+- [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 중립 후보 첫 항목에서 AE·AWB·감마·색 행렬을 포함한 7구역이 실제 삼성 ARM64 읽기와 일치했다. 다음은 상위 생성·적용·삭제 경로다.
 - [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) OV5647 ID 219의 커널 → DDK·RTA 등록 슬롯과 초기 보정 분기 모형 11건 일치. 다음은 초기 표 적용과 센서 제어 콜백 대조다. 실물 ISP 미기동.
 - [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
