@@ -5514,3 +5514,7 @@ F3 정지 수정 CIS와 감마 요청 변경을 조합했다. WSL 모의 요청 
 ## 2026-12-17 14:53 KST · [수정 CIS 비활성 배치와 재부팅 전 검증](archive/20261217-isp-eof_KO.md)
 
 실물 비활성 배치 9개 파일과 21모듈 선택 검사 통과. 활성 모듈 유지. 과거 로그와 재부팅 감시기 회귀 시험을 마쳤다. 다음은 check로 현재 상태를 확인한 뒤 FTDI가 수신 중일 때만 정상 재시작한다. 8a03369의 tx29와 root29를 순차 실행해 WSL 전송과 COM12 17개 명령을 완료했다. 비공개 e850-platform-obs-c27ab66ddd74.json e01dd08e36478a8fe46c2bad26d8e61a30d1aab2e59bff29acc5f5b64fa651e7. ISP_ROOT_STAGE_PASS_21_NO_LOAD, EXT4 0, systemd running, 45~50°C, 선택 파일 9개 대조. /run/e850-pair-c27ab66ddd74/stage.py를 고정했다. 기동부터 3268번까지 기존 두 실패의 원문 전체, 각 health·session 4건 및 현재 모듈·센서 대기를 확인하는 조건이다. 이미 기록한 오류는 재부팅 준비에만 구간 전체 해시와 위치를 고정해 분리하며 새 동일 오류와 로그 불연속은 차단한다. 과거 기록 기반 모형 19건, UART 모형 65개 대화와 6개 잘못된 입력 검출 통과. 이전 원본은 전체 eMMC 이미지 복구를 보장하지 않는다. 검사기 d1c06f59a08cbac2fe64cc398a68f9bde146aaa8a698b4dd0f8ff6affcccbe0c, 20개 명령 최대 912 B.
+
+## 2026-12-17 14:55 KST · [새 종료 경로의 실물 부팅 전 검사](archive/20261217-isp-eof_KO.md)
+
+실물 PREBOOT_CHECK_OK_3349_51000. 새 CIS 배치·두 종료 이력·저장 상태 확인. FTDI가 준비된 경우 이 부팅에서만 정상 재시작 한 번으로 수정 CIS를 선택한다. b87b49b, 비공개 e850-platform-obs-2464844589f2.json 03bd94742d2c46b9adc97a8f5872cfd878b6143c857b9c4a6558ea1d81249c52. 20/20, 세 구역 46~51°C, 남은 281712 KiB. 커널 기록 3349번까지 연결했고 9개 과거 오류 재확인. WSL 및 Windows 자식 코드 구문과 해시, 재시작 명령 1개 727 B, 부팅 후 관측 5개 최대 861 B를 검사했다. FTDI 수신 확인 후 현재 boot ID, 서비스, 기기 정지, 로그, 부팅 파일, 저장 쓰기 및 온도를 다시 확인하는 restart 분기에만 진입하고 한번만 booti 한다. initramfs 크기 0x2a42ab, CRC aabc6548. 오류 시 자동 반복·강제 전환 금지.
