@@ -61,4 +61,15 @@ int e850_collect_one(struct e850_session *s, struct e850_trial *t,
                      uint32_t request, uint64_t deadline_ns,
                      int (*check)(void *), void *ctx, int dirfd,
                      struct e850_observation *result);
+
+/* A single stream with at most one request in flight. Both planes are
+ * borrowed for the duration of publish() only. Copy the newest NV12 into
+ * an independent display buffer. Return 1 for orderly close or <0 on error.
+ * The optional BA81 pointer is for paired diagnostics after I0S DQBUF. */
+typedef int (*e850_publish)(void *ctx, uint32_t request, uint32_t frame,
+                            const uint8_t *nv12, const uint8_t *ba81);
+int e850_run_preview(struct e850_session *s, struct e850_trial *t,
+                     const struct e850_color *color, uint32_t count, uint64_t deadline_ns,
+                     int (*check)(void *), e850_publish publish, void *ctx,
+                     int paired, struct e850_observation *result);
 #endif

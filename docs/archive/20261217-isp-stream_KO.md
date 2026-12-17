@@ -1,0 +1,446 @@
+
+# OV5647 ISP 연속 요청과 입력·출력 비교
+
+[첫 실물 NV12](20261217-isp-eof_KO.md)는 프레임 끝과 DMA 반환이 맞아도 화질이 실패할 수 있음을 보였다. 부팅마다 달라지는 경로와 식별자를 포함한 아래 코드는 해당 시험의 기록이다. 다른 시스템의 설치 절차로 실행하지 않는다. 공급자 원본과 원시 영상은 비공개로 유지한다.
+
+### 초기 모의 장치 빌드에서 컴파일러가 지적한 결함
+
+WSL Ubuntu · SHA256 `1678dfd710262ff57965231d0f36473a6f96963494dc499795ba1168fb902ab2`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,tempfile,subprocess as sp,hashlib
+os.umask(0o077)
+d=P(tempfile.mkdtemp(prefix='e850-isp-stream-'))
+print('OUT',d,flush=True)
+h=P('/tmp/e850-ov-abi-cBTys0Tg')
+src=P('tools/desktop')
+def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+assert digest(src/'e850-isp-session.c')=='a00d7044d5c0f0c1add7cc383d0b57d62defcce95c5f9e305eb8ce418be2c4f8'
+assert digest(src/'e850-isp-frame.c')=='a932922e0a102e507b8cbe49d803f5ba0a9d21a9910329fe29e15ea93b6c2541'
+assert digest(h/'fimc-is-metadata_exynos3830.h')=='4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b'
+assert digest(src/'e850-isp-frame.h')=='f4271a71537e8f3141dea4683d947b8d4441031e808899029d72161522677b9e'
+assert digest(src/'e850-isp-session.h')=='c67941d3546fb656176903a4d5a371c32d2501e50a71f1b884aadd6eae23f103'
+assert digest(src/'e850_ov5647_color.py')=='3637a5d2317298981b108c014f67c99ddc02b0985549cc9ec2df2bcdc8dcffc3'
+m=P('/tmp/e850-isp-preview-1y2j7lso/mock.c')
+assert digest(m)=='5ebc01befc001fe571e56f4fe47e82f23eaf4fd3c228511e4d7eb0f5127a3cb5'
+s=m.read_text()
+def change(i,j):
+ global s
+ assert s.count(i)==1
+ s=s.replace(i,j)
+change('static int input,ctrl','static int ss1fmt,input,ctrl')
+change('mask=ctrl=input=0','mask=ctrl=input=ss1fmt=0')
+change('if(input)assert(ctrl==3);','if(input)assert(ctrl==3 && ss1fmt==1);')
+change('assert(fd!=120 && fd!=160 && ctrl==4);','''assert(fd!=120 && fd!=160);
+ if(fd==102 && op==VIDIOC_S_FMT){
+  assert(ctrl==3 && input==1 && ss1fmt==0);
+  ss1fmt++;
+ }else assert(ctrl==4 && ss1fmt==1 && input==7);''')
+change('s,E850_META,12','s,E850_META,1')
+change('m->rcount=12','m->rcount=1')
+change('int commands(void)','int format_ready(void){return ss1fmt*100+input;}\nint commands(void)')
+change('assert(s->shot.ctl.tonemap.mode==TONEMAP_MODE_CONTRAST_CURVE', '''const struct camera2_tonemap_ctl expected={.mode=TONEMAP_MODE_FAST};
+  assert(!memcmp(&expected,&s->shot.ctl.tonemap,sizeof(expected)));
+  assert(s->shot.ctl.tonemap.mode==TONEMAP_MODE_FAST''')
+change('static int syncs,','static unsigned generation;\nstatic int auxsync;\nstatic uint8_t *inter;\nstatic int syncs,')
+change('if(used==4)pixels=ptr;', 'if(used==4)pixels=ptr;\n if(used==2)inter=ptr;')
+change('  if(seed<2){','''  if(fd==21 && seq==10 && ((struct dma_buf_sync*)arg)->flags==3) {
+   assert(!active && seed==2 && syncs==2 && !auxsync && queued==4 && !delay && started && !stopped);
+   seed=seq=syncs=queued=0;delay=15;generation++;
+   if(bad==105)return reject(EIO);
+  }
+  if(fd==22){
+   assert(seq==10 && !active && syncs==1 && started==1 && !stopped);
+   unsigned flags=((struct dma_buf_sync*)arg)->flags;
+   assert(flags==(unsigned)(auxsync?5:1));
+   if(bad==106 && !auxsync && generation==1)return reject(EIO);
+   auxsync=!auxsync;
+   if(bad==107 && !auxsync && generation==1)return reject(EIO);
+   return 0;
+  }
+  if(seed<2){''')
+change('assert(fd==24 && started==1 && !stopped);','assert(fd==24 && started==1 && !stopped && !auxsync);')
+change('if(call==fail)return reject(EIO);','''if(call==fail)return reject(EIO);
+ if(op==VIDIOC_QBUF && generation==1 && bad>=111 && bad<=114 && queued==bad-111)return reject(EAGAIN);''')
+change('e850_validate_31s(s,E850_META,1)','e850_validate_31s(s,E850_META,generation+1)')
+change('pixels[i]=(uint8_t)i','pixels[i]=(uint8_t)(i+generation)')
+change('if(fd==102)((Shot*)meta[0])->shot.dm.request.frameCount=17;','''unsigned frame=(bad==103)?17:17+3*generation;
+ if(fd==102)((Shot*)meta[0])->shot.dm.request.frameCount=frame;
+ if(fd==122)memset(inter,1+generation,E850_BA81);''')
+change('m->fcount=17;m->findex=0;m->rcount=1;', '''m->fcount=frame;m->findex=0;m->rcount=generation+1;
+  if(generation==1 && bad==104 && fd==170)m->rcount--;''')
+change('bad=variant;fail=fault;delay=15;','generation=0;auxsync=0;bad=variant;fail=fault;delay=15;')
+change('assert(!active && !mask);','assert(!active && !mask && !auxsync);')
+change('int commands(void)','int frames(void){return generation+1;}\nint commands(void)')
+(d/'mock.c').write_text(s)
+for compiler,arch in [('gcc','host'),('aarch64-linux-gnu-gcc','arm64')]:
+ flags=[compiler,'-O2','-Wall','-Wextra','-Werror','-fPIC','-shared','-I'+str(src),'-I'+str(h),'-Wl,-z,defs,-z,now,-z,relro']
+ for k,files in [('mock',['-Wl,--wrap=ioctl,--wrap=fstat,--wrap=stat,--wrap=fcntl',d/'mock.c',src/'e850-isp-session.c']),('real',[src/'e850-isp-frame.c',src/'e850-isp-session.c'])]:
+  out=d/(arch+'-'+k+'.so')
+  sp.run(flags+files+['-o',out],check=True)
+  print(out.name,out.stat().st_size,digest(out))
+PY
+```
+
+### 모의 장치 수정과 WSL, ARM64 연속 수신 라이브러리 빌드
+
+WSL Ubuntu · SHA256 `dd1be5a8fed0f1a4bb9b826d59ecf63dd0cf47f8a0d2a516298f5c674a6e90d0`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,tempfile,subprocess as sp,hashlib
+os.umask(0o077)
+d=P(tempfile.mkdtemp(prefix='e850-isp-stream-'))
+print('OUT',d,flush=True)
+h=P('/tmp/e850-ov-abi-cBTys0Tg')
+src=P('tools/desktop')
+def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+assert digest(src/'e850-isp-session.c')=='a00d7044d5c0f0c1add7cc383d0b57d62defcce95c5f9e305eb8ce418be2c4f8'
+assert digest(src/'e850-isp-frame.c')=='a932922e0a102e507b8cbe49d803f5ba0a9d21a9910329fe29e15ea93b6c2541'
+assert digest(h/'fimc-is-metadata_exynos3830.h')=='4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b'
+assert digest(src/'e850-isp-frame.h')=='f4271a71537e8f3141dea4683d947b8d4441031e808899029d72161522677b9e'
+assert digest(src/'e850-isp-session.h')=='c67941d3546fb656176903a4d5a371c32d2501e50a71f1b884aadd6eae23f103'
+assert digest(src/'e850_ov5647_color.py')=='3637a5d2317298981b108c014f67c99ddc02b0985549cc9ec2df2bcdc8dcffc3'
+m=P('/tmp/e850-isp-preview-1y2j7lso/mock.c')
+assert digest(m)=='5ebc01befc001fe571e56f4fe47e82f23eaf4fd3c228511e4d7eb0f5127a3cb5'
+s=m.read_text()
+def change(i,j):
+ global s
+ assert s.count(i)==1
+ s=s.replace(i,j)
+change('static int input,ctrl','static int ss1fmt,input,ctrl')
+change('mask=ctrl=input=0','mask=ctrl=input=ss1fmt=0')
+change('if(input)assert(ctrl==3);','if(input)assert(ctrl==3 && ss1fmt==1);')
+change('assert(fd!=120 && fd!=160 && ctrl==4);','''assert(fd!=120 && fd!=160);
+ if(fd==102 && op==VIDIOC_S_FMT){
+  assert(ctrl==3 && input==1 && ss1fmt==0);
+  ss1fmt++;
+ }else assert(ctrl==4 && ss1fmt==1 && input==7);''')
+change('s,E850_META,12','s,E850_META,1')
+change('m->rcount=12','m->rcount=1')
+change('int commands(void)','int format_ready(void){return ss1fmt*100+input;}\nint commands(void)')
+change('assert(s->shot.ctl.tonemap.mode==TONEMAP_MODE_CONTRAST_CURVE', '''const struct camera2_tonemap_ctl expected={.mode=TONEMAP_MODE_FAST};
+  assert(!memcmp(&expected,&s->shot.ctl.tonemap,sizeof(expected)));
+  assert(s->shot.ctl.tonemap.mode==TONEMAP_MODE_FAST''')
+change('static int syncs,','static unsigned generation;\nstatic int auxsync;\nstatic unsigned char *inter;\nstatic int syncs,')
+change('if(used==4)pixels=ptr;', 'if(used==4)pixels=ptr;\n if(used==2)inter=ptr;')
+change('  if(seed<2){','''  if(fd==21 && seq==10 && ((struct dma_buf_sync*)arg)->flags==3) {
+   assert(!active && seed==2 && syncs==2 && !auxsync && queued==4 && !delay && started && !stopped);
+   seed=seq=syncs=queued=0;delay=15;generation++;
+   if(bad==105)return reject(EIO);
+  }
+  if(fd==22){
+   assert(seq==10 && !active && syncs==1 && started==1 && !stopped);
+   unsigned flags=((struct dma_buf_sync*)arg)->flags;
+   assert(flags==(unsigned)(auxsync?5:1));
+   if(bad==106 && !auxsync && generation==1)return reject(EIO);
+   auxsync=!auxsync;
+   if(bad==107 && !auxsync && generation==1)return reject(EIO);
+   return 0;
+  }
+  if(seed<2){''')
+change('assert(fd==24 && started==1 && !stopped);','assert(fd==24 && started==1 && !stopped && !auxsync);')
+change('if(call==fail)return reject(EIO);','''if(call==fail)return reject(EIO);
+ if(op==VIDIOC_QBUF && generation==1 && bad>=111 && bad<=114 && queued==bad-111)return reject(EAGAIN);''')
+change('e850_validate_31s(s,E850_META,1)','e850_validate_31s(s,E850_META,generation+1)')
+change('pixels[i]=(uint8_t)i','pixels[i]=(uint8_t)(i+generation)')
+change('if(fd==102)((Shot*)meta[0])->shot.dm.request.frameCount=17;','''unsigned frame=(bad==103)?17:17+3*generation;
+ if(fd==102)((Shot*)meta[0])->shot.dm.request.frameCount=frame;
+ if(fd==122)memset(inter,1+generation,E850_BA81);''')
+change('m->fcount=17;m->findex=0;m->rcount=1;', '''m->fcount=frame;m->findex=0;m->rcount=generation+1;
+  if(generation==1 && bad==104 && fd==170){m->rcount--;}\n  ''')
+change('bad=variant;fail=fault;delay=15;','generation=0;auxsync=0;bad=variant;fail=fault;delay=15;')
+change('assert(!active && !mask);','assert(!active && !mask && !auxsync);')
+change('int commands(void)','int frames(void){return generation+1;}\nint commands(void)')
+(d/'mock.c').write_text(s)
+for compiler,arch in [('gcc','host'),('aarch64-linux-gnu-gcc','arm64')]:
+ flags=[compiler,'-O2','-Wall','-Wextra','-Werror','-fPIC','-shared','-I'+str(src),'-I'+str(h),'-Wl,-z,defs,-z,now,-z,relro']
+ for k,files in [('mock',['-Wl,--wrap=ioctl,--wrap=fstat,--wrap=stat,--wrap=fcntl',d/'mock.c',src/'e850-isp-session.c']),('real',[src/'e850-isp-frame.c',src/'e850-isp-session.c'])]:
+  out=d/(arch+'-'+k+'.so')
+  sp.run(flags+files+['-o',out],check=True)
+  print(out.name,out.stat().st_size,digest(out))
+PY
+```
+
+### 단일 스트림에서 일치한 12개 요청과 오류 경로의 호스트 모형
+
+WSL Ubuntu · SHA256 `59fd7374fca78ac44c252f1e0d34396d842720674644eb2ba670572c8ed25715`
+
+```bash
+set -eu
+ulimit -c 0
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import ctypes as c,os,importlib.util,hashlib,time,struct,tempfile,stat,functools
+from contextlib import ExitStack
+from unittest.mock import patch
+p=P('tools/desktop')
+d=P('/tmp/e850-isp-preview-1y2j7lso')
+os.umask(0o077)
+def module(name):
+ s=importlib.util.spec_from_file_location(name,p/(name+'.py'))
+ x=importlib.util.module_from_spec(s);s.loader.exec_module(x)
+ return x
+m=module('e850_ov5647_color');cam=module('e850-camera')
+src=P('/tmp/e850-color-bVjudNUM/ov5647.json')
+def verify(f,h):assert hashlib.sha256(f.read_bytes()).hexdigest()==h
+verify(d/'host-mock.so','fad661963cc5b44d14f624b82bba6cbed0031ecc2e98ceb3ddb7343475879eef')
+verify(d/'host-nv12.so','e6a08b1d8e9544743b98bf0a2fc68611d83dfff9c2279a5adf54bc1879b825ae')
+root=P(tempfile.mkdtemp(dir=d))
+(root/'e850-nv12.so').symlink_to(d/'host-nv12.so')
+render=module('e850-preview').convert_frame(root,False)
+
+import subprocess,sys,json,types
+assert hashlib.sha256((d/'mock.c').read_bytes()).hexdigest()=='5ebc01befc001fe571e56f4fe47e82f23eaf4fd3c228511e4d7eb0f5127a3cb5'
+q0=P('/tmp/e850-isp-stream-sdobxna9/host-mock.so')
+assert hashlib.sha256(q0.read_bytes()).hexdigest()=='ad197a8c3c3717c0b1e5f0871e3f74996d15727c61941eef6a2d99e606da0f9d'
+lib=c.CDLL(str(q0))
+lib.bind_plane.argtypes=[c.c_int,c.c_void_p]
+lib.bind_plane.restype=lib.reset_mock.restype=None
+cam.CAMERA_LOCK=root/'lock';cam.thermal=lambda:44300
+read=P.read_text;lstat=P.lstat;fstat=os.fstat;open0=os.open;allocate=m._allocate_plane
+assert [n for n,_ in m._NODES]==[lib.order(i) for i in range(7)]
+
+g={'__name__':'mock_handlers'}
+raw="from pathlib import Path as P\nfrom contextlib import contextmanager,ExitStack\nimport sys,time,os,stat,hashlib,json,subprocess as sp,struct,shutil,signal,ctypes as c,re,types,traceback\nos.umask(0o077)\nboot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'\nsrc=P('/dev/shm/e850-nv-a243381e58a34a3a')\nbase=P('/run/e850-nv-a243381e58a34a3a')\nfw=base/'fw'\nparam=P('/sys/module/firmware_class/parameters/path')\npins={\"isp.so\":[72096,\"da588f06f73675dc521a044e49190d01e29e607280d5fc5e9300bb4cd1538a28\"],\"e850-nv12.so\":[69144,\"9e2bc92b0253e297107711e8ec131f342a47bdd40675bda5afe24bf5ab6fbeda\"],\"color.py\":[19353,\"cfc10c0ace017232ffd1e9d8f2bffa07f0039b0d9317b834d7a4b524a836a121\"],\"camera.py\":[19487,\"19a53b672e6bfca8049fd65430a132ba6e9993301d9ab14c6323970bfa176728\"],\"display.py\":[15220,\"ec4a9dd4c2233116067c4f994786f658a33e2792c1364b756ce856a82984d072\"],\"setfile_ov5647.bin\":[656956,\"d8ac4d82c19960d39d84db4e0cb00591412bf5958e0fce9e74e22260279c780c\"],\"controls\":[52,\"f433a78d3de0ff8ed8c73936b09c42868089724d8e38b0aaeb1026f6d72059a2\"]}\nstock=P('/opt/e850-isp-fw-85a9df0')\nlibs={'is_lib.bin':[5581712,'86a640aa0a18a1deb0c6a1a8991f06acee31e089c35291fbd8057b7ad10e4968'],'is_rta.bin':[2496320,'7877773020f9f82c28019c93992f937217ee3fb7777e095ae146bfeb7ddc5137']}\nmeta={'fimc_is':'16896cd5de26e144c2b797e66f42b61f91b0069d94e86d3489f0f718ad2238e5','is_cis_ov5647':'0b4534d804ade856d317e97e3f769880663641017483f74da30695e208cc9b1c'}\ndef sha(b):return hashlib.sha256(b).hexdigest()\ndef need(x,why):\n if not x:raise RuntimeError(why)\ndef read(p):return P(p).read_text().strip()\ndef cmd(*a):return sp.check_output(a,text=True,timeout=5).strip()\ndef say(*a):print('ISP_'+'_'.join(str(x) for x in a),flush=True)\ndef current():\n need(os.geteuid()==0 and os.getppid()==1 and os.uname().machine=='aarch64','privilege')\n need(sha(read('/proc/sys/kernel/random/boot_id').encode())==boot,'wrong_boot')\n need(read('/sys/class/udc/13600000.dwc3/state')=='configured','link')\n need(read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0','storage')\n need(shutil.disk_usage('/boot').free>256*1024**2 and shutil.disk_usage('/run').free>96*1024**2,'reserve')\n need(cmd('findmnt','-n','-o','FSTYPE','--target','/run')=='tmpfs','runtime')\n need(read('/sys/kernel/debug/exynos-thermal/emul_call')=='0','emulation')\n zs=list(P('/sys/class/thermal').glob('thermal_zone[0-9]*'))\n need(len(zs)==3,'thermal_zones')\n for z in zs:\n  t=int(read(z/'temp'))\n  need(5000<=t<76000 and t!=10000 and read(z/'mode')=='enabled','thermal')\ndef directory(p,uid):\n st=p.lstat()\n need(p.resolve(strict=True)==p and stat.S_ISDIR(st.st_mode) and st.st_uid==uid and stat.S_IMODE(st.st_mode)==0o700,'directory')\ndef checked(p,pin,uid=0):\n n,h=pin\n fd=os.open(p,os.O_NOFOLLOW|os.O_NONBLOCK|os.O_RDONLY)\n with os.fdopen(fd,'rb') as f:\n  st=os.fstat(fd)\n  need(stat.S_ISREG(st.st_mode) and st.st_uid==uid and st.st_nlink==1 and st.st_size==n and not st.st_mode&0o077,'file_'+p.name)\n  b=f.read(n+1)\n  need(len(b)==n and sha(b)==h,'digest_'+p.name)\n  return b\ndef dest(k):return (fw if k.endswith('.bin') else base)/k\ndef stage():\n current()\n directory(src,1000)\n need({q.name for q in src.iterdir()}==set(pins),'unexpected')\n need(stock.resolve(strict=True)==stock and stock.stat().st_uid==0 and not stock.stat().st_mode&0o022,'quarantine')\n base.mkdir(0o700)\n fw.mkdir(0o700)\n for k,pin in {**pins,**libs}.items():\n  b=checked(stock/k,pin) if k in libs else checked(src/k,pin,1000)\n  with dest(k).open('xb') as f:need(f.write(b)==len(b),'write')\n  checked(dest(k),pin)\n current()\n say('READY_RAM',len(pins),len(libs))\ndef module(s):\n p=base/(s+'.py')\n b=checked(p,pins[p.name])\n m=types.ModuleType(s);m.__file__=str(p)\n exec(compile(b,str(p),'exec'),vars(m))\n return m\ndef origin():\n directory(base,0);directory(fw,0)\n need({p.name for p in fw.iterdir()}==set(libs)|{'setfile_ov5647.bin'},'firmware_inventory')\n for k,pin in {**pins,**libs}.items():checked(dest(k),pin)\n need(param.stat().st_uid==0 and stat.S_IMODE(param.stat().st_mode)==0o644 and param.read_bytes()==b'/lib/firmware\\n','path')\n for name in [*libs,'setfile_ov5647.bin']:\n  for folder in ('/data/vendor/camera','/data','/system/vendor/firmware','/lib/firmware/updates/'+os.uname().release,'/lib/firmware/updates','/lib/firmware/'+os.uname().release,'/lib/firmware'):\n   need(not any(os.path.lexists(P(folder)/(name+x)) for x in ('','.xz','.zst')),'alternate')\n n=P('/proc/device-tree/is_sensor_ov5647@36')\n for k,v in {'sensor_name':'OV5647','status':'okay','sensor_maker':'OMNIVISION','setfile_name':'setfile_ov5647.bin'}.items():\n  need((n/k).read_bytes()==v.encode()+b'\\0','dt_text')\n for k,v in {'active_height':[1944],'active_width':[2592],'bitwidth':[10],'id':[1],'modes/mode0/common':[640,480,60,0,0,1,275,2,0,5,0],'modes/mode0/vc0':[0,43,640,480,43,0,640,480],'position':[1],'sensor_id':[219]}.items():\n  need((n/k).read_bytes()==struct.pack('>'+str(len(v))+'I',*v),'dt_cell')\n need(not any(re.search('otp|eeprom|calib|nvmem|lens|actuator',i.name,re.I) for i in n.rglob('*')),'cal_override')\n return True\ndef integrity(p,h):\n p=P(p)\n need(p.resolve(strict=True)==p and p.is_file() and p.stat().st_uid==0 and not p.stat().st_mode&0o022,'owner_'+p.name)\n need(sha(p.read_bytes())==h,'hash_'+p.name)\ndef recovery():\n for p,h in {\n '/boot/Image-r3':'7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1',\n '/boot/e850-r3-tmu-trial/ov5647.dtb':'30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af',\n '/boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz':'b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643',\n '/opt/e850-camera/e850-camera.py':'287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9',\n '/etc/systemd/system/e850-platform.service':'56d0826b566e998107d79180c05c9c253b8135ee31ef78fe1fa82c7f6a47c3b3',\n '/opt/e850-hdmi-init/startup.py':'8a358eac13e12d9cecc012252ce15c33cab90087c1cfb754e0db5c267d45255d',\n '/run/e850-platform-startup.kmsg':'97e0f0d585982c3a53e839be68ff7ff6953fd24393730eb382caf43933b657e5'}.items():\n  integrity(p,h)\n need(read('/sys/block/mmcblk0boot1/force_ro')=='1' and read('/sys/block/mmcblk0/size')=='122142720','protected')\n with open('/dev/mmcblk0boot1','rb',buffering=0) as f:\n  need(sha(f.read(131072))=='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e','env')\n need(not os.path.lexists('/run/e850-camera-startup.kmsg'),'alternate_anchor')\ndef driver_health():\n path='/opt/e850-isp-32dcebb7-dc79716a/platform/startup.py'\n integrity(path,'c23044083492de52ce850f90d7af37a1d9bea4218c995cb3690ce5f9bab5bc8f')\n import runpy\n ops=runpy.run_path(path)\n ops['state'](False)\n return ops\ndef healthy(cam):\n current()\n need(cmd('systemctl','is-system-running')=='running','system')\n need(len(read('/proc/modules').splitlines())==77 and not read('/sys/kernel/debug/devices_deferred'),'modules')\n need(read('/sys/class/net/wlan0/carrier')=='1','wifi')\n for unit in ['e850-platform','e850-wifi','e850-access','e850-xfce@e850','e850-poweroff.socket']:\n  need(cmd('systemctl','is-active',unit)=='active','unit_'+unit)\n for unit in ['e850-camera@e850','e850-camera-icon@e850']:\n  need(cmd('systemctl','show',unit,'-p','ActiveState','--value')=='inactive','unit_'+unit)\n need(not os.path.lexists('/run/e850-camera/latest'),'RAW')\n need(cam.value(cam.CORE/'power/runtime_usage')=='0','core_use')\n cam.idle()\nfault=re.compile(r'itmon.*(?:error|timeout)|power supply.*fail|mmc.*timeout|Out of memory|ISP input .* unavailable before power|(?:load_cal_data|get_cal_data|apply.tune.set|create.tune.set|load.setfile|apply.setfile|is_lib_isp|is_ischain_open|is_group_start|is_group_shot|is_sensor_front_start|is_sensor_back_start|is_sensor_stream|is_hw_mcsc|is_video_s_ctrl|is_itf_open|is_itf_stream|is_itf_power|is_hw_3aa|is_hw_isp|sensor_module_ioctl|is_load_bin|is_resource_get).*(?:fail|invalid|timeout|unable|unavailable)|DTP detected|(?:3AA|MCSC|3AP|I0S|M0P|FIMC-IS|PABLO|DDK|RTA|OV5647|FIMC_IS|IS_HW).*(?:timed? ?out|overflow|fatal|assertion|iommu fault)|(?:IOMMU|S2MPU).*(?:violation|fault)|shot timeout|CINFIFO_(?:LINES_ERROR|TOTAL_SIZE_ERROR)|ISR_IrqCorruptedIntr|OV5647 preview (?:drain|standby select) failed|unhandled exception',re.I)\ndef attach(cam,stack,ops,work):\n fd=cam.descriptor(stack,'/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)\n os.lseek(fd,0,0)\n log=stack.enter_context((work/'camera.kmsg').open('xb',buffering=0))\n class Watch(cam.Monitor):\n  def inspect(self,record,collect):\n   if getattr(self,'armed',False):\n    need(log.write(record)==len(record),'log')\n   super().inspect(record,collect)\n   if self.last>2020:\n    msg=record.split(b';',1)[1].split(b'\\n',1)[0].decode(errors='replace')\n    need(not (ops['FAULT'].search(msg) and not ops['BENIGN'].search(msg)),'kernel_'+str(self.last))\n    need(not fault.search(msg),'fault_'+str(self.last))\n mon=Watch(fd)\n mon.attach()\n need(mon.last>=2020,'short_kmsg')\n mon.armed=True\n return mon\ndef setup():\n current();origin();recovery()\n cam=module('camera')\n need(set(cam.NOTES)==set(meta) and not cam.compatible(),'profile')\n cam.NOTES=meta.copy()\n need(cam.compatible(),'profile_notes')\n for sig in [signal.SIGINT,signal.SIGTERM,signal.SIGHUP]:signal.signal(sig,cam.stop)\n healthy(cam)\n ops=driver_health()\n co=module('color')\n display=module('display')\n lib=c.CDLL(str(base/'isp.so'))\n for sym in ('e850_new_setfile_preview','e850_configure','e850_collect_one','e850_free_preview'):getattr(lib,sym)\n controls=checked(base/'controls',pins['controls'])\n need(c.sizeof(co.Color)==52 and len(controls)==52,'abi')\n color=co.Color.from_buffer_copy(controls)\n co._check_controls(1,color)\n render=display.convert_frame(base,False)\n for n,suffix in co._NODES:\n  q=P('/dev/video'+str(n))\n  co._device(q,P('/sys/class/video4linux')/q.name,'exynos-is-'+suffix)\n co._device(P('/dev/dma_heap')/co._HEAP,P('/sys/class/dma_heap')/co._HEAP)\n return cam,ops,co,lib,color,render\ndef why(e):\n frames='.'.join(str(f.lineno) for f in traceback.extract_tb(e.__traceback__))[-55:]\n msg=str(e) if isinstance(e,RuntimeError) and re.fullmatch(r'[\\w.-]{1,76}',str(e)) else '-'\n say('STOP',type(e).__name__,getattr(e,'errno',0),frames,msg)\ndef verify():\n cam,ops,co,lib,color,render=setup()\n with ExitStack() as stack:\n  acquired=stack.enter_context(cam.camera_owner())\n  need(acquired,'owner')\n  healthy(cam)\n  import tempfile\n  work=P(tempfile.mkdtemp(dir=base,prefix='guard-'))\n  mon=attach(cam,stack,ops,work)\n  say('PREPARED',mon.last,mon.peak,read(cam.CAM/'cur_freq'))\nif __name__=='__main__':\n try:\n  stage()\n  verify()\n except Exception as e:\n  why(e)\n  if base.is_dir() and base.stat().st_uid==0:\n   with (base/'prepare-error').open('x') as f:traceback.print_exc(file=f)".encode()
+assert hashlib.sha256(raw).hexdigest()=='e9545875a127678f9632e7158a7469277410538dedeb8b9eed8854c2be570a9b'
+g.update(raw=raw,spref=P('verified_prepare'))
+from unittest.mock import patch
+import types
+def read_script(p):
+ assert p==P('/run/e850-nvram-ca2f2231c0a6/check.py')
+ return raw
+with patch.object(P,'resolve',lambda p,**kw:p),patch.object(P,'stat',lambda p:types.SimpleNamespace(st_uid=0,st_mode=0o600)),patch.object(P,'read_bytes',read_script):
+ exec("import hashlib,os,sys,stat\nfrom pathlib import Path as P\nspref=P('/run/e850-nvram-ca2f2231c0a6/check.py')\nif spref.resolve(strict=True)!=spref or spref.stat().st_uid or spref.stat().st_mode&0o077:raise RuntimeError('guard_owner')\nraw=spref.read_bytes()\nif hashlib.sha256(raw).hexdigest()!='e9545875a127678f9632e7158a7469277410538dedeb8b9eed8854c2be570a9b':raise RuntimeError('guard_identity')\n_g={'__name__':'verified','owner_pid':os.getpid()}\nif raw.count(b'os.getppid()==1 and os.uname()')!=1:raise RuntimeError('parent_guard')\ncode=raw.replace(b'os.getppid()==1 and os.uname()',b'os.getppid()==(1 if os.getpid()==owner_pid else owner_pid) and os.uname()')\ndef once(src,a,b):\n if src.count(a)!=1:raise RuntimeError('source_anchor')\n return src.replace(a,b)\ncode=once(code,b\"def dest(k):return (fw\",b\"\"\"updates={\"isp.so\":[72288,\"2edcac5a44e5be2887adc773697f1a402917e2add34376b01d08ea0ae01df672\"],\"color.py\":[22543,\"3637a5d2317298981b108c014f67c99ddc02b0985549cc9ec2df2bcdc8dcffc3\"]}\nincoming=P('/dev/shm/e850-nv-0de726764c22457a')\ncandidate=base/'stream-0de726764c22457a'\npins.update(updates)\ndef dest(k):return candidate/k if k in updates else (fw\"\"\")\ncode=once(code,b\"p=base/(s+'.py')\",b\"p=dest(s+'.py')\")\ncode=once(code,b\"lib=c.CDLL(str(base/'isp.so'))\",b\"lib=c.CDLL(str(dest('isp.so')))\")\ncode=once(code,b\"e850_collect_one\",b\"e850_run_preview\")\ncode=once(code,b\"|unhandled exception\",b\"|RgbGamma.*wrong tune value|unhandled exception\")\nexec(compile(code,str(spref),'exec'),_g)\nglobals().update({k:v for k,v in _g.items() if not k.startswith('__')})\ndef setpath(val):\n b=val.encode('ascii')\n need(0<len(b)<255 and b'\\n' not in b,'path_length')\n fd=os.open(param,os.O_WRONLY|os.O_NOFOLLOW|os.O_CLOEXEC)\n try:need(os.write(fd,b)==len(b),'path_write')\n finally:os.close(fd)\n need(param.read_bytes()==b+b'\\n','path_read')\ndef restore():\n if param.read_bytes()==str(fw).encode()+b'\\n':setpath('/lib/firmware')\n need(param.read_bytes()==b'/lib/firmware\\n','restore')\n@contextmanager\ndef inputs():\n need(origin(),'inputs')\n try:\n  setpath(str(fw))\n  say('FIRMWARE_WINDOW')\n  yield\n finally:\n  restore()\n  say('FIRMWARE_RESTORED')\ndef tail(work,initial):\n # Independent readback after the last monitor check, including failures.\n fd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK|os.O_CLOEXEC)\n try:\n  os.lseek(fd,0,0)\n  rows=[]\n  for _ in range(18000):\n   try:b=os.read(fd,65536)\n   except BlockingIOError:break\n   except BrokenPipeError:\n    if rows:raise\n    continue\n   n=int(b.split(b',',2)[1])\n   if n<initial:continue\n   need(n==initial+len(rows),'tail_gap')\n   rows.append(b)\n  else:raise RuntimeError('tail_bound')\n finally:os.close(fd)\n need(rows and b''.join(rows[1:]).startswith((work/'camera.kmsg').read_bytes()),'tail_overlap')\n with (work/'tail.kmsg').open('xb') as f:f.write(b''.join(rows))\ndef trace_session(co,work):\n original=co._bind_preview\n @contextmanager\n def traced(*args,**kw):\n  with original(*args,**kw) as triple:\n   lib,s,t=triple\n   try:yield triple\n   finally:\n    x,y=c.string_at(s,144),c.string_at(t,312)\n    a=struct.unpack_from('<10i',x,92)\n    state=dict(zip('attempted configured allocated started ended sensor_attempted sensor_stop meta_active meta_stop node'.split(),a))\n    state.update(op=struct.unpack_from('<Q',x,136)[0],queues=struct.unpack_from('<8i',x,60),returned=struct.unpack_from('<I',y,284)[0],frame=struct.unpack_from('<I',y,304)[0])\n    with (work/'session.json').open('x') as f:json.dump(state,f,sort_keys=True)\n    say('QUEUE',state['node'],hex(state['op']),state['allocated'],state['started'],state['ended'],state['returned'],state['frame'])\n co._bind_preview=traced\ndef attempt(comps,work):\n cam,ops,co,lib,color,render=comps\n trace_session(co,work)\n out=work/'frame';out.mkdir(0o700)\n with ExitStack() as stack:\n  mon=attach(cam,stack,ops,work)\n  initial=mon.last\n  def guard():\n   healthy(cam)\n   need(not cam.STOP and mon.last>=2724,'continuity')\n   need(cam.value(cam.PRINTK).split()==['8','4','1','7'] and cam.value('/sys/module/printk/parameters/ignore_loglevel')=='N','console_state')\n   return True\n  @contextmanager\n  def prepare(check):\n   check()\n   with inputs(),cam.console():\n    check()\n    say('OPEN',mon.last,mon.peak,read(cam.CAM/'cur_freq'))\n    with co.prepare_preview(check,lib=lib,request=1,color=color) as triple:\n     check()\n     say('CONFIGURED',mon.last,mon.peak,read(cam.CAM/'cur_freq'))\n     yield triple\n  frames=[]\n  samples={}\n  def publish(req,seq,nv,ba):\n   need(req==len(frames)+1 and (not frames or seq>frames[-1][1]),'pair')\n   need(len(nv)==460800 and len(ba)==307200,'bytes')\n   frames.append([req,seq,time.monotonic_ns()])\n   if req in (1,4,12):samples[req]=(nv,ba)\n   return True\n  try:\n   review=co.guarded_preview(cam,mon,guard,prepare,color,12,time.monotonic_ns()+8_000_000_000,publish,paired=True)\n   need(review['request']==len(frames)==12 and review['frame']==frames[-1][1],'review')\n   say('MATCHED',len(frames),frames[0][1],frames[-1][1],(frames[-1][2]-frames[0][2])//1000,mon.peak)\n  finally:\n   try:\n    for i in range(6):\n     mon.drain(False);time.sleep(.05)\n    mon.drain(False)\n    healthy(cam)\n    need(cam.value(cam.PRINTK).split()==['8','4','1','7'],'console_restore')\n    restore()\n    say('CLOSED',initial,mon.last,mon.peak,read(cam.CAM/'cur_freq'))\n   finally:\n    with (work/'health.json').open('x') as f:\n     json.dump(dict(first=initial,last=mon.last,peak=mon.peak,dvfs=read(cam.CORE/'debug/en_dvfs'),cam=read(cam.CAM/'cur_freq'),power=[read(p/'power/runtime_status') for p in (cam.CIS,cam.CORE)],use=[read(p/'power/runtime_usage') for p in (cam.CIS,cam.CORE)],tainted=read('/proc/sys/kernel/tainted'),storage=read('/sys/fs/ext4/mmcblk0p24/errors_count')),f,sort_keys=True)\n    tail(work,initial)\n    with (work/'timing.json').open('x') as f:json.dump(frames,f)\n    for req,(nv,ba) in samples.items():\n     for suffix,data in [('nv12',nv),('ba81',ba)]:\n      with (out/(str(req)+'.'+suffix)).open('xb') as f:need(f.write(data)==len(data),'save')\ndef export(work,nonce):\n import tarfile\n root=P('/dev/shm')/('e850-private-'+nonce)\n root.mkdir(0o700)\n tar=root/'capture.tar'\n with tarfile.open(tar,'x',format=tarfile.USTAR_FORMAT) as f:\n  for p in sorted(work.rglob('*')):\n   if p.is_file():\n    need(not p.is_symlink() and p.stat().st_size<=8388608 and p.stat().st_uid==0,'size')\n    f.add(p,str(p.relative_to(work)),recursive=False)\n n=tar.stat().st_size\n need(n<=16777216,'archive')\n h=sha(tar.read_bytes())\n os.chown(tar,1000,-1)\n os.chown(root,1000,-1)\n say('DATA',nonce,n,h)\ndef stage_changes():\n current()\n need(read(base/'requested')=='eea52e740260','first_request')\n integrity(base/'first-observation/health.json','07936074c227d527e39c898d69b86426b45c579c8b2e986967d7c476b14a8aaa')\n integrity(base/'first-observation/session.json','6726c72549532e33a2f4f8f613fef3ce32cddeecfcc8bafb7baa1f4518438ffb')\n integrity(base/'first-observation/tail.kmsg','ec66cdbba3fa176b37c2f233f49912a9798b04b7e260892fdcec9f3c1fd8a4be')\n directory(base,0)\n directory(incoming,1000)\n need(set(p.name for p in incoming.iterdir())==set(updates),'inventory')\n candidate.mkdir(0o700)\n for key,pin in updates.items():\n  raw=checked(incoming/key,pin,1000)\n  with dest(key).open('xb') as f:need(f.write(raw)==len(raw),'stage')\n  checked(dest(key),pin)\n directory(candidate,0)\n current()\ndef execute():\n current()\n need(len(sys.argv)==4 and sys.argv[1]=='once' and sys.argv[2]==boot and re.fullmatch('[a-f0-9]{12}',sys.argv[3]),'permission')\n nonce=sys.argv[3]\n stage_changes()\n work=candidate/'pairs'\n work.mkdir(0o700)\n comps=setup()\n cam=comps[0]\n console=cam.value(cam.PRINTK).split()\n need(console==['8','4','1','7'],'console')\n need(not cam.STOP and not (candidate/'requested').exists(),'already_requested')\n with (candidate/'requested').open('x') as f:f.write(nonce)\n pid=os.fork()\n if not pid:\n  try:\n   attempt(comps,work)\n  except BaseException as e:\n   why(e)\n   with (work/'exception.txt').open('x') as f:traceback.print_exc(file=f)\n   os._exit(1)\n  os._exit(0)\n try:\n  start=time.monotonic();stop_sent=False\n  while True:\n   r,status=os.waitpid(pid,os.WNOHANG)\n   if r:break\n   try:\n    cam.thermal()\n    need(not cam.STOP and time.monotonic()-start<11,'expired')\n   except BaseException as e:\n    if not stop_sent:\n     say('STOP_REQUEST',type(e).__name__)\n     os.kill(pid,signal.SIGTERM)\n     stop_sent=True\n   time.sleep(.05)\n  say('CHILD',os.waitstatus_to_exitcode(status))\n  need(not stop_sent and os.waitstatus_to_exitcode(status)==0,'child')\n finally:\n  try:\n   restore()\n   if cam.value(cam.PRINTK).split()==['5','4','1','7']:\n    cam.PRINTK.write_text('8\\n')\n   need(cam.value(cam.PRINTK).split()==console,'console')\n   healthy(cam)\n   say('RETURNED',cam.thermal(),read(cam.CAM/'cur_freq'))\n  finally:\n   export(work,nonce)\nif __name__=='__main__':\n try:execute()\n except Exception as e:\n  why(e)\n else:say('COLLECTED')",g)
+qbind=m._bind_preview
+cam.PRINTK=root/'printk'
+cam.PRINTK.write_text('8 4 1 7')
+def fakeval(q):
+ if q==cam.PRINTK:return q.read_text()
+ if str(q).endswith('ignore_loglevel'):return 'N'
+ return '650000'
+cam.value=fakeval
+from contextlib import contextmanager
+@contextmanager
+def console():
+ cam.PRINTK.write_text('5 4 1 7')
+ try:yield
+ finally:cam.PRINTK.write_text('8 4 1 7')
+cam.console=console
+param=root/'param';param.write_text('/lib/firmware'+chr(10))
+origin=m.guarded_observation
+def acquire(*a,**kw):
+ assert kw['source']=='camera'
+ return origin(*a,source='synthetic')
+m.guarded_observation=acquire
+def setpath(v):
+ assert v in ['/lib/firmware',str(root/'fw')]
+ param.write_text(v+chr(10))
+g.update(tail=lambda *a:None,healthy=lambda cam:None,attach=lambda *a:mon,origin=lambda:kind!='gate',param=param,fw=root/'fw',setpath=setpath,read=fakeval)
+for index,kind in enumerate(['normal','gate','fmtfail','fmtbad','frame','heat','gap','duplicate_frame','stale_meta','reuse','aux_start','aux_end','output_start','output_end','stop','stopqueue','q_m0p','q_p31','q_ss1','q_i0s','color','changed','partial','duplicate','seed1','seed2','flash','flags','len','export','name','heap','identity','alias','symlink']):
+ m._bind_preview=qbind
+ q=root/kind;q.mkdir()
+ color=m.reference_color(src,3000 if kind=='warm' else 6500 if kind=='cool' else 4700)
+
+ if kind=='color':color.gains[0]=0.9
+
+ devs={'video'+str(x):x for x,k in m._NODES}|{'system-uncached':99}
+ names={'video'+str(x):'exynos-is-'+k for x,k in m._NODES}
+ st=lambda r:type('Stat',(),{'st_mode':stat.S_IFCHR,'st_rdev':r})
+ def readtext(obj,*a,**kw):
+  node=obj.parent.name
+  if obj.name=='name' and node in names:
+   return 'other' if kind=='name' and node=='video160' else names[node]
+  if obj.name=='dev' and node in devs:
+   n=devs[node]
+   if kind=='identity' and n==130:n=9
+   if kind=='alias' and n==160:n=102
+   return '0:'+str(n)
+  if str(obj).startswith('/proc/self/fdinfo/'):
+   fd=int(obj.name);n=fstat(fd).st_size
+   return f'size:\t{n}\nexp_name:\t'+('system' if kind=='export' else 'system-uncached')
+  return read(obj,*a,**kw)
+ def lst(obj,*a,**kw):
+  if obj.name not in devs:return lstat(obj,*a,**kw)
+  n=devs[obj.name]
+  if kind=='symlink' and n==170:return type('L',(),{'st_mode':stat.S_IFLNK})
+  return st(102 if kind=='alias' and n==160 else n)
+ opened=[];closed=[];planes=[];idles=[]
+ def fakeopen(path,flags,*a,**kw):
+  if str(path).startswith('/dev/'):
+   n=devs[path.name];assert flags&os.O_NOFOLLOW and flags&os.O_CLOEXEC and flags&os.O_RDWR
+   if n==99 and kind=='heap':raise PermissionError('heap')
+   if n!=99:
+    assert flags&os.O_NONBLOCK
+    if kind=='partial' and n==130:raise OSError('partial open')
+   opened.append(n)
+   if kind=='heat' and n==102:cam.thermal=lambda:76000;mon.next_check=0
+   if kind=='gap' and n==160:os.write(wr,b'3,4,100,-;test\n')
+   return n
+  return open0(path,flags,*a,**kw)
+ close0=os.close
+ def fakeclose(fd):
+  if fd in opened:closed.append(fd);return
+  if fd in planes:
+   assert closed==list(reversed(opened[1:]))
+   planes.remove(fd)
+  close0(fd)
+ def fakealloc(heap,op,data):
+  n,zero,flags,extra=struct.unpack('<QIIQ',data)
+  assert heap==99 and op==0xc0184800 and not zero and not extra and flags==os.O_CLOEXEC|os.O_RDWR
+  if kind=='duplicate' and len(planes)==3:fd=os.dup(planes[1])
+  else:
+   fd=os.memfd_create('mock',os.MFD_CLOEXEC)
+   os.ftruncate(fd,n-4096 if kind=='len' else n)
+  planes.append(fd)
+  return struct.pack('<QIIQ',n,fd,0 if kind=='flags' else flags,0)
+ def record(*a):
+  pair=allocate(*a);lib.bind_plane(*pair);return pair
+ def idle():
+  assert closed==opened[::-1]
+  idles.append(1)
+  if len(idles)==2 and kind=='idle':raise RuntimeError('late busy')
+  if len(idles)==2 and kind=='last':os.write(wr,b'3,2,100,-;CSIS CRC error\n')
+ cam.idle=idle;cam.thermal=lambda:44300
+ lib.reset_mock({**{"duplicate_frame":103,"stale_meta":104,"reuse":105,"aux_start":106,"aux_end":107,"output_start":25,"output_end":32,"stop":26,"stopqueue":27,"q_m0p":111,"q_p31":112,"q_ss1":113,"q_i0s":114},'fmtbad':38,'seed1':101,'seed2':102,'frame':6,'flash':8}.get(kind,0),5 if kind=='fmtfail' else 0)
+
+ if kind=='prior':(q/'prior').touch()
+ before=sorted(os.listdir('/proc/self/fd'))
+ with ExitStack() as stack:
+  rd,wr=os.pipe2(os.O_NONBLOCK|os.O_CLOEXEC)
+  stack.callback(os.close,rd);stack.callback(os.close,wr)
+  mon=cam.Monitor(rd);mon.last=2724
+  for target,name,val in [(P,'lstat',lst),(P,'read_text',readtext),(os,'fstat',lambda fd:st(3 if kind=='changed' and fd==214 else fd) if fd in opened else fstat(fd)),(os,'open',fakeopen),(os,'close',fakeclose),(m.fcntl,'ioctl',fakealloc),(m,'_allocate_plane',record)]:
+   stack.enter_context(patch.object(target,name,val))
+  try:
+   g['attempt']((cam,{},m,lib,color,render),q)
+  except (OSError,RuntimeError,ValueError) as e:
+   print('EXPECTED',kind,type(e).__name__,str(e)[:50])
+   assert kind!='normal' and not (q/'frame/review.json').exists()
+  else:
+   assert kind=='normal'
+   v=json.loads((q/'timing.json').read_text())
+   assert [r[:2] for r in v]==[[i+1,17+3*i] for i in range(12)]
+   assert lib.checked()==1 and lib.frames()==12 and lib.state()==1
+   for r in [1,4,12]:
+    assert (q/f'frame/{r}.ba81').read_bytes()==bytes([r])*307200
+    assert (q/f'frame/{r}.nv12').read_bytes()[:8]==bytes(range(r-1,r+7))
+   assert json.loads((q/'session.json').read_text())['frame']==17+3*(12-1)
+ assert not planes and sorted(os.listdir('/proc/self/fd'))==before and closed==opened[::-1],kind
+ assert param.read_bytes()==b'/lib/firmware\n' and cam.PRINTK.read_text()=='8 4 1 7'
+ if kind=='normal':assert lib.format_ready()==107
+ if kind in ('fmtbad','fmtfail'):
+  r=json.loads((q/'session.json').read_text())
+  assert r['node']==0 and r['op']&255==5 and r['started']==r['allocated']==0 and lib.commands()==5
+  assert lib.format_ready()==(101 if kind=='fmtbad' else 1)
+ if kind=='gate':assert not opened
+ if kind in ["duplicate_frame","stale_meta","reuse","aux_start","aux_end","output_start","output_end","stop","stopqueue","q_m0p","q_p31","q_ss1","q_i0s"] and kind not in ('stopqueue','stop','aux_end','output_end'):
+  assert lib.frames()<=2,kind
+ if kind=='frame':assert json.loads((q/'session.json').read_text())['ended']==1
+print('PAIR_OK',index+1,root)
+PY
+```
+
+test32 → single33 · SHA256 `2cb3fd57ffe073436ef1ea8aa49969af6f35d10db8395a1d2acfae1f7f4d2e09`
+
+```diff
+--- test32
++++ single33
+@@ -24,4 +24,4 @@
+ assert hashlib.sha256((d/'mock.c').read_bytes()).hexdigest()=='5ebc01befc001fe571e56f4fe47e82f23eaf4fd3c228511e4d7eb0f5127a3cb5'
+-q0=P('/tmp/e850-isp-gamma-lt9h0wv1/host-mock.so')
+-assert hashlib.sha256(q0.read_bytes()).hexdigest()=='677ed708ce4f8af2b30216f6d3758d64995853541d0e4f7a2b8cc2c5f5b3622f'
++q0=P('/tmp/e850-isp-stream-sdobxna9/host-mock.so')
++assert hashlib.sha256(q0.read_bytes()).hexdigest()=='ad197a8c3c3717c0b1e5f0871e3f74996d15727c61941eef6a2d99e606da0f9d'
+ lib=c.CDLL(str(q0))
+```
+
+### 변경된 두 파일만 보내고 UART 수신 중 12개 요청 시행
+
+WSL Ubuntu · SHA256 `a3cb2ad4a2d3bb537a2698b6e5d15ac5d30213ddcdce99e7852f2969a9e6826a`
+
+```bash
+set -eu
+python3 -I - send <<'PY'
+from pathlib import Path as P
+import os,hashlib,subprocess,sys
+os.umask(0o077)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+sha=lambda b:hashlib.sha256(b).hexdigest()
+parts={"isp.so":[72288,"2edcac5a44e5be2887adc773697f1a402917e2add34376b01d08ea0ae01df672"],"color.py":[22543,"3637a5d2317298981b108c014f67c99ddc02b0985549cc9ec2df2bcdc8dcffc3"]}
+files=[P('/tmp/e850-isp-stream-sdobxna9/arm64-real.so'),P('tools/desktop/e850_ov5647_color.py')]
+blob=b''
+for (key,(length,digest)),p in zip(parts.items(),files,strict=True):
+ raw=p.read_bytes()
+ assert [len(raw),sha(raw)]==[length,digest]
+ if key.endswith('.py'):compile(raw,key,'exec')
+ else:assert raw[:6]==b'\x7fELF\x02\x01' and int.from_bytes(raw[18:20],'little')==183
+ blob+=raw
+ram='/dev/shm/e850-nv-'+sha(blob)[:16]
+import shlex
+cmd='set -eu; umask 077; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(findmnt -n -o FSTYPE --target /dev/shm)" = tmpfs; test "$(df -k --output=avail /dev/shm|tail -1)" -gt 32768; '
+cmd+='set -- /sys/class/thermal/thermal_zone[0-9]*;test "$#" = 3; for f in "$@";do test "$(cat "$f/mode")" = enabled; t=$(cat "$f/temp");test "$t" -ge 5000 && test "$t" -lt 76000 && test "$t" != 10000 || exit 11;done; '
+cmd+='mkdir -m700 '+ram+'; cd '+ram+'; '
+for key,(n,h) in parts.items():
+ assert shlex.quote(key)==key
+ cmd+=f'head -c {n} > {key}; test "$(sha256sum {key}|cut -c1-64)" = {h}; '
+cmd+='for f in "$@";do t=$(cat "$f/temp");test "$t" -ge 5000 && test "$t" -lt 76000 && test "$t" != 10000 || exit 12;done; echo ISP_RAM_CHECKED'
+subprocess.run(['sh','-n','-c',cmd],check=True)
+print('input',len(blob),sha(blob),len(cmd))
+if sys.argv[1]=='dry':sys.exit()
+assert sys.argv[1]=='send'
+import subprocess as s
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+actual=ssh(cmd,blob)
+assert actual.strip()==b'ISP_RAM_CHECKED'
+print(actual.decode().strip())
+PY
+set -eu
+python3 -I - live <<'OUTER'
+import os,sys,re,subprocess as sp,hashlib
+from pathlib import Path as P
+os.umask(0o077)
+body="from pathlib import Path as P\nimport hashlib,os,sys,time,runpy,termios,select,tempfile,stat\nos.umask(0o077)\np=P('tools/functional-acceptance/e850-wifi-recovery-reboot.py')\nassert hashlib.sha256(p.read_bytes()).hexdigest()=='738951a10697eb64c35201b14240136dd9f9918117aa5927dc24af33f6ac3940'\nns=runpy.run_path(str(p))\nbase=P.home()/'.local/share/e850-evidence'\nuid=int(sys.argv[1]);gid=int(sys.argv[2])\nassert uid>0 and gid>0 and base.stat().st_uid==uid and not base.stat().st_mode&0o022 and base.resolve()==base\nfd,attrs=ns['uart']()\ntry:\n os.setgroups([]);os.setgid(gid);os.setuid(uid)\n assert os.geteuid()==uid\n k,n=tempfile.mkstemp(dir=base,prefix='e850-isp-ftdi-',suffix='.log')\n path=P(n)\n with os.fdopen(k,'wb',buffering=0) as out:\n  stop=path.with_suffix('.done')\n  assert not stop.exists()\n  end=time.monotonic()+75\n  print('RX_READY',path.name,flush=True)\n  while time.monotonic()<end and out.tell()<6000000:\n   if select.select([fd],[],[],.20)[0]:\n    b=os.read(fd,8192)\n    if not b:raise RuntimeError('FTDI lost')\n    out.write(b)\n   if stop.is_file() and time.time()-stop.stat().st_mtime>2:break\n  out.flush()\nfinally:\n termios.tcsetattr(fd,termios.TCSANOW,attrs)\n os.close(fd)\nb=path.read_bytes()\nprint('RX_END',len(b),hashlib.sha256(b).hexdigest(),{q.decode():b.count(q) for q in (b'Kernel panic',b'BUG:',b'Call trace:',b'SysMMU',b'ITMON',b'EXT4-fs error',b'CSIS',b'TuneSet',b'Unhandled fault')},flush=True)"
+job="set -e\npowershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match \"VID_1D6B&PID_0104\" -and $_.FriendlyName -match \"\\(COM12\\)\" -and $_.Status -eq \"OK\"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains \"COM12\"){ \"ACM_NOT_READY\";exit 4 };\"ACM_READY\"'\npython3 -I - pair live <<'PY'\nimport runpy,hashlib,json,secrets,sys,re,subprocess,os\nfrom pathlib import Path\nos.umask(0o077)\nm=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')\nhelper,preflight,port=m['load']()\ntoken=secrets.token_hex(6)\nboot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'\nassert re.fullmatch('[0-9a-f]{64}',boot)\nguard='set -eu; test \"$(id -u)\" = 0 && test \"$(cat /proc/1/comm)\" = systemd && test \"$(tr -d \"\\\\n\" </proc/sys/kernel/random/boot_id | sha256sum | cut -d\" \" -f1)\" = '+boot+' && test \"$(cat /sys/class/udc/13600000.dwc3/state)\" = configured || exit 23; '\nfrom pathlib import Path as P\npr=\"import hashlib,os,sys,stat\\nfrom pathlib import Path as P\\nspref=P('/run/e850-nvram-ca2f2231c0a6/check.py')\\nif spref.resolve(strict=True)!=spref or spref.stat().st_uid or spref.stat().st_mode&0o077:raise RuntimeError('guard_owner')\\nraw=spref.read_bytes()\\nif hashlib.sha256(raw).hexdigest()!='e9545875a127678f9632e7158a7469277410538dedeb8b9eed8854c2be570a9b':raise RuntimeError('guard_identity')\\n_g={'__name__':'verified','owner_pid':os.getpid()}\\nif raw.count(b'os.getppid()==1 and os.uname()')!=1:raise RuntimeError('parent_guard')\\ncode=raw.replace(b'os.getppid()==1 and os.uname()',b'os.getppid()==(1 if os.getpid()==owner_pid else owner_pid) and os.uname()')\\ndef once(src,a,b):\\n if src.count(a)!=1:raise RuntimeError('source_anchor')\\n return src.replace(a,b)\\ncode=once(code,b\\\"def dest(k):return (fw\\\",b\\\"\\\"\\\"updates={\\\"isp.so\\\":[72288,\\\"2edcac5a44e5be2887adc773697f1a402917e2add34376b01d08ea0ae01df672\\\"],\\\"color.py\\\":[22543,\\\"3637a5d2317298981b108c014f67c99ddc02b0985549cc9ec2df2bcdc8dcffc3\\\"]}\\nincoming=P('/dev/shm/e850-nv-0de726764c22457a')\\ncandidate=base/'stream-0de726764c22457a'\\npins.update(updates)\\ndef dest(k):return candidate/k if k in updates else (fw\\\"\\\"\\\")\\ncode=once(code,b\\\"p=base/(s+'.py')\\\",b\\\"p=dest(s+'.py')\\\")\\ncode=once(code,b\\\"lib=c.CDLL(str(base/'isp.so'))\\\",b\\\"lib=c.CDLL(str(dest('isp.so')))\\\")\\ncode=once(code,b\\\"e850_collect_one\\\",b\\\"e850_run_preview\\\")\\ncode=once(code,b\\\"|unhandled exception\\\",b\\\"|RgbGamma.*wrong tune value|unhandled exception\\\")\\nexec(compile(code,str(spref),'exec'),_g)\\nglobals().update({k:v for k,v in _g.items() if not k.startswith('__')})\\ndef setpath(val):\\n b=val.encode('ascii')\\n need(0<len(b)<255 and b'\\\\n' not in b,'path_length')\\n fd=os.open(param,os.O_WRONLY|os.O_NOFOLLOW|os.O_CLOEXEC)\\n try:need(os.write(fd,b)==len(b),'path_write')\\n finally:os.close(fd)\\n need(param.read_bytes()==b+b'\\\\n','path_read')\\ndef restore():\\n if param.read_bytes()==str(fw).encode()+b'\\\\n':setpath('/lib/firmware')\\n need(param.read_bytes()==b'/lib/firmware\\\\n','restore')\\n@contextmanager\\ndef inputs():\\n need(origin(),'inputs')\\n try:\\n  setpath(str(fw))\\n  say('FIRMWARE_WINDOW')\\n  yield\\n finally:\\n  restore()\\n  say('FIRMWARE_RESTORED')\\ndef tail(work,initial):\\n # Independent readback after the last monitor check, including failures.\\n fd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK|os.O_CLOEXEC)\\n try:\\n  os.lseek(fd,0,0)\\n  rows=[]\\n  for _ in range(18000):\\n   try:b=os.read(fd,65536)\\n   except BlockingIOError:break\\n   except BrokenPipeError:\\n    if rows:raise\\n    continue\\n   n=int(b.split(b',',2)[1])\\n   if n<initial:continue\\n   need(n==initial+len(rows),'tail_gap')\\n   rows.append(b)\\n  else:raise RuntimeError('tail_bound')\\n finally:os.close(fd)\\n need(rows and b''.join(rows[1:]).startswith((work/'camera.kmsg').read_bytes()),'tail_overlap')\\n with (work/'tail.kmsg').open('xb') as f:f.write(b''.join(rows))\\ndef trace_session(co,work):\\n original=co._bind_preview\\n @contextmanager\\n def traced(*args,**kw):\\n  with original(*args,**kw) as triple:\\n   lib,s,t=triple\\n   try:yield triple\\n   finally:\\n    x,y=c.string_at(s,144),c.string_at(t,312)\\n    a=struct.unpack_from('<10i',x,92)\\n    state=dict(zip('attempted configured allocated started ended sensor_attempted sensor_stop meta_active meta_stop node'.split(),a))\\n    state.update(op=struct.unpack_from('<Q',x,136)[0],queues=struct.unpack_from('<8i',x,60),returned=struct.unpack_from('<I',y,284)[0],frame=struct.unpack_from('<I',y,304)[0])\\n    with (work/'session.json').open('x') as f:json.dump(state,f,sort_keys=True)\\n    say('QUEUE',state['node'],hex(state['op']),state['allocated'],state['started'],state['ended'],state['returned'],state['frame'])\\n co._bind_preview=traced\\ndef attempt(comps,work):\\n cam,ops,co,lib,color,render=comps\\n trace_session(co,work)\\n out=work/'frame';out.mkdir(0o700)\\n with ExitStack() as stack:\\n  mon=attach(cam,stack,ops,work)\\n  initial=mon.last\\n  def guard():\\n   healthy(cam)\\n   need(not cam.STOP and mon.last>=2724,'continuity')\\n   need(cam.value(cam.PRINTK).split()==['8','4','1','7'] and cam.value('/sys/module/printk/parameters/ignore_loglevel')=='N','console_state')\\n   return True\\n  @contextmanager\\n  def prepare(check):\\n   check()\\n   with inputs(),cam.console():\\n    check()\\n    say('OPEN',mon.last,mon.peak,read(cam.CAM/'cur_freq'))\\n    with co.prepare_preview(check,lib=lib,request=1,color=color) as triple:\\n     check()\\n     say('CONFIGURED',mon.last,mon.peak,read(cam.CAM/'cur_freq'))\\n     yield triple\\n  frames=[]\\n  samples={}\\n  def publish(req,seq,nv,ba):\\n   need(req==len(frames)+1 and (not frames or seq>frames[-1][1]),'pair')\\n   need(len(nv)==460800 and len(ba)==307200,'bytes')\\n   frames.append([req,seq,time.monotonic_ns()])\\n   if req in (1,4,12):samples[req]=(nv,ba)\\n   return True\\n  try:\\n   review=co.guarded_preview(cam,mon,guard,prepare,color,12,time.monotonic_ns()+8_000_000_000,publish,paired=True)\\n   need(review['request']==len(frames)==12 and review['frame']==frames[-1][1],'review')\\n   say('MATCHED',len(frames),frames[0][1],frames[-1][1],(frames[-1][2]-frames[0][2])//1000,mon.peak)\\n  finally:\\n   try:\\n    for i in range(6):\\n     mon.drain(False);time.sleep(.05)\\n    mon.drain(False)\\n    healthy(cam)\\n    need(cam.value(cam.PRINTK).split()==['8','4','1','7'],'console_restore')\\n    restore()\\n    say('CLOSED',initial,mon.last,mon.peak,read(cam.CAM/'cur_freq'))\\n   finally:\\n    with (work/'health.json').open('x') as f:\\n     json.dump(dict(first=initial,last=mon.last,peak=mon.peak,dvfs=read(cam.CORE/'debug/en_dvfs'),cam=read(cam.CAM/'cur_freq'),power=[read(p/'power/runtime_status') for p in (cam.CIS,cam.CORE)],use=[read(p/'power/runtime_usage') for p in (cam.CIS,cam.CORE)],tainted=read('/proc/sys/kernel/tainted'),storage=read('/sys/fs/ext4/mmcblk0p24/errors_count')),f,sort_keys=True)\\n    tail(work,initial)\\n    with (work/'timing.json').open('x') as f:json.dump(frames,f)\\n    for req,(nv,ba) in samples.items():\\n     for suffix,data in [('nv12',nv),('ba81',ba)]:\\n      with (out/(str(req)+'.'+suffix)).open('xb') as f:need(f.write(data)==len(data),'save')\\ndef export(work,nonce):\\n import tarfile\\n root=P('/dev/shm')/('e850-private-'+nonce)\\n root.mkdir(0o700)\\n tar=root/'capture.tar'\\n with tarfile.open(tar,'x',format=tarfile.USTAR_FORMAT) as f:\\n  for p in sorted(work.rglob('*')):\\n   if p.is_file():\\n    need(not p.is_symlink() and p.stat().st_size<=8388608 and p.stat().st_uid==0,'size')\\n    f.add(p,str(p.relative_to(work)),recursive=False)\\n n=tar.stat().st_size\\n need(n<=16777216,'archive')\\n h=sha(tar.read_bytes())\\n os.chown(tar,1000,-1)\\n os.chown(root,1000,-1)\\n say('DATA',nonce,n,h)\\ndef stage_changes():\\n current()\\n need(read(base/'requested')=='eea52e740260','first_request')\\n integrity(base/'first-observation/health.json','07936074c227d527e39c898d69b86426b45c579c8b2e986967d7c476b14a8aaa')\\n integrity(base/'first-observation/session.json','6726c72549532e33a2f4f8f613fef3ce32cddeecfcc8bafb7baa1f4518438ffb')\\n integrity(base/'first-observation/tail.kmsg','ec66cdbba3fa176b37c2f233f49912a9798b04b7e260892fdcec9f3c1fd8a4be')\\n directory(base,0)\\n directory(incoming,1000)\\n need(set(p.name for p in incoming.iterdir())==set(updates),'inventory')\\n candidate.mkdir(0o700)\\n for key,pin in updates.items():\\n  raw=checked(incoming/key,pin,1000)\\n  with dest(key).open('xb') as f:need(f.write(raw)==len(raw),'stage')\\n  checked(dest(key),pin)\\n directory(candidate,0)\\n current()\\ndef execute():\\n current()\\n need(len(sys.argv)==4 and sys.argv[1]=='once' and sys.argv[2]==boot and re.fullmatch('[a-f0-9]{12}',sys.argv[3]),'permission')\\n nonce=sys.argv[3]\\n stage_changes()\\n work=candidate/'pairs'\\n work.mkdir(0o700)\\n comps=setup()\\n cam=comps[0]\\n console=cam.value(cam.PRINTK).split()\\n need(console==['8','4','1','7'],'console')\\n need(not cam.STOP and not (candidate/'requested').exists(),'already_requested')\\n with (candidate/'requested').open('x') as f:f.write(nonce)\\n pid=os.fork()\\n if not pid:\\n  try:\\n   attempt(comps,work)\\n  except BaseException as e:\\n   why(e)\\n   with (work/'exception.txt').open('x') as f:traceback.print_exc(file=f)\\n   os._exit(1)\\n  os._exit(0)\\n try:\\n  start=time.monotonic();stop_sent=False\\n  while True:\\n   r,status=os.waitpid(pid,os.WNOHANG)\\n   if r:break\\n   try:\\n    cam.thermal()\\n    need(not cam.STOP and time.monotonic()-start<11,'expired')\\n   except BaseException as e:\\n    if not stop_sent:\\n     say('STOP_REQUEST',type(e).__name__)\\n     os.kill(pid,signal.SIGTERM)\\n     stop_sent=True\\n   time.sleep(.05)\\n  say('CHILD',os.waitstatus_to_exitcode(status))\\n  need(not stop_sent and os.waitstatus_to_exitcode(status)==0,'child')\\n finally:\\n  try:\\n   restore()\\n   if cam.value(cam.PRINTK).split()==['5','4','1','7']:\\n    cam.PRINTK.write_text('8\\\\n')\\n   need(cam.value(cam.PRINTK).split()==console,'console')\\n   healthy(cam)\\n   say('RETURNED',cam.thermal(),read(cam.CAM/'cur_freq'))\\n  finally:\\n   export(work,nonce)\\nif __name__=='__main__':\\n try:execute()\\n except Exception as e:\\n  why(e)\\n else:say('COLLECTED')\"\ncompile(pr,'entry','exec')\nimport gzip,base64\nraw=pr.encode()\npacked=base64.b64encode(gzip.compress(raw,mtime=0)).decode()\nassert gzip.decompress(base64.b64decode(packed))==raw\nsrc='/run/e850-pairs-'+token+'/check.py'\njob='e850-isp-pairs-'+token\nextra=['umask 077; mkdir -m 700 '+str(P(src).parent)]\nextra.extend(f\"umask 077; printf %s '{packed[i:i+490]}' >> {src}.b64\" for i in range(0,len(packed),490))\nextra.append(f'umask 077; base64 -d {src}.b64 | gzip -d > {src};test \"$(sha256sum {src}|cut -c1-64)\" = {hashlib.sha256(raw).hexdigest()} && systemd-run --unit={job} --property=RuntimeMaxSec=50 --property=SendSIGKILL=no /usr/bin/python3 -I -B {src} once {boot} {token}')\nextra.extend(['for i in 1 2 3 4;do if ! systemctl is-active --quiet '+job+'; then break;fi;sleep 1;done' ]*6)\nextra.append(\"journalctl -b -u \"+job+\" -o cat --no-pager|grep -E '^SPARSE|^RuntimeError|^AssertionError|^ERR|^ISP_|^TMU|^GUARD'|tail -16|cut -c1-220|tr -c 'a-zA-Z0-9_./:\\\\n' '_'|sed 's/^/OBS=JOB:/';echo OBS=RC:$(systemctl show \"+job+\" -p ExecMainStatus --value);echo OBS=FW:$(cat /sys/module/firmware_class/parameters/path);echo OBS=PM:$(cat /sys/bus/platform/devices/14430000.exynos_is/power/runtime_status);echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ')\")\nprint('UNIT',token)\nextra.insert(0,\"test \\\"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\\\" = 0 && test \\\"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\\\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \\\"$#\\\" = 3 || exit 33;for p in \\\"$@\\\"; do t=$(cat \\\"$p/temp\\\");test \\\"$t\\\" -ge 5000 && test \\\"$t\\\" -lt 76000 && test \\\"$t\\\" -ne 10000 && test \\\"$(cat \\\"$p/mode\\\")\\\" = enabled || exit 34;echo OBS=TMU:$(cat \\\"$p/type\\\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)\")\nlines=[];marks=[]\nfor s in extra:\n mark='WIFI_CHECK_'+token+'_'+str(len(marks))\n marks.append(mark)\n lines.append(\"( \"+guard+s+\" ); printf '\\\\n%s %s\\\\n' \"+mark+' \"$?\"')\nfor line in lines:\n assert len(line.encode())<=1000\n subprocess.run(['bash','-n','-c',line],check=True)\nlabels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'\nassert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])\nassert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\\nx','bad=0'])\nassert len(marks)==len(extra) and len(set(marks))==len(marks)\nprint('COUNT',len(marks),'MAX',max(map(len,lines)))\nif sys.argv[2]=='dry':sys.exit()\nlabels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'\nrc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)\nres=preflight.parse(rc,stdout,count)\nres['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]\nres['rc']=rc\np=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')\nwith p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)\nprint(p.name,hashlib.sha256(p.read_bytes()).hexdigest())\nprint(rc,res['steps'],*res['details'],sep='\\n')\nif rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)\nPY"
+compile(body,'receive','exec')
+assert "os.write(fd" not in body and "ns['uart']()" in body
+assert ' once {boot} {token}' in job and job.count('systemd-run')==1
+assert 'exec' not in job.split('extra.append(f')[-1].split('extra.extend')[0]
+sp.run(['bash','-n'],input=job,text=True,check=True)
+if sys.argv[1]=='dry':
+ print('RX_BINDING_OK',len(body),len(job));sys.exit()
+assert sys.argv[1]=='live'
+cmd=['wsl.exe','--distribution','Ubuntu-24.04','--user','root','--exec','/usr/bin/env','HOME='+str(P.home()),'/usr/bin/python3','-I','-',str(os.getuid()),str(os.getgid())]
+proc=sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.PIPE,text=True)
+proc.stdin.write(body);proc.stdin.close()
+sent=False
+for line in proc.stdout:
+ print(line.strip(),flush=True)
+ match=re.fullmatch(r'RX_READY (e850-isp-ftdi-[-_a-z0-9]+[.]log)',line.strip())
+ if match:
+  assert not sent and proc.poll() is None
+  path=P.home()/'.local/share/e850-evidence'/match[1]
+  assert path.is_file() and path.stat().st_uid==os.getuid() and path.resolve()==path
+  sent=True
+  result=sp.run(['bash','-c',job],timeout=100)
+  print('COM12',result.returncode,flush=True)
+  if result.returncode==0:path.with_suffix('.done').touch(exist_ok=False)
+rc=proc.wait()
+assert sent and rc==0 and result.returncode==0
+OUTER
+```
+
+### 15:07 KST 결과
+
+실물 첫 프레임의 검은 영역을 진단할 연속 촬영기 준비. 모의 35건과 단일 요청 공통 경로 7건 통과. 다음은 센서 기동 한 번으로 12개 요청을 보내는 시험이다. a945ca6 이후. 연속 호출 e850_run_preview는 입력을 모두 회수한 뒤 같은 매핑만 재사용한다. 프레임별 해시나 디스크 쓰기는 없고 1·4·12번 31P와 M0P만 메모리에 잡아 정리 후 보존한다. 모의 장치의 선언·들여쓰기 오류를 수정했다. ARM64 72288 B 2edcac5a44e5be2887adc773697f1a402917e2add34376b01d08ea0ae01df672, 색상 제어 모듈 3637a5d2317298981b108c014f67c99ddc02b0985549cc9ec2df2bcdc8dcffc3. 단일 요청 모형은 직전 문서 test32에서 새 공통 코드를 확인하는 single33으로 변경. 21명령 최대 912 B, 시험기 ee7d733bb3e920b4fc134c0ae8d4fa031a58353f2412f450c1c96806de34f91b. 실물 화질과 프레임 연속성은 아직 미검증이다.

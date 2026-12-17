@@ -261,6 +261,17 @@ static int check_layout(const struct e850_session *s, const struct e850_trial *t
     return 0;
 }
 
+static int prepare_shot(const struct e850_pair *pair, uint32_t request,
+                        const struct e850_color *color)
+{
+    int rc = e850_dma_sync(pair->meta_fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_START);
+    if (rc)
+        return rc;
+    rc = e850_setfile_preview_shot((void *)pair->meta, pair->meta_capacity, request, color);
+    int end = e850_dma_sync(pair->meta_fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_END);
+    return rc ? rc : end;
+}
+
 int e850_new_setfile_preview(struct e850_session **session, struct e850_trial **trial,
                              const struct e850_pair pairs[3], uint32_t request,
                              const struct e850_color *color)
@@ -279,16 +290,8 @@ int e850_new_setfile_preview(struct e850_session **session, struct e850_trial **
     p->trial.p31 = pairs[1];
     p->trial.m0p = pairs[2];
     int rc = check_layout(NULL, &p->trial);
-    int fd = pairs[0].meta_fd;
     if (!rc)
-        rc = e850_dma_sync(fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_START);
-    if (!rc) {
-        rc = e850_setfile_preview_shot((void *)pairs[0].meta, pairs[0].meta_capacity,
-                                       request, color);
-        int end = e850_dma_sync(fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_END);
-        if (!rc)
-            rc = end;
-    }
+        rc = prepare_shot(&pairs[0], request, color);
     if (rc) {
         free(p);
         return rc;
@@ -337,6 +340,26 @@ static int abort_trial(struct e850_session *s, int rc)
     return rc == -EAGAIN ? -EIO : rc;
 }
 
+static int queue_request(struct e850_session *s, struct e850_trial *t, uint32_t request)
+{
+    t->request = request;
+    t->slot = (struct e850_isp_slot) {
+        .image_fd = t->p31.image_fd, .shot_fd = t->ss1.meta_fd,
+        .image = t->p31.image, .shot = (void *)t->ss1.meta, .shot_size = E850_META
+    };
+    const unsigned ids[] = {M0P, P31, SS1};
+    const struct e850_pair *pairs[] = {&t->m0p, &t->p31, &t->ss1};
+    s->failed_op = VIDIOC_QBUF;
+    for (unsigned i = 0; i < 3; ++i) {
+        s->failed_node = ids[i];
+        int rc = transfer(s, ids[i], pairs[i], VIDIOC_QBUF, NULL, NULL);
+        if (rc)
+            return abort_trial(s, rc);
+    }
+    s->failed_op = 0;
+    return 0;
+}
+
 int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request)
 {
     if (!s || !t || !s->configured)
@@ -348,25 +371,14 @@ int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request)
         return rc;
     s->started = 1;
     s->trial = t;
-    t->request = request;
-    t->slot = (struct e850_isp_slot) {
-        .image_fd = t->p31.image_fd, .shot_fd = t->ss1.meta_fd,
-        .image = t->p31.image, .shot = (void *)t->ss1.meta, .shot_size = E850_META
-    };
     s->failed_op = VIDIOC_STREAMON;
     rc = e850_start_queues(&s->streams, s->fd[SS1], s->fd[VC0],
                             s->fd[P31], s->fd[I0S], s->fd[M0P]);
     if (rc)
         return abort_trial(s, rc);
-    const unsigned ids[] = {M0P, P31, SS1};
-    const struct e850_pair *pairs[] = {&t->m0p, &t->p31, &t->ss1};
-    s->failed_op = VIDIOC_QBUF;
-    for (unsigned i = 0; i < 3; ++i) {
-        s->failed_node = ids[i];
-        rc = transfer(s, ids[i], pairs[i], VIDIOC_QBUF, NULL, NULL);
-        if (rc)
-            return abort_trial(s, rc);
-    }
+    rc = queue_request(s, t, request);
+    if (rc)
+        return rc;
     s->failed_op = VIDIOC_S_CTRL;
     s->sensor_attempted = 1;
     rc = control(s->fd[SS1], SENSOR_STREAM, 1);
@@ -446,6 +458,109 @@ static int observe(int (*check)(void *), void *ctx, uint64_t deadline,
         return -errno;
     uint64_t ns = (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
     return ns >= deadline ? -ETIMEDOUT : 0;
+}
+
+static int await_frame(struct e850_session *s, struct e850_trial *t,
+                       int (*check)(void *), void *ctx, uint64_t deadline,
+                       struct e850_observation *r)
+{
+    for (;;) {
+        int rc = observe(check, ctx, deadline, r);
+        if (rc)
+            return rc;
+        rc = e850_advance(s, t);
+        if (rc != -EAGAIN)
+            return rc;
+        const struct timespec wait = { .tv_nsec = 1000000 };
+        if (nanosleep(&wait, NULL))
+            return -errno;
+    }
+}
+
+static int publish_frame(struct e850_trial *t, e850_publish publish, void *ctx, int paired)
+{
+    if (t->nv12 != t->m0p.image || t->output.used != E850_NV12 ||
+        t->intermediate.image != t->p31.image || t->intermediate.used != E850_BA81)
+        return -EPROTO;
+    int rc = e850_dma_sync(t->m0p.image_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
+    if (rc)
+        return rc;
+    if (paired)
+        rc = e850_dma_sync(t->p31.image_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
+    if (!rc) {
+        rc = publish(ctx, t->request, t->frame, t->nv12, paired ? t->p31.image : NULL);
+        if (rc > 1)
+            rc = -EPROTO;
+        if (paired) {
+            int end = e850_dma_sync(t->p31.image_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END);
+            if (end && rc >= 0)
+                rc = end;
+        }
+    }
+    int end = e850_dma_sync(t->m0p.image_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_END);
+    return end && rc >= 0 ? end : rc;
+}
+
+int e850_run_preview(struct e850_session *s, struct e850_trial *t,
+                     const struct e850_color *color, uint32_t count, uint64_t deadline_ns,
+                     int (*check)(void *), e850_publish publish, void *ctx,
+                     int paired, struct e850_observation *r)
+{
+    if (!r)
+        return -EINVAL;
+    *r = (struct e850_observation){0};
+    if (!s || !t || !color || !check || !publish || !count || !deadline_ns ||
+        !s->configured || (paired != 0 && paired != 1))
+        return r->capture_error = -EINVAL;
+    if (s->started || s->ended)
+        return r->capture_error = -EBUSY;
+
+    int rc = observe(check, ctx, deadline_ns, r);
+    if (!rc)
+        rc = e850_begin(s, t, 1);
+    while (!rc) {
+        rc = await_frame(s, t, check, ctx, deadline_ns, r);
+        if (rc)
+            break;
+        /* A sensor may run additional internal shots between our requests.
+         * Its frame count must advance, but need not equal the request. */
+        if (t->request != r->request + 1 || t->frame <= r->frame ||
+            t->returned != ((1u << SS1) | (1u << P31) | (1u << M0P)) ||
+            t->slot.request || t->slot.frame || t->slot.returned || s->meta_active ||
+            s->fatal || s->ended || s->meta_stop_error) {
+            rc = -EPROTO;
+            break;
+        }
+        rc = observe(check, ctx, deadline_ns, r);
+        if (rc)
+            break;
+        rc = publish_frame(t, publish, ctx, paired);
+        if (rc < 0)
+            break;
+        r->request = t->request;
+        r->frame = t->frame;
+        if (rc == 1 || r->request == count) {
+            rc = 0;
+            break;
+        }
+        /* All four buffers have returned. Only the DMA mappings survive
+         * into the next shot. No stale dynamic metadata or request ids. */
+        *t = (struct e850_trial){ .ss1 = t->ss1, .p31 = t->p31, .m0p = t->m0p };
+        uint32_t next = r->request + 1;
+        rc = prepare_shot(&t->ss1, next, color);
+        if (!rc)
+            rc = check_trial(s, t, next);
+        if (!rc)
+            rc = observe(check, ctx, deadline_ns, r);
+        if (!rc)
+            rc = queue_request(s, t, next);
+    }
+    if (s->started)
+        r->stop_error = e850_end(s);
+    if (!rc)
+        rc = observe(check, ctx, deadline_ns, r);
+    r->capture_error = rc;
+    return rc ? rc : r->stop_error;
 }
 
 static int copy_output(const struct e850_trial *t, uint8_t *dst)
@@ -529,16 +644,8 @@ int e850_collect_one(struct e850_session *s, struct e850_trial *t,
     int rc = observe(check, ctx, deadline_ns, r);
     if (!rc)
         rc = e850_begin(s, t, request);
-    while (!rc) {
-        rc = observe(check, ctx, deadline_ns, r);
-        if (rc)
-            break;
-        rc = e850_advance(s, t);
-        if (rc != -EAGAIN)
-            break;
-        const struct timespec wait = { .tv_nsec = 1000000 };
-        rc = nanosleep(&wait, NULL) ? -errno : 0;
-    }
+    if (!rc)
+        rc = await_frame(s, t, check, ctx, deadline_ns, r);
     if (!rc)
         rc = copy_output(t, copy);
     if (s->started)

@@ -343,20 +343,8 @@ def prepare_preview(check, *, lib, request, color):
         yield owner
 
 
-def guarded_observation(camera, monitor, preflight, prepare, request, deadline_ns,
-                        render, directory, *, source):
-    """One experiment, never a boot service. No sensor operation on import.
-
-    camera is the matching e850-camera module. The owner must attach Monitor
-    beforehand. preflight verifies the selected binaries, calibration, module
-    bindings and recovery. prepare(check) owns the nodes and mappings through
-    a context manager, including cleanup if configuration fails.
-    """
-    if (source not in ('camera', 'synthetic') or not callable(render)
-            or type(request) is not int or not 0 < request < 2**32
-            or type(deadline_ns) is not int or not 0 < deadline_ns < 2**64):
-        raise ValueError('invalid experiment')
-
+@contextmanager
+def _capture_scope(camera, monitor, preflight, deadline_ns):
     def check():
         if camera.STOP or time.monotonic_ns() >= deadline_ns:
             raise InterruptedError('capture cancelled or expired')
@@ -378,6 +366,38 @@ def guarded_observation(camera, monitor, preflight, prepare, request, deadline_n
             raise RuntimeError('unverified ISP inputs')
         monitor.next_check = 0
         check()
+        yield check
+
+
+@contextmanager
+def _prepared(camera, monitor, prepare, check):
+    try:
+        with prepare(check) as owner:
+            check()
+            yield owner
+    finally:
+        try:
+            camera.idle()
+        finally:
+            monitor.next_check = 0
+            monitor.drain(False)
+
+
+def guarded_observation(camera, monitor, preflight, prepare, request, deadline_ns,
+                        render, directory, *, source):
+    """One experiment, never a boot service. No sensor operation on import.
+
+    camera is the matching e850-camera module. The owner must attach Monitor
+    beforehand. preflight verifies the selected binaries, calibration, module
+    bindings and recovery. prepare(check) owns the nodes and mappings through
+    a context manager, including cleanup if configuration fails.
+    """
+    if (source not in ('camera', 'synthetic') or not callable(render)
+            or type(request) is not int or not 0 < request < 2**32
+            or type(deadline_ns) is not int or not 0 < deadline_ns < 2**64):
+        raise ValueError('invalid experiment')
+
+    with _capture_scope(camera, monitor, preflight, deadline_ns) as check:
         root = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
         try:
             st = os.fstat(root)
@@ -385,22 +405,77 @@ def guarded_observation(camera, monitor, preflight, prepare, request, deadline_n
                 raise PermissionError('private observation directory required')
             if os.listdir(root):
                 raise FileExistsError('prior observation')
-            try:
-                with prepare(check) as (lib, session, trial):
-                    check()
-                    values = _collect(lib, session, trial, request, deadline_ns, check, root)
-            finally:
-                try:
-                    camera.idle()
-                finally:
-                    monitor.next_check = 0
-                    monitor.drain(False)
+            with _prepared(camera, monitor, prepare, check) as (lib, session, trial):
+                values = _collect(lib, session, trial, request, deadline_ns, check, root)
             # Keep diagnostic NV12 on failed teardown. Publish a review only
             # after the devices have closed and the final monitor check passed.
             values['peak_mc'] = max(values['peak_mc'], monitor.peak)
             return review_output(root, values, render, source=source)
         finally:
             os.close(root)
+
+
+_Publish = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32,
+                            ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p)
+
+
+def guarded_preview(camera, monitor, preflight, prepare, color, count, deadline_ns,
+                    publish, *, paired=False):
+    """One stream. Publish immutable copies, optionally with the matching 31P input.
+
+    publish(request, frame, nv12, bayer) returns True to continue, False for
+    orderly close. Never render or store frames on the capture thread.
+    """
+    if (type(count) is not int or not 0 < count < 2**32 or not callable(publish)
+            or type(paired) is not bool or not isinstance(color, Color)
+            or type(deadline_ns) is not int or not time.monotonic_ns() < deadline_ns < 2**64):
+        raise ValueError('invalid stream')
+    errors = []
+
+    @_Check
+    def inspect(_):
+        try:
+            mc = check()
+            if type(mc) is not int or not 0 <= mc < 2**31:
+                raise ValueError('invalid temperature')
+            return mc
+        except BaseException as exc:
+            errors.append(exc)
+            return -5
+
+    @_Publish
+    def consume(_, request, frame, output, raw):
+        try:
+            if not output or bool(raw) != paired:
+                raise RuntimeError('missing image')
+            data = ctypes.string_at(output, 460800)
+            bayer = ctypes.string_at(raw, 307200) if paired else None
+            more = publish(request, frame, data, bayer)
+            if type(more) is not bool:
+                raise ValueError('missing stream decision')
+            return 0 if more else 1
+        except BaseException as exc:
+            errors.append(exc)
+            return -5
+
+    with _capture_scope(camera, monitor, preflight, deadline_ns) as check:
+        with _prepared(camera, monitor, prepare, check) as (lib, session, trial):
+            run = lib.e850_run_preview
+            run.restype = ctypes.c_int
+            run.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(Color),
+                            ctypes.c_uint32, ctypes.c_uint64, _Check, _Publish,
+                            ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(Observation)]
+            result = Observation()
+            rc = run(session, trial, ctypes.byref(color), count, deadline_ns,
+                     inspect, consume, None, paired, ctypes.byref(result))
+            if rc or errors:
+                raise OSError(-rc, f'preview request={result.request} frame={result.frame} '
+                              f'capture={result.capture_error} stop={result.stop_error}') from (
+                                  errors[0] if errors else None)
+            if not 0 < result.request <= count or not result.frame:
+                raise RuntimeError('incomplete preview')
+        return dict(request=result.request, frame=result.frame,
+                    peak_mc=max(monitor.peak, result.peak_mc))
 
 
 def collect_and_review(lib, session, trial, request, deadline_ns, monitor, render,
