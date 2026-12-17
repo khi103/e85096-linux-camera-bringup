@@ -404,3 +404,313 @@ fail4 · SHA256 `088181a0688c845a9c43715ae64926a0bfeea73d0f86cfb578a32f5b747b9ca
 ### 12:15 KST 결과
 
 현재 DC 부팅에서 DT 12개·영상 노드 7개를 대조했다. ISP 메타데이터 동기화와 겹침 차단은 WSL·ARM64 대역 각각 167건을 통과했다. 다음은 권한을 유지한 6개 버퍼의 준비와 회수다. 2baf364의 잘못된 성공을 메타 접근 누락으로 재현했다. 정상 지연 16, 장치 오류 61, 불일치 18, 합성 2, 관측 오류 15, 지속 동기화 실패 30, 일시 중단 20, 길이 2, 주소 3. 양쪽에서 두 결과 파일과 0600 일치. ASan·LSan·UBSan은 WSL에서 실행했다. 실물 ISP 미가동. R193에 대역 오류와 교정 기록. e850-isp-frame.c dee97226…, e850-isp-session.c 1595a008….
+
+## VGA 프리뷰 요청과 메모리 준비
+
+기준 1acc9b5. [공식 N23 HAL](https://gitlab.com/Linaro/96boards/e850-96/platform/vendor/samsung_slsi/-/blob/11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb/exynos/camera/N23/core/src/common_v2/ExynosCameraMetadataConverter.cpp#L1300) SHA256 dfa825a1…의 1317~1475 및 1781행을 참고했다. 기본 브랜치 35c08c7 대신 기존 N23 헤더와 동일한 11e9c19를 선택했다. 원본은 Android HAL을 위한 구현이다. 교수 레퍼런스의 RAW 연속 수집과 별도로 우리 코드는 Linux에서 OV5647의 단일 요청을 구성한다. 메타데이터를 0으로 초기화한 뒤 PREVIEW, AUTO, CENTER, AF·플래시·WDR 끔, 센서 AEC/AGC, FULL, 수동 색 변환·곡선을 명시한다. 얼굴 우선 장면을 쓰지 않고 고정 초점·얼굴 처리 미사용·DT mode 0의 60 fps 요청으로 한정한다. 60은 요청값이다. 입력의 4700 K는 이전 센서 비교 기준이며 실측 광원과 구분한다. 관측용 소스만 변경하며 실행 서비스는 변경하지 않는다.
+
+### 참고 트리의 기본 분기와 차이 확인
+
+WSL Ubuntu · SHA256 `68cc544da0de89f98c5777921a911f0b54da9583d7a31d7b2a4b60eee152a06a`
+
+```bash
+set -euo pipefail
+cd /tmp/e850-reference-3vsi871c/platform_vendor_samsung_slsi
+for f in 9xxx/ExynosCameraParameters common_v2/ExynosCameraMetadataConverter; do
+ git show 35c08c7ca1ad4993784af6af073f7d65e2487428:exynos/camera/core/src/"$f".cpp | grep -nE 'aeTargetFpsRange|initMetadata|\.aa\.(aeMode|afMode|awbMode|aeLock|sceneMode|mode|captureIntent|vendor_cameraId|aeAntibandingMode)|wdr_mode =|AA_CONTROL_AUTO' | sed -n '1,24p'
+done
+```
+
+### N23의 촬영 제어 원본 식별
+
+WSL Ubuntu · SHA256 `8f764810b8003b55118a34a4ff3ed7fd34a8e8f2f3e1ed0dd6d0ddb24657c2ad`
+
+```bash
+set -euo pipefail
+cd /tmp/e850-reference-3vsi871c/platform_vendor_samsung_slsi
+obj=11e9c19afbbe6c39da0a7bf32a2d17a5a77087fb:exynos/camera/N23/core/src/common_v2/ExynosCameraMetadataConverter.cpp
+test "$(git rev-parse "$obj")" = a4bc25e8ac1f5a5023f11866ca8f82819b5b08ac
+git show "$obj" | sha256sum
+git show "$obj" | grep -nE '(shot->(ctl\.(aa|flash|request|sensor|tonemap|edge|color|noise|scaler)|uctl\.flashMode)|aa\.vendor_cameraId|wdr_mode = |AA_AEMODE_ON)' | sed -n '1,64p'
+```
+
+### 실제 커널 컴파일 옵션으로 N23 제어 비교
+
+WSL Ubuntu · SHA256 `931eb17593f3adcbeddcd39c07b1aad528f485658f8feec87b0094c0d280d1cf`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path as P
+import shlex,subprocess as sp,tempfile,hashlib
+w=P('/tmp/e850-frame-ctrl-FAWo1iTb/ov5647-xchoe938/drivers/media/platform/exynos/camera')
+m=w/'sensor/module_framework'
+d=P(tempfile.mkdtemp(prefix='e850-ae-abi-'))
+print(d)
+n=P('/tmp/e850-ov-abi-cBTys0Tg')
+def verify(p,h):
+ assert hashlib.sha256(p.read_bytes()).hexdigest()==h
+verify(n/'fimc-is-metadata_exynos3830.h','4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b')
+verify(m/'is-interface-sensor.c','39488845473befb83186fafa28716dad9a8ef82f034110c4337223967eba7e4d')
+verify(w/'vendor/default/v8_20_0/is-metadata-vendor.h','f25f15a8ab0edb67523917fc36c105636542369b81192dedae8df8ab2b36f12c')
+cmd=shlex.split((m/'.is-interface-sensor.o.cmd').read_text().splitlines()[0].split(' := ')[1])
+assert cmd[0]=='clang' and cmd[1].startswith('-Wp,-MMD,') and cmd[-4:]==['-c','-o',str(m/'is-interface-sensor.o'),str(m/'is-interface-sensor.c')]
+args=cmd[2:-4]
+assert not any(x.startswith(('-Wp,','-o','-MD','-MF','-save-temps','-Xclang','-load','@')) for x in args)
+fields=['shot.ctl.aa.'+x for x in 'captureIntent mode sceneMode effectMode aeMode aeLock aeRegions aeAntibandingMode aeTargetFpsRange afMode afTrigger vendor_isoMode vendor_aeflashMode awbLock awbMode'.split()]
+fields+=['shot.'+x for x in 'ctl.request.metadataMode ctl.sensor.frameDuration ctl.sensor.exposureTime ctl.sensor.sensitivity ctl.flash.flashMode uctl.flashMode uctl.isModeUd.wdr_mode ctl.noise.mode ctl.edge.mode ctl.noise.strength ctl.edge.strength ctl.color.vendor_saturation ctl.color.gains ctl.color.transform ctl.tonemap.mode'.split()]
+enums='AA_CAPTURE_INTENT_PREVIEW AA_CONTROL_AUTO AA_SCENE_MODE_DISABLED AA_EFFECT_OFF AA_AEMODE_CENTER AA_AE_LOCK_OFF AA_AE_ANTIBANDING_AUTO AA_AFMODE_OFF AA_AF_TRIGGER_IDLE AA_ISOMODE_AUTO AA_FLASHMODE_OFF AA_AWBMODE_OFF AA_AWB_LOCK_OFF METADATA_MODE_FULL CAM2_FLASH_MODE_OFF CAMERA_FLASH_MODE_OFF CAMERA_WDR_OFF PROCESSING_MODE_FAST COLORCORRECTION_MODE_TRANSFORM_MATRIX TONEMAP_MODE_CONTRAST_CURVE'.split()
+terms=['__builtin_offsetof(struct camera2_shot_ext,'+x+')' for x in fields]+enums
+c='#include "e850-isp-frame.c"\n#include <stdio.h>\nint main(void){\n'+''.join('printf("%u ",(unsigned)'+x+');\n' for x in terms)+'}\n'
+sp.run(['aarch64-linux-gnu-gcc','-Itools/desktop','-I'+str(n),'-Wall','-Wextra','-Werror','-x','c','-','-o',d/'n23'],input=c.encode(),check=True)
+v=sp.check_output(['qemu-aarch64-static','-L','/usr/aarch64-linux-gnu',d/'n23']).decode().split()
+print(v,flush=True)
+assert len(v)==len(terms)
+c='#include "'+cmd[-1]+'"\n'+''.join('_Static_assert('+k+'=='+x+',"abi");\n' for k,x in zip(terms,v))
+sp.run([P.home()/'soc-project/toolchains/clang-r450784e/bin/clang',*args,'-fsyntax-only','-x','c','-'],cwd=w.parents[4]/'build',input=c.encode(),check=True)
+print('KERNEL_N23_OK',len(v))
+PY
+```
+
+### 12:21 KST 결과
+
+N23 프리뷰 요청의 필드 위치 30개와 열거값 20개가 커널과 일치했다. 다음은 버퍼 준비부터 단일 요청 종료까지 연결 검증이다. 공식 N23 HAL 11e9c19, exynos3830 헤더 4f272d2b…, 빌드 대상 vendor/default/v8_20_0 f25f15a8…와 기존 .is-interface-sensor.o.cmd 적용. QEMU와 Clang 정적 단언 50건 통과. 설치·기능 판정과 별도다.
+
+## 준비 콜백과 ABI 결합
+
+단일 실험의 진입점은 e850_ov5647_color.guarded_observation이다. 공용 잠금·감시·유휴 검사 → preflight(펌웨어·보정·바인딩·복구) → 비공개 경로 → prepare_preview → preview_buffers → _bind_preview → e850_new_preview → e850_preview_shot → e850_configure → e850_collect_one → 장치 역순 종료 → C 포인터 해제 → mmap·fd 회수 → 유휴 및 로그 재확인 → 영상 검토 순이다. 임의 GUI 경로로 C 포인터, 보정이나 장치 fd를 넘기지 않는다. S_INPUT 전에 7개 이름과 dev를 전부 확인하고 open 직후 재대조한다. 5.10의 dma-buf.c:439–460,481–490은 fdinfo에 exp_name과 size를, inode에 고유 번호를 기록한다. dma-heap.c:139–154와 heaps/system_heap.c:457,572를 근거로 system-uncached만 수용한다. 메타데이터·배열 크기와 CPU 접근 범위를 동시에 검사한다. 별도 운영 서비스 등록은 하지 않았다.
+
+아래 실험은 앞선 sync4d가 만든 trial.c의 ioctl 대역과 실제 memfd·mmap을 함께 사용한다. 임시 산출물 경로를 바꾸는 경우 SHA256을 먼저 대조한다. arm64-real.so는 장치를 열지 않으며 호출자가 장치를 소유해야 한다. 본 단계에서 해당 라이브러리로 촬영하지 않았다.
+
+### 호스트와 ARM64 공유 라이브러리 빌드
+
+WSL Ubuntu · SHA256 `1605dcaeec0516a7aad898bee4a6abba83f1af1e1da87d28aef2057583c530c2`
+
+```bash
+set -eu
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,tempfile,subprocess as sp,os
+os.umask(0o077)
+d=P(tempfile.mkdtemp(prefix='e850-isp-preview-'))
+print(d,flush=True)
+header=P('/tmp/e850-ov-abi-cBTys0Tg')
+p=P('tools/desktop')
+def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+assert sha(header/'fimc-is-metadata_exynos3830.h')=='4f272d2b6c75e6a597eb8fae89e4a89ebf6fcd25b56e0632d93c26a4b49df94b'
+mock=P('/tmp/e850-isp-observe-tqsj24t1/trial.c')
+assert sha(mock)=='3db1bfecd8f3769571747b1c993f38111291622e395f2e0994caba88930ba967'
+s=mock.read_text().split('int __wrap_clock_gettime(clockid_t c,struct timespec *out)')[0]
+def change(x,y):
+ global s
+ assert s.count(x)==1,x
+ s=s.replace(x,y)
+change('static int root,syncs,checks,stop_calls,stop_fail;','static int syncs,stop_calls,stop_fail,seed;')
+change('static uint64_t now_ns;','')
+change(' if(fd==root)return fstatat(root,".",s,0);',' if(fd<100)return fstatat(fd,".",s,0);')
+change('static _Alignas(8) uint8_t img[3][E850_NV12],meta[3][E850_META];',r'''
+static uint8_t *meta[3], *pixels;
+static int fds[6],used;
+void bind_plane(int fd,void *ptr){
+ assert(used<6 && fd>=0 && fd<100 && ptr);
+ if(used&1)meta[used/2]=ptr;
+ if(used==4)pixels=ptr;
+ fds[used++]=fd;
+}''')
+change(' if(op==DMA_BUF_IOCTL_SYNC && fd==24)',r''' if(op==DMA_BUF_IOCTL_SYNC){
+  int i=0;while(i<used && fd!=fds[i])i++;
+  assert(i<6 && used==6);fd=20+i;
+  if(seed<2){
+   assert(fd==21 && ((struct dma_buf_sync*)arg)->flags==(unsigned)(seed?7:3));
+   seed++;
+   if((bad==101 && seed==1)||(bad==102 && seed==2))return reject(EIO);
+   return 0;
+  }
+ }
+ if(op==DMA_BUF_IOCTL_SYNC && fd==24)''')
+change(' int image=20+2*x, shot=fd==130?21:image+1;',r''' int image=fds[2*x], shot=fd==130?fds[1]:fds[2*x+1];
+ if(fd==102 && op==VIDIOC_QBUF){
+  Shot *s=(void*)meta[0];
+  assert(seed==2 && !e850_validate_31s(s,E850_META,12));
+  assert(!s->shot.ctl.sensor.exposureTime && !s->shot.ctl.sensor.sensitivity);
+  assert(s->shot.ctl.sensor.frameDuration==16666666 && s->shot.ctl.aa.aeMode==AA_AEMODE_CENTER);
+  assert(s->shot.ctl.aa.mode==AA_CONTROL_AUTO && s->shot.ctl.aa.afMode==AA_AFMODE_OFF);
+  assert(s->shot.ctl.aa.awbMode==AA_AWBMODE_OFF && s->shot.ctl.flash.flashMode==CAM2_FLASH_MODE_OFF);
+  assert(s->shot.ctl.tonemap.mode==TONEMAP_MODE_CONTRAST_CURVE && s->shot.ctl.color.mode==COLORCORRECTION_MODE_TRANSFORM_MATRIX);
+ }
+ if(fd==170 && op==VIDIOC_DQBUF && !(delay&4)){
+  for(unsigned i=0;i<E850_BA81;i++)pixels[i]=(uint8_t)i;
+  for(unsigned i=E850_BA81;i<E850_NV12;i+=2){pixels[i]=90;pixels[i+1]=180;}
+ }''')
+s+=r'''
+void reset_mock(int variant,int fault) {
+ bad=variant;fail=fault;delay=15;
+ seed=used=seq=active=interrupted=sync_restarts=syncs=stop_calls=stop_fail=0;
+ count=started=stopped=queued=released=mask=ctrl=input=0;
+}
+int state(void) {
+ assert(!active && !mask);
+ assert(started==stopped);
+ if(started)assert(stop_calls==5 && released==5);
+ return started;
+}
+int commands(void){return count;}
+int checked(void){return seed==2 && seq==10 && syncs==2 && queued==4 && !delay;}
+int order(int i){return i>=0 && i<7?dev[i]:-1;}
+'''
+(d/'mock.c').write_text(s)
+for compiler,arch in [('gcc','host'),('aarch64-linux-gnu-gcc','arm64')]:
+ flags=[compiler,'-O2','-Wall','-Wextra','-Werror','-fPIC','-shared','-I'+str(p),'-I'+str(header),'-Wl,-z,defs,-z,now,-z,relro']
+ for key,files in [('mock',['-Wl,--wrap=ioctl,--wrap=fstat,--wrap=stat,--wrap=fcntl',d/'mock.c',p/'e850-isp-session.c']),('real',[p/'e850-isp-frame.c',p/'e850-isp-session.c']),('nv12',[p/'e850-nv12.c'])]:
+  out=d/(arch+'-'+key+'.so')
+  sp.run(flags+files+['-o',out],check=True)
+  print(out.name,out.stat().st_size,sha(out))
+PY
+```
+
+### 노드·할당·메타데이터·종료 통합 시험
+
+WSL Ubuntu · SHA256 `012b2f409b3d2e3f5d0fd1eacf5f5213b8a52af4b959a6936b8b8b05a1225da7`
+
+```bash
+set -eu
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import ctypes as c,os,importlib.util,hashlib,time,struct,tempfile,stat,functools
+from contextlib import ExitStack
+from unittest.mock import patch
+p=P('tools/desktop')
+d=P('/tmp/e850-isp-preview-1y2j7lso')
+os.umask(0o077)
+def module(name):
+ s=importlib.util.spec_from_file_location(name,p/(name+'.py'))
+ x=importlib.util.module_from_spec(s);s.loader.exec_module(x)
+ return x
+m=module('e850_ov5647_color');cam=module('e850-camera')
+src=P('/tmp/e850-color-bVjudNUM/ov5647.json')
+def verify(f,h):assert hashlib.sha256(f.read_bytes()).hexdigest()==h
+verify(d/'host-mock.so','fad661963cc5b44d14f624b82bba6cbed0031ecc2e98ceb3ddb7343475879eef')
+verify(d/'host-nv12.so','e6a08b1d8e9544743b98bf0a2fc68611d83dfff9c2279a5adf54bc1879b825ae')
+root=P(tempfile.mkdtemp(dir=d))
+(root/'e850-nv12.so').symlink_to(d/'host-nv12.so')
+render=module('e850-preview').convert_frame(root,False)
+lib=c.CDLL(str(d/'host-mock.so'));lib.bind_plane.argtypes=[c.c_int,c.c_void_p]
+lib.bind_plane.restype=lib.reset_mock.restype=None
+cam.CAMERA_LOCK=root/'lock';cam.thermal=lambda:44300
+read=P.read_text;lstat=P.lstat;fstat=os.fstat;open0=os.open;allocate=m._allocate_plane
+assert [n for n,_ in m._NODES]==[lib.order(i) for i in range(7)]
+for index,kind in enumerate(['normal','gate','name','identity','alias','symlink','changed','heap','len','duplicate','export','flags','seed1','seed2','color','curve','stale','partial','configure','frame','heat','gap','idle','last','empty','prior','cool','flash','warm']):
+ q=root/kind;q.mkdir()
+ color=m.reference_color(src,3000 if kind=='warm' else 6500 if kind=='cool' else 4700)
+ curve=m.reference_tonemap(src)
+ if kind=='color':color.gains[0]=0.9
+ if kind=='curve':curve.xy[3]=float('nan')
+ devs={'video'+str(x):x for x,k in m._NODES}|{'system-uncached':99}
+ names={'video'+str(x):'exynos-is-'+k for x,k in m._NODES}
+ st=lambda r:type('Stat',(),{'st_mode':stat.S_IFCHR,'st_rdev':r})
+ def readtext(obj,*a,**kw):
+  node=obj.parent.name
+  if obj.name=='name' and node in names:
+   return 'other' if kind=='name' and node=='video160' else names[node]
+  if obj.name=='dev' and node in devs:
+   n=devs[node]
+   if kind=='identity' and n==130:n=9
+   if kind=='alias' and n==160:n=102
+   return '0:'+str(n)
+  if str(obj).startswith('/proc/self/fdinfo/'):
+   fd=int(obj.name);n=fstat(fd).st_size
+   return f'size:\t{n}\nexp_name:\t'+('system' if kind=='export' else 'system-uncached')
+  return read(obj,*a,**kw)
+ def lst(obj,*a,**kw):
+  if obj.name not in devs:return lstat(obj,*a,**kw)
+  n=devs[obj.name]
+  if kind=='symlink' and n==170:return type('L',(),{'st_mode':stat.S_IFLNK})
+  return st(102 if kind=='alias' and n==160 else n)
+ opened=[];closed=[];planes=[];idles=[]
+ def fakeopen(path,flags,*a,**kw):
+  if str(path).startswith('/dev/'):
+   n=devs[path.name];assert flags&os.O_NOFOLLOW and flags&os.O_CLOEXEC and flags&os.O_RDWR
+   if n==99 and kind=='heap':raise PermissionError('heap')
+   if n!=99:
+    assert flags&os.O_NONBLOCK
+    if kind=='partial' and n==130:raise OSError('partial open')
+   opened.append(n)
+   if kind=='heat' and n==102:cam.thermal=lambda:76000;mon.next_check=0
+   if kind=='gap' and n==160:os.write(wr,b'3,4,100,-;test\n')
+   return n
+  return open0(path,flags,*a,**kw)
+ close0=os.close
+ def fakeclose(fd):
+  if fd in opened:closed.append(fd);return
+  if fd in planes:
+   assert closed==list(reversed(opened[1:]))
+   planes.remove(fd)
+  close0(fd)
+ def fakealloc(heap,op,data):
+  n,zero,flags,extra=struct.unpack('<QIIQ',data)
+  assert heap==99 and op==0xc0184800 and not zero and not extra and flags==os.O_CLOEXEC|os.O_RDWR
+  if kind=='duplicate' and len(planes)==3:fd=os.dup(planes[1])
+  else:
+   fd=os.memfd_create('mock',os.MFD_CLOEXEC)
+   os.ftruncate(fd,n-4096 if kind=='len' else n)
+  planes.append(fd)
+  return struct.pack('<QIIQ',n,fd,0 if kind=='flags' else flags,0)
+ def record(*a):
+  pair=allocate(*a);lib.bind_plane(*pair);return pair
+ def idle():
+  assert closed==opened[::-1]
+  idles.append(1)
+  if len(idles)==2 and kind=='idle':raise RuntimeError('late busy')
+  if len(idles)==2 and kind=='last':os.write(wr,b'3,2,100,-;CSIS CRC error\n')
+ cam.idle=idle;cam.thermal=lambda:44300
+ lib.reset_mock({'seed1':101,'seed2':102,'frame':6,'flash':8}.get(kind,0),1 if kind=='configure' else 0)
+ prepare=functools.partial(m.prepare_preview,lib=lib,request=13 if kind=='stale' else 12,color=color,curve=curve)
+ if kind=='prior':(q/'prior').touch()
+ before=sorted(os.listdir('/proc/self/fd'))
+ with ExitStack() as stack:
+  rd,wr=os.pipe2(os.O_NONBLOCK|os.O_CLOEXEC)
+  stack.callback(os.close,rd);stack.callback(os.close,wr)
+  mon=cam.Monitor(rd);mon.last=1 if kind!='empty' else None
+  for target,name,val in [(P,'lstat',lst),(P,'read_text',readtext),(os,'fstat',lambda fd:st(3 if kind=='changed' and fd==214 else fd) if fd in opened else fstat(fd)),(os,'open',fakeopen),(os,'close',fakeclose),(m.fcntl,'ioctl',fakealloc),(m,'_allocate_plane',record)]:
+   stack.enter_context(patch.object(target,name,val))
+  try:
+   result=m.guarded_observation(cam,mon,lambda:kind!='gate',prepare,12,time.monotonic_ns()+2000000000,render,q,source='synthetic')
+  except (OSError,RuntimeError,ValueError) as e:
+   exp={'gate':'inputs','name':'unexpected video','identity':'mapping','alias':'aliased','symlink':'mapping','changed':'device changed','heap':'heap','len':'export','duplicate':'export','export':'export','flags':'export','seed1':'preparation','seed2':'preparation','color':'preparation','curve':'preparation','stale':'capture_error','partial':'partial open','configure':'configuration','frame':'capture_error','heat':'thermal','gap':'kmsg gap','idle':'late busy','last':'CSIS CRC','empty':'continuity','prior':'prior observation','flash':'capture_error'}
+   assert exp[kind] in str(e),(kind,str(e))
+   assert not (q/'review.json').exists() and ((q/'m0p.nv12').exists()==(kind in ['idle','last']))
+  else:
+   assert kind in ('normal','cool','warm') and result['frame']==17 and result['source']=='synthetic'
+   assert lib.checked() and result['u_mean']==90 and result['v_mean']==180
+ assert not planes and sorted(os.listdir('/proc/self/fd'))==before and closed==opened[::-1],(kind,opened,closed)
+ assert lib.state()==(kind in ['normal','cool','warm','frame','flash','idle','last']),kind
+ if kind in ['gate','name','identity','alias','symlink','heap','empty','prior']:assert not opened
+ if kind in ['seed1','seed2','color','curve','len','duplicate','export','flags']:assert opened==[99]
+ if kind not in ['stale','normal','cool','warm','frame','flash','idle','last','configure']:assert not lib.commands()
+print('BINDING_OK',index+1,'private',root)
+PY
+```
+
+최초 대역 prep5h는 이미 닫힌 fd 번호를 추적 목록에 계속 남겨 보고서용 fd 번호가 재사용될 때 종료 순서 오류를 냈다. 복원용 diff와 SHA256은 아래와 같다.
+
+prep5h · SHA256 `2178bbd6c1c835def5010fbc1a79509b8999369b60852a51b39c80244ab7c5d4`
+
+```diff
+--- current
++++ prep5h
+@@ -69,5 +69,3 @@
+   if fd in opened:closed.append(fd);return
+-  if fd in planes:
+-   assert closed==list(reversed(opened[1:]))
+-   planes.remove(fd)
++  if fd in planes:assert closed==list(reversed(opened[1:]))
+   close0(fd)
+@@ -109,3 +107,3 @@
+    assert lib.checked() and result['u_mean']==90 and result['v_mean']==180
+- assert not planes and sorted(os.listdir('/proc/self/fd'))==before and closed==opened[::-1],(kind,opened,closed)
++ assert sorted(os.listdir('/proc/self/fd'))==before and closed==opened[::-1],(kind,opened,closed)
+  assert lib.state()==(kind in ['normal','cool','warm','frame','flash','idle','last']),kind
+```
+
+### 12:24 KST 결과
+
+N23 프리뷰 구성과 장치·버퍼 회수를 기존 단일 요청에 연결했다. WSL 통합 대역 29건을 통과했다. 다음은 독립 DC에서 장치를 열지 않고 실제 힙·매핑·제어를 연결하는 시험이다. N23 필드 30·열거값 20 대조 이후 3000/4700/6500 K 합성 3건과 노드·잘못된 DMA 내보내기·중복·중단·부분 개방·메타데이터·최종 유휴 오류 26건을 구분했다. R194 수정 후 종료 순서 및 열린 fd 수 일치. ARM64 빌드 72032 B 8e3fecf8…이며 활성 ISP 서비스·실제 ISP 출력은 없다.

@@ -33,6 +33,12 @@ struct e850_trial {
     const uint8_t *nv12;
     uint32_t frame;
 };
+/* Caller owns the six fresh mappings in SS1, 31P, M0P order. The returned
+ * session and trial share one allocation. Free after all device fds close. */
+int e850_new_preview(struct e850_session **session, struct e850_trial **trial,
+                     const struct e850_pair pairs[3], uint32_t request,
+                     const struct e850_color *color, const struct e850_tonemap *curve);
+void e850_free_preview(struct e850_session *session);
 int e850_begin(struct e850_session *s, struct e850_trial *t, uint32_t request);
 /* Caller enforces temperature, driver health and monotonic deadline on
  * every call. Only -EAGAIN means wait. Never poll after a fatal error. */

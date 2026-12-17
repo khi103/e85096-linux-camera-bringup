@@ -216,7 +216,7 @@ static int release_meta(struct e850_session *s, unsigned id)
     return rc;
 }
 
-static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t request)
+static int check_layout(const struct e850_session *s, const struct e850_trial *t)
 {
     const struct e850_pair *pairs[] = {&t->ss1, &t->p31, &t->m0p};
     const unsigned lengths[] = {E850_RAW10, E850_BA81, E850_NV12};
@@ -240,7 +240,7 @@ static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t re
     for (unsigned i = 0; i < 6; ++i) {
         if (fd[i] < 0 || !ptr[i] || ptr[i] > UINTPTR_MAX - len[i])
             return -EINVAL;
-        for (unsigned j = 0; j < E850_NODES; ++j)
+        for (unsigned j = 0; s && j < E850_NODES; ++j)
             if (s->fd[j] == fd[i])
                 return -EINVAL;
         for (unsigned j = 0; j < i; ++j)
@@ -248,7 +248,57 @@ static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t re
                 (ptr[i] < ptr[j] + len[j] && ptr[j] < ptr[i] + len[i]))
                 return -EINVAL;
     }
-    int rc = e850_dma_sync(t->ss1.meta_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
+    return 0;
+}
+
+int e850_new_preview(struct e850_session **session, struct e850_trial **trial,
+                     const struct e850_pair pairs[3], uint32_t request,
+                     const struct e850_color *color, const struct e850_tonemap *curve)
+{
+    if (!session || !trial || !pairs || !request || !color || !curve)
+        return -EINVAL;
+    *session = NULL;
+    *trial = NULL;
+    struct preview {
+        struct e850_session session;
+        struct e850_trial trial;
+    } *p = calloc(1, sizeof(*p));
+    if (!p)
+        return -ENOMEM;
+    p->trial.ss1 = pairs[0];
+    p->trial.p31 = pairs[1];
+    p->trial.m0p = pairs[2];
+    int rc = check_layout(NULL, &p->trial);
+    int fd = pairs[0].meta_fd;
+    if (!rc)
+        rc = e850_dma_sync(fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_START);
+    if (!rc) {
+        rc = e850_preview_shot((void *)pairs[0].meta, pairs[0].meta_capacity,
+                               request, color, curve);
+        int end = e850_dma_sync(fd, DMA_BUF_SYNC_RW | DMA_BUF_SYNC_END);
+        if (!rc)
+            rc = end;
+    }
+    if (rc) {
+        free(p);
+        return rc;
+    }
+    *session = &p->session;
+    *trial = &p->trial;
+    return 0;
+}
+
+void e850_free_preview(struct e850_session *session)
+{
+    free(session); /* First member of the preview allocation. */
+}
+
+static int check_trial(struct e850_session *s, struct e850_trial *t, uint32_t request)
+{
+    int rc = check_layout(s, t);
+    if (rc)
+        return rc;
+    rc = e850_dma_sync(t->ss1.meta_fd, DMA_BUF_SYNC_READ | DMA_BUF_SYNC_START);
     if (rc)
         return rc;
     rc = e850_validate_31s(t->ss1.meta, t->ss1.meta_capacity, request);

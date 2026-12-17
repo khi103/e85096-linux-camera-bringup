@@ -80,6 +80,10 @@ int e850_set_color(void *shot, size_t size, const struct e850_color *color);
 /* Optional common R/G/B curve, 32 normalized (input, output) pairs.
  * Only frame metadata. Never substitute this for a 3AA/ISP setfile. */
 struct e850_tonemap { float xy[64]; };
+/* One explicit manual-color, sensor-auto VGA request. Caller holds a CPU
+ * write interval for this fresh shot. These controls are not calibration. */
+int e850_preview_shot(void *shot, size_t size, uint32_t request,
+                       const struct e850_color *color, const struct e850_tonemap *curve);
 int e850_set_tonemap(void *shot, size_t size, uint32_t request,
                      const struct e850_tonemap *curve);
 int e850_check_tonemap(const void *shot, size_t size, uint32_t request,

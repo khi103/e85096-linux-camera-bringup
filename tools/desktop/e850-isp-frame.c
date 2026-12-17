@@ -320,6 +320,45 @@ int e850_set_color(void *shot, size_t size, const struct e850_color *color)
     return 0;
 }
 
+int e850_preview_shot(void *shot, size_t size, uint32_t request,
+                       const struct e850_color *color, const struct e850_tonemap *curve)
+{
+    if (!plane(shot, size) || !request || !color || !curve)
+        return -EINVAL;
+    /* N23 ExynosCameraMetadataConverter, adapted for DT mode 0, fixed
+     * focus and no flash. OV5647 keeps its own AEC/AGC, no manual writes. */
+    memset(shot, 0, E850_META);
+    Shot *s = shot;
+    struct camera2_aa_ctl *aa = &s->shot.ctl.aa;
+    aa->captureIntent = AA_CAPTURE_INTENT_PREVIEW;
+    aa->mode = AA_CONTROL_AUTO;
+    aa->sceneMode = AA_SCENE_MODE_DISABLED;
+    aa->effectMode = AA_EFFECT_OFF;
+    aa->aeMode = AA_AEMODE_CENTER;
+    aa->aeLock = AA_AE_LOCK_OFF;
+    aa->aeRegions[4] = 1000;
+    aa->aeAntibandingMode = AA_AE_ANTIBANDING_AUTO;
+    aa->aeTargetFpsRange[0] = aa->aeTargetFpsRange[1] = 60;
+    aa->afMode = AA_AFMODE_OFF;
+    aa->afTrigger = AA_AF_TRIGGER_IDLE;
+    aa->vendor_isoMode = AA_ISOMODE_AUTO;
+    aa->vendor_aeflashMode = AA_FLASHMODE_OFF;
+    s->shot.ctl.request.metadataMode = METADATA_MODE_FULL;
+    s->shot.ctl.sensor.frameDuration = 1000000000u / 60;
+    s->shot.ctl.flash.flashMode = CAM2_FLASH_MODE_OFF;
+    s->shot.uctl.flashMode = CAMERA_FLASH_MODE_OFF;
+    s->shot.uctl.isModeUd.wdr_mode = CAMERA_WDR_OFF;
+    s->shot.ctl.noise.mode = s->shot.ctl.edge.mode = PROCESSING_MODE_FAST;
+    s->shot.ctl.noise.strength = s->shot.ctl.edge.strength = 5;
+    s->shot.ctl.color.vendor_saturation = 3;
+    int rc = e850_31s(s, size, request, V4L2_PIX_FMT_SBGGR12);
+    if (!rc)
+        rc = e850_set_color(s, size, color);
+    if (!rc)
+        rc = e850_set_tonemap(s, size, request, curve);
+    return rc ? rc : e850_validate_31s(s, size, request);
+}
+
 static int check_reference_curve(const struct e850_tonemap *curve)
 {
     if (!curve)

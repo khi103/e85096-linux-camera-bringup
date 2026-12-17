@@ -1,11 +1,15 @@
 """OV5647 color requests and offline review of one matched MCSC buffer."""
 
 import ctypes
+from contextlib import ExitStack, contextmanager
+import fcntl
 import hashlib
 import json
+import mmap
 import os
 from pathlib import Path
 import stat
+import struct
 import time
 
 
@@ -132,6 +136,150 @@ class Observation(ctypes.Structure):
                  ('peak_mc', 'capture_error', 'stop_error', 'save_error')]
                 + [(k, ctypes.c_uint32) for k in
                    ('request', 'frame', 'y_min', 'y_max', 'y_mean', 'u_mean', 'v_mean')])
+
+
+class _Pair(ctypes.Structure):
+    _fields_ = [('image_fd', ctypes.c_int), ('meta_fd', ctypes.c_int),
+                ('image', ctypes.c_void_p), ('meta', ctypes.c_void_p),
+                ('image_capacity', ctypes.c_size_t), ('meta_capacity', ctypes.c_size_t)]
+
+
+_NODES = ((102, 'ss1'), (214, 'ssdevice_idvc0'), (120, '31s'), (122, '31p'),
+          (130, 'i0s'), (170, 'm0p'), (160, 'm0s'))
+_HEAP = 'system-uncached'
+
+
+def _device(path, sysdir, label=None):
+    if label is not None and (sysdir / 'name').read_text().strip() != label:
+        raise RuntimeError('unexpected video node')
+    dev = (sysdir / 'dev').read_text().strip()
+    st = path.lstat()
+    if not stat.S_ISCHR(st.st_mode) or dev != f'{os.major(st.st_rdev)}:{os.minor(st.st_rdev)}':
+        raise RuntimeError('device mapping mismatch')
+    return st.st_rdev
+
+
+def _open_device(stack, path, expected, flags=0):
+    fd = os.open(path, os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW | flags)
+    stack.callback(os.close, fd)
+    st = os.fstat(fd)
+    if not stat.S_ISCHR(st.st_mode) or st.st_rdev != expected:
+        raise RuntimeError('device changed')
+    return fd
+
+
+def _allocate_plane(stack, heap, length, identities):
+    size = (length + mmap.PAGESIZE - 1) & -mmap.PAGESIZE
+    flags = os.O_RDWR | os.O_CLOEXEC
+    data = fcntl.ioctl(heap, 0xc0184800, struct.pack('<QIIQ', size, 0, flags, 0))
+    allocated, fd, returned, extra = struct.unpack('<QIIQ', data)
+    stack.callback(os.close, fd)
+    if allocated != size or returned != flags or extra:
+        raise RuntimeError('invalid DMA-BUF export')
+    return _map_plane(stack, fd, length, identities)
+
+
+def _map_plane(stack, fd, length, identities):
+    size = (length + mmap.PAGESIZE - 1) & -mmap.PAGESIZE
+    st = os.fstat(fd)
+    identity = st.st_dev, st.st_ino
+    info = Path(f'/proc/self/fdinfo/{fd}').read_text().splitlines()
+    if (st.st_size != size or fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDWR
+            or os.get_inheritable(fd) or identity in identities
+            or f'exp_name:\t{_HEAP}' not in info or f'size:\t{size}' not in info):
+        raise RuntimeError('invalid DMA-BUF export')
+    identities.add(identity)
+    buf = stack.enter_context(mmap.mmap(fd, length, flags=mmap.MAP_SHARED,
+                                        prot=mmap.PROT_READ | mmap.PROT_WRITE))
+    return fd, ctypes.addressof(ctypes.c_char.from_buffer(buf))
+
+
+def _check_controls(request, color, curve):
+    if (type(request) is not int or not 0 < request < 2**32
+            or not isinstance(color, Color) or not isinstance(curve, ToneMap)):
+        raise ValueError('invalid preview controls')
+
+
+@contextmanager
+def _bind_preview(lib, check, request, color, curve, pairs):
+    _check_controls(request, color, curve)
+    if not isinstance(pairs, _Pair * 3):
+        raise ValueError('expected three plane pairs')
+    ptr = ctypes.c_void_p
+    make = lib.e850_new_preview
+    make.argtypes = [ctypes.POINTER(ptr), ctypes.POINTER(ptr), ctypes.POINTER(_Pair),
+                     ctypes.c_uint32, ctypes.POINTER(Color), ctypes.POINTER(ToneMap)]
+    make.restype = ctypes.c_int
+    free = lib.e850_free_preview
+    free.argtypes, free.restype = [ptr], None
+    session, trial = ptr(), ptr()
+    check()
+    rc = make(ctypes.byref(session), ctypes.byref(trial), pairs, request,
+              ctypes.byref(color), ctypes.byref(curve))
+    if rc:
+        raise OSError(-rc, 'ISP buffer preparation')
+    try:
+        check()
+        yield lib, session, trial
+    finally:
+        free(session)
+
+
+@contextmanager
+def preview_buffers(lib, check, request, color, curve):
+    """Fresh heap allocations and one typed shot. No camera node or firmware.
+
+    Run in the controlled owner process. Do not pass through arbitrary fds,
+    raw shot bytes or private tuning blobs from an unprivileged GUI.
+    """
+    _check_controls(request, color, curve)
+    path = Path('/dev/dma_heap') / _HEAP
+    check()
+    dev = _device(path, Path('/sys/class/dma_heap') / _HEAP)
+    with ExitStack() as buffers:
+        heap = _open_device(buffers, path, dev)
+        pairs = (_Pair * 3)()
+        identities = set()
+        for i, n in enumerate((384000, 307200, 460800)):
+            check()
+            image, ip = _allocate_plane(buffers, heap, n, identities)
+            check()
+            meta, mp = _allocate_plane(buffers, heap, 51200, identities)
+            pairs[i] = _Pair(image, meta, ip, mp, n, 51200)
+        with _bind_preview(lib, check, request, color, curve, pairs) as owner:
+            yield owner
+
+
+@contextmanager
+def prepare_preview(check, *, lib, request, color, curve):
+    """prepare(check) for guarded_observation after its external preflight.
+
+    Opening the nodes can affect hardware. No automatic caller or fallback.
+    Validate all identities before the first open and close the nodes before
+    dropping a single mapping, including partial configuration failures.
+    """
+    configure = lib.e850_configure
+    configure.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)]
+    configure.restype = ctypes.c_int
+    devices = []
+    for number, suffix in _NODES:
+        check()
+        path = Path('/dev') / f'video{number}'
+        dev = _device(path, Path('/sys/class/video4linux') / path.name, 'exynos-is-' + suffix)
+        devices.append((path, dev))
+    if len(set(dev for path, dev in devices)) != len(devices):
+        raise RuntimeError('aliased video nodes')
+    with preview_buffers(lib, check, request, color, curve) as owner, ExitStack() as nodes:
+        fds = (ctypes.c_int * len(devices))()
+        for i, (path, dev) in enumerate(devices):
+            check()
+            fds[i] = _open_device(nodes, path, dev, os.O_NONBLOCK)
+        check()
+        rc = configure(owner[1], fds)
+        if rc:
+            raise OSError(-rc, 'ISP configuration')
+        check()
+        yield owner
 
 
 def guarded_observation(camera, monitor, preflight, prepare, request, deadline_ns,
