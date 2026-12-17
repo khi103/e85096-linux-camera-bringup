@@ -3357,3 +3357,7 @@ xfce-first.png 597560 33c22835bc3d66a127a995ae59cf8607897cfb629cfb786de8732fd76b
 xfce-final.png 598854 383b7e2ca778a6971b9eaabbefb8f00ad2a74ffd6189261e8cc7980f3169973d
 metrics.json 586 f5eb0545f2eb8ab2938b544fcc3a54505770ec4610d03368a2a95e546a345998
 ```
+
+### 18:42 KST 결과
+
+독립 ISP 종료 뒤 CAM 650000 kHz, 두 장치 절전, 두 소켓 재대기, 서비스 재시작과 실패 0을 확인했다. 같은 화면에서 사용자가 OV5647 Camera를 선택할 때 RAW를 관측한다. d9fae09. WSL e850-dc-released-c4q4buwx.json 739 B 505540263e6e43a064c895f25579fa71c5e6fd4b391eb6bfe74232ce8b4d28f9. 기동 157.13초, 두 표본, 44°C 이하, USB not attached, wlan0 carrier 1. 다음 관측은 직전 기록의 raw60 코드를 사용한다.
