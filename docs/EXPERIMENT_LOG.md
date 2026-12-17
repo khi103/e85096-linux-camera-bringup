@@ -5410,3 +5410,11 @@ WSL 모의 스트림의 주소 중첩을 수정해 삼성 보정 함수 진입�
 ## 2026-12-17 13:38 KST · [OV5647 드라이버와 DDK의 실제 속성 조회 연결](archive/20261217-isp-arm64_KO.md)
 
 커널 두 모듈과 삼성 DDK 사이의 노출·게인 여섯 조회가 WSL에서 통과했다. 다음은 실물 시험 진입부와 모듈·펌웨어 격리 및 복구 준비다. 보드 ISP는 아직 미기동이다. 9f24b30 이후 비축약 모듈 025cf1c4…·62791654…를 4d8d5851…·6b20340a…로 링크했다. CIS 모드 설정 코드를 실행하고 첫 I²C 명령 직전에 정지했다. get_* → sensor_get_ctrl → is_sensor_g_ctrl → sensor_module_ioctl → sensor_module_g_ctrl 각 18회. 3회에 걸쳐 노출 127~15874 µs는 CFI를 거친 CIS 계산 6회, 아날로그 1000~15500 및 디지털 1000~1000은 해당 CIS가 채운 필드 64·72·80·88에서 총 12회 읽었다. DDK 수신값 일치. 첫 검사는 게인도 항상 CFI 호출한다고 가정해 실패했다. 교정 후 잘못된 형식은 __cfi_check_fail, pclk 0은 -ERANGE, 게인 0 네 경우는 -EINVAL이다. R201. 다른 OS·객체는 모의 상태이며 보드에 쓰지 않았다.
+
+## 2026-12-17 13:40 KST · [ISP 시험 전 복구본과 실제 설치 경로](archive/20261217-isp-integration_KO.md)
+
+8d71bdd 기준. COM12의 이전 정상 부팅 6e17c2ff…와 동일한 경우에 한해 읽는다. 기존 e850-wifi-cold-observe.load → exchange → preflight.parse를 재사용한다. WSL에서 마커 중복·허용 출력 형식의 양성·음성, bash 문법을 확인했다. 4줄, 최대 857 B. 장치 접근은 COM12 콘솔에서 부팅 파일, 카메라 모듈, 펌웨어 검색 경로, 서비스·저장·온도 읽기로 한정한다. 현물 결과는 아직 미확인이다.
+
+## 2026-12-17 13:42 KST · [실물 ISP 시험 입력과 현재 부팅 경로 대조](archive/20261217-isp-integration_KO.md)
+
+실물 6e17c2ff…에서 COM12 관리자 및 현재 부팅 커널과 서비스 확인. 실험할 두 모듈은 WSL에 있다. 현재 initramfs 안의 한 부팅용 바인드 방식을 별도 사본에서 재사용한다. COM12 4/4 RC0. e850-platform-obs-a1a135a3ab4e.json a104a672c8a3febac1ac11daadb74bd61c00d0719f7d3f61bec6c6f494df88e8은 WSL 비공개 보존, Library 미연결. 45/43/42°C, ext4 오류 0, 274304 KiB 가용, systemd running, 플랫폼·HDMI 준비·카메라 active. 적재된 note의 SHA256은 a853f7f2…와 140593b7…, 플랫폼 서비스 6978d498…, RAW 287b3bef…. 기본 DTB 30f86673…와 initramfs b6609ba6…, 별도 사본 ca0efc62…와 f58a2acd… 보존. /opt/e850-isp-fw-85a9df0의 root 전용 is_lib.bin 86a640aa… 및 is_rta.bin 78777730… 일치. 검색한 네 디렉터리에서 세 이름 0건이며 사용자 지정 검색 경로 길이는 14바이트다. 모든 검색 위치에서 부재를 증명한 것은 아니다. 펌웨어 활성화·재부팅·장치 열기 없음.
