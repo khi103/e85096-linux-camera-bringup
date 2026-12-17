@@ -568,8 +568,15 @@ def filesystem(tmp, ident):
     tree.mkdir()
     archive = tmp.parent / "debian-arm64.tar"
     need(regular(archive), "Debian 경로")
-    subprocess.run(["/usr/bin/tar", "--numeric-owner", "--same-owner", "--acls", "--xattrs",
-                    "--xattrs-include=*", "-xpf", archive, "-C", tree], check=True, timeout=1200)
+    # cached_debian rejects all ACLs and all extended attributes other than
+    # the exact CAP_NET_RAW on ping. fakeroot cannot synthesize POSIX ACLs.
+    os.environ["FAKEROOTDONTTRYCHOWN"] = "1"
+    subprocess.run(["/usr/bin/tar", "--numeric-owner", "--same-owner", "--no-acls",
+                    "--no-xattrs", "-xpf", archive, "-C", tree], check=True, timeout=1200)
+    ping = tree / "usr/bin/ping"
+    need(regular(ping) and ping.stat().st_uid == 0, "ping 프로그램 경로")
+    os.setxattr(ping, "security.capability", api["PING_CAP"])
+    need(os.getxattr(ping, "security.capability") == api["PING_CAP"], "ping 권한")
     tree.chmod(0o755)
     overlay = tmp / "payload/rootfs"
     install = json.loads((tmp / "out/installed-files.json").read_text())
@@ -613,10 +620,16 @@ def inspect_ext4(tmp, ident, image):
     add_bytes(tmp / "out", "e2fsck.log", check.stdout + check.stderr, 0o600)
     need(check.returncode == 0 and all(b"Pass %d:" % n in check.stdout for n in range(1, 6)),
          "파일시스템 검사 실패")
+    with tempfile.TemporaryDirectory(dir=tmp) as temp:
+        cap = Path(temp) / "ping.cap"
+        runner("debugfs", "-R", "ea_get -f ping.cap /usr/bin/ping security.capability",
+               image, cwd=temp, err=subprocess.PIPE)
+        need(regular(cap) and cap.read_bytes() == api["PING_CAP"], "ping 권한 재검사")
     expected = json.loads((tmp / "out/installed-files.json").read_text())
     extra = {"etc/fstab": ("file", 0o644), "etc/shadow": ("file", None),
              "etc/machine-id": ("file", None), "etc/passwd": ("file", 0o644),
-             "usr/bin/sudo": ("file", 0o4755), "usr/lib/systemd/systemd": ("file", 0o755),
+             "usr/bin/sudo": ("file", 0o4755), "usr/bin/ping": ("file", 0o755),
+             "usr/lib/systemd/systemd": ("file", 0o755),
              "usr/sbin/init": ("link", 0o777), "home/e850": ("dir", 0o700),
              "etc/systemd/system/ssh.service": ("link", 0o777),
              "etc/systemd/system/ssh.socket": ("link", 0o777),

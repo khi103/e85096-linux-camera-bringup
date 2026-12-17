@@ -678,9 +678,23 @@ def debian_inputs(work, paths, debs, system, mirror, offline):
     return tool
 
 
+PING_CAP = bytes.fromhex("0100000200200000000000000000000000000000")
+
+
+def archived_metadata(member):
+    attrs = set(member.pax_headers) - {"path", "linkpath", "atime", "ctime", "mtime", "size"}
+    key = "SCHILY.xattr.security.capability"
+    if str(PurePosixPath(member.name)) == "usr/bin/ping":
+        need(member.isreg() and attrs == {key} and
+             member.pax_headers[key].encode("utf-8", "surrogateescape") == PING_CAP,
+             "ping 권한 불일치")
+    else:
+        need(not attrs, "검토하지 않은 ACL 또는 xattr " + member.name)
+
+
 def verify_debian(tar, system):
     need(regular(tar) and tar.stat().st_size > 250_000_000, "Debian 아카이브 크기")
-    needed = {"etc/fstab", "etc/shadow", "etc/machine-id", "var/lib/dpkg/status",
+    needed = {"etc/fstab", "etc/shadow", "usr/bin/ping", "etc/machine-id", "var/lib/dpkg/status",
               "usr/lib/systemd/systemd", "usr/sbin/sshd", "usr/bin/Xtigervnc",
               "usr/bin/xfce4-panel", "usr/bin/xfdesktop", "usr/bin/openbox", "usr/bin/python3.11", "usr/sbin/wpa_supplicant"}
     seen = set()
@@ -694,6 +708,7 @@ def verify_debian(tar, system):
             need(not path.is_absolute() and ".." not in path.parts and name not in seen
                  and (member.isreg() or member.isdir() or member.issym() or member.islnk()), "Debian 항목 경로 또는 종류")
             seen.add(name)
+            archived_metadata(member)
             if member.islnk():
                 target = PurePosixPath(member.linkname)
                 need(not target.is_absolute() and ".." not in target.parts

@@ -5957,3 +5957,15 @@ R241. 기존 원본의 /opt와 12월 14일 OpenCL 시험 로드 경로를 대조
 
 - [WSL 설치 도구](../tools/e850-install.py) SHA-256 e8d6d7adadeaae9d9ae6dc90c05c3478cc50ef5fb9000642ba95107c3b4fd3d3, [파일시스템](../tools/e850_image.py) 5fe093a79d87fb7c7b1910b1306b34a113eb5f2681fcf832e6173b3de916e431, [별도 파일로 출력하는 셸](../release/ov5647/debian-build.sh) c09da544a850abfd2b0203e58a5fca148134a85c2b767b5cca932c27fbe9b1bc. 진행 중인 빌드에는 기존 3de17279ee38091ded2c13786e1234398e5e1af70304c7592417d24b976d98a4를 유지했다. 신규 출력 경로는 아직 전체 빌드로 검증하지 않았다.
 - [대상 초기 등록](../release/ov5647/first-setup.py) e232058bfd2d6ce2ae27270dc2e45f4ecf63ad4d340d539a13b2a38e5bfb9991. 가상 계정의 TTLS/PAP 설정, CA·도메인 검증, 주파수 11개, SSH 설정이 기존 접근 정책과 바이트 단위로 일치했다. 동일·외부 주소, 잘못된 키와 프로필 등 6개 거부. [PC 등록](../release/ov5647/Connect-PC.ps1) 74b798df2097f17d9a45d7c6b5476b311842439d5339d7b7eb7244580b559fdb. Windows PowerShell 5.1.26100.10248의 구문 분석기, 가상 노드·ED25519 키와 메모리 ACL 확인. 보드와 현재 PC의 등록, 키, 서비스는 변경하지 않았다.
+
+## 2026-12-17 21:23 KST · 같은 ARM64 빌드에서 Debian 루트 수신 완료
+
+PC에서 원본 패키지 375개와 새 Debian tar 878837760 B 검사가 끝났다. 다음은 cf9db0d의 image 명령을 이용한 파일시스템 검증이다.
+
+R240의 143 종료 후 기존 빌드가 보유한 /input의 절대 경로와 컨테이너 ID를 확인했다. 보드 접근 없이 docker attach --no-stdin --sig-proxy=false로 동일한 실행에 연결하고 마지막 수신은 WSL 안에서 새 파일을 열었다. 그 파일과 로그만 현재 사용자 소유 0600으로 보존했다. 기존 출력 생성 전 접속했고 빌드는 다시 시작하지 않았다. ROOTFS_DPKG_OK, ROOTFS_FACTORY_EMPTY, ROOTFS_STREAM_OK 및 종료 0. 실행한 셸은 SHA-256 3de17279ee38091ded2c13786e1234398e5e1af70304c7592417d24b976d98a4. 결과 SHA-256 953febac3bdfc674424017b14c037d188c55abee7cd176f289f91f39bf6f5139. cf9db0d의 save_debian에서 기존 스트림 완료 표지를 지정해 29620개 항목과 dpkg 상태 파일의 패키지·버전·아키텍처·설치 상태 375개 전부 일치, 신규 장치 설정 초기화, 필수 실행 경로, 아카이브 종단 확인. 임시 개발 파일의 이름과 해시는 재현 입력으로 강제하지 않는다.
+
+## 2026-12-17 21:27 KST · 권한 복원 오류 재현과 보정
+
+R242에서 실패한 PC tar 추출을 분리하고 소유권과 CAP_NET_RAW의 ext4 재읽기를 확인했다. Debian 빌드와 보드 시험은 반복하지 않는다.
+
+cf9db0d image의 GNU tar가 EINVAL·EOPNOTSUPP를 반복했다. 임시 폴더와 명령이 일치하는 이 tar만 종료했고 실제 설치나 원본 변경은 없었다. 전체 tar에서 기본 소유자 29604개와 다른 그룹 16개, ACL 0개, usr/bin/ping의 20 B 확장 속성 1개를 확인했다. FAKEROOTDONTTRYCHOWN=1과 해당 속성 복원으로 작은 ext4에서 shadow 0:42와 ping 권한 읽기 성공. 가상 PAX 5개로 정상·누락·변조·미승인 ACL을 구별했다. 조립 도구 79b0fd115a0ec5a9d5a3eb5338f96d1852210d11063112101dfb39198bfeaf1f, 라이브러리 b7e28afeabc3ae13774ec4a81f7b45681dc72c4517be42fe8a51034cdd1007af. 전체 이미지 확인은 다음 작업이다.
