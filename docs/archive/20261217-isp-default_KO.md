@@ -258,11 +258,151 @@ PY
 
 a757b25 후 기존 U-Boot 크기에 맞춘 ISP 후보 5b10bf2e… 검증. 실제 기본 부팅은 기존 b6609ba6…이다. 다음은 복구 여유 확보 후 현재 부팅 목록 대조이다. COM12 5/5, e850-platform-obs-99d9314f36d6.json SHA256 0c20231184b2c08a682fd6c23f6ea60519cdd54591ffcb1d1490f1865d276e92. p24 ext4 가용 264720 KiB는 256 MiB 기준에서 2576 KiB만 남아 후보 한 개보다 작다. 저널 143172 KiB, /run tmpfs 719964 KiB 가용. 43/43/42°C, running, 촬영 없음. WSL에서 원본 f2083f3a…는 2769579 B로 4979 B 초과. stage1 경로 끝에 /를 가정했던 준비 검사를 실제 대입문과 bind 4건으로 고쳤다. b6609ba6…와 131개 항목 중 bin/stage1-storage만 다르다. pigz 2.8 압축 2597037 B, 0으로 채워 2764600 B, gzip 두 경로 복원과 CPIO 전부 일치. e850-isp-fit-urmw0art/trial-initramfs.cpio.gz SHA256 5b10bf2e3b08cc76ad36d19f49605c255d723b3110be4b7f8653ef53e4939a2d CRC32 376c5f52. 원문 9845248 B SHA256 4aa13ff23444f5f6df541c3e7f6c119cd27885a07b719e318046c20ee975df56. 예전 20개 목록은 bf3c887b…용이므로 그대로 적용하지 않는다. 과거 .journal~ 중 열린 파일과 링크 제외 및 원문 유지 WSL 양성·음성 확인, COM 건식 12개 최대 912자. 실물 공간 산출은 대기.
 
-assess48mock,회전된 일반 저널의 읽기 대역 → ase48,회전된 일반 저널의 빈 영역과 부팅·후보 경로 사용량 확인 · SHA256 `770c2d18aa4ec3159f46da461ef452972949942ff4f6a9771044485faa146398`
-
-```diff
-```
-
 ### 16:57 KST 결과
 
 2f2f8d9의 COM12 실측에서 .journal~ 16개 중 1개만 6791168 B 회수 가능하다. 20개 전체 폴더 유지가 필요해 다른 중복·미사용 공간을 확인한다. e850-platform-obs-8b1279850dd0.json SHA256 7de3331924890e16dfe0a0e509fe526d829f52f86b0b021e0c09c8d087207d4c. 12/12, rc 0, 43/42/41°C, 검사 대상 할당 65683456 B, 원문 해시열 652b73974cf541f04e81e9e4ba6bd3c3261371b6191cbb7851f66555442e7c85, 가용 264724 KiB. 변경 없음. 기존 기본 부팅 전체 목록은 WSL e850-early-pair-ct54k0_e/target.json SHA256 63c600989a01f63a55a4215311fc8b596060aa33ea9b2116e951f077dbbf31c9이다. boot-identity.json과 trial-boot-plan.json 양쪽에 b6609ba6…와 CRC32가 있다. 회전한 *@*.journal만 대상으로 빈 영역 산출 대역에서 열린 파일과 링크·현행 파일 제외 확인. 실물 읽기 건식 14개 최대 912자.
+
+### 회전된 일반 저널의 읽기 대역
+
+WSL Ubuntu · SHA256 `cc0b2b5e9cf62da7bf57a3d8fec44f7241509ad4c76bd48be6745203bd6b10b6`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,fcntl,os,stat,subprocess,tempfile,time,sys,shutil
+Mi=2**20
+def need(x):
+ if not x:raise RuntimeError('guard')
+def stable(a):
+ return (a.st_dev,a.st_ino,a.st_size,a.st_blocks,a.st_ctime_ns,a.st_mtime_ns,a.st_mode,a.st_nlink,a.st_uid,a.st_gid)
+def metadata(p):
+ s=p.lstat()
+ return (s.st_size,s.st_uid,s.st_gid,s.st_mode,s.st_mtime_ns,{k:os.getxattr(p,k) for k in os.listxattr(p)})
+def sync(p):
+ fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)
+ try:os.fsync(fd)
+ finally:os.close(fd)
+def digest(p):return hashlib.sha256(p.read_bytes()).digest()
+def closed(p):
+ if not (p.name.endswith('.journal') and '@' in p.name):return False
+ s=p.lstat()
+ return stat.S_ISREG(s.st_mode) and s.st_nlink==1 and s.st_uid==os.geteuid() and not s.st_mode&0o022 and p.resolve()==p and s.st_size<=32*Mi and time.time()-s.st_mtime>300
+def check():
+ need(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text().strip()=='0')
+ need(P('/sys/kernel/debug/exynos-thermal/emul_call').read_text().strip()=='0')
+ z=list(P('/sys/class/thermal').glob('thermal_zone[0-9]*'))
+ need(len(z)==3)
+ for a in z:
+  t=int((a/'temp').read_text())
+  need(5000<=t<76000 and t!=10000 and (a/'mode').read_text().strip()=='enabled')
+ need(shutil.disk_usage('/boot').free>=256*Mi)
+def other_handle(p):
+ for fd in P('/proc').glob('[0-9]*/fd/*'):
+  try:
+   if os.readlink(fd)==str(p):return True
+  except (FileNotFoundError,ProcessLookupError):pass
+ return False
+
+def assess(d,guard):
+ files=sorted(d.glob('*/*@*.journal'))
+ n=sz=est=0
+ seq=hashlib.sha256()
+ for p in files:
+  guard()
+  need(p.parent.stat().st_uid==os.geteuid() and not p.parent.stat().st_mode&0o022)
+  if not closed(p) or other_handle(p):continue
+  s=p.lstat()
+  with p.open('rb') as f:
+   fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   need(stable(s)==stable(os.fstat(f.fileno())))
+   b=f.read()
+   need(len(b)==s.st_size and stable(s)==stable(p.lstat()))
+  seq.update(hashlib.sha256(b).digest())
+  used=s.st_blocks*512
+  gain=used-4096*sum(b[i:i+4096]!=bytes(4096) for i in range(0,len(b),4096))
+  if gain>=Mi:n+=1;est+=gain
+  sz+=used
+ guard()
+ return len(files),sz,n,est,seq.hexdigest()
+def main():
+ d=P('/var/log/journal')
+ need(os.geteuid()==0 and d.stat().st_dev==P('/boot').stat().st_dev and d.resolve()==d)
+ print('CHECK',*assess(d,check),flush=True)
+
+with tempfile.TemporaryDirectory() as td:
+ d=P(td);s=d/'sample';s.mkdir()
+ b=b'abc'+bytes(Mi*2)+b'123';p=s/'system@older.journal';p.write_bytes(b);os.utime(p,(time.time()-600,)*2)
+ (s/'system.journal').write_bytes(b)
+ (s/'user@older.journal').symlink_to(p)
+ with p.open('rb') as f: assert assess(d,lambda:None)[1:4]==(0,0,0)
+ a=assess(d,lambda:None)
+ assert a[0]==2 and a[2]==1 and a[3]>=Mi and p.read_bytes()==b and a[4]==hashlib.sha256(hashlib.sha256(b).digest()).hexdigest()
+ print('CHECK_OK',*a[:4])
+PY
+```
+
+### 회전된 일반 저널의 빈 영역과 부팅·후보 경로 사용량 확인
+
+WSL Ubuntu · SHA256 `450525f4f580ea56dc8dcfeae8529b36b5ba1a923d955d146872e17c9f4b5f96`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+from pathlib import Path as P
+pr="from pathlib import Path as P\nimport hashlib,fcntl,os,stat,subprocess,tempfile,time,sys,shutil\nMi=2**20\ndef need(x):\n if not x:raise RuntimeError('guard')\ndef stable(a):\n return (a.st_dev,a.st_ino,a.st_size,a.st_blocks,a.st_ctime_ns,a.st_mtime_ns,a.st_mode,a.st_nlink,a.st_uid,a.st_gid)\ndef metadata(p):\n s=p.lstat()\n return (s.st_size,s.st_uid,s.st_gid,s.st_mode,s.st_mtime_ns,{k:os.getxattr(p,k) for k in os.listxattr(p)})\ndef sync(p):\n fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)\n try:os.fsync(fd)\n finally:os.close(fd)\ndef digest(p):return hashlib.sha256(p.read_bytes()).digest()\ndef closed(p):\n if not (p.name.endswith('.journal') and '@' in p.name):return False\n s=p.lstat()\n return stat.S_ISREG(s.st_mode) and s.st_nlink==1 and s.st_uid==os.geteuid() and not s.st_mode&0o022 and p.resolve()==p and s.st_size<=32*Mi and time.time()-s.st_mtime>300\ndef check():\n need(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text().strip()=='0')\n need(P('/sys/kernel/debug/exynos-thermal/emul_call').read_text().strip()=='0')\n z=list(P('/sys/class/thermal').glob('thermal_zone[0-9]*'))\n need(len(z)==3)\n for a in z:\n  t=int((a/'temp').read_text())\n  need(5000<=t<76000 and t!=10000 and (a/'mode').read_text().strip()=='enabled')\n need(shutil.disk_usage('/boot').free>=256*Mi)\ndef other_handle(p):\n for fd in P('/proc').glob('[0-9]*/fd/*'):\n  try:\n   if os.readlink(fd)==str(p):return True\n  except (FileNotFoundError,ProcessLookupError):pass\n return False\n\ndef assess(d,guard):\n files=sorted(d.glob('*/*@*.journal'))\n n=sz=est=0\n seq=hashlib.sha256()\n for p in files:\n  guard()\n  need(p.parent.stat().st_uid==os.geteuid() and not p.parent.stat().st_mode&0o022)\n  if not closed(p) or other_handle(p):continue\n  s=p.lstat()\n  with p.open('rb') as f:\n   fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)\n   need(stable(s)==stable(os.fstat(f.fileno())))\n   b=f.read()\n   need(len(b)==s.st_size and stable(s)==stable(p.lstat()))\n  seq.update(hashlib.sha256(b).digest())\n  used=s.st_blocks*512\n  gain=used-4096*sum(b[i:i+4096]!=bytes(4096) for i in range(0,len(b),4096))\n  if gain>=Mi:n+=1;est+=gain\n  sz+=used\n guard()\n return len(files),sz,n,est,seq.hexdigest()\ndef main():\n d=P('/var/log/journal')\n need(os.geteuid()==0 and d.stat().st_dev==P('/boot').stat().st_dev and d.resolve()==d)\n print('CHECK',*assess(d,check),flush=True)\nif __name__=='__main__':main()"
+compile(pr,'entry','exec')
+import gzip,base64
+raw=pr.encode()
+packed=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(packed))==raw
+src='/run/e850-sparse-'+token+'/check.py'
+job='e850-isp-sparse-'+token
+extra=['umask 077; mkdir -m 700 '+str(P(src).parent)]
+extra.extend(f"umask 077; printf %s '{packed[i:i+490]}' >> {src}.b64" for i in range(0,len(packed),490))
+extra.append(f'umask 077; base64 -d {src}.b64 | gzip -d > {src};test "$(sha256sum {src}|cut -c1-64)" = {hashlib.sha256(raw).hexdigest()} && systemd-run --unit={job} --property=RuntimeMaxSec=90 --property=SendSIGKILL=no /usr/bin/python3 -I -B {src}')
+extra.extend(['for i in 1 2 3 4;do if ! systemctl is-active --quiet '+job+'; then break;fi;sleep 1;done']*4)
+extra.append("journalctl -b -u "+job+" -o cat --no-pager|grep -E '^SPARSE|^CHECK|^RuntimeError|^AssertionError|^ERR|^ISP_|^TMU|^GUARD'|tail -10|cut -c1-220|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=JOB:/';echo OBS=RC:$(systemctl show "+job+" -p ExecMainStatus --value);echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ')")
+extra.append("for p in /opt/e850-* /boot/e850-* /var/backups /var/cache /usr/share/doc /usr/share/locale /usr/src /usr/lib/debug /root /tmp /usr/lib/modules /usr/lib/firmware; do if test -d \"$p\" && ! test -L \"$p\";then v=$(du -skx \"$p\"|cut -f1);if test \"$v\" -ge 1000; then echo OBS=DISK:$p:$v; fi; fi;done")
+extra.append("for p in /boot/Image* /boot/*cpio* /boot/*img /boot/*gz;do test -f \"$p\" || continue;echo OBS=BOOT:$p:$(stat -c %s \"$p\");done; echo OBS=RESERVE:$(stat -f -c %S.%f.%a /boot);echo OBS=FS:$(findmnt -n -o FSTYPE /)")
+print('UNIT',token)
+extra.insert(0,"test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)")
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 16:58 KST 결과
+
+bb280dd의 이력 생성 오류를 실제 실행 전에 발견해 원문 두 개를 보완했다. 부팅 경로와 로그는 변경하지 않았다. R219. 빈 차분을 제거하고 SHA256과 bash 구문 검사를 7개 원문에 적용했다. 다음 작업은 직전 예정된 읽기만 수행한다.
