@@ -2564,3 +2564,83 @@ OUTER
 ### 18:32 KST 결과
 
 실기기 기본 전환 전 검사 통과. FTDI 수신 상태에서만 Wi-Fi 링크 소유자 설정을 배치하고 1517cafd와 기존 b6609ba6을 교환한 뒤 정상 재부팅한다. 아직 기본 부팅 완료 판정 전이다. 16fffd5. e850-platform-obs-efc9618befac.json a8653f1276f3dac357d38f61648ec436eb99b29fd284f66a79bf38f261424f6a, 39/39, #4379 연속, 온도 3회 최대 48°C, p24 여유 381488 KiB. 제어기는 검증한 6f4ba425…와 같은 파일을 restart로 실행한다. 저장 U-Boot 환경·커널·GPT 유지, 교환 후 이전 디렉터리는 /boot/e850-isp-vblank-1517cafd에 남는다. 실패 시 교환 유무와 두 전체 지문을 우선 확인한다. 수신기는 U-Boot 입력이 없고 기존 부팅 조건 확인 뒤 55초 추가 기록, 자동 재시도 없음.
+
+### 정상 재부팅 후 UART 전체 기록·실행 모듈·무선 시작 순서·PC 원격 상태
+
+WSL Ubuntu · SHA256 `36dc0855311a1d99735bc0d160a7a53280eea7226dcbb93849676d9b003d4aac`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/python3 -I - "$HOME/.local/share/e850-evidence/e850-isp-default-jhyaq6cy" <<'PY'
+import sys,pathlib,hashlib
+p=pathlib.Path(sys.argv[1])
+assert p.resolve()==p and p.is_dir() and p.stat().st_uid==0
+for q in sorted(p.iterdir()):
+ if q.is_file() and not q.is_symlink() and q.stat().st_size<16777216:
+  print(q.name,q.stat().st_size,hashlib.sha256(q.read_bytes()).hexdigest())
+s=(p/'session.log').read_bytes().replace(b'\r',b'')
+a=s.rfind(b'U-Boot 2026.01-dirty')
+assert a>0
+t=s[a:]
+for code in (b'NOTICE:  LDFW Decryption success',b'Hit any key to stop autoboot:',b'46926148 bytes read in ',b'161412 bytes read in ',b'2764600 bytes read in ',b'Kernel command line:',b'OV5647 ISP modules selected for this boot',b'[stage1-storage] Handing PID1',b'USB_STATE=CONFIGURED',b'Kernel panic',b'BUG:',b'Call trace:',b'EXT4-fs error',b'Unknown key',b'Unknown lvalue',b'failed to enable ep0',b'=> '):
+ print('UART',code.decode(),t.count(code))
+print('UART_RESTART',s[:a].count(b'Restarting system'),s[:a].count(b'All filesystems unmounted.'))
+PY
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" != '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","echo OBS=BOOT:$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64);echo OBS=STARTSHA:$(sha256sum /run/e850-platform-startup.kmsg|cut -c1-64);echo OBS=SYSTEM:$(systemctl is-system-running || true):$(wc -l </proc/modules):$(cut -d. -f1 /proc/uptime);echo OBS=P24:$(cat /sys/fs/ext4/mmcblk0p24/errors_count):$(df -k /boot|tail -1|awk '{print $4}');echo OBS=EXT4:$(dmesg|grep -ci 'EXT4-fs.*recovery complete'||true)","for p in /etc/systemd/system/e850-platform.service /opt/e850-hdmi-init/startup.py /opt/e850-camera/e850-camera.py /opt/e850-isp/e850-isp.py /sys/module/ems/notes/.note.gnu.build-id /sys/module/fimc_is/notes/.note.gnu.build-id /sys/module/is_cis_ov5647/notes/.note.gnu.build-id; do echo OBS=ID:$p:$(sha256sum \"$p\"|cut -c1-64);done","for p in e850-isp@e850 e850-isp-icon@e850 e850-camera@e850 e850-camera-icon@e850 e850-wifi e850-access e850-xfce@e850 e850-platform e850-poweroff.socket;do echo OBS=UNIT:$p:$(systemctl show \"$p\" -p ActiveState -p SubState -p Result --value|tr '\\n' ',');done","for p in 14410000.is_sensor1 14430000.exynos_is;do d=/sys/bus/platform/devices/$p;echo OBS=CAM:$p:$(cat $d/power/runtime_status):$(cat $d/power/runtime_usage);done;echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=CAMERA:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=HEAP:$(stat -c %a.%u.%g /dev/dma_heap/system-uncached);echo OBS=START:$(wc -c </run/e850-platform-startup.kmsg);echo OBS=TAINT:$(cat /proc/sys/kernel/tainted)","echo OBS=OV:$(dmesg|grep -ic 'single OV5647 front module'||true);echo OBS=CAL_SKIP:$(dmesg|grep -ic 'not used EEPROM/OTP cal'||true);echo OBS=CAL_FAIL:$(dmesg|grep -icE '(EEPROM|OTP|load_cal|apply_tune_set).*(fail|crc err)'||true);echo OBS=ISP_REQ:$(dmesg|grep -icE 'setfile_ov5647.bin|is_lib.bin|is_rta.bin'||true);echo OBS=DEFER:$(wc -l </sys/kernel/debug/devices_deferred);echo OBS=UART:$(cat /sys/class/tty/console/active|tr ' ' '_');echo OBS=KMSG:$(test -r /dev/kmsg && echo readable || echo unavailable)","p=/run/e850-desktop-e850/workspace/Desktop;for n in OV5647.desktop OV5647-ISP.desktop PowerOff.desktop;do echo OBS=ICON:$n:$(test -x \"$p/$n\" && echo yes || echo no);done;echo OBS=FWDIR:$(cat /sys/module/firmware_class/parameters/path);echo OBS=LISTENER:$(find /run/e850-camera -type s 2>/dev/null|wc -l)","for p in /boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz /boot/e850-isp-vblank-1517cafd/trial-initramfs.cpio.gz /etc/systemd/network/20-wlan0.network.d/30-e850-link-owner.conf;do echo OBS=SAVED:$p:$(sha256sum \"$p\"|cut -c1-64);done; echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=NETWORK:$(cat /sys/class/net/wlan0/operstate):$(wpa_cli -i wlan0 status 2>/dev/null|sed -n 's/^wpa_state=//p'):$(ip -4 -o addr show dev wlan0|wc -l)","journalctl -b --no-pager -o short-monotonic -u systemd-networkd -u e850-wifi|grep -E 'wlan0: (Link UP|Configuring with|Gained|Link DOWN)|WLAN_(THERMAL.*zone=G3D|BOOT_STOP|MMC_PENDING|MMC_READBACK_OK|KMSG_|DRIVER_READY)'|sed -E 's/\\].*(wlan0: |WLAN_)/] \\1/'|tr -c 'a-zA-Z0-9:=./,@+_\\n-' '_'|cut -c1-132|sed 's/^/OBS=WHEN:/' ;echo OBS=VER:$(systemctl --version|head -1|awk '{print $2}');echo OBS=FAILED:$(systemctl --failed --no-legend --no-pager --plain|awk '{print $1}'|tr '\\n' ,)","echo OBS=REGISTER:$(networkctl status wlan0 --no-pager 2>/dev/null|awk '/Activation Policy:/{print $NF}');echo OBS=WHEN_UP:$(journalctl -b -u e850-wifi -o cat --no-pager|grep -c 'before_phy zone=G3D'||true);echo OBS=DYNAMIC:$(ip -4 -o addr show dev wlan0 scope global dynamic|wc -l);echo OBS=OWNER:$(systemctl show e850-isp@e850 -p NRestarts --value):$(find /run/e850-isp -type s|wc -l);echo OBS=CLOCK:$(timedatectl show --property=Timezone --property=NTPSynchronized --value | tr '\\n' ,);echo OBS=BOOTLOG:$(journalctl -k -b -o cat --no-pager|grep -Fc 'OV5647 ISP modules selected for this boot'||true)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+r=$?
+powershell.exe -NoProfile -NonInteractive -Command '
+$ErrorActionPreference="Stop"
+$ssh = @(Get-Process -Name ssh -ErrorAction SilentlyContinue)
+$vnc = @(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+"SSH "+$ssh.Count+" VIEWER "+$vnc.Count
+$tcp = @(Get-NetTCPConnection -ErrorAction Stop)
+"SSH_UP "+@($tcp|Where-Object {$ssh.Id -contains $_.OwningProcess -and $_.RemotePort -eq 2222 -and $_.State -eq "Established"}).Count
+"TUNNEL "+@($tcp|Where-Object {$ssh.Id -contains $_.OwningProcess -and $_.LocalAddress -eq "127.0.0.1" -and $_.LocalPort -eq 15990 -and $_.State -eq "Listen"}).Count
+"VIEW "+@($tcp|Where-Object {$vnc.Id -contains $_.OwningProcess -and $_.RemoteAddress -eq "127.0.0.1" -and $_.RemotePort -eq 15990 -and $_.State -eq "Established"}).Count
+'
+exit "$r"
+```
+
+### 18:34 KST 결과
+
+수신 전용 UART에서 정상 기본 부팅을 확인했다. 1517cafd 기본 파일과 이전 b6609ba6 복구본, 적용된 모듈, 두 카메라 아이콘, 최초 무선 기동 시각과 PC 터널을 대조한다. 66dd2c0. e850-isp-default-jhyaq6cy, e850-platform-obs-3ff12d2998a6.json 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. FTDI_READY 1100, CONTROL 0, DEFAULT_ACM_ORDER_OK 및 DEFAULT_LATE_RX_OK. U-Boot 명령이나 키 송신 없음. COM12 후속 관측은 기존 boot ID 거부, 10개 최대 956 B 사전 점검. DC 단독 기동은 별도이다.

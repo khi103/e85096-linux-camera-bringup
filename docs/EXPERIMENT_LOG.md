@@ -5799,3 +5799,7 @@ raw.json 840 f855a197c32ee269bda28fd8c936b4c57c120fa19d1dcdf3757dbc4228d309d9
 ## 2026-12-17 18:32 KST · [검증된 부팅 구성의 기본 전환 준비](archive/20261217-isp-vblank_KO.md)
 
 실기기 기본 전환 전 검사 통과. FTDI 수신 상태에서만 Wi-Fi 링크 소유자 설정을 배치하고 1517cafd와 기존 b6609ba6을 교환한 뒤 정상 재부팅한다. 아직 기본 부팅 완료 판정 전이다. 16fffd5. e850-platform-obs-efc9618befac.json a8653f1276f3dac357d38f61648ec436eb99b29fd284f66a79bf38f261424f6a, 39/39, #4379 연속, 온도 3회 최대 48°C, p24 여유 381488 KiB. 제어기는 검증한 6f4ba425…와 같은 파일을 restart로 실행한다. 저장 U-Boot 환경·커널·GPT 유지, 교환 후 이전 디렉터리는 /boot/e850-isp-vblank-1517cafd에 남는다. 실패 시 교환 유무와 두 전체 지문을 우선 확인한다. 수신기는 U-Boot 입력이 없고 기존 부팅 조건 확인 뒤 55초 추가 기록, 자동 재시도 없음.
+
+## 2026-12-17 18:34 KST · [자동 부팅과 이전 구성 보존 확인](archive/20261217-isp-vblank_KO.md)
+
+수신 전용 UART에서 정상 기본 부팅을 확인했다. 1517cafd 기본 파일과 이전 b6609ba6 복구본, 적용된 모듈, 두 카메라 아이콘, 최초 무선 기동 시각과 PC 터널을 대조한다. 66dd2c0. e850-isp-default-jhyaq6cy, e850-platform-obs-3ff12d2998a6.json 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. FTDI_READY 1100, CONTROL 0, DEFAULT_ACM_ORDER_OK 및 DEFAULT_LATE_RX_OK. U-Boot 명령이나 키 송신 없음. COM12 후속 관측은 기존 boot ID 거부, 10개 최대 956 B 사전 점검. DC 단독 기동은 별도이다.
