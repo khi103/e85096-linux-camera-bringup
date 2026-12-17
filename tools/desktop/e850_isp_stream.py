@@ -126,7 +126,7 @@ class ScalerEvents:
     """
     MODULES = {
         'fimc_is': '16896cd5de26e144c2b797e66f42b61f91b0069d94e86d3489f0f718ad2238e5',
-        'is_cis_ov5647': '0b4534d804ade856d317e97e3f769880663641017483f74da30695e208cc9b1c',
+        'is_cis_ov5647': '55b852f77a83aaa42b4bc05e88a614954f3e69c30aa5b8d384855449eaaa958f',
     }
     BOTH = '[@][0][HW:MCS0][WRN]107:start/end overlapped!! (0x3)'
     DONE = re.compile(r'\[@\]\[0\]\[M0P\]\[F([0-9]+)\] DONE\(([0-3])\)')

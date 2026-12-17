@@ -1,0 +1,80 @@
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+@@ -63 +63,6 @@
+-static void ov5647_set_mode_data(cis_shared_data *d, u32 mode)
++/* 58.333 MHz / (1852 * 1050) is 29.997 Hz. Keep the PLL, line
++ * length, link rate and the standalone RAW mode unchanged. */
++#define OV5647_PREVIEW_VTS	1050U
++#define OV5647_PREVIEW_FPS	30U
++
++static void ov5647_set_timing(cis_shared_data *d, u32 mode, u32 vts, u32 fps)
+@@ -69,2 +74,2 @@
+-	d->frame_length_lines = ov5647_modes[mode].vts;
+-	d->max_fps = ov5647_modes[mode].fps;
++	d->frame_length_lines = vts;
++	d->max_fps = fps;
+@@ -97,0 +103,5 @@
++static void ov5647_set_mode_data(cis_shared_data *d, u32 mode)
++{
++	ov5647_set_timing(d, mode, ov5647_modes[mode].vts, ov5647_modes[mode].fps);
++}
++
+@@ -300,0 +311,39 @@
++/* This runs only in standby, after the CSI and chip checks. The next
++ * mode_change programs the original VTS before enabling a RAW session. */
++static int ov5647_preview_period(struct is_cis *cis)
++{
++	cis_shared_data *d = cis->cis_data;
++	u8 h, l;
++	int ret;
++
++	if (d->stream_on || d->pclk != ov5647_modes[0].pclk ||
++	    d->line_length_pck != ov5647_modes[0].hts ||
++	    (d->frame_length_lines != ov5647_modes[0].vts &&
++	     d->frame_length_lines != OV5647_PREVIEW_VTS))
++		return -ERANGE;
++	ret = ov5647_read(cis, 0x380c, &h);
++	if (!ret)
++		ret = ov5647_read(cis, 0x380d, &l);
++	if (ret)
++		return ret;
++	if (((h << 8) | l) != ov5647_modes[0].hts)
++		return -EIO;
++
++	ret = ov5647_write(cis, 0x380e, OV5647_PREVIEW_VTS >> 8);
++	if (!ret)
++		ret = ov5647_write(cis, 0x380f, OV5647_PREVIEW_VTS & 0xff);
++	if (!ret)
++		ret = ov5647_read(cis, 0x380e, &h);
++	if (!ret)
++		ret = ov5647_read(cis, 0x380f, &l);
++	if (ret)
++		return ret;
++	if (((h << 8) | l) != OV5647_PREVIEW_VTS)
++		return -EIO;
++
++	ov5647_set_timing(d, 0, OV5647_PREVIEW_VTS, OV5647_PREVIEW_FPS);
++	probe_info("OV5647 ISP HTS=%u VTS=%u period=%u us\n",
++		   d->line_length_pck, d->frame_length_lines, d->min_frame_us_time);
++	return 0;
++}
++
+@@ -344 +393,3 @@
+-	if (frame_us < 15000 || frame_us > 17000)
++	if (cis->cis_data->frame_length_lines != OV5647_PREVIEW_VTS ||
++	    frame_us != div_u64((u64)ov5647_modes[0].hts * OV5647_PREVIEW_VTS *
++				1000000, ov5647_modes[0].pclk))
+@@ -394,0 +446,2 @@
++		if (!ret)
++			ret = ov5647_preview_period(cis);
+@@ -396 +449 @@
+-			err("OV5647 preview standby select failed (%d)", ret);
++			err("OV5647 preview standby select or timing failed (%d)", ret);
+@@ -480,2 +533,5 @@
+-		if (hts == ov5647_modes[i].hts && vts == ov5647_modes[i].vts &&
+-		    pclk == ov5647_modes[i].pclk)
++		if (hts == ov5647_modes[i].hts && pclk == ov5647_modes[i].pclk &&
++		    (vts == ov5647_modes[i].vts ||
++		     (!i && vts == OV5647_PREVIEW_VTS &&
++		      d->cur_width == 640 && d->cur_height == 480 &&
++		      d->max_fps == OV5647_PREVIEW_FPS)))

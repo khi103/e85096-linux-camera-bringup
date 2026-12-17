@@ -338,13 +338,15 @@ int e850_setfile_preview_shot(void *shot, size_t size, uint32_t request,
     aa->aeLock = AA_AE_LOCK_OFF;
     aa->aeRegions[4] = 1000;
     aa->aeAntibandingMode = AA_AE_ANTIBANDING_AUTO;
-    aa->aeTargetFpsRange[0] = aa->aeTargetFpsRange[1] = 60;
+    /* Match the ISP-only VGA mode (HTS 1852, VTS 1050). The sensor-only
+     * RAW application uses its own controls and the original VTS 504. */
+    aa->aeTargetFpsRange[0] = aa->aeTargetFpsRange[1] = 30;
     aa->afMode = AA_AFMODE_OFF;
     aa->afTrigger = AA_AF_TRIGGER_IDLE;
     aa->vendor_isoMode = AA_ISOMODE_AUTO;
     aa->vendor_aeflashMode = AA_FLASHMODE_OFF;
     s->shot.ctl.request.metadataMode = METADATA_MODE_FULL;
-    s->shot.ctl.sensor.frameDuration = 1000000000u / 60;
+    s->shot.ctl.sensor.frameDuration = 1000000000u / 30;
     s->shot.ctl.flash.flashMode = CAM2_FLASH_MODE_OFF;
     s->shot.uctl.flashMode = CAMERA_FLASH_MODE_OFF;
     s->shot.uctl.isModeUd.wdr_mode = CAMERA_WDR_OFF;
