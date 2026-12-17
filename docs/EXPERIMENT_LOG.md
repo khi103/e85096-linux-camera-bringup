@@ -5706,3 +5706,7 @@ d00ef76의 시험 부팅 96c3959e에서 EMS·ISP·CIS 식별자와 플랫폼 7�
 ## 2026-12-17 17:44 KST · [첫 IRQ 준비 조건 불일치](archive/20261217-isp-default_KO.md)
 
 449537a에서 카메라를 열기 전 검사가 idle_routes → irq_state에서 FileNotFoundError로 멈췄다. 미촬영이다. 새 부팅의 IRQ 노출 시점과 기존 시험의 차이를 확인한 뒤 필요한 부분만 고친다. e850-platform-obs-c9bb19eb1281.json SHA256 f6e999feaa8ebb89e98d59304df1694d7662f93c3a9831c5f4bd76a0541c270a, COM12 명령 43개는 전송됐고 대상의 RC 1과 TRIAL_STOP 266.219.195.189.160.59.1059.1045가 남았다. 진입 코드가 실행한 검사는 실제 서비스에도 있어 두 경로를 함께 수정해야 한다. 부팅 경로에 변동 없음. 후속 읽기 명령은 4개 최대 836 B이며 실제 열기와 IRQ 쓰기는 포함하지 않는다.
+
+## 2026-12-17 17:48 KST · [첫 카메라 실행의 CSI 등록 동기화](archive/20261217-isp-default_KO.md)
+
+fd57eb3의 실측 결과는 CSI 소유자가 없을 때만 /proc/irq/139가 아직 없는 상태였다. 실측 로그를 적용해 서비스 동기화를 고쳤다. 다음은 수정본의 실보드 배치와 미실행 상태인 첫 촬영이다. e850-platform-obs-d223db6e1efb.json SHA256 30cf15d165dc33143940d185400a7a6990dca0d689b28aa048aa2718c5556216. 131, 133, 135는 0-7/00/0이고 139는 GIC-0 hwirq 174, actions 비어 있음, 기본 ff다. 기존 실패의 FTDI e850-isp-ftdi-6pn6o88o.log 2745 B SHA256 907a6c4b5b1f58e2578d9a57da0775c9f5f4cd12e219c3b013caa3e1f4960f82. 벤더 is-device-sensor_v2.c:3829, is-device-csi_v4.c:2075·1968, kernel/irq/manage.c:1722와 proc.c:338을 대조했다. e850-isp-session.c의 e850_begin이 SENSOR_STREAM을 반환한 뒤 첫 await_frame에서 실제 소유자에 동기화한다. 전역 마스크 변경 없음. tools/desktop/e850-isp.py 19690 B SHA256 973f74b244e7ff9de2ec1b60e6f5d3b4f8eec40beaff66197432f2b598604453. WSL에서 기존 오류 재현 및 정상 두 경로, 오류 14개, 전송 파일·구문·Windows 경로를 확인했다. 실제 촬영은 아직 미실행이다.

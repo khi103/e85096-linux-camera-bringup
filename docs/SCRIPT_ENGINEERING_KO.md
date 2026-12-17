@@ -1045,3 +1045,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R225 · 첫 CSI 열기 전과 이미 사용한 IRQ의 준비 조건
 
 [ISP 실물 경로](archive/20261217-isp-default_KO.md) 449537a 이후 실제 시험 부팅에서 자동 서비스는 기동했지만 카메라를 열기 전 idle_routes → irq_state → value가 FileNotFoundError로 멈췄다. #46을 포함한 같은 부팅 내 재사용 결과는 새 부팅의 첫 open을 보증하지 못한다. DT·GIC 소유자, /proc/irq 실제 생성 시점, 초기/종료 마스크와 effective_affinity를 나누어 확인한다. 없는 파일을 허용하는 것으로 끝내지 않고, 등록 직후와 스트림 전의 정책 적용과 검증, 실제 반환까지 확인해야 한다. 임의의 IRQ 번호, 동작 중인 타 소유자, 준비되지 않은 HW, 읽기·쓰기 실패는 통과시키지 않는다.
+
+### R225 확인 · CSI가 등록될 때만 경로 설정
+
+[ISP 실물 경로](archive/20261217-isp-default_KO.md) 실제 비어 있는 IRQ 139를 구 버전에 재생해 같은 누락을 확인했다. is_sensor_front_start의 CSI s_stream이 성공해야 csi_request_irq와 register_irq_proc가 끝난다. Linux의 초기 설정 단계가 끝나기 전에 사용자 공간에서 CSI별 affinity를 미리 쓸 수 없다. 서비스가 첫 await_frame의 커널 검사에서 실제 CSI 소유자, 초기 마스크, hint와 유효 CPU를 확인한 뒤 CPU 4를 지정한다. 첫 프레임 전달 전에 실제 경로가 준비되지 않으면 거부한다. 부모는 자식이 실패해도 이미 설정한 IRQ를 복원한다. 두 번째 실행부터 원래의 등록된 IRQ 경로를 사용한다. 실측 로그로 구 구현 실패 및 수정 후 cold/hot 정상과 14개 반례를 모의 검증했다.

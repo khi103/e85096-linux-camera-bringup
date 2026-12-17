@@ -174,30 +174,66 @@ def set_irq(number, target):
     irq_state(number, target)
 
 
-def csi_state(mapping, active):
+def csi_owner(mapping):
     number, = [n for n, cpu in mapping.items() if cpu == '4']
     path = Path('/sys/kernel/irq') / str(number)
-    need(read(path / 'hwirq') == '174' and read(path / 'chip_name') == 'GIC-0'
-         and read(path / 'actions') == ('CSI' if active else ''), 'unexpected CSI owner')
+    need(read(path / 'hwirq') == '174' and read(path / 'chip_name') == 'GIC-0',
+         'unexpected CSI interrupt')
+    return number, read(path / 'actions')
+
+
+def csi_state(mapping, active):
+    number, owner = csi_owner(mapping)
+    need(owner == ('CSI' if active else ''), 'unexpected CSI owner')
     if active:
         irq_state(number, '4')
+    return number
+
+
+def first_csi(number):
+    # Linux creates /proc/irq/N on request_irq(), not on DT mapping. Only
+    # accept ENOENT for the whole unclaimed CSI directory, never a missing
+    # attribute of a registered IRQ. Never change the global default.
+    try:
+        st = (Path('/proc/irq') / str(number)).lstat()
+    except FileNotFoundError:
+        need(int(read('/proc/irq/default_smp_affinity'), 16) == 0xff, 'default IRQ mask')
+        return True
+    need(stat.S_ISDIR(st.st_mode) and st.st_uid == 0, 'CSI IRQ directory')
+    return False
 
 
 def idle_routes(mapping):
-    csi_state(mapping, False)
+    csi = csi_state(mapping, False)
+    pending = csi if first_csi(csi) else None
     for number in mapping:
-        irq_state(number, '0-7')
+        if number != pending:
+            irq_state(number, '0-7')
+    return pending
+
+
+def restore_csi(mapping):
+    number = csi_state(mapping, False)
+    if not first_csi(number):
+        mask = read(Path('/proc/irq') / str(number) / 'smp_affinity_list')
+        if mask == '4':
+            set_irq(number, '0-7')
+        else:
+            irq_state(number, '0-7')
 
 
 @contextmanager
 def separate(mapping):
     # Only the child changes its CPU set. The parent restores all IRQ routes.
-    idle_routes(mapping)
+    pending = idle_routes(mapping)
     with ExitStack() as stack:
         for number, cpu in mapping.items():
+            if number == pending:
+                stack.callback(restore_csi, mapping)
+                continue
             stack.callback(set_irq, number, '0-7')
             set_irq(number, cpu)
-        yield
+        yield pending
         need(routes() == mapping, 'IRQ identity changed')
         csi_state(mapping, False)
         for number, cpu in mapping.items():
@@ -229,6 +265,7 @@ ISP_FAULT = re.compile(
 
 class Monitor(wire.ScalerEvents, cam.Monitor):
     deadline = None
+    pending_csi = None
 
     def inspect(self, record, collect):
         super().inspect(record, collect)
@@ -240,6 +277,17 @@ class Monitor(wire.ScalerEvents, cam.Monitor):
         super().drain(*args, **kwargs)
         if self.deadline is not None and time.monotonic() >= self.deadline:
             raise TimeoutError('no complete ISP frame')
+        # The first await_frame check follows SENSOR_STREAM synchronously.
+        # Earlier checks see an unclaimed line. Wait for the real handler,
+        # not an elapsed time or an assumed number of monitor calls.
+        if self.pending_csi is not None and self.tracking:
+            number, owner = csi_owner(self.pending_csi)
+            if owner:
+                need(owner == 'CSI', 'unexpected CSI owner')
+                irq_state(number, '0-7')
+                set_irq(number, '4')
+                self.pending_csi = None
+                print('CSI_ROUTED', number, 4, flush=True)
 
 
 def preview(client, mon, mapping):
@@ -275,6 +323,7 @@ def preview(client, mon, mapping):
             nonlocal next_display
             mon.returned(request, frame)
             if request == 1:
+                need(mon.pending_csi is None, 'CSI route not ready')
                 csi_state(mapping, True)
             now = time.monotonic_ns()
             mon.deadline = time.monotonic() + 8
@@ -347,10 +396,15 @@ def isp_session(client, mon):
     need(PARAM.read_bytes() == DEFAULT and read(cam.PRINTK).split() == ['8', '4', '1', '7']
          and read('/sys/module/printk/parameters/ignore_loglevel') == 'N', 'unexpected system controls')
     mapping = routes()
-    with separate(mapping):
+    with separate(mapping) as pending:
         try:
+            # Only the child drains during capture. The parent always owns
+            # restoration, including a failed open or a child exit.
+            if pending is not None:
+                mon.pending_csi = mapping
             run_child(client, mon, mapping)
         finally:
+            mon.pending_csi = None
             restore()
     cam.idle()
     need(read(cam.CORE / 'power/runtime_usage') == '0', 'camera usage after close')

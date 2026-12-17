@@ -2995,3 +2995,145 @@ PY
 ### 17:44 KST 결과
 
 449537a에서 카메라를 열기 전 검사가 idle_routes → irq_state에서 FileNotFoundError로 멈췄다. 미촬영이다. 새 부팅의 IRQ 노출 시점과 기존 시험의 차이를 확인한 뒤 필요한 부분만 고친다. e850-platform-obs-c9bb19eb1281.json SHA256 f6e999feaa8ebb89e98d59304df1694d7662f93c3a9831c5f4bd76a0541c270a, COM12 명령 43개는 전송됐고 대상의 RC 1과 TRIAL_STOP 266.219.195.189.160.59.1059.1045가 남았다. 진입 코드가 실행한 검사는 실제 서비스에도 있어 두 경로를 함께 수정해야 한다. 부팅 경로에 변동 없음. 후속 읽기 명령은 4개 최대 836 B이며 실제 열기와 IRQ 쓰기는 포함하지 않는다.
+
+### 실제 빈 CSI와 사용 후 생성된 IRQ를 구별하는 이전·수정 서비스 모의 대조
+
+WSL Ubuntu · SHA256 `3f9aeee85f1a4873055c5f0853a89fb809b77b2fdfb6d6323bf3bae20ab9d936`
+
+```bash
+python3 -IB - <<'PY'
+import os,sys,stat,hashlib,json,importlib.util,types as T,subprocess
+from pathlib import Path as P
+from unittest.mock import patch
+src=P('tools/desktop/e850-isp.py')
+spec=importlib.util.spec_from_file_location('service',src)
+p=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(p)
+evidence=P.home()/'.local/share/e850-evidence'
+def evidence_rows(tok,h):
+ b=(evidence/f'e850-platform-obs-{tok}.json').read_bytes()
+ assert hashlib.sha256(b).hexdigest()==h
+ return json.loads(b)['details']
+r=evidence_rows('d223db6e1efb','30cf15d165dc33143940d185400a7a6990dca0d689b28aa048aa2718c5556216')
+failure=evidence_rows('c9bb19eb1281','f6e999feaa8ebb89e98d59304df1694d7662f93c3a9831c5f4bd76a0541c270a')
+assert 'RC:1' in failure and 'FILE:/proc/irq/139/smp_affinity_list' in r
+old=subprocess.check_output(['git','show','fd57eb3:tools/desktop/e850-isp.py'])
+assert hashlib.sha256(old).hexdigest()=='ac358ea43b8b6946459f8adf23021fb5e76077d185945aed738ec7014e85f992'
+prior={'__file__':str(src.resolve()),'__name__':'old'}
+exec(compile(old,'prior','exec'),prior)
+mapping={131:'5',133:'2',135:'3',139:'4'}
+def case(kind):
+ fields={}
+ for line in r:
+  cols=line.split(':')
+  if cols[0]=='IRQ':
+   for k,v in zip(('hwirq','chip_name','actions'),cols[2:5]):fields['/sys/kernel/irq/'+cols[1]+'/'+k]=v
+  elif cols[0]=='AFF' and cols[3]!='absent':fields['/proc/irq/'+cols[1]+'/'+cols[2]]=cols[3]
+  elif cols[0]=='DFLT':fields['/proc/irq/default_smp_affinity']=cols[1]
+ csi='/proc/irq/139'
+ act='/sys/kernel/irq/139/actions'
+ def register():
+  fields.update({csi+'/smp_affinity_list':'0-7',csi+'/affinity_hint':'00',csi+'/effective_affinity_list':'0'})
+ def read(path):
+  if str(path) not in fields:raise FileNotFoundError(str(path))
+  return fields[str(path)]
+ def probe(path):
+  assert str(path)==csi
+  if kind=='access':raise PermissionError('denied')
+  if kind=='link':return T.SimpleNamespace(st_mode=stat.S_IFLNK,st_uid=0)
+  if csi+'/smp_affinity_list' not in fields:raise FileNotFoundError(csi)
+  return T.SimpleNamespace(st_mode=stat.S_IFDIR,st_uid=0)
+ writes=[]
+ def write(n,cpu):
+  base='/proc/irq/'+str(n)
+  assert base+'/smp_affinity_list' in fields
+  writes.append((n,cpu))
+  fields[base+'/smp_affinity_list']=cpu
+  fields[base+'/effective_affinity_list']='0' if cpu=='0-7' else cpu
+  if n==139 and cpu=='4' and kind=='partial':raise OSError('interrupted')
+  p.irq_state(n,cpu)
+ if kind in ('hot','missingfield'):register()
+ if kind=='missingfield':del fields[csi+'/affinity_hint']
+ if kind=='default':fields['/proc/irq/default_smp_affinity']='01'
+ if kind=='wrong':fields['/sys/kernel/irq/139/hwirq']='175'
+ if kind=='foreign':fields[act]='other'
+ if kind=='other_missing':del fields['/proc/irq/131/smp_affinity_list']
+ with patch.object(p,'read',read),patch.dict(prior,read=read),patch.object(P,'lstat',probe),patch.object(p,'routes',return_value=mapping),patch.object(p,'set_irq',write),patch.object(p.wire.ScalerEvents,'drain',create=True):
+  if kind=='cold':
+   try:prior['idle_routes'](mapping)
+   except FileNotFoundError as e:assert str(e)==csi+'/smp_affinity_list'
+   else:raise AssertionError('old cold path')
+  try:
+   with p.separate(mapping) as missing:
+    assert missing==(None if kind=='hot' else 139)
+    mon=p.Monitor.__new__(p.Monitor)
+    mon.tracking=True
+    mon.pending_csi=mapping if missing else None
+    mon.drain(False)
+    if missing:assert all(n!=139 for n,c in writes)
+    if kind=='failed_open':raise RuntimeError(kind)
+    if missing and kind!='unregistered':register()
+    fields[act]='other' if kind=='wrong_handler' else 'CSI'
+    if kind=='hint':fields[csi+'/affinity_hint']='10'
+    if kind=='effective':fields[csi+'/effective_affinity_list']='3'
+    try:
+     mon.drain(False)
+     assert mon.pending_csi is None
+     p.csi_state(mapping,True)
+     mon.drain(False)
+     if kind=='child':raise RuntimeError(kind)
+    finally:fields[act]=''
+  except (RuntimeError, OSError, ValueError):
+   assert kind not in ('cold','hot'),kind
+   if kind not in ('child','partial'):assert not any(n==139 for n,c in writes)
+  else:
+   assert kind in ('cold','hot') and writes.count((139,'4'))==1 and writes.count((139,'0-7'))==1
+   assert p.idle_routes(mapping) is None
+  for n in mapping:
+   if any(w==n for w,c in writes):p.irq_state(n,'0-7')
+for k in ('cold','hot','missingfield','access','link','default','wrong','foreign','other_missing','failed_open','unregistered','wrong_handler','hint','effective','partial','child'):case(k)
+print('FIRST_IRQ_OK old failure replay, cold/hot closure, 14 faults, child failure restored')
+PY
+```
+
+### 검증한 서비스 파일 한 개의 임시 전달
+
+WSL Ubuntu · SHA256 `2faf85c20c696c605f234e2948774740b77279bbffd381cd69349ff24612e33d`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+h=lambda b:hashlib.sha256(b).hexdigest()
+inputs={"e850-isp.py":[19690,"973f74b244e7ff9de2ec1b60e6f5d3b4f8eec40beaff66197432f2b598604453"]}
+data=b''
+for k,(n,digest) in inputs.items():
+ b=(P('tools/desktop/e850-isp.py') if k=='e850-isp.py' else d/'candidate'/k).read_bytes()
+ assert len(b)==n and h(b)==digest
+ if k.endswith('.py'):compile(b,k,'exec')
+ data+=b
+digest=h(data)
+print('DATA',len(data),digest,flush=True)
+import shlex
+assert digest=='973f74b244e7ff9de2ec1b60e6f5d3b4f8eec40beaff66197432f2b598604453'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 96c3959ef61897685c0e9a535ae72652be8988dd2680f08d2995e7a82e63fd8d; test "$(stat -f -c %T /dev/shm)" = tmpfs; test "$(df -k --output=avail /dev/shm|tail -1)" -gt 65536; test "$(cat /sys/fs/ext4/mmcblk0p24/errors_count)" = 0; set -- /sys/class/thermal/thermal_zone[0-9]*; test "$#" = 3;for z;do t=$(cat "$z/temp");test "$t" -ge 5000;test "$t" -ne 10000;test "$t" -lt 76000;test "$(cat "$z/mode")" = enabled;done; umask 077; mkdir /dev/shm/e850-boot-'+digest[:16]+'; cd /dev/shm/e850-boot-'+digest[:16]+'; set -C; cat > payload; test "$(stat -c %u.%a.%h.%s payload)" = 1000.600.1.'+str(len(data))+'; sha256sum payload'
+s.run(['sh','-n','-c',cmd],check=True)
+if os.sys.argv[1]=='read':
+ assert ssh(cmd,data)==(digest+'  payload\n').encode()
+ print('TX_VERIFIED')
+else:assert os.sys.argv[1]=='dry'
+PY
+```
+
+### 17:48 KST 결과
+
+fd57eb3의 실측 결과는 CSI 소유자가 없을 때만 /proc/irq/139가 아직 없는 상태였다. 실측 로그를 적용해 서비스 동기화를 고쳤다. 다음은 수정본의 실보드 배치와 미실행 상태인 첫 촬영이다. e850-platform-obs-d223db6e1efb.json SHA256 30cf15d165dc33143940d185400a7a6990dca0d689b28aa048aa2718c5556216. 131, 133, 135는 0-7/00/0이고 139는 GIC-0 hwirq 174, actions 비어 있음, 기본 ff다. 기존 실패의 FTDI e850-isp-ftdi-6pn6o88o.log 2745 B SHA256 907a6c4b5b1f58e2578d9a57da0775c9f5f4cd12e219c3b013caa3e1f4960f82. 벤더 is-device-sensor_v2.c:3829, is-device-csi_v4.c:2075·1968, kernel/irq/manage.c:1722와 proc.c:338을 대조했다. e850-isp-session.c의 e850_begin이 SENSOR_STREAM을 반환한 뒤 첫 await_frame에서 실제 소유자에 동기화한다. 전역 마스크 변경 없음. tools/desktop/e850-isp.py 19690 B SHA256 973f74b244e7ff9de2ec1b60e6f5d3b4f8eec40beaff66197432f2b598604453. WSL에서 기존 오류 재현 및 정상 두 경로, 오류 14개, 전송 파일·구문·Windows 경로를 확인했다. 실제 촬영은 아직 미실행이다.
