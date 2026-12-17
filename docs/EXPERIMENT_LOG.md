@@ -5724,3 +5724,7 @@ f6df7fd 점검은 systemctl is-system-running의 종료 오류로 서비스 교�
 0bcdd8c에서 두 임시 검사만 대조해 보존했고 수정한 서비스가 기동했다. 첫 실물 요청은 커널 3059에서 3AA1 CheckInputCritical failed 0x4000으로 중단됐다. 센서·전원·IRQ 복귀와 원문을 확보하고 원인을 좁힌다. 기본 부팅 교체 보류. e850-platform-obs-c1f16b289509.json SHA256 ada43feda7f10527de030a6e7d60522928f241806c07e5b35d971594d1ec89a2. 두 임시 유닛의 신원 및 원인 일치, 로그 SHA256 bbb9dc009475415efc79a21e35a5b0dc8a4cf3882b755896fcc9eb1f49c54ebb, 96349d400195520731a54e5e3ea6e150b205bda4863c7154f98f8f036523ad43. 서비스 교체 후 연속 감시 시작 2515. 실물 ISP 검증 중 EndProcCriticalRegion(3634)로 중단해 RAW 창 합격 여부도 판정하지 않는다. 임의 재기동이나 자동 재촬영 없이 ACM 7개 최대 875 B와 기존 SSH 수신 경로를 묶어 원문을 회수한다. 원문은 공개하지 않는다.
 
 R227에서 원문 회수 전에 발생한 검사기 괄호 오판을 수정했다. 보드 호출 전 각 Python 구간과 셸 적용 경계를 나누어 검증했다.
+
+## 2026-12-17 17:58 KST · [3AA 오류 이후 실제 해제 확인](archive/20261217-isp-default_KO.md)
+
+f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장치 suspended/0, 42/40/39°C를 확인했다. ISP 서비스는 failed로 중단했고 자동 재시작하지 않았다. Xfce는 활성이다. 미회수한 커널 원문만 보완한다. e850-platform-obs-e4cd1d867c9a.json SHA256 c2cc1b4ce6de3f227d5e249d3a0efc09b24242a461be2707d00bcbc07fbda5bd. 첫 미등록 문제의 통과 범위는 CSI_ROUTED 1회와 139가 0-7/00/0으로 복원된 것까지다. DVFS 1, /lib/firmware, printk 8/4/1/7. FTDI e850-isp-ftdi-aunrjelq.log 3786 B SHA256 04951d48a23183b1e4ffcd9b2727f0996286e73a88f3e6177033cbf876fabe0d. 진단 0~4 완료 후 5에서 종료 1, 이전 내장 Python 구문은 정상이다. 후속 5개 최대 888 B, 새 회수기 SHA256 5ddb5415ff82b7083da13260a984f5455bb102bd1477ec642231b1feed7f05f2. 기존 로그와 센서는 변경하지 않는다.
