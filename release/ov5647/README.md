@@ -45,6 +45,10 @@ python3 -I tools/e850-install.py prepare
 
 ## 실제 기동 순서
 
+[U-Boot 환경변수 12개](platform/uboot-reference.txt)는 현재 장비의 부팅 설정을 설명하기 위한 자료다. 전체 환경 덤프와 분리했다. 기존 U-Boot는 v2026.01 소스 `127a42c7257a6ffbbd1575ed1cbaa8f5408a44b3`의 E850-96 defconfig에 개인 식별 문자열만 추가한 버전이다. 이 문자열은 Linux 기동에 필요하지 않다. 처음 설치한 U-Boot를 다시 빌드하거나 쓰지 않았다. 이후 별도로 저장한 환경은 eMMC boot1의 두 슬롯에 있다.
+
+기존 콘솔의 `mmc dev`, `mmc part`, `bdinfo`와 `printenv bootcmd bootargs e850_kernel e850_dtb e850_initrd e850_fdt fdt_high initrd_high bootdelay`로 매체, 파티션, 메모리 범위와 설정을 확인한다. 기존 Linux의 p24는 U-Boot에서 16진수로 `0:18`이다. 기본 인자와 [실제 Linux 명령행](platform/bootargs.txt) 사이에는 커널 내장 인자가 추가된다. 설치 시에는 새로 생성한 파일 크기에 맞춰 각 `filesize` 비교값과 `booti`의 ramdisk 길이를 함께 갱신한다. 장비별 주소·환경 덤프를 그대로 복제하지 않는다.
+
 1. U-Boot가 `/EFI/firmware/ldfw.bin`을 읽고, eMMC 사용자 영역의 ext4에서 `/boot/Image-r3`와 `/boot/e850-r3-tmu-trial/` 안의 `ov5647.dtb`, `trial-initramfs.cpio.gz`를 적재한다. 파일 크기는 차례로 46926148, 161412, 2764600 B다. 처음 보드의 파티션 번호와 RAM 배치는 [설치 안전 조건](../../docs/INSTALLATION_GATE_KO.md)에 따라 확인한다.
 2. [커널 인자](platform/bootargs.txt)의 `rdinit=/init`이 [초기 프로그램](initramfs/init)을 실행한다. [계획 파일](initramfs/etc/stage1)과 [코어 초기화](../../initramfs/ov5647/e850-r3-core/core.sh)를 통해 기본 34개, USB 2개, VBUS 1개, 코어 5개, MMC 5개, RTC 1개를 사용한다. USB 준비는 드라이버의 기동 조건을 기다린다. PC 케이블은 상시 연결할 필요가 없다.
 3. [저장소 인계](initramfs/bin/stage1-storage.in)는 실제 루트의 ext4 magic·UUID를 검사하고 `ro,noload`로 먼저 확인한다. ISP 모듈·계획·서비스와 HDMI 초기화의 해시를 검증한 뒤 서비스와 HDMI 스크립트를 bind mount하고 PID 1을 Debian으로 넘긴다. 재현 템플릿의 `@ROOT_UUID_HEX@`는 새 ext4의 UUID 16바이트를 하이픈 없는 소문자 32자리로 쓴다. `@ENV_SHA256@`는 새 보드의 검증한 환경 해시이고 `@ISP_HDMI_SHA256@`는 그 값을 반영한 [HDMI 코드](platform/hdmi.py.in)의 해시다. [의존성 템플릿](initramfs/e850-r3-core/modules/deps.txt.in)의 `@SPACE@`는 의존성이 없는 첫 행의 구분자 한 칸이다. 미치환 파일을 직접 설치하지 않는다.

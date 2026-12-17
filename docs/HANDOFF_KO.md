@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 20:21 KST)
-- [실측 구성과 설치 준비](../release/ov5647/README.md) 학생 보드 p24의 ext4 전체 3 GiB를 USB로 비공개 보존했다. 읽기 전용 검사와 Windows 접근 확인 완료. 전원 전환과 그 이후의 실물 설치는 수행하지 않았다.
+## 현재 재개 지점 (2026-12-17 20:29 KST)
+- [실측 구성과 설치 준비](../release/ov5647/README.md) RAM 검증 환경 종료 후 POWER 한 번으로 기존 Debian과 Windows 원격 화면이 돌아왔다. 보드에 추가로 적용할 변경은 없다. 종료 버튼 사용 여부는 별도 확인 대상이다.
 - [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 원본 보존 직후에는 J1과 FTDI를 연결한 RAM 검증 부팅이었다. 실제 전원과 케이블은 다음 동작 전에 확인한다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
 - [증거 자료](REPORT_EVIDENCE_KO.md). UART 원본과 Minicom 구간은 WSL 개인 보관소에 있고 사용자 촬영 사진은 사용자가 보유한다. 원본·키·장치 고유값은 공개하지 않는다.
 - Bluetooth·NPU·보드 Ethernet은 사용자 결정으로 제외했다. DVS는 완전 전원 격리와 센서 교체 후 별도 구성으로 진행한다. 실험 중단은 전 동작 76°C 이상이며 TMU와 DVFS 보호는 유지한다.

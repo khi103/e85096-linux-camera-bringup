@@ -40,3 +40,21 @@ history/build.sh.txt 590 dc2b02e8c00da10082871e5c65d039829d6145ed71ac25b35ee5277
 history/debootstrap.sh.txt 1208 c40f22f4e4030fef4ff3a6fd3779425501c4e46d5275619c371d4cc8eff36df7
 history/kernel.sh.txt 484 e28022176acb126abbdbd06b9ed99d5805b8ecaeaae58acd76aa2d6edd1b3979
 ```
+
+## 보존 후 사용자 요청으로 확인한 정상 부팅
+
+20:27 KST. 사용자가 종료를 승인했다. [전환 전 상태](power/idle.ps1.txt)에서 BusyBox PID 1, eMMC 마운트 0, 연속 두 번 0/0 inflight, TMU 세 영역 34/35/34°C를 읽었다. initramfs의 `stage1-storage`가 복구 셸을 제공하고 일반 init이 없었다. [종료 요청](power/shutdown.ps1.txt)은 같은 조건과 커널의 전원 종료 핸들러 등록을 확인하고 동기화 후 1회만 커널에 직접 전원을 끄도록 요청했다. 일반 Debian에서는 이 방식을 쓰지 않고 Power Off 아이콘을 사용한다.
+
+- [읽기 전용 FTDI](power/listen.py.txt) 로그에서 `Power down`과 `Power off(0)`가 나타났다. [Windows 장치](power/device.ps1.txt)에서 COM12와 ACM이 사라졌다. PowerShell에서 종료 요청 송신 후 이미 사라진 장치에 Close를 호출하여 IOException과 호스트 종료 코드 1이 발생했다. 종료 요청을 반복하지 않았다.
+- `Power down` 이후 7개 보조 CPU의 `Call trace`는 고정된 벤더 소스의 `drivers/soc/samsung/debug/debug-snapshot-utils.c`에서 `dbg_snapshot_ipi_stop` → `dbg_snapshot_save_context(regs, true)` → `dump_stack()`을 호출하는 구간이다. 이 구간에 panic, Oops, I/O 오류는 관측되지 않았다. PS_HOLD 마지막 문자열은 수신되지 않았다. 전원 레일 전압을 측정한 시험은 아니다.
+- 20:28 KST. 사용자 POWER 후 `U-Boot 2026.01-dirty (Oct 15 2026 - 18:19:33 +0900)`가 재출력됐다. 이어 `e850.storage=boot`, 코어 검사, p24 확인, PID 1 전달, systemd 시작까지 확인했다. 코어 온도 9표본의 최대는 37°C였다. UART와 J1을 연결한 상태였다. DC만으로 동작한 증거는 8d700b8에 따로 보존했다.
+- 20:29 KST. [첫 조회](power/pc/viewer.ps1.txt)는 원격 화면이 아직 열리기 전이었다. [연결 결과](power/pc/connection.ps1.txt)에서 해당 뷰어 1개와 127.0.0.1 터널 1개, 실행기 `desktop=True`를 확인했다. 기존 로그를 열어 둔 실행기는 Windows 최종 수정 시각이 늦게 반영될 수 있어 출력된 마지막 UTC 시각과 실제 소켓을 함께 확인했다. 카메라를 반복 시험하지 않았다.
+
+```text
+listen.py.txt 2325 7dfd5b0003800f2fb513251f571f565e30aac265d60f4dcbf6f4ff2284557301
+idle.ps1.txt 2090 052df2ebd3e890a9b880dd922dd7d57463da0a6c327fd9d25478c67c6209bf49
+shutdown.ps1.txt 3499 c167e8e5c8ddaa69f369d375968b7fb516bac8099b3ca52a9536055dc4d4db83
+device.ps1.txt 264 f5758ab5d8bfc7c3ea1f7f59c4bf2c844afaea80d75ebad4d99f820090e8d93c
+viewer.ps1.txt 525 f1bfe7146db2415f8632e6e02a73bb67b7b301710d9a8ba99cd4a117869bd8d2
+connection.ps1.txt 1423 fc360e6d421ee7e0f12ed6bd8adb92c9ca32d6b75436adc31b89dc1d379ef352
+```

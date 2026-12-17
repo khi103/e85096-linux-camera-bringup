@@ -5902,3 +5902,17 @@ FTDI 온도 표본 9개 최대 38000 m°C. COM12에서 PID1 busybox, 113184672 �
 [세부 기록과 실행 코드](archive/20261217-private-image/README.md). 768개 블록, 각 4 MiB. 보드와 수신 데이터, 저장 후 다시 읽은 결과 SHA-256 전부 일치. 최고 43°C. e2fsck -fn 5단계 종료 0, 기본 부팅 3개 및 LDFW 대조 4/4, 설정·앱 메타데이터 12/12. 비공개 원본·키·장비별 식별자는 미게시.
 
 5f16b94의 분리된 새 checkout과 빈 HOME에서 401개를 재취득해 294492160 B, SHA-256 1f7ef98295e42ad66a431be1e2f08ab1137a47f4a4e41ce64e78bf606e1a132d를 재현했다. Linux 3b6b9ca5와 고정 패치 c5f61d548ddea669561464ec6b873ac90ef07d36c8c655fbbce1d6036e7a969f, AOSP Clang r450784e, tools/e850-install.py 58c60423fac57cbb8e068dd96bc2891aa9b65fdbaa06d7ffdfbdcf8e91f4314e의 build_base를 사용했다. 46926148 B Image b9db367c5cac88dc6976b759ca3f7b939377f51f89e9c1c0d63eec272d21a186, 설정·release·기본 142개 순서·15329개 심벌 일치, 외부 모듈 2개. Debian ARM64 설치 모의 환경의 dpkg-query 전체 대조 375/375, dpkg --audit 출력 없음, ROOTFS_DPKG_OK 및 종료 0. R233~R236이 재발 방지를 다룬다.
+
+## 2026-12-17 20:27 KST · 복사 후 사용자가 요청한 POWER 1회 준비
+
+원본 보관 후 사용자가 직접 한 번 더 켜보기 위해 RAM 검증 부팅의 종료를 승인했다. 종료 전 상태만 확인한 시점이다.
+
+COM12 읽기 전용 조회에서 PID 1 BusyBox, verify 인자와 완료 표지, eMMC 마운트 0, inflight 0/0 두 번, TMU 세 영역 34/35/34°C. 저장된 Linux 부팅 경로를 바꾸지 않았다. FTDI는 송신 없이 수신한다. RAM의 PID 1은 stage1-storage 셸로 systemd가 없으므로 eMMC 비사용과 커널 종료 핸들러를 확인하는 경우에만 동기화 후 커널 종료를 한 번 요청한다. 자동 재시도 없음.
+
+## 2026-12-17 20:29 KST · 개인용 원본 보존 후 사용자 POWER 및 원격 연결
+
+RAM 검증 환경 종료 후 POWER 한 번으로 기존 Debian과 Windows 원격 화면이 돌아왔다. 보드에 추가로 적용할 변경은 없다. 종료 버튼 사용 여부는 별도 확인 대상이다.
+
+[전원 전환과 실행 소스](archive/20261217-private-image/README.md#보존-후-사용자-요청으로-확인한-정상-부팅). 비공개 UART e850-power-observe-vn17khw9.uart 144418 B SHA-256 71b9343d8be93c3cf6cacd11e2064f3a21ac5e9a60dfc3f4d53d43a787319b6b. UART 송신 없음. Power down → Power off(0), COM12 제거. Windows Close 예외와 스택 출력은 R237 참조. 새 배너 시작 14323 B, 기본 e850.storage=boot, 코어 검사 및 p24 확인, systemd, 20:29:11 KST desktop=True, 창 및 터널 각 1. 부팅 시각은 초기 실습 때 식별 문자열을 넣은 로컬 커스텀 U-Boot와 같다. 현물 부트로더 전체를 다시 읽어 대조한 것은 아니다. 실제 사용자용 백업을 덮어쓰지 않는다.
+
+부팅에 사용한 환경 12개만 추린 [참고 파일](../release/ov5647/platform/uboot-reference.txt) SHA-256 af493d3fe9effba26b1bfffda2c983eb569d8fd6d5ce5d433d5a226ca5c866c8. UART에서 일회성 검증 부팅 전에 대조한 값이며 개인 식별 문자열과 전체 환경은 제외했다. 새 조립본의 이미지 길이는 다시 계산한다.

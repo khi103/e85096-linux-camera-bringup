@@ -1,0 +1,5 @@
+$ProgressPreference='SilentlyContinue'
+$ErrorActionPreference='Stop'
+$p=@(Get-PnpDevice -PresentOnly|Where-Object {$_.InstanceId -match 'VID_1D6B&PID_0104'})
+'ACM_PRESENT '+$p.Count
+'COM12_PRESENT '+([bool]([IO.Ports.SerialPort]::GetPortNames() -contains 'COM12'))

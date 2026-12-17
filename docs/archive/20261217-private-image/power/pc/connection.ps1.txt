@@ -1,0 +1,21 @@
+$ProgressPreference='SilentlyContinue'
+$ErrorActionPreference='Stop'
+$p=@(Get-PnpDevice -PresentOnly|Where-Object {$_.InstanceId -match 'VID_1D6B&PID_0104'})
+'ACM_PRESENT '+$p.Count
+'COM12_PRESENT '+([bool]([IO.Ports.SerialPort]::GetPortNames() -contains 'COM12'))
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+$viewer=Join-Path $env:LOCALAPPDATA "E850Remote\vncviewer.exe"
+$remote=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq $viewer -and $_.MainWindowHandle -ne 0})
+$established=@(Get-NetTCPConnection -RemoteAddress 127.0.0.1 -RemotePort 15990 -State Established -ErrorAction SilentlyContinue|Where-Object {$_.OwningProcess -in $remote.Id})
+"VISIBLE_E850_WINDOWS "+$remote.Count
+"LOOPBACK_TUNNEL_ACTIVE "+$established.Count
+$d=Join-Path $env:LOCALAPPDATA 'E850Remote'
+$r=Get-ChildItem -LiteralPath $d -Filter 'connection-*.log'|Sort-Object -Descending LastWriteTime|Select-Object -First 1
+if($r){
+ $age=((Get-Date)-$r.LastWriteTime).TotalSeconds
+ 'AGE_SECONDS '+[int]$age
+ Get-Content -LiteralPath $r.FullName -Tail 7 | ForEach-Object {if($_ -match '^\d{4}-.*?T([\d:]{8}).*?Z ([A-Za-z0-9= -]{1,64})$'){$Matches[1]+' '+$Matches[2]}}
+}
+'WAITERS '+@(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'"|Where-Object {$_.CommandLine -match 'Open-E850[.]ps1'}).Count
+'VNC_PROCESSES '+@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue).Count

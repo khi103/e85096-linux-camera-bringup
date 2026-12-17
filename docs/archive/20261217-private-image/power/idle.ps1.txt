@@ -1,0 +1,40 @@
+$ErrorActionPreference="Stop"
+$ProgressPreference="SilentlyContinue"
+$phase="ACM"
+$p=$null
+function Open-E850Port {
+ $found=@(Get-PnpDevice -PresentOnly | Where-Object {$_.Status -eq 'OK' -and $_.InstanceId -match 'VID_1D6B&PID_0104' -and $_.FriendlyName -match '\(COM12\)$'})
+ if($found.Count -ne 1){throw 'unexpected ACM'}
+ $script:p=New-Object System.IO.Ports.SerialPort('COM12',115200,'None',8,'One')
+ $p.DtrEnable=$true
+ $p.RtsEnable=$true
+ $p.WriteTimeout=4000
+ $p.ReadTimeout=10000
+ $p.ReadBufferSize=1048576
+ $p.Open()
+}
+function Get-E850Prompt {
+ $s=''
+ $timer=[Diagnostics.Stopwatch]::StartNew()
+ $sent=$false
+ do{
+  $s+=$p.ReadExisting()
+  $c=$s -replace '\x1b\[[0-9;?]*[a-zA-Z]','' -replace '\r',''
+  if($c -match '(?m)^(?:/|/[^\s]*|~)? ?#\s*\z'){return $c}
+  if($s.Length -gt 4096 -or $s -match '(?i)login:|password:|=> '){throw 'unexpected console'}
+  if(!$s.Length -and !$sent -and $timer.ElapsedMilliseconds -ge 1800){$p.Write("`r");$sent=$true}
+  Start-Sleep -Milliseconds 40
+ }while($timer.ElapsedMilliseconds -lt 8000)
+ throw ('prompt '+$s.Length)
+}
+try{
+ Open-E850Port
+ $phase='PROMPT'
+ $null=Get-E850Prompt
+ $phase='READABLE'
+ $p.Write('echo BOOTCHK; id -u; uname -r; cat /proc/1/comm; cat /sys/class/block/mmcblk0p24/size; grep -c mmcblk /proc/mounts; for i in 1 2; do cat /sys/block/mmcblk0/inflight | tr -d " " ; sleep 1; done; for z in /sys/class/thermal/thermal_zone*; do cat $z/type $z/mode $z/temp; done; grep -c e850.storage=verify /proc/cmdline; dmesg | grep -c ''READ-ONLY ROOT VERIFY PASS''; echo DONECHK'+"`r")
+ $r=Get-E850Prompt
+ $m=[regex]::Match($r,'(?m)^BOOTCHK\n([A-Za-z0-9._\n-]{1,450})\nDONECHK$')
+ if(!$m.Success){[Console]::WriteLine('response bytes '+$r.Length);foreach($l in $r.Split("`n")){if($l -cmatch '^(?:[0-9]+|LITTLE[01](?:_THERMAL)?|G3D(?:_THERMAL)?|BOOTCHK|DONECHK|sh|enabled|disabled|5[.]10[.]157[-.A-Za-z0-9]+)$'){[Console]::WriteLine($l)}};throw 'incomplete'}
+ [Console]::WriteLine($m.Groups[1].Value)
+} catch { [Console]::WriteLine('STOP '+$phase+' '+$_.Exception.GetType().Name); exit 1 } finally {if($p -and $p.IsOpen){$p.Close()}}

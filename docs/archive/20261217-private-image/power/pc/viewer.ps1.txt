@@ -1,0 +1,7 @@
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+$viewer=Join-Path $env:LOCALAPPDATA "E850Remote\vncviewer.exe"
+$remote=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq $viewer -and $_.MainWindowHandle -ne 0})
+$established=@(Get-NetTCPConnection -RemoteAddress 127.0.0.1 -RemotePort 15990 -State Established -ErrorAction SilentlyContinue|Where-Object {$_.OwningProcess -in $remote.Id})
+"VISIBLE_E850_WINDOWS "+$remote.Count
+"LOOPBACK_TUNNEL_ACTIVE "+$established.Count

@@ -1,0 +1,12 @@
+bootargs=maxcpus=8 console=ram keep_bootcon earlycon=exynos4210,mmio32,0x13820000 cpuidle.off=1 panic=0 clocksource=arch_sys_counter clk_ignore_unused printk.devkmsg=on loglevel=8 firmware_class.path=/lib/firmware rdinit=/init e850.stage1=storage e850.vbus=1 e850.storage=boot root=/dev/mmcblk0p24 e850.core_test=1
+bootcmd=if run e850_kernel e850_dtb e850_initrd e850_fdt; then booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000; else echo E850_BOOT_LOAD_FAILED; fi
+fdt_high=0x90000000
+initrd_high=0x90000000
+e850_fdt=fdt addr 0x8c000000 && fdt resize 0x1000 && fdt set /chosen bootargs "${bootargs}"
+e850_kernel=ext4load mmc 0:18 80000000 /boot/Image-r3 && test "${filesize}" = 2cc0944
+e850_dtb=ext4load mmc 0:18 8c000000 /boot/e850-r3-tmu-trial/ov5647.dtb && test "${filesize}" = 27684
+e850_initrd=ext4load mmc 0:18 8c300000 /boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz && test "${filesize}" = 2a2f38
+bootdevpart=24
+bootdevnum=0
+bootdev=mmc
+bootdelay=5
