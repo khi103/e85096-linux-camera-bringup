@@ -3,10 +3,12 @@ import collections
 import contextlib
 import os
 from pathlib import Path
+import re
 import socket
 import stat
 import struct
 import threading
+import time
 
 
 HELLO = b'OV5647 NV12 FULL 640 480\n'
@@ -113,3 +115,84 @@ class Output:
         self._worker.join()
         if self._error and not kind:
             raise self._error
+
+
+class ScalerEvents:
+    """Mixin for the verified four-slot SS1 stream with one I0S job at a time.
+
+    The MCS ISR handles both status bits in one call. Do not authorize a
+    second submission on the warning alone. Match the resulting DONE to
+    e850_run_preview's checked DQ before publishing that frame.
+    """
+    MODULES = {
+        'fimc_is': '16896cd5de26e144c2b797e66f42b61f91b0069d94e86d3489f0f718ad2238e5',
+        'is_cis_ov5647': '0b4534d804ade856d317e97e3f769880663641017483f74da30695e208cc9b1c',
+    }
+    BOTH = '[@][0][HW:MCS0][WRN]107:start/end overlapped!! (0x3)'
+    DONE = re.compile(r'\[@\]\[0\]\[M0P\]\[F([0-9]+)\] DONE\(([0-3])\)')
+    OFF = re.compile(r'\[@\]\[HW:MCS0\]fs\((\d+)\), cl\((\d+)\), fe\((\d+)\), dma\((\d+)\)')
+    tracking = False
+
+    def begin_scaler(self, camera, depth):
+        if (self.tracking or depth != 4 or self.last is None
+                or camera.NOTES != self.MODULES or not camera.compatible()):
+            raise RuntimeError('unverified MCSC stream')
+        self.done = self.presented = self.frame = self.combined = 0
+        self.pending = self.totals = None
+        self.draining = False
+        self.tracking = True
+
+    def inspect(self, record, collect):
+        if not self.tracking:
+            return super().inspect(record, collect)
+        prev = self.last
+        try:
+            super().inspect(record, collect)
+        except RuntimeError as exc:
+            # The parent has already validated record framing and continuity.
+            if (collect or self.last != prev + 1
+                    or str(exc) != f'kernel {self.last} {self.BOTH}'
+                    or record.split(b';', 1)[1] != self.BOTH.encode() + b'\n'
+                    or self.pending is not None or self.totals is not None
+                    or self.done != self.presented or self.draining):
+                raise
+            self.pending = (self.last, time.monotonic())
+            print('MCS_PENDING', self.last, self.done + 1, flush=True)
+            return
+        msg = record.split(b';', 1)[1].split(b'\n', 1)[0].decode(errors='replace')
+        match = self.DONE.fullmatch(msg)
+        if match:
+            frame, index = map(int, match.groups())
+            if (self.totals is not None or index != self.done % 4 or frame <= self.frame
+                    or (not self.draining and self.done != self.presented)):
+                raise RuntimeError('M0P completion sequence')
+            self.frame = frame
+            self.done += 1
+        elif self.OFF.fullmatch(msg):
+            if self.totals is not None or self.pending is not None:
+                raise RuntimeError('unexpected MCSC stop')
+            self.totals = tuple(map(int, self.OFF.fullmatch(msg).groups()))
+
+    def drain(self, *args, **kwargs):
+        super().drain(*args, **kwargs)
+        if self.tracking and self.pending and time.monotonic() - self.pending[1] > 1:
+            raise RuntimeError('MCSC completion timeout')
+
+    def returned(self, request, frame):
+        if (not self.tracking or self.draining or self.totals is not None
+                or request != self.presented + 1 or (self.done, self.frame) != (request, frame)):
+            raise RuntimeError('M0P DONE and DQ differ')
+        self.presented = request
+        if self.pending is not None:
+            print('MCS_MATCHED', self.pending[0], request, frame, flush=True)
+            self.combined += 1
+            self.pending = None
+
+    def finish_scaler(self, result):
+        if (not self.tracking or self.pending is not None or not self.frame
+                or self.totals != (self.frame, self.frame - 1, self.frame, self.frame)
+                or (self.done, self.frame) != (result['request'], result['frame'])
+                or not 0 <= self.done - self.presented <= (3 if self.draining else 0)):
+            raise RuntimeError('incomplete MCSC stream')
+        self.tracking = False
+        return self.combined
