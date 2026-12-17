@@ -698,3 +698,14 @@ freq_list=2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462
 [e850-remote-dns.service](../tools/desktop/e850-remote-dns.service)는 networkd가 wlan0에 라우팅 가능한 IPv4를 부여할 때까지 기다린 뒤 WPA 완료와 해당 DHCP 임대의 DNS를 점검한다. 이때까지 Tailscale과 SSH가 대기한다. AP가 없으면 원격 연결도 대기한다. DNS 검사는 90초, 실행 제한은 100초다. 서비스 설치 위치는 `/etc/systemd/system/e850-remote-dns.service`이며 `systemctl daemon-reload` 뒤 다음 기동부터 적용된다. 기존 [설치 코드](../tools/desktop/install-remote.py)에는 이 유닛의 SHA256을 반영했다. 과거 보드 전용 검사기를 신규 설치에 바로 사용하지 않는다.
 
 Windows는 등록한 사용자로 로그인하고 유선 인터넷과 Tailscale을 유지한다. E850 Remote 시작 바로가기가 연결을 기다린다. 독립 기동 시험에서는 USB·UART·HDMI 없이 POWER 한 번으로 시작하고 자동 뷰어에 Xfce가 나타난 뒤에만 카메라 아이콘을 누른다. 수동 재접속과 콘솔 복구는 이 시험의 성공에 포함하지 않는다.
+
+### DC 차단 뒤 첫 Wi-Fi 인증을 위한 시각 복원
+
+전원을 완전히 뺐을 때 이 보드의 RTC는 2022년으로 돌아갔다. Debian의 초기 시각도 네트워크 인증서의 유효 기간 이전이었다. 이 상태에서는 Wi-Fi 인증이 실패하므로, 먼저 신뢰할 수 있는 PC의 UTC를 확인하고 **최초 설정 때** rootfs에 시각을 저장한다. 기존의 인증서·CA·서버 이름 검증은 그대로 둔다.
+
+1. Windows PowerShell에서 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()` 또는 WSL Ubuntu에서 `date -u +%s`로 현재 UTC 초를 확인한다. 대상 Debian 관리자 콘솔에서 `date -u`를 확인한다. 잘못된 경우에만 직전에 얻은 숫자를 `UTC_FROM_HOST` 변수에 넣어 `date -u -s "@$UTC_FROM_HOST"`로 한 번 맞춘다. 이전 시험의 숫자를 복사하지 않는다.
+2. 대상 Debian root에서 서명이 검증된 Bookworm 패키지로 `apt-get install fake-hwclock=0.12+nmu1`을 실행한다. 오프라인이면 [배포 목록](RELEASE_COMPOSITION_KO.md#dc-차단-대비-시각-저장)의 파일을 설치 매체로 가져와 SHA256을 확인하고 `dpkg --install ./fake-hwclock_0.12+nmu1_all.deb`로 설치한다. 시험에서는 후자의 방법을 썼다.
+3. 대상 Debian root에서 `fake-hwclock save`, `systemctl enable --now fake-hwclock.service`를 순서대로 실행한다. `systemctl is-enabled fake-hwclock.service`는 `enabled`, `systemctl is-active fake-hwclock.service`는 `active`여야 한다. `cat /etc/fake-hwclock.data`를 `date -u`와 비교한 뒤 정상 종료한다.
+4. 이후 기동에서 `journalctl -b -u fake-hwclock.service -o short-monotonic`과 `systemctl show fake-hwclock.service wpa_supplicant@wlan0.service -p ActiveEnterTimestampMonotonic`으로 시각 복원이 인증보다 빠른지 확인한다. 인증 지연 진단은 [실측 기록](archive/20261217-independent-power_KO.md)에서 확인한다.
+
+이 방법은 마지막 정상 종료 시각을 하한으로 복원한다. 전원이 꺼져 있던 시간은 계산하지 않는다. 장기간 보관하거나 인증서가 교체되어 저장 시각이 인증서 시작보다 이른 경우에는 관리 콘솔에서 정확한 UTC를 다시 설정하고 저장한다. `force` 옵션은 사용하지 않는다.

@@ -2247,3 +2247,1892 @@ PY
 ```
 
 **11:03 KST** 점등 보고 뒤 3분 이상 VPN 응답 및 새 PC 뷰어가 확인되지 않았다. 전원·UART·HDMI를 그대로 두고 창이 없을 때 J1만 복구용으로 연결하도록 11:02:52 KST 안내했다. USB 연결 이전의 같은 부팅 기록부터 확인한다. 첫 짧은 POWER 누름에는 LED가 켜지지 않았다. 두 번째에 점등을 확인했으며 최초 한 번 기동과 구분한다. 등록 보드 VPN no reply, PC 자동 대기 1개와 유선망 유지. 11:03:24 KST PC 로그 스냅샷 738110d2089e14bd556624686ffe92bffbbf0cfe171dc55c96fb1cfaee97263b. 이 단계만으로 Linux·WLAN 실패를 단정할 수 없다. 7줄 819 B의 읽기 전용 ACM 관측을 기존 진입점에서 dry 검증했다. 등록 보드의 전원·설정 변경 명령과 인증 재시도는 없다.
+
+**11:05 KST** b9131a0a…에서 USB를 꽂기 273초 전에 WLAN 드라이버와 supplicant가 기동했다. DC 차단 뒤 Linux UTC 2026-04-27, 호스트 UTC 2026-12-17. 인증서 유효 기간 시작 전 오류가 네 번 기록됐다. J1만 연결해 같은 부팅에서 Windows·WSL 시각 일치 후 Linux 시스템 시각을 바로잡는다. bd7c713d326e.json 9e49ef068c93c9740ad9a4e01f7d41dc6828c3daba5167c045e18d9eb79a2552, 62944ddf6012.json 28ea3c8ec9d5dac15b9db792bf49fd6e801842df217d58c8c095af2e85150297. 35.137초 WLAN, 첫 인증 실패 37.758초, 308.462초 USB 구성. 77개 모듈, 36~39°C, p24 오류 0. 주파수 범위와 DNS start-pre 유지, 무선 미인증으로 IP 미할당. 인증서 검증·자격증명 및 RTC 하드웨어 설정은 바꾸지 않는다.
+
+**11:08 KST** 동일 부팅에서 412초에 Linux UTC를 정상화했다. S2MPU12 RTC는 2022년 1월 1일로 초기화되고 Linux가 빌드 날짜로 올린 상태였다. 403초의 마지막 인증서 시간 오류 이후 임시 대기 상태다. 58b2a2fb2f4c.json 37b3a17ef5afbea349691ac6dd12dc60a190fbc8741b4d2915e466702fddfa8b, 8c229d6bc4ad.json 49489e301d2d5fae32aee585792aff8ae419a9ec6336565648c42d8e7ce00b11, 80d6c0758b4e.json e91cc5ad08c709d29297fef3815ddb3a0104e079037c4e0016fd10c9ed575dba. RTC hctosys=1. systemd-timesyncd 미설치, hwclock.service masked. 다음은 인증서 검사를 바꾸지 않고 보정한 시각에서 기존 등록 네트워크 한 개만 선택한다.
+
+**11:12 KST** 시각 복귀 후 인증서 오류는 사라졌다. 이어서 임시 차단과 인증 응답 시간 초과를 확인했다. 미접속·시간 정상·인증 오류 재발 없음이 일치할 때 wlan0의 기존 supplicant 인스턴스만 한 번 초기화한다. 603초 기존 프로필 1개 선택 f2f9ead38453.json c481e5979cff0bd65090e3d722713122280ec53ace587f98aa51b245fb318018, 640초 9286c1af63fd.json 88fd685a7c1c7f9847b16c0438835b0b46039b6b25feb97e180e8c309d83af89, 682초 ASSOCIATED 3202f3ddb399.json 5866af38e3c132df64dc297c5a77e49946c495045680eda789987d4e6e5e1901, 765초 SCANNING 9a3562c344d4.json 0634c58d7895a59fa40958844f92cdd4271cf61299be94f4675ad030e3159e9b. 호스트에서 Debian fake-hwclock 0.12+nmu1 6336 B, 서명·해시·postinst·부팅 및 종료 서비스 경로 확인.
+
+**11:16 KST** b9131a0a…에서 UTC 보정 후 기존 supplicant를 미연결 상태에서 한 번 다시 시작했다. 819.776초 supplicant, 826.902초 DNS, 827.358초 VPN, 832.102초 SSH, 11:13:25 KST PC 자동 Xfce 창 1개. SSH와 SFTP 225 B 아이콘 원본 대조 통과. 시각 복구에 USB를 사용했으므로 독립 PASS는 아니다. 7691ac917d08.json 0a62cfc58184c282ced8076f4ca2feff57f529ef3ebc00f30ddbc84f9a9ce4c4, e850-cold-start-6n8ii4xw 163613 B 71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80, e850-dc-state-teb9g7i3.json c017df8e0e224edf44436ad6d4d3016a01fea245faf68b13ef4c7db2c67a2791. WSL에서 기존 Debian 패키지의 보존·복원과 더 최신인 시각을 유지하는 분기 확인. 예전 비활성 .journal~ 파일의 0 블록만 sparse로 바꾸는 경우 2112→64 블록, 바이트와 다른 파일 그대로, 위험 가드 거부. 보드에서는 설치 전 공간 확보 후 256 MiB 기준 유지. COM12 dry 42줄 915 B.
+
+**11:20 KST** 보드에 공식 fake-hwclock 0.12+nmu1 설치, active·enabled 및 02:16:59 UTC 저장 확인. 정상 종료 뒤 DC 재시험 전 대기 중이다. 현물 구조상 FTDI를 다시 연결하려면 DC·USB를 먼저 분리해야 하므로 UART 재연결 취소. J1에서 종료 직전의 읽기 전용 상태를 확인한다. COM12 마지막 응답 전에 로컬 제한이 끝났다. 같은 실행의 로그를 읽어 CLOCK_FINISH 3403, 최고 45°C, 297533440 B 여유, p24 오류 0을 확인했다. 이전 비활성 파일 8개 원문 모두 일치. 원본 37da00006d98.json 1e884fcb4f577479504920d8758e0ce71afacd82686f075538122c6e35e9fc49, 0baa7df87d10.json c9bf94a1ebad4bb6d70bdf01ac8a0aeb49a2db501b4abcea6a39fb5c392942ee, 09681700caa3.json d2d05413898ba864ad856afaac2781ef049c4e31bd6eb6757e7d93204531b6dc. 실제 EAP 821.834초, DHCP 826.652초. 종료 직전 상태 출력의 WSL 대역 1+6, ACM 준비 23줄 최대 916 B. 검증 분기는 종료 요청을 보내지 않는다.
+
+**11:22 KST** b9131a0a…에서 OFF_READY 3430, 최고 44°C. 사용자 현장 회신에 따라 UART 재연결 없이 기존 J1만 유지한다. 정상 종료를 요청할 때만 현재 부팅에 한정한 읽기 전용 종료 관측을 사용한다. 6e42c76a6f43.json 829550dfd88be4bada8f9373b5c161b0bf92fa9a919d10ce67564258c04180b2. 823fe096…의 종료 요청과 수신부는 2줄 최대 788 B, 실제 PowerShell Parser로 무송신 확인. 종료 훅은 systemd가 파일시스템 해제를 시도한 후 실행한다. 루트 ro·모든 ext4 쓰기 없음·시각 갱신과 오류 0을 명시 확인한다. 이 관측은 UART의 커널 Power down과 구분하고 PC 장치 소실과 사용자 동작 LED 확인 전에는 분리하지 않는다. [Debian 매뉴얼](https://manpages.debian.org/bookworm/systemd/systemd-shutdown.8.en.html) 및 [v252 실제 호출 순서](https://github.com/systemd/systemd/blob/v252/src/shutdown/shutdown.c#L482-L517).
+
+### USB 연결 이전의 인증서 오류와 시스템 UTC
+
+WSL Ubuntu · SHA256 `b7a548d05b4703374bb9e32e84f998a73a2957624dba65d2ed9478b02fbc856f`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=CLOCK:$(date -u +%Y-%m-%dT%H:%M:%S);echo OBS=UP:$(cut -d. -f1 /proc/uptime);for t in /sys/class/rtc/rtc*;do test -f \"$t/date\" || continue;echo OBS=RTC:$(cat \"$t/name\")_$(cat \"$t/date\")_$(cat \"$t/time\");done;echo OBS=TIMESYNC:$(timedatectl show -p NTPSynchronized -p NTP |xargs|tr ' ' .);echo OBS=TODAY:$(stat -c %Y /etc/wpa_supplicant/wpa_supplicant-wlan0.conf);echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr ' ' .)","journalctl -b -u wpa_supplicant@wlan0 -o cat --no-pager |grep -Eio 'CTRL-EVENT-[A-Z0-9_-]+|reason=[A-Za-z0-9_-]+|certificate (is )?(not yet valid|[a-z-]+)|TLS: [A-Za-z -]+|tlsv1 alert [a-z ]+|EAP-TTLS: [A-Za-z -]+|unknown CA|self.signed|domain suffix mismatch|EAP-MSCHAPV2|EAP-FAILURE|timed out|authentication failed|SSL_connect failed|unsupported certificate|auth_failures=[0-9]+|duration=[0-9]+'|sort|uniq -c|tail -34|sed -E 's/^ +//;s/ /_/g;s/^/OBS=EAP:/'","journalctl -b -u wpa_supplicant@wlan0 -o short-monotonic --no-pager|grep -Eo '^\\[ *[0-9.]+\\].*' |sed -nE 's/^\\[ *([0-9.]+)\\].*(CTRL-EVENT-EAP-TLS-CERT-ERROR|CTRL-EVENT-EAP-SUCCESS|CTRL-EVENT-EAP-FAILURE|CTRL-EVENT-SSID-TEMP-DISABLED|freq=[0-9]+|CTRL-EVENT-EAP-STARTED).*/OBS=AT:\\1:\\2/p'|tail -20;echo OBS=JOBS:$(systemctl is-active e850-remote-dns);echo OBS=LINK:$(cat /sys/class/net/wlan0/carrier)","wpa_cli -i wlan0 status|grep -E '^(freq|wpa_state|pairwise_cipher)='|sed 's/^/OBS=/';echo OBS=OS:$(date +%s);echo OBS=TIM:$(systemctl show systemd-timesyncd -p ActiveState -p SubState |xargs|tr ' ' .); echo OBS=FIX:$(stat -c %Y /var/lib/systemd/timesync/clock 2>/dev/null||echo absent);echo OBS=JTIME:$(journalctl -b -o short-unix --no-pager -n 1|cut -d. -f1)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 같은 부팅에서 시각 오류 조건부 보정
+
+WSL Ubuntu · SHA256 `5bbd60f123df9210d6185358cc4b582699e1dda2985e9813a0555122cf879b5d`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","x=$(date +%s);echo OBS=OLD:$x;test \"$x\" -ge 1777319300 && test \"$x\" -lt 1777330000 && test \"$(stat -c %Y /etc/wpa_supplicant/wpa_supplicant-wlan0.conf)\" = 1797472193 && test \"$(cat /sys/class/net/wlan0/carrier)\" = 0 && test \"$(timedatectl show -p NTP --value)\" = no && journalctl -b -u wpa_supplicant@wlan0 --no-pager -o cat|grep -Fq \"certificate is not yet valid\" || exit 38;date -u -s @__UTC__ +%s >/dev/null;echo OBS=FIXED:$(date -u +%s)","echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=RTC:$(ls /sys/class/rtc|wc -l);echo OBS=FILES:$(ls /usr/sbin/*hwclock* /etc/*hwclock* /lib/systemd/system/*timesync* /usr/lib/systemd/system/*clock* /usr/lib/systemd/systemd-timesyncd 2>/dev/null|xargs|tr ' ' .);echo OBS=FLAG:$(systemctl is-enabled systemd-timesyncd || true);echo OBS=STATE:$(wpa_cli -i wlan0 status|sed -n 's/^wpa_state=//p')"]
+import time
+if sys.argv[2]!='dry':
+ utc=int(subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()'],timeout=5))
+ assert abs(utc-time.time())<4 and 1797472193<utc<1797558593
+else:utc=1797473130
+extra=[v.replace('__UTC__',str(utc)) for v in extra]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 실제 RTC 초기값과 드라이버·서비스 상태
+
+WSL Ubuntu · SHA256 `9f00c86705b7d01bee51f9cf5c1a12efbe2114c4753c3c5ffda6e32f359da97b`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=UTC:$(date -u +%Y-%m-%dT%H:%M:%S);echo OBS=RTL:$(ls /sys/class/rtc/rtc0/|xargs|tr ' ' .);echo OBS=RTC:$(hwclock --show --utc --noadjfile 2>/dev/null |head -c19 |tr ' ' T);echo OBS=C:$(ls /dev/rtc* |xargs|tr ' ' .);echo OBS=CLOCK:$(systemctl list-unit-files --no-legend|awk '$1~/hwclock|rtc|timesync|clock-epoch|fake-clock|ntp/{print $1}'|xargs|tr ' ' .)","echo OBS=NETWORK:$(wpa_cli -i wlan0 status|grep -E '^(freq|pairwise_cipher|wpa_state)='|xargs|tr ' ' .);echo OBS=NS:$(systemctl is-active e850-wifi e850-remote-dns e850-access|xargs|tr ' ' .);echo OBS=AGE:$(stat -c %Y /usr/lib/clock-epoch 2>/dev/null || echo missing);echo OBS=ST:$(systemctl is-system-running);echo OBS=LS:$(command -v ntpdate || command -v chronyd||true);echo OBS=AV:$(df -Pk / |awk 'END{print $4}')","journalctl -b -u wpa_supplicant@wlan0 -u systemd-networkd -o short-monotonic --no-pager |sed -nE 's/^\\[ *([0-9.]+)\\].*(CTRL-EVENT-EAP-SUCCESS|CTRL-EVENT-CONNECTED|CTRL-EVENT-EAP-FAILURE|DHCPv4 address|CTRL-EVENT-DISCONNECTED|CTRL-EVENT-EAP-TLS-CERT-ERROR|CTRL-EVENT-SSID-TEMP-DISABLED).*/OBS=TIME:\\1:\\2/p'|tr ' ' _|tail -11; echo OBS=SKIP:$(wpa_cli -i wlan0 list_networks|tail -1|cut -f4|tr -cd 'A-Z_')","echo OBS=BOOT:$(dmesg|grep -Eio 'setting system clock to [0-9T :-]+|rtc[-_]s2mpu12|rtc0: [a-zA-Z ]+' |head -7 |xargs|tr ' ' _);echo OBS=CHRON:$(journalctl -b -o cat --no-pager |grep -Eio 'system clock time unset|clock.*build time|system time before build time|time restored from.*timestamp|clock reset' |head -5 |cut -c1-48|tr -cd '[:alpha:] ' |tr ' ' _);echo OBS=STOP:$(systemctl show -p DropInPaths --value wpa_supplicant@wlan0);echo OBS=FLOW:$(systemctl is-enabled wpa_supplicant@wlan0||:)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 초기 시각 설정과 대기 상태 대조
+
+WSL Ubuntu · SHA256 `7920113aa886a6c6bb4000075aff30e23e4f4d33e3ded220054cf5bc760ea3fa`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=NET:$(wpa_cli -i wlan0 status|grep -E '^(freq|wpa_state|pairwise_cipher)=' |xargs|tr ' ' .);echo OBS=RTC:$(cat /sys/class/rtc/rtc0/{name,hctosys,since_epoch}|xargs|tr ' ' .);echo OBS=UTC:$(date +%s);echo OBS=DNS:$(systemctl is-active e850-remote-dns e850-tailscaled e850-access|xargs|tr ' ' .);echo OBS=ST:$(systemctl is-system-running)","journalctl -b -u wpa_supplicant@wlan0 -u systemd-networkd -o short-monotonic --no-pager|sed -nE 's/^\\[ *([0-9.]+)\\].*(CTRL-EVENT-EAP-SUCCESS|CTRL-EVENT-CONNECTED|CTRL-EVENT-EAP-FAILURE|DHCPv4 address|CTRL-EVENT-DISCONNECTED|CTRL-EVENT-EAP-TLS-CERT-ERROR|duration=[0-9]+|reason=AUTH_FAILED|CTRL-EVENT-SSID-REENABLED).*/OBS=TIME:\\1:\\2/p' |tr ' ' _|tail -12;echo OBS=F:$(systemctl --failed --no-legend|wc -l)","echo OBS=DF:$(df -Pk / |tail -1|xargs|tr ' ' .);echo OBS=J:$(journalctl --disk-usage |xargs|tr ' ' .);for d in /var/log/journal /var/cache/apt/archives /var/log /var/tmp /root/.cache /var/lib/apt/lists /var/log/wtmp /var/log/lastlog;do echo OBS=SZ:$d:$(du -sk \"$d\" 2>/dev/null|cut -f1);done;echo OBS=RING:$(head -c1 /dev/null;python3 -I -c 'import os;print(os.read(os.open(\"/dev/kmsg\",os.O_RDONLY|os.O_NONBLOCK),65536).split(b\",\")[1].decode())')","echo OBS=EPOCH:$(grep -aoh '/usr/lib/clock-epoch' /lib/systemd/systemd /lib/aarch64-linux-gnu/systemd/libsystemd-shared-*.so 2>/dev/null|head -1);echo OBS=HW:$(systemctl show hwclock.service -p LoadState -p FragmentPath|xargs|tr ' ' .);echo OBS=BIN:$(command -v date;command -v touch;command -v install;command -v systemd-analyze)|tr ' ' . ;echo OBS=NETMETA:$(systemctl show e850-wifi.service -p After --value|tr ' ' .|cut -c1-237);echo OBS=TIME:$(systemctl is-active time-set.target)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 현재 등록한 네트워크만 다시 선택
+
+WSL Ubuntu · SHA256 `a106b2a296b234908f25f1cf57a0bebacb0cc7060d229e6e358ca553a04b7fba`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","w(){ wpa_cli -i wlan0 \"$@\"; }; a=$(w status);echo OBS=BEFORE:$(echo \"$a\"|grep ^wpa_state=);test \"$(date +%s)\" -ge 1797473165 && test \"$(date +%s)\" -lt 1797475500 && test \"$(w list_networks|wc -l)\" -eq 2 && test \"$(w get_network 0 key_mgmt)\" = WPA-EAP && test \"$(w get_network 0 disabled)\" = 0 || exit 36; if echo \"$a\"|grep -Eq '^wpa_state=(SCANNING|DISCONNECTED|INACTIVE)$' && test \"$(cat /sys/class/net/wlan0/carrier)\" = 0;then test \"$(w select_network 0)\" = OK;echo OBS=ONE_SELECTED;else echo OBS=KEEP;fi","echo OBS=FREE:$(df -Pk /boot|awk 'END{print $4}');echo OBS=SIZE:$(du -sk /var/log/journal|cut -f1);echo OBS=ROOT:$(stat -c %a,%u,%g /var/backups);echo OBS=RUNTIME:$(systemctl is-active e850-wifi e850-remote-dns e850-access|xargs|tr ' ' .);echo OBS=AGE:$(cut -d. -f1 /proc/uptime);echo OBS=UP:$(cat /sys/class/net/wlan0/carrier);echo OBS=USER:$(id -u e850)","python3 -I -c 'import pathlib as p;d=sorted((x.stat().st_mtime,int(x.stat().st_size/1024),x.stat().st_blocks//2,x.stat().st_nlink) for x in p.Path(\"/var/log/journal\").glob(\"*/system@*.journal\"));print(\"OBS=ARCHIVE:\"+str(len(d))+\":\"+str([(a[1],a[2],a[3]) for a in d[:7]]))'|tr -cd '[:alnum:]._:=,\\n-';echo OBS=OLD:$(find /var/log/journal -type f -name \"*.journal~\"|wc -l);echo OBS=VAR:$(ls /var/backups|grep -E '^e850'|wc -l)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 인증 진행 상태와 비활성 기록 용량
+
+WSL Ubuntu · SHA256 `86f7205b2507e779c01042793a26636080902bdb8849c83a7101d5ccea23f3f6`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=NET:$(wpa_cli -i wlan0 status|grep -E '^(freq|wpa_state|pairwise_cipher)=' |xargs|tr ' ' .);echo OBS=DNS:$(systemctl is-active e850-remote-dns e850-tailscaled e850-access|xargs|tr ' ' .);echo OBS=ST:$(systemctl is-system-running);echo OBS=FREE:$(df -Pk / |awk 'END{print $4}');echo OBS=USER:$(id -Gn e850|xargs|tr ' ' .);echo OBS=MODE:$(ls -ld /var/log/journal/*/|awk '{print $1}')","journalctl -b -u wpa_supplicant@wlan0 -u systemd-networkd -o short-monotonic --no-pager |sed -nE 's/^\\[ *([0-9.]+)\\].*(CTRL-EVENT-EAP-SUCCESS|CTRL-EVENT-CONNECTED|CTRL-EVENT-ASSOC-REJECT|CTRL-EVENT-EAP-FAILURE|DHCPv4 address|CTRL-EVENT-DISCONNECTED|CTRL-EVENT-EAP-TLS-CERT-ERROR|duration=[0-9]+|CTRL-EVENT-SSID-REENABLED|reason=[A-Z_]+).*/OBS=TIME:\\1:\\2/p' |tr ' ' _|tail -12;echo OBS=BAND:$(wpa_cli -i wlan0 signal_poll |grep -E '^(RSSI|FREQUENCY)='|xargs|tr ' ' .)","python3 -I -c 'import pathlib as p;d=sorted([(x.stat().st_blocks//2,x.stat().st_size//1024,x.stat().st_nlink,int(x.stat().st_mtime)) for x in p.Path(\"/var/log/journal\").glob(\"*/*.journal~\")],reverse=True);print(\"OBS=RAW:\"+str(d[:6]))'|tr -cd '[:alnum:]._:=,\\n-';echo OBS=SIZE:$(du -sk /var/lib/systemd /usr/share/doc /var/tmp /boot /var/log|cut -f1|xargs|tr ' ' .);echo OBS=ARCH:$(command -v xz);echo OBS=CLK:$(cat /sys/class/rtc/rtc0/since_epoch)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 일치 신호와 연결 시간 초과 구분
+
+WSL Ubuntu · SHA256 `04d46d4294c678f73b89b5cf9edbd3b52e6c471597214e2bf765d7a39bb67cc5`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","python3 -I -c 'import subprocess as s;w=lambda *a:s.check_output([\"wpa_cli\",\"-i\",\"wlan0\",*a],text=True).splitlines()[1:];n=w(\"list_networks\");d=w(\"scan_results\");print(\"OBS=PROFILE:\"+str(len(n))+\":\"+str(len(d)));print(\"OBS=BSS:\"+\",\".join(str((v.split(\"\\t\")[1],v.split(\"\\t\")[2])) for v in d if len(v.split(\"\\t\"))==5 and n and v.split(\"\\t\")[4]==n[0].split(\"\\t\")[1])[:245]);print(\"OBS=FLAGS:\"+str([v.split(\"\\t\")[-1] for v in n]))' |tr -cd '[:alnum:]._:=,\\n-'","journalctl -b -u wpa_supplicant@wlan0 --no-pager -o short-monotonic|awk '$2+0>410'|grep -Eio 'CTRL-EVENT-[A-Z_-]+|EAP[: ]+[a-zA-Z-]+|authenticat(ing|ed|ion)|Trying to associate|reason=[A-Z0-9_]+|[0-9]{4} MHz|freq=[0-9]+|Association request|timed out|SME: Trying|WPA: [a-zA-Z -]+|status_code=[0-9]+|locally_generated=[01]|duration=[0-9]+|Authentication with'|tail -32|sed -E 's/ /_/g;s/^/OBS=RF:/'","echo OBS=NOW:$(date +%s);echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=WPA:$(wpa_cli -i wlan0 status|grep -E '^(freq|wpa_state)='|xargs|tr ' ' .);echo OBS=FCALL:$(command -v fallocate || :);echo OBS=JT:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=HEAD:$(cat /sys/class/net/wlan0/carrier);echo OBS=DR:$(dmesg|tail -180|grep -Eio 'slsi_[A-Za-z0-9_]+(connect|auth|assoc|timeout|disconnect|roam)[a-z_]*|reason( code)?[=: ]+[0-9]+|status( code)?[=: ]+[0-9]+' |sort|uniq -c|xargs|tr ' ' . |cut -c1-205)","python3 -I -c 'from pathlib import Path as P;d=sorted(P(\"/var/log/journal\").glob(\"*/*.journal~\"),key=lambda p:p.stat().st_blocks,reverse=True);print(\"OBS=ZERO:\"+\":\".join(str((s.stat().st_size//4096,sum(b==bytes(4096) for b in iter(lambda f=f:f.read(4096),b\"\")))) for s in d[:5] for f in [s.open(\"rb\")]))'|tr -cd '[:alnum:]._:=,\\n-'"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 서명 색인과 공식 Debian 패키지 대조
+
+WSL Ubuntu · SHA256 `15a6c050b7730f546865249837cbbaec0f9e7387c09db4be5769a989d8d61d3c`
+
+```bash
+set -euo pipefail
+umask 077
+old=/tmp/e850-deb-vJzPiV
+dir=$(mktemp -d /tmp/e850-debian-clock-XXXXXXXX)
+echo "$dir"
+cd "$dir"
+echo "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa  $old/InRelease"|sha256sum -c -
+echo "0ae76038c1b1c9dd42647f0d71733523a7633b371d2f2ce9b7ea39b1a95e53ce  $old/keys/usr/share/keyrings/debian-archive-keyring.gpg" | sha256sum -c -
+gpgv --status-fd=1 --keyring "$old/keys/usr/share/keyrings/debian-archive-keyring.gpg" "$old/InRelease" >status 2>verify.log || test $? -eq 2
+python3 -I -c 'from pathlib import Path as P;d=[x.split() for x in P("status").read_text().splitlines()]; assert {a[-1] for a in d if a[1]=="VALIDSIG"}=={"B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8","4D64FEC119C2029067D6E791F8D2585B8783D481"} and [a[2] for a in d if a[1] in ("NO_PUBKEY","BADSIG","EXPKEYSIG","REVKEYSIG")]==["78DBA3BC47EF2265"] and [a[-1] for a in d if a[1]=="ERRSIG"]==["B8E5F13176D2A7A75220028078DBA3BC47EF2265"]'
+awk 'length($1)==64 && $3=="main/binary-arm64/Packages.xz" {print $1"  /tmp/e850-deb-vJzPiV/Packages.xz"}' "$old/InRelease" |sha256sum -c -
+xz -dc "$old/Packages.xz"|awk 'BEGIN{RS=""} /^Package: fake-hwclock\n/{print}' > meta
+grep -E '^(Version|Filename|Size|SHA256):' meta
+test "$(awk '/^SHA256:/{print $2}' meta)" = 9fb739482b77a4ca17b913d3d9dae8145599bd0a8a2f055fb868d264da1a2fdb
+curl -fLsS --max-time 20 --proto '=https' 'https://deb.debian.org/debian/pool/main/f/fake-hwclock/fake-hwclock_0.12+nmu1_all.deb' -o clock.deb
+echo '9fb739482b77a4ca17b913d3d9dae8145599bd0a8a2f055fb868d264da1a2fdb  clock.deb'|sha256sum -c -
+dpkg-deb -R clock.deb root
+find root -type f|sort
+sha256sum root/sbin/fake-hwclock root/lib/systemd/system/fake-hwclock.service
+```
+
+### WPA 상태 전이와 패키지 상태 확인
+
+WSL Ubuntu · SHA256 `dc8a80802f93ca8b5b967277dbc10128fd06dd7c35695f21a50a629fe636bdc6`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=NET:$(wpa_cli -i wlan0 status|grep -E '^(freq|wpa_state|pairwise_cipher)=' |xargs|tr ' ' .);echo OBS=DNS:$(systemctl is-active e850-remote-dns e850-tailscaled e850-access|xargs|tr ' ' .);echo OBS=ST:$(systemctl is-system-running);echo OBS=FREE:$(df -Pk / |awk 'END{print $4}');echo OBS=USER:$(id -Gn e850|xargs|tr ' ' .);echo OBS=MODE:$(ls -ld /var/log/journal/*/|awk '{print $1}')","journalctl -b -u wpa_supplicant@wlan0 -u systemd-networkd -o short-monotonic --no-pager |sed -nE 's/^\\[ *([0-9.]+)\\].*(CTRL-EVENT-EAP-SUCCESS|CTRL-EVENT-CONNECTED|CTRL-EVENT-ASSOC-REJECT|CTRL-EVENT-EAP-FAILURE|DHCPv4 address|CTRL-EVENT-DISCONNECTED|CTRL-EVENT-EAP-TLS-CERT-ERROR|duration=[0-9]+|CTRL-EVENT-SSID-REENABLED|reason=[A-Z_]+).*/OBS=TIME:\\1:\\2/p' |tr ' ' _|tail -12;echo OBS=BAND:$(wpa_cli -i wlan0 signal_poll |grep -E '^(RSSI|FREQUENCY)='|xargs|tr ' ' .)","journalctl -b -u wpa_supplicant@wlan0 --no-pager -o short-monotonic |awk '$2+0>600'|grep -Eio 'CTRL-EVENT-[A-Z_-]+|EAP: [a-zA-Z-]+|EAP-TTLS: [A-Za-z -]+|unknown CA|TLS: [A-Za-z -]+|reason=[A-Z0-9_]+|freq=[0-9]+|Authentication with|timed out|certificate (is )?(not yet valid|[a-z-]+)|auth_failures=[0-9]+|duration=[0-9]+|status_code=[0-9]+'|tail -35 |sed -E 's/ /_/g;s/^/OBS=EAP:/'","echo OBS=DEP:$(dpkg-query -W -f='${Status}' fake-hwclock 2>/dev/null |xargs|tr ' ' .);echo OBS=PKG:$(dpkg --audit|wc -l);echo OBS=CLOCK:$(date +%s);echo OBS=DM:$(dmesg|tail -50|grep -Eio 'slsi_[A-Za-z0-9_]+(connect|auth|assoc|timeout|disconnect|roam)[a-z_]*|reason( code)?[=: ]+[0-9]+|status( code)?[=: ]+[0-9]+' |sort|uniq -c|xargs|tr ' ' . |cut -c1-170)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 등록한 인터페이스에서 한 차례 supplicant 재초기화
+
+WSL Ubuntu · SHA256 `a702c261995864ac4030ba495c84c5faf0976bbdfe156f168740bb3b5720b56d`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=BEFORE:$(wpa_cli -i wlan0 status|grep ^wpa_state=);echo OBS=RECENT:$(journalctl -b -u wpa_supplicant@wlan0 -o short-monotonic --no-pager|awk '$2+0>412 && /CTRL-EVENT-EAP-TLS-CERT-ERROR|CTRL-EVENT-EAP-FAILURE/ {n++}END{print n+0}');echo OBS=UTC:$(date +%s);echo OBS=RING:$(python3 -I -c 'import os;print(os.read(os.open(\"/dev/kmsg\",os.O_RDONLY|os.O_NONBLOCK),65536).split(b\",\")[1].decode())');echo OBS=EX:$(ls /etc/fake-hwclock* 2>/dev/null|wc -l)","u=wpa_supplicant@wlan0; r=$(journalctl -b -u \"$u\" -o short-monotonic --no-pager|awk '$2+0>412&&/CTRL-EVENT-EAP-TLS-CERT-ERROR|CTRL-EVENT-EAP-FAILURE/{n++}END{print n+0}'); if test \"$r\" = 0 && test \"$(cat /sys/class/net/wlan0/carrier)\" = 0 && test \"$(date +%s)\" -ge 1797473165 && wpa_cli -i wlan0 status|grep -Eq '^wpa_state=(SCANNING|DISCONNECTED)$';then systemctl restart \"$u\";echo OBS=NEW_SUP;else echo OBS=KEEP;fi;echo OBS=STATE:$(systemctl is-active \"$u\")","echo OBS=CHECK:$(command -v dpkg-deb);echo OBS=V:$(fallocate --help|grep -c -- --dig-holes);echo OBS=LW:$(test -d /var/lib/dpkg/updates && ls /var/lib/dpkg/updates |wc -l);echo OBS=MM:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=TYPE:$(findmnt -nro SOURCE,FSTYPE /|tr ' ' .);echo OBS=TMP:$(findmnt -nro FSTYPE /run);echo OBS=CLOCK:$(stat -c %Y /etc/wpa_supplicant/wpa_supplicant-wlan0.conf)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 접속 복구 후 Windows 자동 창
+
+WSL Ubuntu · SHA256 `d34d04dc08d9c00dcdfb33acc0336a15d72b166eab355c94d3bd6bb9b3006200`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+'
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$devs=Get-PnpDevice -PresentOnly -ErrorAction Stop
+"FTDI_present="+@($devs|Where-Object{$_.InstanceId -match "VID_0403&PID_6001"}).Count
+"ACM_present="+@($devs|Where-Object{$_.InstanceId -match "VID_1D6B&PID_0104"}).Count
+"FTDI_attached="+@(usbipd list|Where-Object{$_ -match "0403:6001"}).Count
+"EthernetUp="+@(Get-NetAdapter -Physical|Where-Object{$_.Status -eq "Up" -and $_.MediaType -eq "802.3"}).Count
+"VNC_count="+@(Get-Process vncviewer -ErrorAction SilentlyContinue).Count
+"VPN="+(Get-Service Tailscale).Status
+'
+```
+
+### 동일 부팅의 SSH·SFTP·원격 서비스 확인
+
+WSL Ubuntu · SHA256 `321b8778035d64c58cb069d46879291879de5d51c91cc702b628ca49630883b1`
+
+```bash
+python3 -I - read <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-retrieve-err-',delete=False) as f:
+   f.write(r.stderr);print(P(f.name).name)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re
+boot=ssh('head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64').decode().strip()
+assert re.fullmatch('[0-9a-f]{64}',boot) and boot not in ('31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819','1798db48b7c25bb7bd5ac734b7e2aa1c57225903a66deb76843c2ac0494a182a')
+assert boot=='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+print('BOOT',boot,flush=True)
+import gzip
+data=gzip.decompress(ssh('set -eu;test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+';gzip -1c /run/e850-platform-startup.kmsg'))
+import re
+print('HASH',hashlib.sha256(data).hexdigest())
+seq=[int(x) for x in re.findall(rb'(?m)^\d+,(\d+),\d+,[^;\n]+;',data)]
+assert 0<len(data)<8388608 and seq==list(range(len(seq)))
+print('SSH_NEW',seq[-1],len(data))
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-cold-start-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name)
+a=re.findall(rb'E850_CORE TEMP ([A-Z0-9_]+) (\d+)',data)
+print('TEMP',[(k.decode(),int(t)) for k,t in a],data.count(b'E850_CORE CORE_BASIC_RUNTIME_PASS'))
+print(ssh('set -eu;test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+';cut -d. -f1 /proc/uptime; cat /sys/devices/system/cpu/online /sys/class/thermal/thermal_zone*/temp /sys/fs/ext4/mmcblk0p24/errors_count /sys/class/net/wlan0/carrier /sys/module/ems/parameters/scheduler_ready;wc -l </proc/modules;systemctl is-system-running || :;systemctl is-active e850-platform e850-access e850-wifi e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850 || :; if test -S /run/e850-camera/preview.sock && ! test -e /run/e850-camera/latest;then echo IDLE;fi').decode())
+assert len(a)==9 and all(5000<=int(t)<76000 and int(t)!=10000 for k,t in a)
+assert all({k.replace(b'_THERMAL',b'') for k,t in a[i:i+3]}=={b'G3D',b'LITTLE0',b'LITTLE1'} for i in (0,3,6))
+assert data.count(b'E850_CORE CORE_BASIC_RUNTIME_PASS')==1 and b'E850_CORE STOP' not in data
+code=r'''import json,subprocess as s,os,pwd,hashlib,sys
+from pathlib import Path as p
+v=lambda q:p(q).read_text().strip()
+boot=hashlib.sha256(v('/proc/sys/kernel/random/boot_id').encode()).hexdigest()
+assert boot==sys.argv[1] and os.getuid()==1000
+def run(*a):
+ return s.check_output(a,text=True,timeout=6).strip()
+state={}
+for unit in ['e850-platform','e850-wifi','wpa_supplicant@wlan0','e850-remote-dns','e850-tailscaled','e850-access','e850-desktop@e850','e850-xfce@e850','e850-camera@e850','e850-camera-icon@e850']:
+ row=dict(x.split('=',1) for x in run('systemctl','show',unit,'-p','ActiveState','-p','NRestarts','-p','ActiveEnterTimestampMonotonic').splitlines())
+ state[unit]=[row['ActiveState'],int(row['NRestarts']),round(float(row['ActiveEnterTimestampMonotonic'])/1e6,3)]
+d={'boot':boot,'units':state,'uptime':int(float(v('/proc/uptime').split()[0])),'sys':run('systemctl','is-system-running'),'net':v('/sys/class/net/wlan0/carrier'),'cpu':v('/sys/devices/system/cpu/online'),'root':run('findmnt','-rn','-o','SOURCE,FSTYPE','/'),'storage':int(v('/sys/fs/ext4/mmcblk0p24/errors_count')),'cam_freq':int(v('/sys/class/devfreq/17000040.devfreq_cam/cur_freq')),'runtime':[v('/sys/bus/platform/devices/'+dev+'/power/runtime_status') for dev in ('14410000.is_sensor1','14430000.exynos_is')]}
+for path in ('/sys/class/udc/13600000.dwc3/state','/sys/class/drm/card0-HDMI-A-1/status'):
+ try:d[p(path).parent.name]=v(path)
+ except OSError:d[p(path).parent.name]='unavailable'
+d['idle']=p('/run/e850-camera/preview.sock').is_socket() and not p('/run/e850-camera/latest').exists()
+d['icon']=hashlib.sha256(p('/run/e850-desktop-e850/workspace/Desktop/OV5647.desktop').read_bytes()).hexdigest()
+d['dns']=hashlib.sha256(p('/etc/systemd/system/e850-remote-dns.service').read_bytes()).hexdigest()
+d['netdev']=sorted(i for i in os.listdir('/sys/class/net') if i in ('wlan0','tailscale0','eth0','usb0') and v('/sys/class/net/'+i+'/operstate') in ('up','unknown'))
+print(json.dumps(d))
+'''
+compile(code,'state','exec')
+z=json.loads(ssh('python3 -I - '+boot,code.encode()))
+print(json.dumps(z))
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-state-',suffix='.json',delete=False) as f:
+ d=json.dumps(z,sort_keys=True,indent=2).encode();f.write(d);print(P(f.name).name,hashlib.sha256(d).hexdigest())
+assert z['dns']=='f2e4a5558385d5f3cd4751312f479bc10281b486d03ccd914622f36c5bf559b5' and z['icon']=='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+assert z['sys']=='running' and z['net']=='1' and z['cpu']=='0-7' and z['storage']==0 and z['root']=='/dev/mmcblk0p24 ext4'
+assert all(u[0]=='active' and u[1]==0 and u[2]>0 for u in z['units'].values())
+PY
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import secrets
+pin='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+dest='e850-dc-icon-'+secrets.token_hex(8)+'.desktop.txt'
+winpath=cfg.rsplit('\\',1)[0]+'\\'+dest
+path=P(s.check_output(['wslpath','-u',winpath],text=True).strip())
+assert not path.exists() and not path.is_symlink()
+get='get /run/e850-desktop-e850/workspace/Desktop/OV5647.desktop "'+winpath.replace('\\','/')+'"\n'
+r=s.run(['sftp.exe','-q','-b','-','-F',cfg,'-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850'],input=get.encode(),capture_output=True,timeout=18)
+if r.returncode:print('SFTP_ERROR',r.returncode,[x for x in ['Permission denied','No such file','not found','Failure','closed','error','couldn'] if x in r.stderr.decode(errors='replace')]);raise SystemExit(1)
+b=path.read_bytes()
+assert hashlib.sha256(b).hexdigest()==pin and b==P('tools/desktop/OV5647.desktop').read_bytes()
+print('SFTP_ICON_OK',dest,len(b),pin)
+PY
+```
+
+### 원본 시각 도구와 빈 블록 회수 대역 시험
+
+WSL Ubuntu · SHA256 `5ef5170fce220459fdf7a4a4e2b861d4ccf7a12f8e6095aa30428de8f9391589`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path as P
+import ast,hashlib,subprocess as sp,runpy,json,re,sys,os,zipfile,base64,gzip
+sha=lambda b:hashlib.sha256(b).hexdigest()
+def archived(doc,title,h):
+ t=P('docs/archive/20261216-'+doc+'_KO.md').read_text().split('### '+title+'\n')[1]
+ b=t.split(chr(96)*3+'bash\n',1)[1].split('\n'+chr(96)*3+'\n',1)[0]+'\n'
+ assert sha(b.encode())==h
+ return b
+off=archived('early-ov','실행하지 않는 종료 경로 컴파일과 과거 수신 기록 대조','eedfcfc82b48b8386a5c11af7a980c05e85107d5d5279eea70d3215bc8ac33c7')
+c={}
+exec(off.split("<<'DRY'\n")[1].split("source=P('tools/boot-stabilization/e850-cold-platform")[0],c)
+pr=c['pr'];once=c['once']
+assert sha(pr.encode())=='b92009f2d8b1cd245f64518e66e0039a9fe46d3d238a06370339b0ce29a718c8'
+
+pr=once(pr,'31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819','b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f')
+pr=once(pr,'c453ae6799482732f66f4e4b22ce42a60b635a0ee5e5f02297bb1ac9cdb8e8be','71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80')
+pr=once(pr,'self.last>1993','self.last>2068')
+pr=once(pr,'bf3c887b6f5b3d5e1639eab38826e15fcb5ba4c10cdb48e2754e2d2175683356\')', "b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643\')")
+
+import time
+deb=P('/tmp/e850-debian-clock-3aI4mbxq/clock.deb').read_bytes()
+assert sha(deb)=='9fb739482b77a4ca17b913d3d9dae8145599bd0a8a2f055fb868d264da1a2fdb'
+pr=pr.replace('onsite-off','clock')
+pr=pr[:pr.index(' parent=active.parent')]+""" def safe():
+  drain()
+  need(int(time.monotonic())<limit and g['thermal']()<76000 and read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and read('/sys/block/mmcblk0boot1/force_ro')=='1','guard')
+ free=lambda:shutil.disk_usage('/boot').free
+ need(cmd('findmnt','-nro','SOURCE,FSTYPE','/var/log/journal','-T')=='/dev/mmcblk0p24 ext4','journal volume')
+ packzeros(P('/var/log/journal'),safe,free,282*1024**2)
+ os.sync()
+ def reserved():
+  safe()
+  need(free()>256*1024**2,'reserve')
+ reserved()
+ idle()
+ install_clock(reserved)
+ os.sync();reserved();idle()
+ print('CLOCK_FINISH',mon.last,mon.peak,free(),flush=True)
+"""+pr[pr.index("if __name__=='__main__':"):]
+pr=once(pr,"'SOURCE,FSTYPE','/var/log/journal','-T'","'SOURCE,FSTYPE','-T','/var/log/journal'")
+pr=once(pr,"shutil.disk_usage('/boot').free>256*1024**2 and read(","read(")
+pr=once(pr,'def main(limit):',"import base64\nDEB=base64.b64decode("+repr(base64.b64encode(deb))+")\nHOST="+str(int(time.time()))+"\n"+"def packzeros(d,guard,free,goal):\n # Only closed journal fragments. Preserve every byte, ACL and inode.\n paths=sorted(d.glob('*/*.journal~'),key=lambda p:p.lstat().st_blocks,reverse=True)\n for p in paths:\n  if free()>goal:break\n  guard()\n  st=p.lstat()\n  need(stat.S_ISREG(st.st_mode) and p.resolve(strict=True)==p and st.st_nlink==1 and st.st_uid==0 and st.st_size<=32*1024**2,'archive')\n  opened=False\n  for q in P('/proc').glob('[0-9]*/fd/*'):\n   try:opened |= os.readlink(q)==str(p)\n   except (FileNotFoundError,ProcessLookupError):pass\n  if opened:continue\n  with p.open('rb') as f:\n   b=f.read()\n   if b.count(bytes(4096))<64:continue\n   before=sha(b)\n   need(len(b)==st.st_size and p.stat().st_ino==st.st_ino,'archive change')\n   s.run(['/usr/bin/fallocate','--dig-holes',str(p)],check=True,timeout=16)\n   os.fsync(f.fileno());f.seek(0)\n   after=p.stat()\n   need(f.read()==b and (st.st_size,st.st_mode,st.st_uid,st.st_gid,st.st_ino)==(after.st_size,after.st_mode,after.st_uid,after.st_gid,after.st_ino),'mismatch')\n   os.utime(p,ns=(st.st_atime_ns,st.st_mtime_ns))\n   print('SAME_BYTES',before,st.st_blocks-after.st_blocks,flush=True)\n   guard()\ndef install_clock(guard):\n root=P(__file__).parent\n need(root.parent==P('/run') and root.stat().st_uid==0 and root.stat().st_mode&0o777==0o700,'staging')\n pkg=root/'fake-hwclock.deb'\n need(sha(DEB)=='9fb739482b77a4ca17b913d3d9dae8145599bd0a8a2f055fb868d264da1a2fdb' and len(DEB)==6336,'pkg')\n need(not any(os.path.lexists(x) for x in ('/sbin/fake-hwclock','/etc/fake-hwclock.data','/etc/default/fake-hwclock','/lib/systemd/system/fake-hwclock.service','/etc/systemd/system/fake-hwclock.service')),'not clean')\n need(not cmd('dpkg','--audit') and not set(cmd('ps','-eo','comm=').split()).intersection(['apt-get','apt','dpkg','unattended-upgr']),'dpkg')\n guard()\n with pkg.open('xb') as f:f.write(DEB)\n need(cmd('dpkg-deb','-f',str(pkg),'Package')=='fake-hwclock' and cmd('dpkg-deb','-f',str(pkg),'Version')=='0.12+nmu1','metadata')\n need(abs(time.time()-HOST)<180 and time.time()>=P('/etc/wpa_supplicant/wpa_supplicant-wlan0.conf').stat().st_mtime,'system UTC')\n need(cmd('systemctl','is-active','e850-access')=='active' and 'wpa_state=COMPLETED' in cmd('wpa_cli','-i','wlan0','status').splitlines(),'time unverified')\n log=root/'dpkg.log'\n with log.open('xb') as f:\n  s.run(['dpkg','--install',str(pkg)],env=dict(os.environ,DEBIAN_FRONTEND='noninteractive'),check=True,timeout=45,stdout=f,stderr=s.STDOUT)\n guard()\n need(sha(P('/sbin/fake-hwclock').read_bytes())=='ad11fd33353586c445c50f2f33c4401d6e32944636feb932d619e61bf82f9c6c','clock tool')\n need(sha(P('/lib/systemd/system/fake-hwclock.service').read_bytes())=='3b43de77852012a09e72bc3a5dc9bba50eeebea3ceaee1c1fc6884a5e0e1ee39','clock unit')\n s.run(['systemctl','daemon-reload'],check=True,timeout=16)\n need(not cmd('systemctl','show','fake-hwclock','-p','DropInPaths','--value'),'override')\n need(not re.search(r'(?m)^\\s*FORCE=force',read('/etc/default/fake-hwclock')),'force mode')\n need(abs(time.time()-int(cmd('date','-u','-d',read('/etc/fake-hwclock.data'),'+%s')))<60,'saved time')\n s.run(['systemctl','enable','--now','fake-hwclock.service'],check=True,timeout=18)\n need(cmd('systemctl','is-enabled','fake-hwclock')=='enabled' and cmd('systemctl','is-active','fake-hwclock')=='active','clock state')\n need('sysinit.target' in cmd('systemctl','show','fake-hwclock','-p','Before','--value').split() and 'sysinit.target' in cmd('systemctl','show','e850-wifi','-p','After','--value').split(),'ordering')\n guard()\n need(not cmd('dpkg','--audit'),'package finish')\n print('CLOCK_ACTIVE',sha(log.read_bytes()),read('/etc/fake-hwclock.data'),flush=True)\n"+'def main(limit):')
+assert 'poweroff' not in pr and "'reboot'" not in pr
+compile(pr,'clock','exec')
+
+import tempfile
+g={'__name__':'verify'}
+exec(pr,g)
+with tempfile.TemporaryDirectory() as tmp:
+ d=P(tmp);z=d/'s';z.mkdir();p=z/'system-a.journal~'
+ b=bytes(512*1024)+os.urandom(32768)+bytes(512*1024)
+ p.write_bytes(b);other=z/'system.journal';other.write_bytes(b)
+ a=p.stat().st_blocks
+ def yes():pass
+ def no():raise RuntimeError('stop')
+ try:g['packzeros'](d,no,lambda:0,1)
+ except RuntimeError as e:assert str(e)=='stop'
+ else:raise AssertionError
+ assert p.stat().st_blocks==a
+ fix=g['packzeros']
+ if os.getuid()!=0:
+  import inspect
+  safe=pr[pr.index('def packzeros'):pr.index('def install_clock')]
+  exec(once(safe,'st.st_uid==0','st.st_uid==os.getuid()'),g)
+  fix=g['packzeros']
+ fix(d,yes,lambda:0,1)
+ assert p.stat().st_blocks<a and other.stat().st_blocks==a and p.read_bytes()==other.read_bytes()==b
+ print('ZERO DECREASE',a,p.stat().st_blocks)
+ test=d/'date';test.write_text('#!/bin/sh\ncase "$*" in *"-s "*) echo REQUEST ;; *"-d "*) exec /usr/bin/date "$@";; *"+%s"*) echo "$SIM";; *) echo "2026-12-17 02:00:00";;esac\n');test.chmod(0o700)
+ f=d/'clock';env={'PATH':tmp+':/usr/bin:/bin','FILE':str(f),'SIM':'1797473000'}
+ cmd=['/bin/sh','/tmp/e850-debian-clock-3aI4mbxq/root/sbin/fake-hwclock']
+ sp.run(cmd+['save'],env=env,check=True)
+ assert f.read_text().strip()=='2026-12-17 02:00:00'
+ for now,restore in [('1777319700',True),('1797475000',False)]:
+  v=sp.check_output(cmd+['load'],env=dict(env,SIM=now),text=True)
+  assert ('REQUEST' in v)==restore
+ print('CLOCK SAVE OLD NEW OK')
+PY
+```
+
+### Debian 시각 보존 기능과 서비스 순서 설치
+
+WSL Ubuntu · SHA256 `535426fe5b424237b77e27bccbb61af63a928b333127d6b7dd879604112ea859`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+from pathlib import Path as P
+import ast,hashlib,subprocess as sp,runpy,json,re,sys,os,zipfile,base64,gzip
+sha=lambda b:hashlib.sha256(b).hexdigest()
+def archived(doc,title,h):
+ t=P('docs/archive/20261216-'+doc+'_KO.md').read_text().split('### '+title+'\n')[1]
+ b=t.split(chr(96)*3+'bash\n',1)[1].split('\n'+chr(96)*3+'\n',1)[0]+'\n'
+ assert sha(b.encode())==h
+ return b
+off=archived('early-ov','실행하지 않는 종료 경로 컴파일과 과거 수신 기록 대조','eedfcfc82b48b8386a5c11af7a980c05e85107d5d5279eea70d3215bc8ac33c7')
+c={}
+exec(off.split("<<'DRY'\n")[1].split("source=P('tools/boot-stabilization/e850-cold-platform")[0],c)
+pr=c['pr'];once=c['once']
+assert sha(pr.encode())=='b92009f2d8b1cd245f64518e66e0039a9fe46d3d238a06370339b0ce29a718c8'
+
+pr=once(pr,'31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819','b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f')
+pr=once(pr,'c453ae6799482732f66f4e4b22ce42a60b635a0ee5e5f02297bb1ac9cdb8e8be','71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80')
+pr=once(pr,'self.last>1993','self.last>2068')
+pr=once(pr,'bf3c887b6f5b3d5e1639eab38826e15fcb5ba4c10cdb48e2754e2d2175683356\')', "b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643\')")
+
+import time
+deb=P('/tmp/e850-debian-clock-3aI4mbxq/clock.deb').read_bytes()
+assert sha(deb)=='9fb739482b77a4ca17b913d3d9dae8145599bd0a8a2f055fb868d264da1a2fdb'
+pr=pr.replace('onsite-off','clock')
+pr=pr[:pr.index(' parent=active.parent')]+""" def safe():
+  drain()
+  need(int(time.monotonic())<limit and g['thermal']()<76000 and read('/sys/fs/ext4/mmcblk0p24/errors_count')=='0' and read('/sys/block/mmcblk0boot1/force_ro')=='1','guard')
+ free=lambda:shutil.disk_usage('/boot').free
+ need(cmd('findmnt','-nro','SOURCE,FSTYPE','/var/log/journal','-T')=='/dev/mmcblk0p24 ext4','journal volume')
+ packzeros(P('/var/log/journal'),safe,free,282*1024**2)
+ os.sync()
+ def reserved():
+  safe()
+  need(free()>256*1024**2,'reserve')
+ reserved()
+ idle()
+ install_clock(reserved)
+ os.sync();reserved();idle()
+ print('CLOCK_FINISH',mon.last,mon.peak,free(),flush=True)
+"""+pr[pr.index("if __name__=='__main__':"):]
+pr=once(pr,"'SOURCE,FSTYPE','/var/log/journal','-T'","'SOURCE,FSTYPE','-T','/var/log/journal'")
+pr=once(pr,"shutil.disk_usage('/boot').free>256*1024**2 and read(","read(")
+pr=once(pr,'def main(limit):',"import base64\nDEB=base64.b64decode("+repr(base64.b64encode(deb))+")\nHOST="+str(int(time.time()))+"\n"+"def packzeros(d,guard,free,goal):\n # Only closed journal fragments. Preserve every byte, ACL and inode.\n paths=sorted(d.glob('*/*.journal~'),key=lambda p:p.lstat().st_blocks,reverse=True)\n for p in paths:\n  if free()>goal:break\n  guard()\n  st=p.lstat()\n  need(stat.S_ISREG(st.st_mode) and p.resolve(strict=True)==p and st.st_nlink==1 and st.st_uid==0 and st.st_size<=32*1024**2,'archive')\n  opened=False\n  for q in P('/proc').glob('[0-9]*/fd/*'):\n   try:opened |= os.readlink(q)==str(p)\n   except (FileNotFoundError,ProcessLookupError):pass\n  if opened:continue\n  with p.open('rb') as f:\n   b=f.read()\n   if b.count(bytes(4096))<64:continue\n   before=sha(b)\n   need(len(b)==st.st_size and p.stat().st_ino==st.st_ino,'archive change')\n   s.run(['/usr/bin/fallocate','--dig-holes',str(p)],check=True,timeout=16)\n   os.fsync(f.fileno());f.seek(0)\n   after=p.stat()\n   need(f.read()==b and (st.st_size,st.st_mode,st.st_uid,st.st_gid,st.st_ino)==(after.st_size,after.st_mode,after.st_uid,after.st_gid,after.st_ino),'mismatch')\n   os.utime(p,ns=(st.st_atime_ns,st.st_mtime_ns))\n   print('SAME_BYTES',before,st.st_blocks-after.st_blocks,flush=True)\n   guard()\ndef install_clock(guard):\n root=P(__file__).parent\n need(root.parent==P('/run') and root.stat().st_uid==0 and root.stat().st_mode&0o777==0o700,'staging')\n pkg=root/'fake-hwclock.deb'\n need(sha(DEB)=='9fb739482b77a4ca17b913d3d9dae8145599bd0a8a2f055fb868d264da1a2fdb' and len(DEB)==6336,'pkg')\n need(not any(os.path.lexists(x) for x in ('/sbin/fake-hwclock','/etc/fake-hwclock.data','/etc/default/fake-hwclock','/lib/systemd/system/fake-hwclock.service','/etc/systemd/system/fake-hwclock.service')),'not clean')\n need(not cmd('dpkg','--audit') and not set(cmd('ps','-eo','comm=').split()).intersection(['apt-get','apt','dpkg','unattended-upgr']),'dpkg')\n guard()\n with pkg.open('xb') as f:f.write(DEB)\n need(cmd('dpkg-deb','-f',str(pkg),'Package')=='fake-hwclock' and cmd('dpkg-deb','-f',str(pkg),'Version')=='0.12+nmu1','metadata')\n need(abs(time.time()-HOST)<180 and time.time()>=P('/etc/wpa_supplicant/wpa_supplicant-wlan0.conf').stat().st_mtime,'system UTC')\n need(cmd('systemctl','is-active','e850-access')=='active' and 'wpa_state=COMPLETED' in cmd('wpa_cli','-i','wlan0','status').splitlines(),'time unverified')\n log=root/'dpkg.log'\n with log.open('xb') as f:\n  s.run(['dpkg','--install',str(pkg)],env=dict(os.environ,DEBIAN_FRONTEND='noninteractive'),check=True,timeout=45,stdout=f,stderr=s.STDOUT)\n guard()\n need(sha(P('/sbin/fake-hwclock').read_bytes())=='ad11fd33353586c445c50f2f33c4401d6e32944636feb932d619e61bf82f9c6c','clock tool')\n need(sha(P('/lib/systemd/system/fake-hwclock.service').read_bytes())=='3b43de77852012a09e72bc3a5dc9bba50eeebea3ceaee1c1fc6884a5e0e1ee39','clock unit')\n s.run(['systemctl','daemon-reload'],check=True,timeout=16)\n need(not cmd('systemctl','show','fake-hwclock','-p','DropInPaths','--value'),'override')\n need(not re.search(r'(?m)^\\s*FORCE=force',read('/etc/default/fake-hwclock')),'force mode')\n need(abs(time.time()-int(cmd('date','-u','-d',read('/etc/fake-hwclock.data'),'+%s')))<60,'saved time')\n s.run(['systemctl','enable','--now','fake-hwclock.service'],check=True,timeout=18)\n need(cmd('systemctl','is-enabled','fake-hwclock')=='enabled' and cmd('systemctl','is-active','fake-hwclock')=='active','clock state')\n need('sysinit.target' in cmd('systemctl','show','fake-hwclock','-p','Before','--value').split() and 'sysinit.target' in cmd('systemctl','show','e850-wifi','-p','After','--value').split(),'ordering')\n guard()\n need(not cmd('dpkg','--audit'),'package finish')\n print('CLOCK_ACTIVE',sha(log.read_bytes()),read('/etc/fake-hwclock.data'),flush=True)\n"+'def main(limit):')
+assert 'poweroff' not in pr and "'reboot'" not in pr
+compile(pr,'clock','exec')
+
+code=pr
+packed=base64.b64encode(gzip.compress(code.encode(),mtime=0)).decode()
+stage='/run/e850-clock-'+token
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK",f'mkdir -m 700 {stage}']
+extra.extend(f"umask 077;printf %s '{packed[i:i+500]}' >> {stage}/packed" for i in range(0,len(packed),500))
+extra.append(f'umask 077; base64 -d {stage}/packed|gzip -d > {stage}/apply; test "$(sha256sum {stage}/apply|cut -c1-64)" = {hashlib.sha256(code.encode()).hexdigest()} && systemd-run -q --collect --unit=e850-clock-{token} --property=RuntimeMaxSec=180 --property=SendSIGKILL=no --property=StandardOutput=append:{stage}/log --property=StandardError=inherit /usr/bin/python3 -I {stage}/apply clock 30f86673 $(($(cut -d. -f1 /proc/uptime)+110))')
+print('CHECK_SHA',hashlib.sha256(code.encode()).hexdigest(),'TOKEN',token,flush=True)
+extra.append(f'for i in $(seq 1 54);do systemctl is-active --quiet e850-clock-{token} || break; sleep .25;done; tail -n 16 {stage}/log|sed -E "s/[^a-zA-Z0-9_.:+@=,-]+/_/g;s/^/OBS=J:/" ;echo OBS=END:$(systemctl show -p Result --value e850-clock-{token} || true)')
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['wifi_parser_status']=res.pop('status',None)
+res['transport_only']=rc==0 and res['steps']==[(i,0) for i in range(count)]
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 종료된 설치 유닛과 실제 활성 상태 판정
+
+WSL Ubuntu · SHA256 `e74d1736862ba7b595fc0921afe4b70b1533de76fc9e1bdfc6ca1b1e71d9965c`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","dir=/run/e850-clock-37da00006d98; echo OBS=LIVE:$(systemctl is-active e850-clock-37da00006d98);echo OBS=SHA:$(sha256sum \"$dir\"/apply|cut -c1-64);tail -n 19 \"$dir\"/log |sed -E 's/[^a-zA-Z0-9_.:+@=,-]+/_/g;s/^/OBS=J:/';echo OBS=DF:$(df -Pk /|awk 'END{print $4}');echo OBS=TIME:$(date +%s)","echo OBS=STATE:$(systemctl is-active fake-hwclock.service);echo OBS=ENABLE:$(systemctl is-enabled fake-hwclock.service||:);echo OBS=FILE:$(stat -c %Y /etc/fake-hwclock.data 2>/dev/null||echo unknown);echo OBS=PKG:$(dpkg-query -W -f='${Version}' fake-hwclock 2>/dev/null || echo absent);echo OBS=STATUS:$(systemctl is-system-running);echo OBS=ERROR:$(cat /sys/fs/ext4/mmcblk0p24/errors_count);echo OBS=TIME:$(date +%s)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### USB 콘솔과 systemd 종료 수신 경로
+
+WSL Ubuntu · SHA256 `8b9c7b3fbccbbceaa52a6c13b549be33fb3b58960f560d2e6d9b4fe17d96517c`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:print('CHECK',r.returncode,len(r.stderr))
+ return r.stdout
+code="""set -eu
+test $(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64) = b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f
+systemctl list-units --all --no-pager --no-legend |grep -E 'ttyGS|gadget|usb.*service|acm|e850.*(core|console)'|awk '{print $1,$3,$4}' |head -15
+ls -ld /lib/systemd/system-shutdown /dev/ttyGS0 /dev/console /lib/systemd/systemd-shutdown
+ls -la /lib/systemd/system-shutdown |head -8
+findmnt -nro SOURCE,FSTYPE,OPTIONS /|cut -c1-100
+cat /sys/class/udc/13600000.dwc3/state /proc/consoles
+cat /sys/fs/ext4/mmcblk0p24/errors_count
+df -Pk / |tail -1|awk '{print $4}'
+systemctl is-active fake-hwclock e850-camera@e850 e850-access || :
+stat -c '%s %a %u' /etc/fake-hwclock.data || :
+"""
+print(ssh(code+"\n",None).decode())
+PY
+```
+
+### 저장장치와 종료 관측의 현물 전제 조건
+
+WSL Ubuntu · SHA256 `56a507da1e6f0530b56904e8db62b6fe470255fd22a9277a55c6c894ea17b8a9`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=ROOT:$(awk '$2==\"/\" {print $1\".\"$3\".\"$4}' /proc/mounts|tr '-' _);echo OBS=BOOTDEV:$(cat /sys/class/block/mmcblk0p24/dev);echo OBS=TTY:$(stat -c %t.%T.%u /dev/ttyGS0);echo OBS=RO:$(awk '$3==\"ext4\"{n++}END{print n}' /proc/mounts);echo OBS=SECS:$(date +%s);echo OBS=FS:$(df -Pk /|awk 'END{print $4}');echo OBS=D:$(readlink -f /lib/systemd/system-shutdown);echo OBS=SD:$(sha256sum /lib/systemd/systemd-shutdown|cut -c1-64);echo OBS=SH:$(ls /lib/systemd/system-shutdown |wc -l)","echo OBS=STATE:$(systemctl is-system-running);echo OBS=TEMP:$(cat /sys/class/thermal/thermal_zone*/temp|xargs|tr ' ' .);echo OBS=SSID:$(wpa_cli -i wlan0 status|grep -E '^(freq|wpa_state|pairwise_cipher)='|xargs|tr ' ' .);echo OBS=RING:$(python3 -I -c 'import os;print(os.read(os.open(\"/dev/kmsg\",os.O_RDONLY|os.O_NONBLOCK),65536).split(b\",\")[1].decode())');echo OBS=WHEN:$(cat /sys/class/rtc/rtc0/since_epoch);echo OBS=K:$(cat /sys/block/mmcblk0boot1/force_ro);echo OBS=CAM:$(test -e /run/e850-camera/latest && echo busy||echo idle)","journalctl -b -u wpa_supplicant@wlan0 -u systemd-networkd --no-pager -o short-monotonic |sed -nE 's/^\\[ *([0-9.]+)\\].*(CTRL-EVENT-EAP-SUCCESS|CTRL-EVENT-CONNECTED|DHCPv4 address).*/OBS=AT:\\1:\\2/p'|tr ' ' _|tail -4;echo OBS=RE:$(test -r /proc/self/mountinfo && test -c /dev/ttyGS0 && test -x /usr/bin/timeout && test -x /usr/bin/awk && echo ok);echo OBS=CONSOLE:$(stty -F /dev/ttyGS0 speed);echo OBS=CLOCK:$(systemctl is-active fake-hwclock);echo OBS=SYS:$(readlink /proc/1/exe)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 종료 출력의 정상·오류·다른 부팅 대역
+
+WSL Ubuntu · SHA256 `429d3f55df74beca24236a893e40cca932de9ab2f1172fac06cafe45f037619c`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path as P
+import ast,hashlib,subprocess as sp,runpy,json,re,sys,os,zipfile,base64,gzip
+sha=lambda b:hashlib.sha256(b).hexdigest()
+def archived(doc,title,h):
+ t=P('docs/archive/20261216-'+doc+'_KO.md').read_text().split('### '+title+'\n')[1]
+ b=t.split(chr(96)*3+'bash\n',1)[1].split('\n'+chr(96)*3+'\n',1)[0]+'\n'
+ assert sha(b.encode())==h
+ return b
+off=archived('early-ov','실행하지 않는 종료 경로 컴파일과 과거 수신 기록 대조','eedfcfc82b48b8386a5c11af7a980c05e85107d5d5279eea70d3215bc8ac33c7')
+c={}
+exec(off.split("<<'DRY'\n")[1].split("source=P('tools/boot-stabilization/e850-cold-platform")[0],c)
+pr=c['pr'];once=c['once']
+assert sha(pr.encode())=='b92009f2d8b1cd245f64518e66e0039a9fe46d3d238a06370339b0ce29a718c8'
+
+pr=once(pr,'31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819','b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f')
+pr=once(pr,'c453ae6799482732f66f4e4b22ce42a60b635a0ee5e5f02297bb1ac9cdb8e8be','71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80')
+pr=once(pr,'self.last>1993','self.last>2068')
+pr=once(pr,'bf3c887b6f5b3d5e1639eab38826e15fcb5ba4c10cdb48e2754e2d2175683356\')', "b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643\')")
+dir=P.home()/'.local/share/e850-evidence/e850-early-pair-ct54k0_e'
+t=(dir/'target.json').read_bytes()
+assert sha(t)=='63c600989a01f63a55a4215311fc8b596060aa33ea9b2116e951f077dbbf31c9'
+thermal=json.loads(t)
+assert len(thermal)==20 and all(sha((dir/'candidate'/k).read_bytes())==v for k,v in thermal.items())
+assert {k for k in thermal if thermal[k]!=c['ctx']['dest'][k]}=={'core/core.sh','trial-initramfs.cpio.gz','boot-identity.json','trial-boot-plan.json'}
+
+import time
+assert sha((P.home()/'.local/share/e850-evidence/e850-cold-start-6n8ii4xw').read_bytes())=='71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80'
+hook="#!/bin/sh\n# Read-only status for this one requested poweroff, no power control.\nset -eu\n[ \"$1\" = poweroff ] || exit 0\n[ \"$(head -c36 /proc/sys/kernel/random/boot_id | sha256sum | cut -c1-64)\" = b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f ] || exit 0\n[ -c /dev/ttyGS0 ] || exit 0\nflag=HOLD\nsaved=$(date -u -d \"$(cat /etc/fake-hwclock.data)\" +%s) || saved=0\nnow=$(date -u +%s)\nif awk '$3==\"ext4\" {if ($4!~/^ro(,|$)/) bad=1; if ($2==\"/\" && $1==\"/dev/mmcblk0p24\") root=1} END{exit !(root && !bad)}' /proc/mounts &&\n   [ \"$saved\" -ge MIN_EPOCH ] && [ \"$saved\" -le \"$now\" ] && [ \"$((now-saved))\" -le 120 ] &&\n   [ \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 ]; then\n   flag=ROOT_RO_CLOCK_SAVED\nfi\n/usr/bin/timeout 3 /bin/sh -c 'printf \"\\nE850_%s_b9131a0a_%s\\n\" \"$1\" \"$2\" > /dev/ttyGS0' sh \"$flag\" \"$saved\"\nsleep 1\n".replace('MIN_EPOCH',str(int(time.time())-20))
+sp.run(['sh','-n'],input=hook.encode(),check=True)
+pr=once(pr,"sys.argv[1]=='onsite-off' and sys.argv[2]","sys.argv[1] in ('verify','off') and sys.argv[2]")
+pr=pr.replace("sys.argv[1]=='onsite-off' else","sys.argv[1] in ('verify','off') else")
+pr=once(pr,"  pair_inventory(peer,DEST,0o755,dev)",f"""  pair_inventory(peer,{thermal!r},0o755,dev)
+  guard()
+  pair_inventory(P('/boot/e850-early-b6609ba6'),DEST,0o755,dev)""")
+pr=once(pr," need(sys.argv[1]=='onsite-off','not normal')",r""" need(sha(P('/lib/systemd/systemd-shutdown').read_bytes())=='ad0ba4aeb1a5bf97ed5eff1b04cde7a129c987cdfed0cf10817d8b5b45fc6181','shutdown code')
+ need(cmd('systemctl','is-enabled','fake-hwclock')=='enabled' and cmd('systemctl','is-active','fake-hwclock')=='active','clock not enabled')
+ need(sha(P('/lib/systemd/system/fake-hwclock.service').read_bytes())=='3b43de77852012a09e72bc3a5dc9bba50eeebea3ceaee1c1fc6884a5e0e1ee39','clock unit')
+ need(sha(P('/sbin/fake-hwclock').read_bytes())=='ad11fd33353586c445c50f2f33c4401d6e32944636feb932d619e61bf82f9c6c','clock executable')
+ need(0<=time.time()-int(cmd('date','-u','-d',read('/etc/fake-hwclock.data'),'+%s'))<=3600,'clock stale')
+ need('wpa_state=COMPLETED' in cmd('wpa_cli','-i','wlan0','status').splitlines() and sha(P('/etc/systemd/system/e850-remote-dns.service').read_bytes())=='f2e4a5558385d5f3cd4751312f479bc10281b486d03ccd914622f36c5bf559b5','wlan')
+ hdir=P('/usr/lib/systemd/system-shutdown')
+ need(hdir.resolve(strict=True)==hdir and hdir.samefile('/lib/systemd/system-shutdown') and hdir.stat().st_uid==0 and not hdir.stat().st_mode&0o022 and not list(hdir.iterdir()),'shutdown dir')
+ need(P('/dev/ttyGS0').is_char_device() and read('/sys/class/udc/13600000.dwc3/state')=='configured','acm')
+ need(cmd('findmnt','-nro','SOURCE,FSTYPE','/')=='/dev/mmcblk0p24 ext4','root')
+ guard()
+ idle()
+ if sys.argv[1]=='verify':
+  print('OFF_READY',mon.last,mon.peak,flush=True)
+  return
+ need(sys.argv[1]=='off','not normal')
+ h=hdir/'e850-acm-readback-b9131a0a'
+ with h.open('xb') as f:
+  f.write(HOOK);f.flush();os.fchmod(f.fileno(),0o700);os.fsync(f.fileno())
+ fd=os.open(hdir,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+ try:os.fsync(fd)
+ finally:os.close(fd)
+ identity(h,len(HOOK),sha(HOOK))
+ need(h.stat().st_mode&0o7777==0o700,'hook mode')
+ s.run(['/bin/sh','-n',str(h)],check=True,timeout=3)
+ s.run(['/bin/sh',str(h),'check'],check=True,timeout=3)
+ both()
+ guard()
+ idle()
+ drain()""")
+pr="HOOK="+repr(hook.encode())+"\n"+pr
+assert pr.count("s.run(['systemctl','poweroff']")==1 and 'onsite-off' not in pr and 'reboot' not in pr
+compile(pr,'shutdown','exec')
+
+import tempfile
+def check(root='ro,noatime',lag=3,count=0,mode='poweroff',extra='',identity=True):
+ with tempfile.TemporaryDirectory() as t:
+  p=P(t); (p/'id').write_text('test')
+  x=once(hook,'/proc/sys/kernel/random/boot_id',str(p/'id')).replace('b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f',sha(b'test' if identity else b'no'))
+  x=x.replace('[ -c /dev/ttyGS0 ]','[ -d '+t+' ]').replace('/dev/ttyGS0',str(p/'log')).replace('/proc/mounts',str(p/'mounts')).replace('/etc/fake-hwclock.data',str(p/'time')).replace('/sys/fs/ext4/mmcblk0p24/errors_count',str(p/'errors')).replace('sleep 1','true')
+  (p/'mounts').write_text('/dev/mmcblk0p24 / ext4 '+root+' 0 0\n'+extra)
+  (p/'time').write_text('@'+str(int(time.time())-lag))
+  (p/'errors').write_text(str(count))
+  sp.run(['sh','-s','--',mode],input=x.encode(),check=True)
+  return (p/'log').read_text() if (p/'log').exists() else ''
+assert re.fullmatch(r'\nE850_ROOT_RO_CLOCK_SAVED_b9131a0a_[0-9]{10}\n',check())
+assert 'E850_HOLD_' in check('rw,noatime') and 'E850_HOLD_' in check(lag=300) and 'E850_HOLD_' in check(count=1)
+assert not check(mode='reboot') and not check(identity=False)
+assert 'E850_HOLD_' in check(extra='/dev/mmcblk0p24 /etc/x ext4 rw 0 0\n')
+print('READBACK 1+6')
+PY
+```
+
+### 실제 종료 직전 조건 및 원본 검증
+
+WSL Ubuntu · SHA256 `840097f39653cceece4c5e89cb35facb46d92ad21f8d393c81bce7c0d9b72ce8`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+from pathlib import Path as P
+import ast,hashlib,subprocess as sp,runpy,json,re,sys,os,zipfile,base64,gzip
+sha=lambda b:hashlib.sha256(b).hexdigest()
+def archived(doc,title,h):
+ t=P('docs/archive/20261216-'+doc+'_KO.md').read_text().split('### '+title+'\n')[1]
+ b=t.split(chr(96)*3+'bash\n',1)[1].split('\n'+chr(96)*3+'\n',1)[0]+'\n'
+ assert sha(b.encode())==h
+ return b
+off=archived('early-ov','실행하지 않는 종료 경로 컴파일과 과거 수신 기록 대조','eedfcfc82b48b8386a5c11af7a980c05e85107d5d5279eea70d3215bc8ac33c7')
+c={}
+exec(off.split("<<'DRY'\n")[1].split("source=P('tools/boot-stabilization/e850-cold-platform")[0],c)
+pr=c['pr'];once=c['once']
+assert sha(pr.encode())=='b92009f2d8b1cd245f64518e66e0039a9fe46d3d238a06370339b0ce29a718c8'
+
+pr=once(pr,'31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819','b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f')
+pr=once(pr,'c453ae6799482732f66f4e4b22ce42a60b635a0ee5e5f02297bb1ac9cdb8e8be','71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80')
+pr=once(pr,'self.last>1993','self.last>2068')
+pr=once(pr,'bf3c887b6f5b3d5e1639eab38826e15fcb5ba4c10cdb48e2754e2d2175683356\')', "b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643\')")
+dir=P.home()/'.local/share/e850-evidence/e850-early-pair-ct54k0_e'
+t=(dir/'target.json').read_bytes()
+assert sha(t)=='63c600989a01f63a55a4215311fc8b596060aa33ea9b2116e951f077dbbf31c9'
+thermal=json.loads(t)
+assert len(thermal)==20 and all(sha((dir/'candidate'/k).read_bytes())==v for k,v in thermal.items())
+assert {k for k in thermal if thermal[k]!=c['ctx']['dest'][k]}=={'core/core.sh','trial-initramfs.cpio.gz','boot-identity.json','trial-boot-plan.json'}
+
+import time
+assert sha((P.home()/'.local/share/e850-evidence/e850-cold-start-6n8ii4xw').read_bytes())=='71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80'
+hook="#!/bin/sh\n# Read-only status for this one requested poweroff, no power control.\nset -eu\n[ \"$1\" = poweroff ] || exit 0\n[ \"$(head -c36 /proc/sys/kernel/random/boot_id | sha256sum | cut -c1-64)\" = b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f ] || exit 0\n[ -c /dev/ttyGS0 ] || exit 0\nflag=HOLD\nsaved=$(date -u -d \"$(cat /etc/fake-hwclock.data)\" +%s) || saved=0\nnow=$(date -u +%s)\nif awk '$3==\"ext4\" {if ($4!~/^ro(,|$)/) bad=1; if ($2==\"/\" && $1==\"/dev/mmcblk0p24\") root=1} END{exit !(root && !bad)}' /proc/mounts &&\n   [ \"$saved\" -ge MIN_EPOCH ] && [ \"$saved\" -le \"$now\" ] && [ \"$((now-saved))\" -le 120 ] &&\n   [ \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 ]; then\n   flag=ROOT_RO_CLOCK_SAVED\nfi\n/usr/bin/timeout 3 /bin/sh -c 'printf \"\\nE850_%s_b9131a0a_%s\\n\" \"$1\" \"$2\" > /dev/ttyGS0' sh \"$flag\" \"$saved\"\nsleep 1\n".replace('MIN_EPOCH',str(int(time.time())-20))
+sp.run(['sh','-n'],input=hook.encode(),check=True)
+pr=once(pr,"sys.argv[1]=='onsite-off' and sys.argv[2]","sys.argv[1] in ('verify','off') and sys.argv[2]")
+pr=pr.replace("sys.argv[1]=='onsite-off' else","sys.argv[1] in ('verify','off') else")
+pr=once(pr,"  pair_inventory(peer,DEST,0o755,dev)",f"""  pair_inventory(peer,{thermal!r},0o755,dev)
+  guard()
+  pair_inventory(P('/boot/e850-early-b6609ba6'),DEST,0o755,dev)""")
+pr=once(pr," need(sys.argv[1]=='onsite-off','not normal')",r""" need(sha(P('/lib/systemd/systemd-shutdown').read_bytes())=='ad0ba4aeb1a5bf97ed5eff1b04cde7a129c987cdfed0cf10817d8b5b45fc6181','shutdown code')
+ need(cmd('systemctl','is-enabled','fake-hwclock')=='enabled' and cmd('systemctl','is-active','fake-hwclock')=='active','clock not enabled')
+ need(sha(P('/lib/systemd/system/fake-hwclock.service').read_bytes())=='3b43de77852012a09e72bc3a5dc9bba50eeebea3ceaee1c1fc6884a5e0e1ee39','clock unit')
+ need(sha(P('/sbin/fake-hwclock').read_bytes())=='ad11fd33353586c445c50f2f33c4401d6e32944636feb932d619e61bf82f9c6c','clock executable')
+ need(0<=time.time()-int(cmd('date','-u','-d',read('/etc/fake-hwclock.data'),'+%s'))<=3600,'clock stale')
+ need('wpa_state=COMPLETED' in cmd('wpa_cli','-i','wlan0','status').splitlines() and sha(P('/etc/systemd/system/e850-remote-dns.service').read_bytes())=='f2e4a5558385d5f3cd4751312f479bc10281b486d03ccd914622f36c5bf559b5','wlan')
+ hdir=P('/usr/lib/systemd/system-shutdown')
+ need(hdir.resolve(strict=True)==hdir and hdir.samefile('/lib/systemd/system-shutdown') and hdir.stat().st_uid==0 and not hdir.stat().st_mode&0o022 and not list(hdir.iterdir()),'shutdown dir')
+ need(P('/dev/ttyGS0').is_char_device() and read('/sys/class/udc/13600000.dwc3/state')=='configured','acm')
+ need(cmd('findmnt','-nro','SOURCE,FSTYPE','/')=='/dev/mmcblk0p24 ext4','root')
+ guard()
+ idle()
+ if sys.argv[1]=='verify':
+  print('OFF_READY',mon.last,mon.peak,flush=True)
+  return
+ need(sys.argv[1]=='off','not normal')
+ h=hdir/'e850-acm-readback-b9131a0a'
+ with h.open('xb') as f:
+  f.write(HOOK);f.flush();os.fchmod(f.fileno(),0o700);os.fsync(f.fileno())
+ fd=os.open(hdir,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+ try:os.fsync(fd)
+ finally:os.close(fd)
+ identity(h,len(HOOK),sha(HOOK))
+ need(h.stat().st_mode&0o7777==0o700,'hook mode')
+ s.run(['/bin/sh','-n',str(h)],check=True,timeout=3)
+ s.run(['/bin/sh',str(h),'check'],check=True,timeout=3)
+ both()
+ guard()
+ idle()
+ drain()""")
+pr="HOOK="+repr(hook.encode())+"\n"+pr
+assert pr.count("s.run(['systemctl','poweroff']")==1 and 'onsite-off' not in pr and 'reboot' not in pr
+compile(pr,'shutdown','exec')
+
+code=pr
+packed=base64.b64encode(gzip.compress(code.encode(),mtime=0)).decode()
+stage='/run/e850-acmoff-'+token
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK",f'mkdir -m 700 {stage}']
+extra.extend(f"umask 077;printf %s '{packed[i:i+500]}' >> {stage}/packed" for i in range(0,len(packed),500))
+extra.append(f'umask 077; base64 -d {stage}/packed|gzip -d > {stage}/apply; test "$(sha256sum {stage}/apply|cut -c1-64)" = {hashlib.sha256(code.encode()).hexdigest()} && systemd-run -q --collect --unit=e850-acmoff-{token} --property=RuntimeMaxSec=180 --property=SendSIGKILL=no --property=StandardOutput=append:{stage}/log --property=StandardError=inherit /usr/bin/python3 -I {stage}/apply verify 30f86673 $(($(cut -d. -f1 /proc/uptime)+110))')
+print('CHECK_SHA',hashlib.sha256(code.encode()).hexdigest(),'TOKEN',token,flush=True)
+extra.append(f'for i in $(seq 1 34);do systemctl is-active --quiet e850-acmoff-{token} || break; sleep .25;done; tail -n 10 {stage}/log|sed -E "s/[^a-zA-Z0-9_.:+@=,-]+/_/g;s/^/OBS=J:/" ;echo OBS=END:$(systemctl show -p Result --value e850-acmoff-{token} || true)')
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['wifi_parser_status']=res.pop('status',None)
+res['transport_only']=rc==0 and res['steps']==[(i,0) for i in range(count)]
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+### 기존 COM12 세션에서 정상 종료 요청과 마지막 읽기 전용 상태 수신
+
+WSL Ubuntu · SHA256 `62171374225c79d7376a0aa6871c4045eb2b0c1afd7557280df6fa82813e7e47`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","d=/run/e850-acmoff-6e42c76a6f43;test \"$(sha256sum \"$d/apply\"|cut -c1-64)\" = 823fe09694a2d911b09a5dab3894a5bb2d3d078145e9741a178bd0db3e8099f9 && grep -q '^OFF_READY ' \"$d/log\" && systemd-run -q --unit=e850-shutdown-6e42c76a6f43 --property=RuntimeMaxSec=120 --property=SendSIGKILL=no --property=StandardOutput=append:$d/late --property=StandardError=inherit /usr/bin/python3 -I \"$d/apply\" off 30f86673 $(($(cut -d. -f1 /proc/uptime)+90))"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+import base64
+name="    [Console]::WriteLine('PHASE=COMPLETE')"
+assert preflight.QUERY.count(name)==1
+late=r"""    $phase='OFF_READ'
+    $proof=ReadUntil '(?m)^E850_(?:ROOT_RO_CLOCK_SAVED|HOLD)_b9131a0a_[0-9]+\n' 48000
+    $event=[regex]::Match($proof,'(?m)^E850_(ROOT_RO_CLOCK_SAVED|HOLD)_b9131a0a_([0-9]+)\n')
+    if(!$event.Success){throw [IO.InvalidDataException]::new()}
+    [Console]::WriteLine('OBS=LAST:'+$event.Groups[1].Value+':'+$event.Groups[2].Value)
+    if($event.Groups[1].Value -cne 'ROOT_RO_CLOCK_SAVED'){throw [IO.InvalidDataException]::new()}
+"""
+preflight.QUERY=preflight.QUERY.replace(name,late+name)
+def validate():
+ from unittest.mock import patch
+ def check(argv,**kw):
+  script=base64.b64decode(argv[-1]).decode('utf-16le')
+  assert 'OFF_READ' in script and 'ROOT_RO_CLOCK_SAVED' in script and 'E850_' not in lines[-1]
+  assert json.loads(kw['input'])==dict(commands=lines,marks=marks)
+  if sys.argv[2]=='syntax':
+   parser='$ErrorActionPreference="Stop";$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$t,[ref]$e);if($e.Count){exit 2};"PS_OK"'
+   s=real(['powershell.exe','-NoProfile','-NonInteractive','-Command',parser],input=script.encode('ascii'),capture_output=True,timeout=12)
+   assert s.returncode==0 and s.stdout.strip()==b'PS_OK'
+  return subprocess.CompletedProcess(argv,0,b'',b'')
+ real=subprocess.run
+ with patch.object(subprocess,'run',check):m['exchange'](helper,preflight,port,token,lines,marks,labels)
+ print('NO_TX_TRANSPORT_OK',sys.argv[2])
+validate()
+if sys.argv[2]!='live':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],res.get('stop'),sep='\n')
+if rc or not any(re.fullmatch(r'LAST:ROOT_RO_CLOCK_SAVED:[0-9]{10}',v) for v in res['details']) or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+**11:23 KST** b9131a0a… 정상 종료 시 J1에서 `ROOT_RO_CLOCK_SAVED`를 수신하고 Windows에서 COM12 소실 및 뷰어 종료를 확인했다. DC와 OV5647만 남긴 새 부팅에서 PC 자동 표시를 관측한다. 추가 POWER 입력, UART 재장착, 수동 접속은 하지 않는다. 11:22:26 KST 기준 시각 하한 1797474146. e850-platform-obs-fd84e956f1ab.json  SHA256 f51ffa7ee6aa49bca944eb002e088190810fa4434727983b6d71ce048238ab74. PC 11:22:34.337 KST viewer=disconnected, 자동 대기 1개, 유선 1개, Tailscale Running, FTDI·ACM 각 0. 종료 훅은 b9131a0a…의 poweroff에만 유효하며 다른 부팅에서는 즉시 종료한다. 커널 최종 출력은 UART 미연결로 관측하지 않았다. 실물 LED와 DC 분리는 사용자 관측으로 구분한다.
+
+### 정상 종료 뒤 Windows 장치와 자동 접속 대기 상태
+
+WSL Ubuntu · SHA256 `8c5303a9de0ad857846bd983071e15455d33a0774a2243caa85aff3f4809393c`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$devs=Get-PnpDevice -PresentOnly -ErrorAction Stop
+"FTDI_present="+@($devs|Where-Object{$_.InstanceId -match "VID_0403&PID_6001"}).Count
+"ACM_present="+@($devs|Where-Object{$_.InstanceId -match "VID_1D6B&PID_0104"}).Count
+"FTDI_attached="+@(usbipd list|Where-Object{$_ -match "0403:6001"}).Count
+"EthernetUp="+@(Get-NetAdapter -Physical|Where-Object{$_.Status -eq "Up" -and $_.MediaType -eq "802.3"}).Count
+"VNC_count="+@(Get-Process vncviewer -ErrorAction SilentlyContinue).Count
+"VPN="+(Get-Service Tailscale).Status
+'
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+'
+```
+
+### 종료 시각 이후의 자동 뷰어 표시 관찰
+
+WSL Ubuntu · SHA256 `f0926aa347cb0ed19cdc7cb48eb5737b8e45faa7822ce65d15b997bf1307cdd9`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$log=Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1
+if(!($log -and (Select-String -LiteralPath $log.FullName -SimpleMatch "2026-12-17T02:22:34.3374466Z viewer=disconnected" -Quiet))){throw "Unexpected log"}
+$clock=[Diagnostics.Stopwatch]::StartNew()
+while($clock.Elapsed.TotalSeconds -lt 300){
+ $tail=Get-Content -LiteralPath $log.FullName -Tail 1
+ if($tail -match "session=\d+ desktop=True|desktop=stable|stopLine|failed"){break}
+ Start-Sleep -Seconds 3
+}
+"EndUTC="+[DateTime]::UtcNow.ToString("o")
+"Elapsed="+[int]$clock.Elapsed.TotalSeconds
+$stream=[IO.File]::Open($log.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+try{
+ $mem=New-Object IO.MemoryStream
+ $stream.CopyTo($mem)
+ $mem.Position=0
+ "PrefixBytes="+$mem.Length
+ "PrefixSHA="+(Get-FileHash -InputStream $mem).Hash
+}finally{$stream.Dispose();$mem.Dispose()}
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+'
+
+```
+
+### 시각 보정 패키지 설치 전 공간 회수
+
+활성 기록과 분리된 기존 저널 사본 8개에 `fallocate --dig-holes`를 적용했다. 각 파일 전체의 전후 SHA256이 일치했다. 마지막 수는 실행에서 기록한 할당량이다. 루트 여유 공간은 245288 KiB에서 290560 KiB로 늘었다. 소스 별도 삭제 없음.
+
+```text
+J:SAME_BYTES_ac102e978dd938e0deb603d7fd1fcd5ef2d7db2cfe41e343cef0e9e5de2bb321_14376
+J:SAME_BYTES_fa1e519b3b8f99025f72c5a62be02bd828d2ab9b7612ad2ae946b539bc199993_9136
+J:SAME_BYTES_bc0f5d34bf671204987f0d9aa32f190184daddab5deec142c64da09a7bc7e6f7_13064
+J:SAME_BYTES_5c8255daa4ad47bb03b263153ae943398480d695452220f04d361cab53063f1b_2224
+J:SAME_BYTES_7d44a821fe4537fd63fd4a87fd79335e8a702d609e2626c403c4b3943d0babfb_13072
+J:SAME_BYTES_9f8619d18a6ac1fc8070af723c64eef77c9b0011755a18a86caaba6fc54cd5b6_13056
+J:SAME_BYTES_4c6bb2d555e722df6535db8f52101ffdc5edf3bcb1ff0b630882a7e8682095ad_12552
+J:SAME_BYTES_83a66c2dcd63602572dafa10c7f936f6377d96623979ca13f454c194af6435bf_13208
+```
+
+**11:27 KST** 사용자가 DC만 다시 연결하고 POWER 한 번으로 동작등이 켜졌다고 확인했다. Windows 자동 대기가 새 세션을 여는지 관측 중이다. PC에서 수동 접속을 하지 않고 새 부팅 ID와 시각 하한, 인증 서비스, 자동 뷰어, 아이콘 대기 상태를 대조한다. 이번 부팅 관측 코드는 기존 SSH·SFTP 판독에서 이전 부팅 제외와 시각 자료를 추가했다.
+
+### 새 부팅의 초기 보호·시각·서비스·SFTP 대조
+
+WSL Ubuntu · SHA256 `2b9f87eaaded0ba6a889c45450d961bf60985bad01196e781d825936274c1f5f`
+
+```bash
+set -eu
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$devs=Get-PnpDevice -PresentOnly -ErrorAction Stop
+"FTDI_present="+@($devs|Where-Object{$_.InstanceId -match "VID_0403&PID_6001"}).Count
+"ACM_present="+@($devs|Where-Object{$_.InstanceId -match "VID_1D6B&PID_0104"}).Count
+"FTDI_attached="+@(usbipd list|Where-Object{$_ -match "0403:6001"}).Count
+"EthernetUp="+@(Get-NetAdapter -Physical|Where-Object{$_.Status -eq "Up" -and $_.MediaType -eq "802.3"}).Count
+"VNC_count="+@(Get-Process vncviewer -ErrorAction SilentlyContinue).Count
+"VPN="+(Get-Service Tailscale).Status
+'
+python3 -I - read <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-retrieve-err-',delete=False) as f:
+   f.write(r.stderr);print(P(f.name).name)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re
+boot=ssh('head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64').decode().strip()
+assert re.fullmatch('[0-9a-f]{64}',boot) and boot not in ('31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819','1798db48b7c25bb7bd5ac734b7e2aa1c57225903a66deb76843c2ac0494a182a')
+assert boot!='b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f'
+print('BOOT',boot,flush=True)
+import gzip
+data=gzip.decompress(ssh('set -eu;test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+';gzip -1c /run/e850-platform-startup.kmsg'))
+import re
+print('HASH',hashlib.sha256(data).hexdigest(), 'USB_CONFIG',data.count(b'USB_STATE=CONFIGURED'))
+seq=[int(x) for x in re.findall(rb'(?m)^\d+,(\d+),\d+,[^;\n]+;',data)]
+assert 0<len(data)<8388608 and seq==list(range(len(seq)))
+print('SSH_NEW',seq[-1],len(data))
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-cold-start-',delete=False) as f:
+ f.write(data)
+ print(P(f.name).name)
+a=re.findall(rb'E850_CORE TEMP ([A-Z0-9_]+) (\d+)',data)
+print('TEMP',[(k.decode(),int(t)) for k,t in a],data.count(b'E850_CORE CORE_BASIC_RUNTIME_PASS'))
+print(ssh('set -eu;test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+';cut -d. -f1 /proc/uptime; cat /sys/devices/system/cpu/online /sys/class/thermal/thermal_zone*/temp /sys/fs/ext4/mmcblk0p24/errors_count /sys/class/net/wlan0/carrier /sys/module/ems/parameters/scheduler_ready;wc -l </proc/modules;systemctl is-system-running || :;systemctl is-active e850-platform e850-access e850-wifi e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850 || :; if test -S /run/e850-camera/preview.sock && ! test -e /run/e850-camera/latest;then echo IDLE;fi').decode())
+assert len(a)==9 and all(5000<=int(t)<76000 and int(t)!=10000 for k,t in a)
+assert all({k.replace(b'_THERMAL',b'') for k,t in a[i:i+3]}=={b'G3D',b'LITTLE0',b'LITTLE1'} for i in (0,3,6))
+assert data.count(b'E850_CORE CORE_BASIC_RUNTIME_PASS')==1 and b'E850_CORE STOP' not in data
+code=r'''import json,subprocess as s,os,pwd,hashlib,sys
+from pathlib import Path as p
+v=lambda q:p(q).read_text().strip()
+boot=hashlib.sha256(v('/proc/sys/kernel/random/boot_id').encode()).hexdigest()
+assert boot==sys.argv[1] and os.getuid()==1000
+def run(*a):
+ return s.check_output(a,text=True,timeout=6).strip()
+state={}
+for unit in ['fake-hwclock','e850-platform','e850-wifi','wpa_supplicant@wlan0','e850-remote-dns','e850-tailscaled','e850-access','e850-desktop@e850','e850-xfce@e850','e850-camera@e850','e850-camera-icon@e850']:
+ row=dict(x.split('=',1) for x in run('systemctl','show',unit,'-p','ActiveState','-p','NRestarts','-p','ActiveEnterTimestampMonotonic').splitlines())
+ state[unit]=[row['ActiveState'],int(row['NRestarts']),round(float(row['ActiveEnterTimestampMonotonic'])/1e6,3)]
+d={'boot':boot,'units':state,'uptime':int(float(v('/proc/uptime').split()[0])),'sys':run('systemctl','is-system-running'),'net':v('/sys/class/net/wlan0/carrier'),'cpu':v('/sys/devices/system/cpu/online'),'root':run('findmnt','-rn','-o','SOURCE,FSTYPE','/'),'storage':int(v('/sys/fs/ext4/mmcblk0p24/errors_count')),'cam_freq':int(v('/sys/class/devfreq/17000040.devfreq_cam/cur_freq')),'runtime':[v('/sys/bus/platform/devices/'+dev+'/power/runtime_status') for dev in ('14410000.is_sensor1','14430000.exynos_is')]}
+for path in ('/sys/class/udc/13600000.dwc3/state','/sys/class/drm/card0-HDMI-A-1/status'):
+ try:d[p(path).parent.name]=v(path)
+ except OSError:d[p(path).parent.name]='unavailable'
+d['idle']=p('/run/e850-camera/preview.sock').is_socket() and not p('/run/e850-camera/latest').exists()
+d['icon']=hashlib.sha256(p('/run/e850-desktop-e850/workspace/Desktop/OV5647.desktop').read_bytes()).hexdigest()
+d['dns']=hashlib.sha256(p('/etc/systemd/system/e850-remote-dns.service').read_bytes()).hexdigest()
+d['netdev']=sorted(i for i in os.listdir('/sys/class/net') if i in ('wlan0','tailscale0','eth0','usb0') and v('/sys/class/net/'+i+'/operstate') in ('up','unknown'))
+import time
+d['epoch']=int(time.time())
+d['rtc']=int(v('/sys/class/rtc/rtc0/since_epoch')) if os.access('/sys/class/rtc/rtc0/since_epoch',os.R_OK) else None
+d['floor']=int(p('/etc/fake-hwclock.data').stat().st_mtime)
+print(json.dumps(d))
+'''
+compile(code,'state','exec')
+z=json.loads(ssh('python3 -I - '+boot,code.encode()))
+print(json.dumps(z))
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-state-',suffix='.json',delete=False) as f:
+ d=json.dumps(z,sort_keys=True,indent=2).encode();f.write(d);print(P(f.name).name,hashlib.sha256(d).hexdigest())
+assert z['dns']=='f2e4a5558385d5f3cd4751312f479bc10281b486d03ccd914622f36c5bf559b5' and z['icon']=='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+assert z['sys']=='running' and z['net']=='1' and z['cpu']=='0-7' and z['storage']==0 and z['root']=='/dev/mmcblk0p24 ext4'
+assert all(u[0]=='active' and u[1]==0 and u[2]>0 for u in z['units'].values())
+PY
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import secrets
+pin='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+dest='e850-dc-icon-'+secrets.token_hex(8)+'.desktop.txt'
+winpath=cfg.rsplit('\\',1)[0]+'\\'+dest
+path=P(s.check_output(['wslpath','-u',winpath],text=True).strip())
+assert not path.exists() and not path.is_symlink()
+get='get /run/e850-desktop-e850/workspace/Desktop/OV5647.desktop "'+winpath.replace('\\','/')+'"\n'
+r=s.run(['sftp.exe','-q','-b','-','-F',cfg,'-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850'],input=get.encode(),capture_output=True,timeout=18)
+if r.returncode:print('SFTP_ERROR',r.returncode,[x for x in ['Permission denied','No such file','not found','Failure','closed','error','couldn'] if x in r.stderr.decode(errors='replace')]);raise SystemExit(1)
+b=path.read_bytes()
+assert hashlib.sha256(b).hexdigest()==pin and b==P('tools/desktop/OV5647.desktop').read_bytes()
+print('SFTP_ICON_OK',dest,len(b),pin)
+PY
+```
+
+**11:28 KST** **실기기 독립 POWER → Wi-Fi → 유선 Windows 자동 Xfce와 SSH·SFTP 통과.** 76283b10…에서 RTC가 2022년이어도 fake-hwclock 13.116초 → Xfce 32.715초 → supplicant 35.026초 → DNS 37.966초 → Tailscale 38.237초 → 접근 서비스 42.779초. 촬영은 대기 중이다. 다음은 사용자가 아이콘으로 시작한 창만 관측한다. 11:27:41.979 KST session=0 desktop=True. Windows 자동 실행 부모 1, 수동 0, loopback 터널 1, 응답 정상. PC 로그 앞 601 B a45edfd7249e468e41ef4d5ee25b3edfb70b5c6302a0acd7562f46e96c2178b4. FTDI·ACM 0. 새 부팅 USB not attached, 초기 USB 구성 기록 0, wlan0·tailscale0. 시각 하한 1797474146, 관측 UTC 1797474210, RTC 1641038465. 초기 3영역 9표본 30~33°C, 0~2069 연속, e850-cold-start-0gzbq5b0 163678 B 3f93cb486f9e298d080061b1c011a96eaec844fba230e60591691ae62c9c4b29. e850-dc-state-bpxzor4y.json 229e75da6c9e9fef353f7efbcb6e5fc61f759f5765591524285ceb41ec682df8. running, CPU 0-7, EMS Y, 77개, ext4 오류 0, 서비스 11개 active·재시작 0, 촬영 socket만 존재. 센서와 IS suspended, CAM 650000. SFTP e850-dc-icon-0eb26034074405e6.desktop.txt 225 B 2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8. PC 재로그인 시험은 별도. X11 전용 창 캡처 대역 제목·PNG 양성/음성 각 2건, 실창과 수동 종료 검증 대기.
+
+**11:29 KST** 실제 Xfce에서 OV5647 창이 열렸다. 수동 실행 전에는 카메라 대기, 실행 후 RAW 게시 10→125, 19.33 fps, Xfce 창 제목 #1→#120 및 19.6 fps, CAM 650000→670000 kHz를 확인했다. PC에서 체감한 동영상과 창 종료 뒤 복귀는 별도로 대조한다. WSL 비공개 e850-dc-visible-kxbys9ze(0700). RAW10 17~1023, 첫 영상의 R과 B가 다른 픽셀 270308개, 2장 간 RGB 바이트 851484개 차이. 24표본 최고 43°C, 캡처 완료 시점 51°C. 이 속도는 공유 버퍼와 보드 앱 수치다. 윈도우 PC 렌더링 속도와 센서 전체 노출 수는 산정하지 않았다. 아래 SHA256은 각각 640×480 Xfce 카메라 창, RAW와 수치다. 종료 확인 경로 Python 외부·내부 구문과 셸 검사 통과.
+
+```text
+xfce-first.png 227038 94e7a22d7afebf76506d40a6844ec87383e75823c9c73b353f5e76553c7ea834
+xfce-final.png 226184 1a13b8cdfde62f513f9e030358f9dcec5c51b0656366ad3adb8314ebd59880de
+preview-640x480.bggr10le 614400 d408bfd422ffc628d5e4a0d7d8a0f5e351af6de5ed4b85f996cbf4c4e10b85d7
+RAW10 17 1023
+```
+
+### 수동 실행한 Xfce 카메라 창 2장과 RAW·수치 관측
+
+WSL Ubuntu · SHA256 `b8d66f6576b98366fd2097aa04ec14398f68e6664cac70c2e89fb0a33b8aecf6`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=285)
+ if r.returncode or r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-cold-obs-err-',delete=False) as f:f.write(r.stderr);print(P(f.name).name)
+  raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import base64,zlib,struct,array,time
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,runpy,shlex,base64,zlib,io,contextlib
+uid=os.getuid()
+rt=P('/run/e850-desktop-'+pwd.getpwuid(uid).pw_name)
+home=rt/'workspace'
+desk=home/'Desktop'
+os.environ.update(HOME=str(home),XDG_RUNTIME_DIR=str(rt),DISPLAY=':90',XAUTHORITY=str(rt/'Xauthority'),LANG='C.UTF-8')
+import re,time
+import ctypes as c,os,time,sys,subprocess as sp
+from pathlib import Path
+x=c.CDLL('libX11.so.6')
+L=c.c_ulong;D=c.c_void_p;S=c.c_char_p;U=c.c_uint;I=c.c_int;PTR=c.POINTER
+def api(name,ret,*args):
+ f=getattr(x,name);f.argtypes=args;f.restype=ret;return f
+display=api('XOpenDisplay',D,S)(None)
+assert display
+root=api('XDefaultRootWindow',L,D)(display)
+atom=api('XInternAtom',L,D,S,I)
+get=api('XGetWindowProperty',I,D,L,L,c.c_long,c.c_long,I,L,PTR(L),PTR(I),PTR(L),PTR(L),PTR(D))
+free=api('XFree',I,D)
+def prop(w,key):
+ kind,fmt,n,after,p=L(),I(),L(),L(),D()
+ assert get(display,w,atom(display,key,0),0,512,0,0,c.byref(kind),c.byref(fmt),c.byref(n),c.byref(after),c.byref(p))==0
+ if not p:return []
+ try:
+  if fmt.value==32:return c.cast(p,PTR(L))[:n.value]
+  if fmt.value==8:return c.string_at(p,n.value)
+  return []
+ finally:free(p)
+def windows():return set(prop(root,b'_NET_CLIENT_LIST'))
+def live(ids):
+ matches=[]
+ for w in ids:
+  s=prop(w,b'_NET_WM_NAME') or prop(w,b'WM_NAME')
+  if s and s.startswith(b'OV5647  |  LIVE #'):matches.append((w,s))
+ return matches
+lib=c.CDLL('libX11.so.6')
+ptr=c.c_void_p
+def fn(name,restype,*args):
+ f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
+op=fn('XOpenDisplay',ptr,c.c_char_p)
+grab=fn('XGetImage',ptr,ptr,c.c_ulong,c.c_int,c.c_int,c.c_uint,c.c_uint,c.c_ulong,c.c_int)
+pixel=fn('XGetPixel',c.c_ulong,ptr,c.c_int,c.c_int)
+dispose=fn('XDestroyImage',c.c_int,ptr)
+close=fn('XCloseDisplay',c.c_int,ptr)
+def chunk(t,b):return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b))
+def snapshot(window):
+ rootid=L();xx=I();yy=I();ww=U();hh=U();border=U();depth=U()
+ geom=fn('XGetGeometry',I,D,L,PTR(L),PTR(I),PTR(I),PTR(U),PTR(U),PTR(U),PTR(U))
+ assert geom(display,window,*[c.byref(x) for x in (rootid,xx,yy,ww,hh,border,depth)])
+ w,h=ww.value,hh.value
+ assert (w,h,depth.value)==(640,480,24)
+ assert live({window})
+ d=op(None)
+ assert d
+ try:
+  img=grab(d,window,0,0,w,h,0xffffff,2)
+  assert img
+  try:
+   raw=b''.join(b'\0'+b''.join((pixel(img,x,y)&0xffffff).to_bytes(3,'big') for x in range(w)) for y in range(h))
+  finally:dispose(img)
+ finally:close(d)
+ assert len(set(raw))>12
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+
+assert hashlib.sha256((desk/'OV5647.desktop').read_bytes()).hexdigest()=='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+latest=P('/run/e850-camera/latest')
+def slot(full):
+ with latest.open('rb') as f:
+  q=os.fstat(f.fileno())
+  assert q.st_uid==0 and stat.S_IMODE(q.st_mode)==0o640 and stat.S_ISREG(q.st_mode) and q.st_size==614416
+  fcntl.flock(f,fcntl.LOCK_SH)
+  seq,stamp=struct.unpack('<QQ',f.read(16))
+  raw=f.read() if full else b''
+  fcntl.flock(f,fcntl.LOCK_UN)
+ assert seq>0 and 0<=time.monotonic_ns()-stamp<=1500000000
+ return [seq,stamp],raw
+def info(win):
+ t=live({win} & windows())
+ assert len(t)==1
+ m=re.fullmatch(rb'OV5647  \|  LIVE #(\d+)  \|  (\d+\.\d+) fps  \|  RAW10 software color',t[0][1])
+ assert m
+ return [int(m[1]),float(m[2])]
+def cam():
+ return int(P('/sys/class/devfreq/17000040.devfreq_cam/cur_freq').read_text())
+before=cam()
+for i in range(600):
+ if i%5==0:thermal()
+ current=live(windows())
+ if current and latest.exists():break
+ time.sleep(.4)
+else:raise RuntimeError('no active preview')
+assert len(current)==1
+win=current[0][0]
+q=[]
+for k in range(24):
+ entry,_=slot(False)
+ q.append([*info(win),*entry,cam(),thermal()])
+ time.sleep(.25)
+first=snapshot(win)
+r,raw=slot(True)
+time.sleep(.5)
+final=snapshot(win)
+meta=dict(before=before,first_temp=start,final_temp=thermal(),rows=q,raw_slot=r)
+for k,pic in (('first',first),('final',final),('raw',raw)):
+ meta[k]=base64.b64encode(pic).decode()
+print(json.dumps(meta))
+'''
+compile(code,'observe','exec')
+result=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-visible-'))
+print('EVIDENCE',result.name,flush=True)
+meta=json.loads(ssh('python3 -I - 76283b105d376ebe7dd3d719a1210f40d0922892a132c4bd2644cd36f1bda7fb',code.encode()))
+def save(name,b):
+ with (result/name).open('xb') as f:f.write(b)
+ print(name,len(b),hashlib.sha256(b).hexdigest())
+def unpack(b):
+ assert b[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',b[16:24])==(640,480)
+ data=zlib.decompress(b[41:41+int.from_bytes(b[33:37],'big')])
+ assert len(data)==480*1921 and not any(data[::1921])
+ return b''.join(data[i+1:i+1921] for i in range(0,len(data),1921))
+imgs=[]
+for key in ('first','final','raw'):
+ b=base64.b64decode(meta.pop(key),validate=True)
+ if key=='raw':
+  save('preview-640x480.bggr10le',b)
+  a=array.array('H',b)
+  assert len(a)==640*480 and min(a)<max(a)<=1023
+  print('RAW10',min(a),max(a))
+ else:
+  save('xfce-'+key+'.png',b)
+  imgs.append(unpack(b))
+q=meta['rows']
+meta['rate_raw']=(q[-1][2]-q[0][2])*1e9/(q[-1][3]-q[0][3])
+meta['changed_bytes']=sum(a!=b for a,b in zip(*imgs))
+meta['chroma_bytes']=sum(a!=b for a,b in zip(imgs[0][0::3],imgs[0][2::3]))
+save('metrics.json',json.dumps(meta,indent=2).encode())
+print('TITLE',q[0][:2],q[-1][:2],'RAW',q[0][2],q[-1][2],round(meta['rate_raw'],2),'CAM',sorted(set(v[-2] for v in q)),'MAX',max(v[-1] for v in q),'DIFF',meta['changed_bytes'],'CHROMA',meta['chroma_bytes'])
+assert len(q)==24 and q[-1][0]>q[0][0] and q[-1][1]>0 and all(u[2]<v[2] and u[3]<v[3] for u,v in zip(q,q[1:]))
+assert meta['changed_bytes'] and meta['chroma_bytes'] and max(v[-1] for v in q)<76000
+PY
+```
+
+### 사용자가 카메라 창을 닫은 뒤 복귀 관측
+
+WSL Ubuntu · SHA256 `d0518e67e08a4376c0ecf903208d67d87c3a77caf0dbd1fc531d9b4fad48cecb`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,runpy,shlex,base64,zlib,io,contextlib
+uid=os.getuid()
+rt=P('/run/e850-desktop-'+pwd.getpwuid(uid).pw_name)
+home=rt/'workspace'
+desk=home/'Desktop'
+os.environ.update(HOME=str(home),XDG_RUNTIME_DIR=str(rt),DISPLAY=':90',XAUTHORITY=str(rt/'Xauthority'),LANG='C.UTF-8')
+import re,time
+import ctypes as c,os,time,sys,subprocess as sp
+from pathlib import Path
+x=c.CDLL('libX11.so.6')
+L=c.c_ulong;D=c.c_void_p;S=c.c_char_p;U=c.c_uint;I=c.c_int;PTR=c.POINTER
+def api(name,ret,*args):
+ f=getattr(x,name);f.argtypes=args;f.restype=ret;return f
+display=api('XOpenDisplay',D,S)(None)
+assert display
+root=api('XDefaultRootWindow',L,D)(display)
+atom=api('XInternAtom',L,D,S,I)
+get=api('XGetWindowProperty',I,D,L,L,c.c_long,c.c_long,I,L,PTR(L),PTR(I),PTR(L),PTR(L),PTR(D))
+free=api('XFree',I,D)
+def prop(w,key):
+ kind,fmt,n,after,p=L(),I(),L(),L(),D()
+ assert get(display,w,atom(display,key,0),0,512,0,0,c.byref(kind),c.byref(fmt),c.byref(n),c.byref(after),c.byref(p))==0
+ if not p:return []
+ try:
+  if fmt.value==32:return c.cast(p,PTR(L))[:n.value]
+  if fmt.value==8:return c.string_at(p,n.value)
+  return []
+ finally:free(p)
+def windows():return set(prop(root,b'_NET_CLIENT_LIST'))
+def live(ids):
+ matches=[]
+ for w in ids:
+  s=prop(w,b'_NET_WM_NAME') or prop(w,b'WM_NAME')
+  if s and s.startswith(b'OV5647  |  LIVE #'):matches.append((w,s))
+ return matches
+def v(path):return P(path).read_text().strip()
+def devices():return [v('/sys/bus/platform/devices/'+i+'/power/runtime_status') for i in ('14410000.is_sensor1','14430000.exynos_is')]
+def read():
+ return {'active':len(live(windows())),'latest':P('/run/e850-camera/latest').exists(),'ready':P('/run/e850-camera/preview.sock').is_socket(),'freq':int(v('/sys/class/devfreq/17000040.devfreq_cam/cur_freq')),'devices':devices(),'max':thermal()}
+def released(x):
+ return x['active']==0 and not x['latest'] and x['ready'] and x['freq']==650000 and x['devices']==['suspended','suspended']
+def run(*a):
+ return sp.check_output(a,text=True,timeout=6).strip()
+samples=[]
+for i in range(150):
+ t=read()
+ samples.append(t)
+ if released(t) and len(samples)>1 and released(samples[-2]):break
+ time.sleep(.5)
+units=['e850-camera@e850','e850-camera-icon@e850','e850-xfce@e850','e850-access','e850-wifi','e850-tailscaled']
+d={'samples':samples,'boot':sys.argv[1],'uptime':v('/proc/uptime').split()[0],'restarts':run('systemctl','show','-p','NRestarts','--value',*units).split(),'active':run('systemctl','is-active',*units).split(),'failed':len(run('systemctl','--failed','--no-legend','--no-pager','--plain').splitlines()),'storage':int(v('/sys/fs/ext4/mmcblk0p24/errors_count')),'usb':v('/sys/class/udc/13600000.dwc3/state'),'net':v('/sys/class/net/wlan0/carrier')}
+print(json.dumps(d))
+'''
+compile(code,'post','exec')
+d=json.loads(ssh('python3 -I - 76283b105d376ebe7dd3d719a1210f40d0922892a132c4bd2644cd36f1bda7fb',code.encode()))
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-released-',suffix='.json',delete=False) as f:
+ b=json.dumps(d,sort_keys=True,indent=2).encode()
+ f.write(b)
+ print(P(f.name).name,len(b),hashlib.sha256(b).hexdigest())
+q=d.pop('samples')
+print(d,len(q),q[-1],max(x['max'] for x in q))
+assert len(q)>1 and all(x['active']==0 and not x['latest'] and x['ready'] and x['freq']==650000 and x['devices']==['suspended','suspended'] for x in q[-2:])
+assert d['failed']==d['storage']==0 and d['active']==['active']*6 and d['restarts']==['0']*6 and d['net']=='1' and d['usb']=='not attached'
+PY
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{Get-Content -LiteralPath $_.FullName -Tail 5|Where-Object{$_ -match "session=|desktop=|dialog=|viewer=|stopLine=|^start"}}
+'
+```
+
+**11:31 KST** **독립 POWER·PC 자동 표시·OV5647 실행과 종료 통과.** 76283b10… 부팅 219.72초에 센서·IS 모두 suspended, CAM 650000 kHz, 게시 파일 해제, 창 0, socket 대기. 사용자 요청으로 보드를 옮겨 촬영하기 전 시차와 원격 정상 종료 수단을 확인한다. e850-dc-released-sop2gncj.json 739 B 83efa89ff1494acbf6e560445f46f6bbd7821f9617a4168e50081eec0b845537, ext4 오류와 실패 단위 0, 6개 재시작 0, 온도 40→38°C. Windows 11:28:43 desktop=stable, 자동 부모·응답과 터널 유지. 사용자는 보드를 옮겨야 해 사진을 찍지 못했고 시각 차이를 보고했다. 자동 종료나 로그인 종료를 가정하지 않고 logind 권한을 읽는다.
+
+### 원격 세션에서 시차·시간대·종료 권한 대조
+
+WSL Ubuntu · SHA256 `76a664c695f295c3953dc890709347a589121142c3ea0e9698539d7199bfcdd2`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import time
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import time,subprocess as s,shutil,grp
+def run(*a):
+ if not shutil.which(a[0]):return 'missing'
+ k=s.run(list(a),capture_output=True,text=True,timeout=8)
+ if k.returncode:return 'rc_'+str(k.returncode)
+ return k.stdout.strip()
+d={'zones':start,'system':run('systemctl','is-system-running'),'tz':run('date','+%Z %z'),'timedatectl':run('timedatectl','show','-p','Timezone','-p','LocalRTC','-p','CanNTP','-p','NTP','-p','NTPSynchronized'),'states':run('systemctl','show','--value','-p','LoadState','systemd-timesyncd.service','chrony.service','ntpsec.service','polkit.service','systemd-logind.service'),'canpower':run('busctl','call','org.freedesktop.login1','/org/freedesktop/login1','org.freedesktop.login1.Manager','CanPowerOff'),'sudo':run('sudo','-n','/usr/bin/true'),'sudogroup':any(grp.getgrgid(x).gr_name=='sudo' for x in os.getgroups()),'timebin':[x for x in ['hwclock','timedatectl','systemctl','xfce4-session-logout','pkexec','sudo','ntpd','chronyd','sntp'] if shutil.which(x)],'latest':P('/run/e850-camera/latest').exists(),'rtc':P('/sys/class/rtc/rtc0/since_epoch').read_text().strip(),'offset':time.timezone,'space':shutil.disk_usage('/').free,'sessions':len(run('loginctl','list-sessions','--no-legend').splitlines()),'uptime':P('/proc/uptime').read_text().split()[0],'writer':[v for v in run('ps','-eo','comm=').splitlines() if v in ('apt','dpkg','scp','rsync','sftp-server','gcc','vim','nano','sudo','dd','systemd-inhibit','mousepad','geany','emacs')]}
+d['now']=time.time()
+print(json.dumps(d))'''
+compile(code,'state','exec')
+win=int(s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()']).strip())
+a=time.time()
+d=json.loads(ssh('python3 -I - 76283b105d376ebe7dd3d719a1210f40d0922892a132c4bd2644cd36f1bda7fb',code.encode()))
+b=time.time()
+d.update(clock_win=win,begin=a,end=b,lag=[round(a-d['now'],2),round(b-d['now'],2)])
+print(d)
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-time-',suffix='.json',delete=False) as f:
+ w=json.dumps(d,indent=2).encode()
+ f.write(w)
+ print(P(f.name).name,len(w),hashlib.sha256(w).hexdigest())
+PY
+```
+
+**11:32 KST** 사용자 요청으로 사진 촬영 위치까지 이동하기 전 Xfce에 명시적 보드 종료 기능을 추가한다. 독립 기동 실측을 완료한 뒤 사용자가 J1만 다시 연결했다. DC·UART 조작은 없다. UTC의 시간대 차이와 별도로 PC 대비 약 267초 늦음. NTP 공급자와 polkit 및 xfce4-session-logout이 없고 logind CanPowerOff와 비대화식 sudo는 rc 1이다. 기존 SSH 관리자는 암호 입력 경로를 유지한다. e850-dc-time-d0x8j_ze.json 646 B 45243863fb640abb7daf5b2220e435d25a31620a7d9a7de59e607758a27f7c52. 최고 40°C, 파일 저장 프로그램 미검출. 접속 복구 및 사용자의 명시적 조작 없는 종료 금지.
+
+### Debian Bookworm ARM64의 시각 동기화 패키지 서명·해시 대조
+
+WSL Ubuntu · SHA256 `b4329f0e691a4811c0075330fb178efd386c62f9d5dbfe71ea42f9e2382925ed`
+
+```bash
+set -euo pipefail
+umask 077
+old=/tmp/e850-deb-vJzPiV
+dir=$(mktemp -d /tmp/e850-debian-ntp-XXXXXXXX)
+echo "$dir"
+cd "$dir"
+echo "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa  $old/InRelease"|sha256sum -c -
+echo "0ae76038c1b1c9dd42647f0d71733523a7633b371d2f2ce9b7ea39b1a95e53ce  $old/keys/usr/share/keyrings/debian-archive-keyring.gpg" | sha256sum -c -
+gpgv --status-fd=1 --keyring "$old/keys/usr/share/keyrings/debian-archive-keyring.gpg" "$old/InRelease" >status 2>verify.log || test $? -eq 2
+python3 -I -c 'from pathlib import Path as P;d=[x.split() for x in P("status").read_text().splitlines()]; assert {a[-1] for a in d if a[1]=="VALIDSIG"}=={"B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8","4D64FEC119C2029067D6E791F8D2585B8783D481"} and [a[2] for a in d if a[1] in ("NO_PUBKEY","BADSIG","EXPKEYSIG","REVKEYSIG")]==["78DBA3BC47EF2265"] and [a[-1] for a in d if a[1]=="ERRSIG"]==["B8E5F13176D2A7A75220028078DBA3BC47EF2265"]'
+awk 'length($1)==64 && $3=="main/binary-arm64/Packages.xz" {print $1"  /tmp/e850-deb-vJzPiV/Packages.xz"}' "$old/InRelease" |sha256sum -c -
+xz -dc "$old/Packages.xz"|awk 'BEGIN{RS=""} /^Package: systemd-timesyncd\n/{print}' > meta
+grep -E '^(Version|Filename|Size|SHA256):' meta
+test "$(awk '/^SHA256:/{print $2}' meta)" = 700be69248209d27e58ee0736f1460bc8acb10c1e717efc985ebd23dd5fd7714
+curl -fLsS --max-time 20 --proto '=https' 'https://deb.debian.org/debian/pool/main/s/systemd/systemd-timesyncd_252.39-1~deb12u2_arm64.deb' -o clock.deb
+echo '700be69248209d27e58ee0736f1460bc8acb10c1e717efc985ebd23dd5fd7714  clock.deb'|sha256sum -c -
+dpkg-deb -R clock.deb root
+find root -type f|sort
+sha256sum root/lib/systemd/systemd-timesyncd root/lib/systemd/system/systemd-timesyncd.service
+```
+
+### J1 연결 후 동일 부팅과 패키지·시각·종료 조건
+
+WSL Ubuntu · SHA256 `65d680556b90e8aa5f46db8bae9f2ca3e76e68120079345922f5b30b2d6adc82`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='76283b105d376ebe7dd3d719a1210f40d0922892a132c4bd2644cd36f1bda7fb'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test $# -eq 3 || exit 33;for t;do test \"$(cat \"$t/mode\")\" = enabled || exit 34;v=$(cat \"$t/temp\");test \"$v\" -ge 5000 && test \"$v\" -lt 76000 && test \"$v\" -ne 10000 || exit 35;done;echo OBS=THERMAL_OK","echo OBS=UP:$(cut -d. -f1 /proc/uptime);echo OBS=UTC:$(date +%s);echo OBS=ZONE:$(readlink /etc/localtime);echo OBS=CLOCK:$(cat /etc/timezone);echo OBS=KST:$(sha256sum /usr/share/zoneinfo/Asia/Seoul|cut -c1-64);echo OBS=SYS:$(dpkg-query -W -f='${Version}' systemd libsystemd-shared|tr -d '~'|tr -cd '0-9.abdeu+-');echo OBS=DISK:$(df -B1 --output=avail /|tail -1|xargs);echo OBS=PKG:$(dpkg --audit|wc -l)","echo OBS=CAM:$(systemctl is-active e850-camera@e850 e850-camera-icon@e850 e850-xfce@e850 e850-access fake-hwclock|xargs|tr ' ' .);echo OBS=FL:$(systemctl --failed --no-legend|wc -l);echo OBS=CU:$(getent passwd 1000|cut -d: -f3);echo OBS=TASKS:$(loginctl list-sessions --no-legend|wc -l);echo OBS=CLK:$(cat /sys/class/rtc/rtc0/since_epoch);echo OBS=INHIBIT:$(systemd-inhibit --list --no-legend --no-pager |wc -l);echo OBS=NET:$(cat /sys/class/net/wlan0/carrier)","echo OBS=HOOK:$(sha256sum /usr/lib/systemd/system-shutdown/e850-acm-readback-b9131a0a|cut -c1-64);echo OBS=HK:$(ls /usr/lib/systemd/system-shutdown|wc -l);echo OBS=CAP:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=UNIT:$(sha256sum /etc/systemd/system/e850-camera@.service|cut -c1-64);echo OBS=TK:$(python3 -I -c 'import tkinter;print(tkinter.TkVersion)');echo OBS=EV:$(ls -d /run/e850-* |wc -l);echo OBS=FONTS:$(fc-list :lang=ko|wc -l)","echo OBS=SYSTEMD:$(systemd --version|head -1|tr -cd '0-9a-zA-Z.-');echo OBS=PKGS:$(dpkg-query -W -f='\\n${Package}.${Version}' systemd libsystemd-shared |tr '~\\n' '_.');echo OBS=CH:$(stat -c %a /run/e850-camera);echo OBS=USER:$(id -u e850);echo OBS=STEPS:$(systemctl is-system-running);echo OBS=HOME:$(df -B1 --output=avail /run|tail -1|xargs);echo OBS=TS:$(getent passwd systemd-timesync|wc -l)"]
+
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+
+```
+
+**11:33 KST** COM12 UID 0, 76283b10… 동일 부팅. 기존 앱과 보호는 유지하고 시간대·네트워크 시각·보드 종료 아이콘을 준비한다. e850-platform-obs-4ba1590994ad.json e1d4f009e20d9109c8c9b3b672d48d7ee619046460ff08f4c7b8b186acce6b19. systemd 및 libsystemd-shared 252.39-1~deb12u2, Tk 8.6, 한글 글꼴 없음. 상태 running, 저장 오류 0, 활성 서비스 5개, 저지 작업 0. Bookworm 서명과 arm64 Packages.xz에서 systemd-timesyncd 62172 B 700be69248209d27e58ee0736f1460bc8acb10c1e717efc985ebd23dd5fd7714와 일치. 이전 종료 관측 파일 689b9a1b… 하나 확인. 데스크톱 NoNewPrivileges 유지, 사용자의 명시적 확인 뒤 전용 소켓에서 고정 동작 하나만 허용하는 구조를 채택했다.

@@ -324,3 +324,15 @@ freq_list=2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462
 [e850-remote-dns.service](../tools/desktop/e850-remote-dns.service)는 networkd가 wlan0에 라우팅 가능한 IPv4를 부여할 때까지 기다린 뒤 WPA 완료와 해당 DHCP 임대의 DNS를 점검한다. 이때까지 Tailscale과 SSH가 대기한다. AP가 없으면 원격 연결도 대기한다. DNS 검사는 90초, 실행 제한은 100초다. 서비스 설치 위치는 `/etc/systemd/system/e850-remote-dns.service`이며 `systemctl daemon-reload` 뒤 다음 기동부터 적용된다. 기존 [설치 코드](../tools/desktop/install-remote.py)에는 이 유닛의 SHA256을 반영했다. 과거 보드 전용 검사기를 신규 설치에 바로 사용하지 않는다.
 
 Windows는 등록한 사용자로 로그인하고 유선 인터넷과 Tailscale을 유지한다. E850 Remote 시작 바로가기가 연결을 기다린다. 독립 기동 시험에서는 USB·UART·HDMI 없이 POWER 한 번으로 시작하고 자동 뷰어에 Xfce가 나타난 뒤에만 카메라 아이콘을 누른다. 수동 재접속과 콘솔 복구는 이 시험의 성공에 포함하지 않는다.
+
+### DC 차단 대비 시각 저장
+
+Debian Bookworm arm64의 [공식 fake-hwclock 0.12+nmu1 패키지](https://deb.debian.org/debian/pool/main/f/fake-hwclock/fake-hwclock_0.12+nmu1_all.deb)를 사용한다. 6336 B, SHA256 `9fb739482b77a4ca17b913d3d9dae8145599bd0a8a2f055fb868d264da1a2fdb`. 배포판 원본은 수정하지 않았다. Bookworm InRelease SHA256 `77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa`의 Debian 서명 2개, arm64 Packages.xz와 패키지 SHA256을 확인했다. 이때 사용한 키링에 없던 추가 서명 하나와 검사 명령은 [실험 기록](archive/20261217-independent-power_KO.md)에 보존했다. 신규 설치에서는 현행 Debian 키링과 서명 검증을 사용한다.
+
+| 설치 대상 | SHA256 또는 역할 |
+|---|---|
+| `/sbin/fake-hwclock` | `ad11fd33353586c445c50f2f33c4401d6e32944636feb932d619e61bf82f9c6c` |
+| `/lib/systemd/system/fake-hwclock.service` | `3b43de77852012a09e72bc3a5dc9bba50eeebea3ceaee1c1fc6884a5e0e1ee39` |
+| `/etc/fake-hwclock.data` | 각 보드의 최초 설정과 정상 종료 때 생성하는 UTC 하한. 배포본에 실험 시각을 넣지 않는다. |
+
+`sysinit.target` 이전에 load, 종료 시 save를 실행한다. [최초 설정과 복구 순서](START_HERE_KO.md#dc-차단-뒤-첫-wi-fi-인증을-위한-시각-복원)를 따른다. 이 시험에서만 사용한 ACM 종료 확인 훅과 저널 공간 회수는 새 보드 설치 구성에서 제외한다.

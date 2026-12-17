@@ -5189,3 +5189,62 @@ USB·FTDI 미감지와 PC 유선망 1개, Tailscale 가동을 확인했다. 첫 
 ## 2026-12-17 11:03 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
 
 점등 보고 뒤 3분 이상 VPN 응답 및 새 PC 뷰어가 확인되지 않았다. 전원·UART·HDMI를 그대로 두고 창이 없을 때 J1만 복구용으로 연결하도록 11:02:52 KST 안내했다. USB 연결 이전의 같은 부팅 기록부터 확인한다. 첫 짧은 POWER 누름에는 LED가 켜지지 않았다. 두 번째에 점등을 확인했으며 최초 한 번 기동과 구분한다. 등록 보드 VPN no reply, PC 자동 대기 1개와 유선망 유지. 11:03:24 KST PC 로그 스냅샷 738110d2089e14bd556624686ffe92bffbbf0cfe171dc55c96fb1cfaee97263b. 이 단계만으로 Linux·WLAN 실패를 단정할 수 없다. 7줄 819 B의 읽기 전용 ACM 관측을 기존 진입점에서 dry 검증했다. 등록 보드의 전원·설정 변경 명령과 인증 재시도는 없다.
+
+## 2026-12-17 11:05 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+b9131a0a…에서 USB를 꽂기 273초 전에 WLAN 드라이버와 supplicant가 기동했다. DC 차단 뒤 Linux UTC 2026-04-27, 호스트 UTC 2026-12-17. 인증서 유효 기간 시작 전 오류가 네 번 기록됐다. J1만 연결해 같은 부팅에서 Windows·WSL 시각 일치 후 Linux 시스템 시각을 바로잡는다. bd7c713d326e.json 9e49ef068c93c9740ad9a4e01f7d41dc6828c3daba5167c045e18d9eb79a2552, 62944ddf6012.json 28ea3c8ec9d5dac15b9db792bf49fd6e801842df217d58c8c095af2e85150297. 35.137초 WLAN, 첫 인증 실패 37.758초, 308.462초 USB 구성. 77개 모듈, 36~39°C, p24 오류 0. 주파수 범위와 DNS start-pre 유지, 무선 미인증으로 IP 미할당. 인증서 검증·자격증명 및 RTC 하드웨어 설정은 바꾸지 않는다.
+
+## 2026-12-17 11:08 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+동일 부팅에서 412초에 Linux UTC를 정상화했다. S2MPU12 RTC는 2022년 1월 1일로 초기화되고 Linux가 빌드 날짜로 올린 상태였다. 403초의 마지막 인증서 시간 오류 이후 임시 대기 상태다. 58b2a2fb2f4c.json 37b3a17ef5afbea349691ac6dd12dc60a190fbc8741b4d2915e466702fddfa8b, 8c229d6bc4ad.json 49489e301d2d5fae32aee585792aff8ae419a9ec6336565648c42d8e7ce00b11, 80d6c0758b4e.json e91cc5ad08c709d29297fef3815ddb3a0104e079037c4e0016fd10c9ed575dba. RTC hctosys=1. systemd-timesyncd 미설치, hwclock.service masked. 다음은 인증서 검사를 바꾸지 않고 보정한 시각에서 기존 등록 네트워크 한 개만 선택한다.
+
+## 2026-12-17 11:12 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+시각 복귀 후 인증서 오류는 사라졌다. 이어서 임시 차단과 인증 응답 시간 초과를 확인했다. 미접속·시간 정상·인증 오류 재발 없음이 일치할 때 wlan0의 기존 supplicant 인스턴스만 한 번 초기화한다. 603초 기존 프로필 1개 선택 f2f9ead38453.json c481e5979cff0bd65090e3d722713122280ec53ace587f98aa51b245fb318018, 640초 9286c1af63fd.json 88fd685a7c1c7f9847b16c0438835b0b46039b6b25feb97e180e8c309d83af89, 682초 ASSOCIATED 3202f3ddb399.json 5866af38e3c132df64dc297c5a77e49946c495045680eda789987d4e6e5e1901, 765초 SCANNING 9a3562c344d4.json 0634c58d7895a59fa40958844f92cdd4271cf61299be94f4675ad030e3159e9b. 호스트에서 Debian fake-hwclock 0.12+nmu1 6336 B, 서명·해시·postinst·부팅 및 종료 서비스 경로 확인.
+
+## 2026-12-17 11:16 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+b9131a0a…에서 UTC 보정 후 기존 supplicant를 미연결 상태에서 한 번 다시 시작했다. 819.776초 supplicant, 826.902초 DNS, 827.358초 VPN, 832.102초 SSH, 11:13:25 KST PC 자동 Xfce 창 1개. SSH와 SFTP 225 B 아이콘 원본 대조 통과. 시각 복구에 USB를 사용했으므로 독립 PASS는 아니다. 7691ac917d08.json 0a62cfc58184c282ced8076f4ca2feff57f529ef3ebc00f30ddbc84f9a9ce4c4, e850-cold-start-6n8ii4xw 163613 B 71c3284257f762a324275a2b10f0444b3b5d0498ea138fc252640d1147bb5e80, e850-dc-state-teb9g7i3.json c017df8e0e224edf44436ad6d4d3016a01fea245faf68b13ef4c7db2c67a2791. WSL에서 기존 Debian 패키지의 보존·복원과 더 최신인 시각을 유지하는 분기 확인. 예전 비활성 .journal~ 파일의 0 블록만 sparse로 바꾸는 경우 2112→64 블록, 바이트와 다른 파일 그대로, 위험 가드 거부. 보드에서는 설치 전 공간 확보 후 256 MiB 기준 유지. COM12 dry 42줄 915 B.
+
+## 2026-12-17 11:20 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+보드에 공식 fake-hwclock 0.12+nmu1 설치, active·enabled 및 02:16:59 UTC 저장 확인. 정상 종료 뒤 DC 재시험 전 대기 중이다. 현물 구조상 FTDI를 다시 연결하려면 DC·USB를 먼저 분리해야 하므로 UART 재연결 취소. J1에서 종료 직전의 읽기 전용 상태를 확인한다. COM12 마지막 응답 전에 로컬 제한이 끝났다. 같은 실행의 로그를 읽어 CLOCK_FINISH 3403, 최고 45°C, 297533440 B 여유, p24 오류 0을 확인했다. 이전 비활성 파일 8개 원문 모두 일치. 원본 37da00006d98.json 1e884fcb4f577479504920d8758e0ce71afacd82686f075538122c6e35e9fc49, 0baa7df87d10.json c9bf94a1ebad4bb6d70bdf01ac8a0aeb49a2db501b4abcea6a39fb5c392942ee, 09681700caa3.json d2d05413898ba864ad856afaac2781ef049c4e31bd6eb6757e7d93204531b6dc. 실제 EAP 821.834초, DHCP 826.652초. 종료 직전 상태 출력의 WSL 대역 1+6, ACM 준비 23줄 최대 916 B. 검증 분기는 종료 요청을 보내지 않는다.
+
+## 2026-12-17 11:22 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+b9131a0a…에서 OFF_READY 3430, 최고 44°C. 사용자 현장 회신에 따라 UART 재연결 없이 기존 J1만 유지한다. 정상 종료를 요청할 때만 현재 부팅에 한정한 읽기 전용 종료 관측을 사용한다. 6e42c76a6f43.json 829550dfd88be4bada8f9373b5c161b0bf92fa9a919d10ce67564258c04180b2. 823fe096…의 종료 요청과 수신부는 2줄 최대 788 B, 실제 PowerShell Parser로 무송신 확인. 종료 훅은 systemd가 파일시스템 해제를 시도한 후 실행한다. 루트 ro·모든 ext4 쓰기 없음·시각 갱신과 오류 0을 명시 확인한다. 이 관측은 UART의 커널 Power down과 구분하고 PC 장치 소실과 사용자 동작 LED 확인 전에는 분리하지 않는다. [Debian 매뉴얼](https://manpages.debian.org/bookworm/systemd/systemd-shutdown.8.en.html) 및 [v252 실제 호출 순서](https://github.com/systemd/systemd/blob/v252/src/shutdown/shutdown.c#L482-L517).
+
+## 2026-12-17 11:23 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+b9131a0a… 정상 종료 시 J1에서 `ROOT_RO_CLOCK_SAVED`를 수신하고 Windows에서 COM12 소실 및 뷰어 종료를 확인했다. DC와 OV5647만 남긴 새 부팅에서 PC 자동 표시를 관측한다. 추가 POWER 입력, UART 재장착, 수동 접속은 하지 않는다. 11:22:26 KST 기준 시각 하한 1797474146. e850-platform-obs-fd84e956f1ab.json  SHA256 f51ffa7ee6aa49bca944eb002e088190810fa4434727983b6d71ce048238ab74. PC 11:22:34.337 KST viewer=disconnected, 자동 대기 1개, 유선 1개, Tailscale Running, FTDI·ACM 각 0. 종료 훅은 b9131a0a…의 poweroff에만 유효하며 다른 부팅에서는 즉시 종료한다. 커널 최종 출력은 UART 미연결로 관측하지 않았다. 실물 LED와 DC 분리는 사용자 관측으로 구분한다.
+
+## 2026-12-17 11:27 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+사용자가 DC만 다시 연결하고 POWER 한 번으로 동작등이 켜졌다고 확인했다. Windows 자동 대기가 새 세션을 여는지 관측 중이다. PC에서 수동 접속을 하지 않고 새 부팅 ID와 시각 하한, 인증 서비스, 자동 뷰어, 아이콘 대기 상태를 대조한다. 이번 부팅 관측 코드는 기존 SSH·SFTP 판독에서 이전 부팅 제외와 시각 자료를 추가했다.
+
+## 2026-12-17 11:28 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+**실기기 독립 POWER → Wi-Fi → 유선 Windows 자동 Xfce와 SSH·SFTP 통과.** 76283b10…에서 RTC가 2022년이어도 fake-hwclock 13.116초 → Xfce 32.715초 → supplicant 35.026초 → DNS 37.966초 → Tailscale 38.237초 → 접근 서비스 42.779초. 촬영은 대기 중이다. 다음은 사용자가 아이콘으로 시작한 창만 관측한다. 11:27:41.979 KST session=0 desktop=True. Windows 자동 실행 부모 1, 수동 0, loopback 터널 1, 응답 정상. PC 로그 앞 601 B a45edfd7249e468e41ef4d5ee25b3edfb70b5c6302a0acd7562f46e96c2178b4. FTDI·ACM 0. 새 부팅 USB not attached, 초기 USB 구성 기록 0, wlan0·tailscale0. 시각 하한 1797474146, 관측 UTC 1797474210, RTC 1641038465. 초기 3영역 9표본 30~33°C, 0~2069 연속, e850-cold-start-0gzbq5b0 163678 B 3f93cb486f9e298d080061b1c011a96eaec844fba230e60591691ae62c9c4b29. e850-dc-state-bpxzor4y.json 229e75da6c9e9fef353f7efbcb6e5fc61f759f5765591524285ceb41ec682df8. running, CPU 0-7, EMS Y, 77개, ext4 오류 0, 서비스 11개 active·재시작 0, 촬영 socket만 존재. 센서와 IS suspended, CAM 650000. SFTP e850-dc-icon-0eb26034074405e6.desktop.txt 225 B 2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8. PC 재로그인 시험은 별도. X11 전용 창 캡처 대역 제목·PNG 양성/음성 각 2건, 실창과 수동 종료 검증 대기.
+
+## 2026-12-17 11:29 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+실제 Xfce에서 OV5647 창이 열렸다. 수동 실행 전에는 카메라 대기, 실행 후 RAW 게시 10→125, 19.33 fps, Xfce 창 제목 #1→#120 및 19.6 fps, CAM 650000→670000 kHz를 확인했다. PC에서 체감한 동영상과 창 종료 뒤 복귀는 별도로 대조한다. WSL 비공개 e850-dc-visible-kxbys9ze(0700). RAW10 17~1023, 첫 영상의 R과 B가 다른 픽셀 270308개, 2장 간 RGB 바이트 851484개 차이. 24표본 최고 43°C, 캡처 완료 시점 51°C. 이 속도는 공유 버퍼와 보드 앱 수치다. 윈도우 PC 렌더링 속도와 센서 전체 노출 수는 산정하지 않았다. 아래 SHA256은 각각 640×480 Xfce 카메라 창, RAW와 수치다. 종료 확인 경로 Python 외부·내부 구문과 셸 검사 통과.
+
+```text
+xfce-first.png 227038 94e7a22d7afebf76506d40a6844ec87383e75823c9c73b353f5e76553c7ea834
+xfce-final.png 226184 1a13b8cdfde62f513f9e030358f9dcec5c51b0656366ad3adb8314ebd59880de
+preview-640x480.bggr10le 614400 d408bfd422ffc628d5e4a0d7d8a0f5e351af6de5ed4b85f996cbf4c4e10b85d7
+RAW10 17 1023
+```
+
+## 2026-12-17 11:31 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+**독립 POWER·PC 자동 표시·OV5647 실행과 종료 통과.** 76283b10… 부팅 219.72초에 센서·IS 모두 suspended, CAM 650000 kHz, 게시 파일 해제, 창 0, socket 대기. 사용자 요청으로 보드를 옮겨 촬영하기 전 시차와 원격 정상 종료 수단을 확인한다. e850-dc-released-sop2gncj.json 739 B 83efa89ff1494acbf6e560445f46f6bbd7821f9617a4168e50081eec0b845537, ext4 오류와 실패 단위 0, 6개 재시작 0, 온도 40→38°C. Windows 11:28:43 desktop=stable, 자동 부모·응답과 터널 유지. 사용자는 보드를 옮겨야 해 사진을 찍지 못했고 시각 차이를 보고했다. 자동 종료나 로그인 종료를 가정하지 않고 logind 권한을 읽는다.
+
+## 2026-12-17 11:32 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+사용자 요청으로 사진 촬영 위치까지 이동하기 전 Xfce에 명시적 보드 종료 기능을 추가한다. 독립 기동 실측을 완료한 뒤 사용자가 J1만 다시 연결했다. DC·UART 조작은 없다. UTC의 시간대 차이와 별도로 PC 대비 약 267초 늦음. NTP 공급자와 polkit 및 xfce4-session-logout이 없고 logind CanPowerOff와 비대화식 sudo는 rc 1이다. 기존 SSH 관리자는 암호 입력 경로를 유지한다. e850-dc-time-d0x8j_ze.json 646 B 45243863fb640abb7daf5b2220e435d25a31620a7d9a7de59e607758a27f7c52. 최고 40°C, 파일 저장 프로그램 미검출. 접속 복구 및 사용자의 명시적 조작 없는 종료 금지.
+
+## 2026-12-17 11:33 KST · [독립 DC 기동 시험](archive/20261217-independent-power_KO.md)
+
+COM12 UID 0, 76283b10… 동일 부팅. 기존 앱과 보호는 유지하고 시간대·네트워크 시각·보드 종료 아이콘을 준비한다. e850-platform-obs-4ba1590994ad.json e1d4f009e20d9109c8c9b3b672d48d7ee619046460ff08f4c7b8b186acce6b19. systemd 및 libsystemd-shared 252.39-1~deb12u2, Tk 8.6, 한글 글꼴 없음. 상태 running, 저장 오류 0, 활성 서비스 5개, 저지 작업 0. Bookworm 서명과 arm64 Packages.xz에서 systemd-timesyncd 62172 B 700be69248209d27e58ee0736f1460bc8acb10c1e717efc985ebd23dd5fd7714와 일치. 이전 종료 관측 파일 689b9a1b… 하나 확인. 데스크톱 NoNewPrivileges 유지, 사용자의 명시적 확인 뒤 전용 소켓에서 고정 동작 하나만 허용하는 구조를 채택했다.
