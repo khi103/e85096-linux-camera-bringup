@@ -1,5 +1,28 @@
 # 최종 실습 가이드의 기능 검증 증거
 
+## 기본 설정에서 수집한 두 부팅의 증거
+
+| 시험과 목적 | 연결 조건 | 증거와 사용 범위 |
+| --- | --- | --- |
+| [기본 전환 후 정상 재부팅](archive/20261217-isp-vblank_KO.md) · 부팅 과정 | FTDI UART 수신, J1 연결. U-Boot 입력 없음 | `e850-ov5647-default-uart-9745b4d0.log`. 직렬 출력에서 MMC 환경 로드, 커널 시작, 루트 확인, ISP 프로필 선택, PID 1 인계를 확인한다. 원본에 `login:`이 없어 사용자 로그인은 별도 증거로 다룬다. |
+| [DC만 연결한 POWER 한 번](archive/20261217-isp-vblank_KO.md) · 실제 운용 | OV5647과 DC만 연결. UART·J1·HDMI 분리 | 사용자 동작 확인, Windows 뷰어 자동 연결, SSH 수집값과 Xfce의 ISP 프레임 2장, RAW 움직임과 X 종료, 런타임 절전 복귀. 이 시동의 U-Boot 직렬 기록은 없다. |
+
+WSL Ubuntu에서 본인 전용 사본을 `less ~/.local/share/e850-evidence/e850-ov5647-default-uart-9745b4d0.log`로 연다. `/U-Boot 2026` 검색 후 Enter로 해당 위치로 이동하고 `q`로 닫는다. 실제 수신 파일과 사본은 모두 249578 B, SHA-256 `9745b4d0d2c707660aa1487f6190ada0f604756eaa6aaa2ca11225b79f0520b7`이다. 공개 보고서에는 식별자를 가린 필수 구간만 사용한다.
+
+| UART 원본의 시작 바이트 위치(0부터) | 확인한 출력 |
+| ---: | --- |
+| 5379 | `Restarting system` |
+| 18728 | `U-Boot 2026.01-dirty` |
+| 18935 | `Loading Environment from MMC` |
+| 19302 | `Hit any key to stop autoboot:` |
+| 19941 | `Starting kernel ...` |
+| 20103 | `Linux version 5.10.157` |
+| 132777 | `Root identity matched:` |
+| 134191 | `OV5647 ISP modules selected for this boot` |
+| 134292 | `Handing PID1 to /sbin/init` |
+
+## 영상과 기능별 측정 이력
+
 [최종 OV5647 독립 실측](archive/20261217-isp-vblank_KO.md)에서 사용자 POWER 한 번, USB 미연결, PC 자동 VNC, 14개 활성 유닛, ISP 컬러 화면 2장, RAW 움직임과 직접 닫기, 양쪽 절전 복귀를 확인했다. 18:40 KST WSL e850-dc-isp-ghyc76qf/xfce-first.png 및 xfce-final.png, metrics.json을 보존했다. 새 RAW 스크린샷·fps는 사용자가 관측 중 창을 닫아 없다. 동일 코드의 21초 통합 시험에서 ISP 19.830 fps, RAW 19.597 fps였다. 독립 POWER와 케이블 연결 시험 수치를 섞지 않는다.
 
 [15:00 KST 단일 ISP 실측](archive/20261217-isp-eof_KO.md) cae1eba. e850-isp-observation-zq0rfc8q/frame/m0p.nv12, m0p.ppm, review.json은 M0P 1번 프레임의 전달 성공과 화질 실패를 함께 보여준다. tail.kmsg #2592~2631과 health.json에서 수직 소거 구간 설정과 FS/FE 정합, CAM 복귀를 확인한다. 보고서의 오류 분석에 사용하며 정상 컬러 예시로 쓰지 않는다. 원본은 비공개로 보존한다.

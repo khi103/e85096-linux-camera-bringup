@@ -5846,3 +5846,7 @@ RAW 실측을 기다리는 동안 같은 독립 기동에서 eMMC 파티션 구�
 ## 2026-12-17 18:46 KST · [사용자 RAW 영상·종료 확인과 두 부팅 증거의 구분](archive/20261217-isp-vblank_KO.md)
 
 독립 POWER → Wi-Fi → PC 자동 Xfce → 수동 ISP → 수동 RAW → 절전 복귀 통과. 사용자가 RAW 움직임과 직접 X로 닫기를 확인했다. 이 구간의 추가 FPS·파일 저장만 미완료다. UART는 직전 정상 재부팅 기록으로 구분한다. 54196a7의 읽기 전용 상태 확인에서 active 창 0, latest 없음, 두 소켓 준비, 650000 kHz, sensor1·IS suspended, 48°C, e850-isp success/active/재시작 0이었다. 최초 LIVE와 유효한 공유 슬롯을 확인한 뒤 창이 닫혔다. 완성 표본을 요구하는 관측기 중단을 장치 고장으로 분류하지 않는다. 독립 POWER 때 UART는 연결하지 않았다. 직전 동일 기본 구성의 FTDI 기록 9745b4d0…을 원본 보존한 채 개인 계정 폴더에 모드 0600으로 복사·검증한다. 이전 GUI 종료 이후 추가 전원 상태는 추정하지 않는다.
+
+## 2026-12-17 18:53 KST · [기본 부팅 UART 로그 대조](archive/20261217-isp-vblank_KO.md)
+
+독립 POWER → Wi-Fi → 유선 PC 자동 Xfce → ISP와 RAW 수동 표시 → 절전 복귀 통과. UART는 앞선 정상 재부팅에서 따로 받았다. [두 부팅별 증거](REPORT_EVIDENCE_KO.md). FTDI 수신 원본 e850-isp-default-jhyaq6cy/session.log와 WSL 개인 사본 e850-ov5647-default-uart-9745b4d0.log는 249578 B로 바이트가 같고 SHA256 9745b4d0d2c707660aa1487f6190ada0f604756eaa6aaa2ca11225b79f0520b7이다. U-Boot, Linux, 루트 확인과 PID 1 인계를 순서대로 확인했다. login 프롬프트와 독립 DC 부팅의 직렬 기록은 없다. 원본 비공개, 별도 Library 저장 미확인. 종료 방법을 안내했다. 추가 부팅, 종료, 재연결은 수행하지 않았다.
