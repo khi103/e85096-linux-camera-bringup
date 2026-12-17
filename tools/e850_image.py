@@ -627,7 +627,7 @@ def inspect_ext4(tmp, ident, image):
         need(regular(cap) and cap.read_bytes() == api["PING_CAP"], "ping 권한 재검사")
     expected = json.loads((tmp / "out/installed-files.json").read_text())
     extra = {"etc/fstab": ("file", 0o644), "etc/shadow": ("file", None),
-             "etc/machine-id": ("file", None), "etc/passwd": ("file", 0o644),
+             "etc/machine-id": ("file", 0o644), "etc/passwd": ("file", 0o644),
              "usr/bin/sudo": ("file", 0o4755), "usr/bin/ping": ("file", 0o755),
              "usr/lib/systemd/systemd": ("file", 0o755),
              "usr/sbin/init": ("link", 0o777), "home/e850": ("dir", 0o700),
@@ -635,6 +635,7 @@ def inspect_ext4(tmp, ident, image):
              "etc/systemd/system/ssh.socket": ("link", 0o777),
              "etc/systemd/system/serial-getty@ttyGS0.service.d/connection.conf": ("file", 0o644)}
     tree = tmp / "tree"
+    need(not (tree / "etc/machine-id").read_bytes(), "장치 식별자가 이미 설정됨")
     for p in (tree / "etc/systemd/system").glob("*.wants/*"):
         if p.name.startswith(("e850-", "serial-getty@ttyGS0", "systemd-networkd.", "fake-hwclock.")):
             extra[str(p.relative_to(tree))] = ("link", 0o777)
@@ -642,6 +643,8 @@ def inspect_ext4(tmp, ident, image):
         path = tree / name
         value = digest(path) if kind == "file" else os.readlink(path) if kind == "link" else ""
         expected[name] = [kind, mode, value]
+    need(all(type(v[1]) is int or k == "etc/shadow" for k, v in expected.items()),
+         "검사 권한 누락")
     paths = sorted(expected)
     commands = ["stat /" + inside(path) for path in paths]
     copied = {name: "item-%04d" % n for n, name in enumerate(paths) if expected[name][0] == "file"}
@@ -655,6 +658,7 @@ def inspect_ext4(tmp, ident, image):
         need(len(run.stderr.splitlines()) == 1 and run.stderr.startswith(b"debugfs "), "debugfs 경고")
         parts = run.stdout.decode().split("debugfs: ")[1:]
         need(len(parts) == len(commands), "debugfs 응답 개수")
+        issues = []
         for path, part in zip(paths, parts):
             kind, mode, pin = expected[path]
             need(part.startswith("stat /" + path + "\n"), "이미지 응답 " + path)
@@ -670,11 +674,16 @@ def inspect_ext4(tmp, ident, image):
                      "shadow 권한")
             else:
                 account = 1000 if path == "home/e850" else 0
-                need(owner == group == account and mode == actual_mode, "권한 또는 소유자 " + path)
+                if (owner, group, actual_mode) != (account, account, mode):
+                    issues.append("%s %d:%d %04o expected %d:%d %04o" %
+                                  (path, owner, group, actual_mode, account, account, mode))
             if kind == "file":
-                need(digest(dump / copied[path]) == pin, "이미지 내용 " + path)
+                if digest(dump / copied[path]) != pin:
+                    issues.append("이미지 내용 " + path)
             elif kind == "link":
-                need('Fast link dest: "' + pin + '"' in part, "링크 불일치 " + path)
+                if 'Fast link dest: "' + pin + '"' not in part:
+                    issues.append("링크 불일치 " + path)
+        need(not issues, "이미지 대조 %d건 오류 " % len(issues) + " | ".join(issues[:20]))
     print("EXT4_READBACK_OK", len(expected), "FILES", len(copied), flush=True)
 
 
@@ -799,8 +808,8 @@ def compose(work, folder, paths, debs, system, debian_sha, mali):
          and api["git_at"](src, "write-tree") == api["PLATFORM_TREE"], "소스 불일치")
     api["git_at"](src, "diff", "--exit-code", "--")
     need(not api["git_at"](src, "ls-files", "--others"), "추가 소스 발견")
-    with tempfile.TemporaryDirectory(dir=work, prefix=".image-") as temp:
-        tmp = Path(temp)
+    tmp = Path(tempfile.mkdtemp(dir=work, prefix=".image-"))
+    try:
         root, dest = tmp / "payload", tmp / "out"
         root.mkdir()
         dest.mkdir()
@@ -811,6 +820,11 @@ def compose(work, folder, paths, debs, system, debian_sha, mali):
         setup_tree(root, tmp, folder, api["early_inputs"](paths, debs), ident, dest)
         generate_filesystem(tmp, ident)
         publish(tmp, work, ident, debian_sha)
+    except BaseException:
+        print("INCOMPLETE_PRIVATE_BUILD", tmp, "DO_NOT_INSTALL", file=sys.stderr)
+        raise
+    else:
+        shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":
