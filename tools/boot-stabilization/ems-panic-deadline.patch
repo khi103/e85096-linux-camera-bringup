@@ -1,0 +1,5 @@
+--- a/kernel/sched/ems/main.c
++++ b/kernel/sched/ems/main.c
+@@ -90 +90 @@
+-				next_node = rq->dl.pushable_dl_tasks_root.rb_leftmost;
++				next_node = rb_next(next_node);

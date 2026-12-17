@@ -1569,3 +1569,491 @@ PY
 ### 17:19 KST 결과
 
 d5d865a의 실물 확인. 유선 PC SSH와 127.0.0.1 터널, VNC 연결 각각 1개다. 파티션을 건드리지 않고 과거 비활성 DVS 모듈 중복을 대조한다. e850-platform-obs-b04a6fd53728.json SHA256 e2528a285d09fde48644926e10ea47c862532d3a19f0be39b3aabd254b2240e6. 5/5, 41/41/40°C, RAM 로그 폴더 0700 복원. p24 시작 8957968 길이 113184672 sectors, 마운트 ext4 블록 786432×4096 B, 예비 블록 39321, 오류 0. 가용 61263×4096 B. /boot의 프로젝트 폴더 두 단계 490452 KiB. 과거 각 61520~61684 KiB, 현행 11364 KiB. WSL r3-core-repair-8ijpejep/files/dvs/fimc-is.ko 56979552 B SHA256 39381890e63fbc5419efa3b49ed8d328496f2a8c9ab384cd525766a9be11ce33는 기존 5981876 B xz의 복원값과 일치. 현재 부팅 디렉터리·두 복구 경로는 공유 대상으로 사용하지 않는다. 별도 4개 과거 경로 해시 확인은 건식 4개 최대 805자. 실제 카메라 증거와 별개다.
+
+### EMS 패닉 통지기에서 DL 트리 순회 수정
+
+WSL Ubuntu · SHA256 `cd93587fba2cf11155c33a77d876caa8906a0297d979ebd5fc0323b51fa8cfd5`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import difflib,hashlib,subprocess as sp
+root=P.home()/'soc-project/linux510-out-base/r3-core-repair-8ijpejep/vendor-src'
+p='kernel/sched/ems/main.c'
+b=(root/p).read_bytes()
+assert hashlib.sha256(b).hexdigest()=='cd03eef4a2ef4067628837a9e89bd6121c7392d302293a5eec07f2d41af570a3'
+t=b.decode()
+key='\t\t\t\tprint_task_info(p);\n\t\t\t\tnext_node = rq->dl.pushable_dl_tasks_root.rb_leftmost;'
+assert t.count(key)==1
+u=t.replace(key,'\t\t\t\tprint_task_info(p);\n\t\t\t\tnext_node = rb_next(next_node);')
+assert u.count('rq->dl.pushable_dl_tasks_root.rb_leftmost;')==1 and 'next_node = rb_next(next_node);' in (root/'kernel/sched/deadline.c').read_text()
+dst=P('tools/boot-stabilization/ems-panic-deadline.patch')
+patch=''.join(difflib.unified_diff(t.splitlines(True),u.splitlines(True),fromfile='a/'+p,tofile='b/'+p,n=1))
+sp.run(['git','-C',str(root),'apply','--check','-'],input=patch.encode(),check=True)
+with dst.open('x') as f:f.write(patch)
+print(hashlib.sha256(patch.encode()).hexdigest(),hashlib.sha256(u.encode()).hexdigest())
+PY
+```
+
+### 실제 기존 모듈 설정을 이용한 ARM64 EMS 별도 증분 빌드
+
+WSL Ubuntu · SHA256 `b7cc56cab6916b2341e12285bc32db470a3bde2c458b266663463002214fb850`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,re,runpy,tempfile,hashlib,shutil,subprocess as sp
+os.umask(0o077)
+W=P.home()/'soc-project/linux510-out-base/r3-core-repair-8ijpejep'
+S=W/'vendor-src';E=S/'kernel/sched/ems';O=W/'build'
+def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+helper=P('tools/boot-stabilization/e850-r3-ems-candidate-build.py')
+assert sha(helper)=='36afb51cea06cd55dc4b972d974de72b5fd58487aeaeaa5f98204328e9418509'
+h=runpy.run_path(str(helper));ll=h['LLVM']
+env={'PATH':str(ll)+':/usr/sbin:/usr/bin:/sbin:/bin','HOME':str(P.home()),'LC_ALL':'C'}
+run=lambda *a:sp.check_output(list(map(str,a)),env=env,stderr=sp.PIPE,timeout=25)
+assert run('git','-C',S,'rev-parse','HEAD').decode().strip()==h['HEAD']
+assert b'r450784e' in run(ll/'clang','--version') and b'14.0.7' in run(ll/'ld.lld','--version')
+patch=P('tools/boot-stabilization/ems-panic-deadline.patch').resolve()
+pins={O/'.config':'ce14f5e364b6dfc5f4800ed1f29428fb3d725ac1fcef48c8fcfd759153147777',O/'Module.symvers':'2de4acf5541f3e7ae18411d0afffc44f7d7ad8eb8d30cbdccbc6391da2589283',E/'ems.ko':'c1195544c6426d5e773b40bff340b330845942b656f1a8f1ddbdd19c27a4fef6',E/'main.c':'cd03eef4a2ef4067628837a9e89bd6121c7392d302293a5eec07f2d41af570a3',W/'files/core/ems.ko':'5bea974116876c48b8634500eb447ae0f5a185f4d2d81bf1f3eac0894cab44c5',patch:'076f5de2bc9a7554e0e0aa1c7a859f5606f9963840842fd201494e4400bea90e',W/'repair.patch':'f9e0650808179521a4c30fff64d41f86d2369c3caeed3e887f47ce9920b21ab7',E/'Module.symvers':'82e19ab63ed6885acbae416e372d8a48116dbe85d6845b22ca171bc85bc90f8a'}
+assert all(sha(k)==v for k,v in pins.items())
+assert run('git','-C',S,'diff','--binary','--','kernel/sched/ems')==(W/'repair.patch').read_bytes()
+assert (O/'include/config/kernel.release').read_text().strip()==h['REL']
+init=E/'main.c'
+work=P(tempfile.mkdtemp(prefix='e850-ems-panic-',dir='/tmp'))
+print('WORK',work,flush=True)
+out=work/'build';src=work/'tree';m=src/'kernel/sched/ems'
+shutil.copytree(O,out,symlinks=True)
+m.mkdir(parents=True)
+for p in S.iterdir():
+ if p.is_dir() and p.name not in ('.git','kernel'): (src/p.name).symlink_to(p)
+for directory in ('kernel','kernel/sched'):
+ for p in (S/directory).iterdir():
+  if p.name not in ('ems','sched') and not p.name.startswith('.'): (src/directory/p.name).symlink_to(p)
+for f in E.iterdir():
+ if (f.name in ['Makefile','Kbuild'] or f.suffix in ('.h','.c','.S')) and not f.name.endswith('.mod.c'):
+  assert f.is_file() and not f.is_symlink()
+  shutil.copyfile(f,m/f.name)
+sp.run(['patch','--fuzz=0','--batch','-p1','-i',str(patch)],env=env,cwd=src,check=True)
+assert sha(m/'main.c')=='b05261f65f3cc9c39e08a6af6bacd2578f56b2fbcfcf845cd33d7b265a648509'
+assert all(sha(f)==sha(E/f.name) for f in m.iterdir() if f.name!='main.c')
+cmd=['make','-C',str(S),'O='+str(out),*h['FLAGS'],'M='+str(m),'-j3','modules']
+with (work/'build.log').open('xb') as log:
+ r=sp.run(cmd,env=env,stdout=log,stderr=sp.STDOUT,timeout=700)
+print('BUILD',r.returncode,sha(work/'build.log'),flush=True)
+assert r.returncode==0
+def exports(path):
+ return {(s[0],s[1],*s[3:]) for line in path.read_text().splitlines() if (s:=line.split())}
+def versions(file):
+ return {x.split()[1]:x.split()[0] for x in run('modprobe','--dump-modversions',file).decode().splitlines()}
+def compare():
+ a=E/'ems.ko';b=m/'ems.ko';c=work/'ems.ko'
+ assert not run('modinfo','-F','signer',b).strip() and not b.read_bytes().endswith(b'~Module signature appended~\n')
+ run(ll/'llvm-strip','--strip-debug','-o',c,b)
+ for key in ('name','vermagic','depends','softdep','firmware','signer','parm'):
+  assert run('modinfo','-F',key,a)==run('modinfo','-F',key,b)==run('modinfo','-F',key,c),key
+ assert len(exports(m/'Module.symvers'))==19 and exports(m/'Module.symvers')==exports(E/'Module.symvers')
+ old=versions(a);new=versions(b)
+ assert new==versions(c)
+ sym={t[1]:t[0] for line in (out/'Module.symvers').read_text().splitlines() if (t:=line.split())}
+ assert old.keys()<=new.keys() and (new.keys()-old.keys())=={'rb_next'} and all(new[n]==old[n] for n in old)
+ assert all(sym.get(n)==v for n,v in new.items()) and new['rb_next']=='0xca9360b5'
+ assert b'rb_next' in run(ll/'llvm-objdump','-r',c)
+ assert sha(out/'.config')==sha(O/'.config') and all(sha(k)==v for k,v in pins.items())
+ print('EXPORTS',19,'IMPORTS',len(old),len(new),'rb_next',new['rb_next'])
+ print('FULL',b.stat().st_size,sha(b),'COMPACT',c.stat().st_size,sha(c))
+compare()
+PY
+```
+
+### 정확한 반복문과 커널 rb_next를 사용한 대역 비교
+
+WSL Ubuntu · SHA256 `02115bc258a644d6489454b7c36efdba380f05972a051369262f52f162eea13a`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,re,tempfile,subprocess as sp,os
+W=P.home()/'soc-project/linux510-out-base/r3-core-repair-8ijpejep/vendor-src'
+T=P('/tmp/e850-ems-panic-ikafnu_0')
+a=W/'kernel/sched/ems/main.c'
+b=T/'tree/kernel/sched/ems/main.c'
+assert hashlib.sha256(a.read_bytes()).hexdigest()=='cd03eef4a2ef4067628837a9e89bd6121c7392d302293a5eec07f2d41af570a3'
+assert hashlib.sha256(b.read_bytes()).hexdigest()=='b05261f65f3cc9c39e08a6af6bacd2578f56b2fbcfcf845cd33d7b265a648509'
+src=(W/'lib/rbtree.c').read_text()
+f=src[src.index('struct rb_node *rb_next('):src.index('EXPORT_SYMBOL(rb_next)')].strip()
+assert f.endswith('}')
+def loop(p):
+ text=p.read_text()
+ return text[text.index('next_node = rq->dl.pushable_dl_tasks_root.rb_leftmost;'):text.index('\n\t\t}',text.index('while (next_node)'))]
+old,new=map(loop,(a,b))
+assert old.count('rb_leftmost')==2 and new.count('rb_leftmost')==new.count('rb_next(')==1
+code=r'''
+#include <stddef.h>
+#include <assert.h>
+#include <stdio.h>
+struct rb_node {struct rb_node *parent, *rb_left, *rb_right;};
+#define rb_parent(x) ((x)->parent)
+#define RB_EMPTY_NODE(x) ((x)->parent==(x))
+#define rb_entry(p,t,m) ((t*)((char*)(p)-offsetof(t,m)))
+struct task_struct {int id;struct rb_node pushable_dl_tasks;};
+struct rq {struct {struct {struct rb_node *rb_leftmost;} pushable_dl_tasks_root;} dl;};
+static int seen[32], count;
+static struct task_struct task[23];
+#define print_task_info(p) do{if(count>=32)return;seen[count++]=(p)->id;}while(0)
+'''+f
+for name,s in [('old',old),('newer',new)]:
+ code+='\nstatic void '+name+'(struct rq *rq){struct task_struct *p;struct rb_node *next_node;'+s+'}\n'
+code+=r'''
+static struct rb_node *tree(int lo,int hi,struct rb_node *parent) {
+ if(lo==hi)return NULL;
+ int mid=(lo+hi)/2;
+ task[mid].id=mid;
+ struct rb_node *p=&task[mid].pushable_dl_tasks;
+ p->parent=parent;
+ p->rb_left=tree(lo,mid,p);
+ p->rb_right=tree(mid+1,hi,p);
+ return p;
+}
+int main(void) {
+ struct rq rq={0};
+ for (int n=0;n<=23;n++) {
+  struct rb_node *p=tree(0,n,NULL);
+  while(p && p->rb_left)p=p->rb_left;
+  rq.dl.pushable_dl_tasks_root.rb_leftmost=p;
+  count=0;old(&rq);assert(count==(n?32:0));
+  for(int x=0;x<count;x++)assert(seen[x]==0);
+  count=0;newer(&rq);assert(count==n);
+  for(int x=0;x<n;x++)assert(seen[x]==x);
+ }
+ puts("EMS_DL_OK 0..23 original_repeats=32 ordered_once=24");
+}
+'''
+with tempfile.TemporaryDirectory() as out:
+ dst=P(out)/'em'
+ sp.run(['cc','-std=c11','-O2','-Wall','-Werror','-x','c','-','-o',dst],input=code.encode(),check=True)
+ sp.run([dst],check=True,timeout=3)
+log=(T/'build.log').read_text()
+print('DIAGNOSTIC',*[x.split('/ems/')[-1] for x in log.splitlines() if 'warning:' in x][:5])
+assert not re.search(r'(error:|modpost:.*undefined)',log,re.I)
+PY
+```
+
+### 기존 DVS 원문으로 실제 하드링크 통합 및 분리 복원과 오류 주입
+
+WSL Ubuntu · SHA256 `ef41feef6d61b0f96a3c582edcf5e0671f59934b2c1c306a4960eb0d9d1d0f6d`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,stat,hashlib,fcntl,subprocess,shutil,tempfile,sys
+from contextlib import ExitStack
+Mi=2**20
+names={"e850-ports-test":[22702,1797353764],"e850-opp-test":[22675,1797344442],"e850-r3-trial":[16565,1796821505],"e850-friday-trial":[16540,1796815661]}
+size=56979552
+digest='39381890e63fbc5419efa3b49ed8d328496f2a8c9ab384cd525766a9be11ce33'
+def need(x):
+ if not x:raise RuntimeError('guard')
+def sha(p):
+ h=hashlib.sha256()
+ with p.open('rb') as f:
+  for b in iter(lambda:f.read(Mi),b''):h.update(b)
+ return h.hexdigest()
+def sync(p):
+ fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)
+ try:os.fsync(fd)
+ finally:os.close(fd)
+
+def guard():
+ need(os.geteuid()==0 and os.getppid()==1 and os.uname().machine=='aarch64')
+ need(hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_text().strip().encode()).hexdigest()=='07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30')
+ need(P('/sys/class/udc/13600000.dwc3/state').read_text().strip()=='configured')
+ need(P('/sys/block/mmcblk0boot1/force_ro').read_text().strip()=='1')
+ need(not any(x.split()[4]=='/boot' or x.split()[4].startswith('/boot/') for x in P('/proc/self/mountinfo').read_text().splitlines()))
+ need('s5krc1s' not in P('/proc/modules').read_text().lower())
+ need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=5).strip()=='running')
+ need(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text().strip()=='0')
+ need(P('/sys/kernel/debug/exynos-thermal/emul_call').read_text().strip()=='0')
+ z=list(P('/sys/class/thermal').glob('thermal_zone[0-9]*'))
+ need(len(z)==3)
+ for a in z:
+  t=int((a/'temp').read_text())
+  need(5000<=t<76000 and t!=10000 and (a/'mode').read_text().strip()=='enabled')
+ need(shutil.disk_usage('/boot').free>=200*Mi)
+def recovery():
+ with open('/dev/mmcblk0boot1','rb',buffering=0) as f:need(hashlib.sha256(f.read(131072)).hexdigest()=='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e')
+ main=P('/boot/e850-r3-tmu-trial')
+ for n,h in {'trial-initramfs.cpio.gz':'b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643','ov5647.dtb':'30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af','dvs/fimc-is.ko.xz':'57407b4985114fa5b3a053855807369994e1f834f01b77a3d8b79b4ddd0ad8fe'}.items():
+  need((main/n).lstat().st_nlink==1 and sha(main/n)==h)
+ need(sha(P('/boot/Image-r3'))=='7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1')
+def join(root,ids,uid,gid,check,verify,replace=os.replace):
+ check();verify()
+ need(len(ids)==4 and len({v[0] for v in ids.values()})==4)
+ dev=root.lstat().st_dev
+ def folder(p):
+  s=p.lstat()
+  need(p.resolve(strict=True)==p and stat.S_ISDIR(s.st_mode) and s.st_uid==uid and s.st_gid==gid and s.st_dev==dev and not s.st_mode&0o022)
+ def file(p,links,ino):
+  s=p.lstat()
+  need(stat.S_ISREG(s.st_mode) and (s.st_dev,s.st_ino,s.st_size,s.st_nlink,s.st_uid,s.st_gid,stat.S_IMODE(s.st_mode))==(dev,ino,size,links,uid,gid,0o644))
+  need(not os.listxattr(p))
+  return s
+ folder(root)
+ paths=[]
+ initial=[]
+ with ExitStack() as stack:
+  for n,(ino,mtime) in ids.items():
+   need(n in names)
+   p=root/n/'dvs/fimc-is.ko'
+   folder(p.parent.parent);folder(p.parent)
+   s=file(p,1,ino)
+   need(s.st_mtime_ns//10**9==mtime)
+   f=stack.enter_context(p.open('rb'))
+   fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   need(os.fstat(f.fileno()).st_ino==s.st_ino and sha(p)==digest)
+   paths.append(p);initial.append(s)
+   check()
+  print('CHECK_ORIGINAL',*[s.st_mtime_ns for s in initial],flush=True)
+  first=paths[0];ino=initial[0].st_ino
+  for i,p in enumerate(paths[1:],1):
+   check()
+   a=file(first,i,ino);b=file(p,1,initial[i].st_ino)
+   need(a.st_mtime_ns==initial[0].st_mtime_ns and b.st_ctime_ns==initial[i].st_ctime_ns)
+   with tempfile.TemporaryDirectory(prefix='.dvs-link-',dir=p.parent) as d:
+    link=P(d)/'module'
+    os.link(first,link,follow_symlinks=False)
+    file(link,i+1,ino)
+    sync(link);sync(P(d))
+    check()
+    need(file(p,1,initial[i].st_ino).st_ctime_ns==initial[i].st_ctime_ns)
+    replace(link,p)
+    sync(p.parent)
+   sync(p.parent)
+   file(p,i+1,ino)
+   print('CHECK_LINK',i,flush=True)
+ for p in paths:file(p,4,ino)
+ need(sha(first)==digest)
+ check();verify()
+ return sum(s.st_blocks*512 for s in initial[1:])
+
+import time,lzma
+root=P.home()/'soc-project/linux510-out-base/r3-core-repair-8ijpejep/files/dvs'
+original=(root/'fimc-is.ko').read_bytes()
+assert len(original)==size and hashlib.sha256(original).hexdigest()==digest
+def fixture(td,buf):
+ d=P(td)
+ paths=[d/k/'dvs/fimc-is.ko' for k in names]
+ for p in paths:
+  p.parent.mkdir(parents=True)
+  p.write_bytes(buf)
+  p.chmod(0o644)
+ return paths,{k:[p.stat().st_ino,int(p.stat().st_mtime)] for k,p in zip(names,paths)}
+def test(kind,buf):
+ global size,digest
+ size=len(buf);digest=hashlib.sha256(buf).hexdigest()
+ with tempfile.TemporaryDirectory() as td:
+  p,m=fixture(td,buf)
+  if kind=='symlink':p[-1].unlink();p[-1].symlink_to(p[0])
+  if kind=='wrong':p[2].write_bytes(b'X'*size)
+  if kind=='busy':
+   lock=p[-1].open('rb');fcntl.flock(lock,fcntl.LOCK_EX)
+  if kind=='uid':p[1].chmod(0o664)
+  if kind=='inode':m[next(iter(m))][0]+=1
+  state=[(i.lstat().st_ino,sha(i)) for i in p]
+  status=[0]
+  def check():
+   status[0]+=1
+   if kind=='thermal' and status[0]==7:raise RuntimeError('guard')
+  def move(a,b):
+   if kind=='io':raise OSError
+   os.replace(a,b)
+  try:gain=join(P(td),m,os.getuid(),os.getgid(),check,lambda:None,move)
+  except (OSError,RuntimeError):
+   assert kind!='ok' and state==[(i.lstat().st_ino,sha(i)) for i in p] and p[0].stat().st_nlink==1
+   return
+  assert kind=='ok' and len({i.stat().st_ino for i in p})==1 and gain>0
+  for i in p[1:]:
+   tmp=i.with_suffix('.copy')
+   shutil.copy2(i,tmp);assert sha(tmp)==digest;os.replace(tmp,i);sync(i.parent)
+  assert all(i.stat().st_nlink==1 and i.read_bytes()==buf for i in p)
+  print('JOIN_AND_SPLIT',gain)
+for case in ('symlink','wrong','busy','uid','inode','thermal','io'):test(case,b'original'*5000)
+test('ok',original)
+print('ARCHIVE_ONLY verified 7 failures')
+PY
+```
+
+### 현행과 복구 경로 밖의 비활성 모듈만 동일 inode로 통합
+
+WSL Ubuntu · SHA256 `f4f430525867a4768d3d0ca383e1546867fdb82934fce82cd32362703b0439b1`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+from pathlib import Path as P
+pr="from pathlib import Path as P\nimport os,stat,hashlib,fcntl,subprocess,shutil,tempfile,sys\nfrom contextlib import ExitStack\nMi=2**20\nnames={\"e850-ports-test\":[22702,1797353764],\"e850-opp-test\":[22675,1797344442],\"e850-r3-trial\":[16565,1796821505],\"e850-friday-trial\":[16540,1796815661]}\nsize=56979552\ndigest='39381890e63fbc5419efa3b49ed8d328496f2a8c9ab384cd525766a9be11ce33'\ndef need(x):\n if not x:raise RuntimeError('guard')\ndef sha(p):\n h=hashlib.sha256()\n with p.open('rb') as f:\n  for b in iter(lambda:f.read(Mi),b''):h.update(b)\n return h.hexdigest()\ndef sync(p):\n fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)\n try:os.fsync(fd)\n finally:os.close(fd)\n\ndef guard():\n need(os.geteuid()==0 and os.getppid()==1 and os.uname().machine=='aarch64')\n need(hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_text().strip().encode()).hexdigest()=='07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30')\n need(P('/sys/class/udc/13600000.dwc3/state').read_text().strip()=='configured')\n need(P('/sys/block/mmcblk0boot1/force_ro').read_text().strip()=='1')\n need(not any(x.split()[4]=='/boot' or x.split()[4].startswith('/boot/') for x in P('/proc/self/mountinfo').read_text().splitlines()))\n need('s5krc1s' not in P('/proc/modules').read_text().lower())\n need(subprocess.check_output(['systemctl','is-system-running'],text=True,timeout=5).strip()=='running')\n need(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text().strip()=='0')\n need(P('/sys/kernel/debug/exynos-thermal/emul_call').read_text().strip()=='0')\n z=list(P('/sys/class/thermal').glob('thermal_zone[0-9]*'))\n need(len(z)==3)\n for a in z:\n  t=int((a/'temp').read_text())\n  need(5000<=t<76000 and t!=10000 and (a/'mode').read_text().strip()=='enabled')\n need(shutil.disk_usage('/boot').free>=200*Mi)\ndef recovery():\n with open('/dev/mmcblk0boot1','rb',buffering=0) as f:need(hashlib.sha256(f.read(131072)).hexdigest()=='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e')\n main=P('/boot/e850-r3-tmu-trial')\n for n,h in {'trial-initramfs.cpio.gz':'b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643','ov5647.dtb':'30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af','dvs/fimc-is.ko.xz':'57407b4985114fa5b3a053855807369994e1f834f01b77a3d8b79b4ddd0ad8fe'}.items():\n  need((main/n).lstat().st_nlink==1 and sha(main/n)==h)\n need(sha(P('/boot/Image-r3'))=='7d85aad0f2f50fc253a31e330d9a486a27bd9038f741e24209d7df49341f29f1')\ndef join(root,ids,uid,gid,check,verify,replace=os.replace):\n check();verify()\n need(len(ids)==4 and len({v[0] for v in ids.values()})==4)\n dev=root.lstat().st_dev\n def folder(p):\n  s=p.lstat()\n  need(p.resolve(strict=True)==p and stat.S_ISDIR(s.st_mode) and s.st_uid==uid and s.st_gid==gid and s.st_dev==dev and not s.st_mode&0o022)\n def file(p,links,ino):\n  s=p.lstat()\n  need(stat.S_ISREG(s.st_mode) and (s.st_dev,s.st_ino,s.st_size,s.st_nlink,s.st_uid,s.st_gid,stat.S_IMODE(s.st_mode))==(dev,ino,size,links,uid,gid,0o644))\n  need(not os.listxattr(p))\n  return s\n folder(root)\n paths=[]\n initial=[]\n with ExitStack() as stack:\n  for n,(ino,mtime) in ids.items():\n   need(n in names)\n   p=root/n/'dvs/fimc-is.ko'\n   folder(p.parent.parent);folder(p.parent)\n   s=file(p,1,ino)\n   need(s.st_mtime_ns//10**9==mtime)\n   f=stack.enter_context(p.open('rb'))\n   fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)\n   need(os.fstat(f.fileno()).st_ino==s.st_ino and sha(p)==digest)\n   paths.append(p);initial.append(s)\n   check()\n  print('CHECK_ORIGINAL',*[s.st_mtime_ns for s in initial],flush=True)\n  first=paths[0];ino=initial[0].st_ino\n  for i,p in enumerate(paths[1:],1):\n   check()\n   a=file(first,i,ino);b=file(p,1,initial[i].st_ino)\n   need(a.st_mtime_ns==initial[0].st_mtime_ns and b.st_ctime_ns==initial[i].st_ctime_ns)\n   with tempfile.TemporaryDirectory(prefix='.dvs-link-',dir=p.parent) as d:\n    link=P(d)/'module'\n    os.link(first,link,follow_symlinks=False)\n    file(link,i+1,ino)\n    sync(link);sync(P(d))\n    check()\n    need(file(p,1,initial[i].st_ino).st_ctime_ns==initial[i].st_ctime_ns)\n    replace(link,p)\n    sync(p.parent)\n   sync(p.parent)\n   file(p,i+1,ino)\n   print('CHECK_LINK',i,flush=True)\n for p in paths:file(p,4,ino)\n need(sha(first)==digest)\n check();verify()\n return sum(s.st_blocks*512 for s in initial[1:])\nif __name__=='__main__':\n gain=join(P('/boot'),names,0,0,guard,recovery)\n print('CHECK_RESULT',gain,shutil.disk_usage('/boot').free,flush=True)"
+compile(pr,'entry','exec')
+import gzip,base64
+raw=pr.encode()
+packed=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(packed))==raw
+src='/run/e850-link-'+token+'/check.py'
+job='e850-isp-link-'+token
+extra=['umask 077; mkdir -m 700 '+str(P(src).parent)]
+extra.extend(f"umask 077; printf %s '{packed[i:i+490]}' >> {src}.b64" for i in range(0,len(packed),490))
+extra.append(f'umask 077; base64 -d {src}.b64 | gzip -d > {src};test "$(sha256sum {src}|cut -c1-64)" = {hashlib.sha256(raw).hexdigest()} && systemd-run --unit={job} --property=RuntimeMaxSec=90 --property=SendSIGKILL=no /usr/bin/python3 -I -B {src}')
+extra.extend(['for i in 1 2 3 4;do if ! systemctl is-active --quiet '+job+'; then break;fi;sleep 1;done']*4)
+extra.append("journalctl -b -u "+job+" -o cat --no-pager|grep -E '^SPARSE|^CHECK|^RuntimeError|^AssertionError|^ERR|^ISP_|^TMU|^GUARD'|tail -10|cut -c1-220|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=JOB:/';echo OBS=RC:$(systemctl show "+job+" -p ExecMainStatus --value);echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ')")
+print('UNIT',token)
+extra.insert(0,"test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)")
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 17:23 KST 결과
+
+3adcbf5 이후 과거 4개 DVS 원본은 모두 39381890…이고 링크 수 1이다. 부팅·복구 파일과 분리된 옛 4개 경로에서만 중복 저장을 정리한다. EMS 패닉 통지기 수정본은 호스트 ABI 확인까지 마쳤다. COM12 e850-platform-obs-da1faefdf411.json SHA256 ac6bdbaa4bd39b2c18c852792f30c4689b5a5527e0f059036de465b1f7262e7a. 4/4, 42/40/40°C, U-Boot 환경 01b99e84…, DVS 비활성, 옛 파일 각 56979552 B. ports-test의 복사본을 유지해 과거 파일 이름·내용·권한은 보존하고 mtime과 inode·링크 수는 통합한다. 독립 변경 전에는 사본 분리가 필요하다. /boot/e850-r3-tmu-trial, e850-early-b6609ba6, e850-ov-ready-30f86673와 /opt, 로그는 제외한다. WSL 동일 원문 통합 및 분리 왕복, 링크·변조·경합·권한·inode·온도 중단·I/O 거부. root 진입부 58ac2b69a8b1e92a57d3212a206f0e8a30e24167e12ece027c43ed0f2b10268f, COM12 건식 14개 최대 910자. 공간 확보 작업의 기존 200 MiB 여유 조건과 배치의 256 MiB 조건을 구분한다. EMS 원본 r3-core-repair-8ijpejep의 main.c cd03eef4…에 [한 줄 패치](../../tools/boot-stabilization/ems-panic-deadline.patch) 최초 문맥 포함판 SHA256 076f5de2bc9a7554e0e0aa1c7a859f5606f9963840842fd201494e4400bea90e. 수정본 b05261f6…는 첫 노드를 되읽던 부분만 rb_next로 바꿨다. WSL /tmp/e850-ems-panic-ikafnu_0/build.log 62debcce86d57990c0d5dbf1851da839c74c3924c6d962fd48b291854ee79386. 기존 ecs.c 64행 미사용 변수 경고 1개 보존. 전체 12693736 B 5b6cd612ab31f6ca80e6a9d5b4f61275a455ca0ae99f13fd710a78d6a0d4b678. compact 1058344 B 15a52fb7ac536cf4463e4a7a69089592b0939dab90538c2467be0196120e19ae. 19개 export·기존 233개 import 일치, rb_next 0xca9360b5 추가. 기존 반복문은 1개 이상에서 첫 작업을 32회 대역 한도까지 반복, 새 코드는 0~23개 각각 순서대로 한 번을 확인했다. 최초 패닉 원인은 미정이다. 보드 패닉 유발 시험은 하지 않는다.
+
+### 기존 패치의 문맥 형식만 정리하고 빌드 원문과 일치 확인
+
+WSL Ubuntu · SHA256 `e2fb6ad22b8a633551229e157bbcc9824b31291abc59efef924b18bb6591095d`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import difflib,hashlib,subprocess as sp
+root=P.home()/'soc-project/linux510-out-base/r3-core-repair-8ijpejep/vendor-src'
+p='kernel/sched/ems/main.c'
+b=(root/p).read_bytes()
+assert hashlib.sha256(b).hexdigest()=='cd03eef4a2ef4067628837a9e89bd6121c7392d302293a5eec07f2d41af570a3'
+t=b.decode()
+key='\t\t\t\tprint_task_info(p);\n\t\t\t\tnext_node = rq->dl.pushable_dl_tasks_root.rb_leftmost;'
+assert t.count(key)==1
+u=t.replace(key,'\t\t\t\tprint_task_info(p);\n\t\t\t\tnext_node = rb_next(next_node);')
+assert u.count('rq->dl.pushable_dl_tasks_root.rb_leftmost;')==1 and 'next_node = rb_next(next_node);' in (root/'kernel/sched/deadline.c').read_text()
+dst=P('tools/boot-stabilization/ems-panic-deadline.patch')
+patch=''.join(difflib.unified_diff(t.splitlines(True),u.splitlines(True),fromfile='a/'+p,tofile='b/'+p,n=0))
+sp.run(['git','-C',str(root),'apply','--unidiff-zero','--check','-'],input=patch.encode(),check=True)
+assert hashlib.sha256(dst.read_bytes()).hexdigest()=='076f5de2bc9a7554e0e0aa1c7a859f5606f9963840842fd201494e4400bea90e'
+import tempfile
+with tempfile.TemporaryDirectory() as td:
+ out=P(td)/'new'
+ sp.run(['patch','--fuzz=0','--batch','-o',out,root/p],input=patch.encode(),check=True)
+ assert out.read_text()==u and out.read_bytes()==P('/tmp/e850-ems-panic-ikafnu_0/tree/kernel/sched/ems/main.c').read_bytes()
+dst.write_text(patch)
+assert hashlib.sha256(dst.read_bytes()).hexdigest()==hashlib.sha256(patch.encode()).hexdigest()
+print(hashlib.sha256(patch.encode()).hexdigest(),hashlib.sha256(u.encode()).hexdigest())
+PY
+```
+
+### 최종 커밋 패치에서 같은 소스를 만드는 빌드 절차
+
+WSL Ubuntu · SHA256 `36d0fa422aa9a5d5b6d766705dd2c49e0c3e1d6f11b4f2a7d3074f52b08eb541`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,re,runpy,tempfile,hashlib,shutil,subprocess as sp
+os.umask(0o077)
+W=P.home()/'soc-project/linux510-out-base/r3-core-repair-8ijpejep'
+S=W/'vendor-src';E=S/'kernel/sched/ems';O=W/'build'
+def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+helper=P('tools/boot-stabilization/e850-r3-ems-candidate-build.py')
+assert sha(helper)=='36afb51cea06cd55dc4b972d974de72b5fd58487aeaeaa5f98204328e9418509'
+h=runpy.run_path(str(helper));ll=h['LLVM']
+env={'PATH':str(ll)+':/usr/sbin:/usr/bin:/sbin:/bin','HOME':str(P.home()),'LC_ALL':'C'}
+run=lambda *a:sp.check_output(list(map(str,a)),env=env,stderr=sp.PIPE,timeout=25)
+assert run('git','-C',S,'rev-parse','HEAD').decode().strip()==h['HEAD']
+assert b'r450784e' in run(ll/'clang','--version') and b'14.0.7' in run(ll/'ld.lld','--version')
+patch=P('tools/boot-stabilization/ems-panic-deadline.patch').resolve()
+pins={O/'.config':'ce14f5e364b6dfc5f4800ed1f29428fb3d725ac1fcef48c8fcfd759153147777',O/'Module.symvers':'2de4acf5541f3e7ae18411d0afffc44f7d7ad8eb8d30cbdccbc6391da2589283',E/'ems.ko':'c1195544c6426d5e773b40bff340b330845942b656f1a8f1ddbdd19c27a4fef6',E/'main.c':'cd03eef4a2ef4067628837a9e89bd6121c7392d302293a5eec07f2d41af570a3',W/'files/core/ems.ko':'5bea974116876c48b8634500eb447ae0f5a185f4d2d81bf1f3eac0894cab44c5',patch:'a9a847361bcb7e426d2e3d008958fcdf79e4c09c2c871fdb788b125c2599408c',W/'repair.patch':'f9e0650808179521a4c30fff64d41f86d2369c3caeed3e887f47ce9920b21ab7',E/'Module.symvers':'82e19ab63ed6885acbae416e372d8a48116dbe85d6845b22ca171bc85bc90f8a'}
+assert all(sha(k)==v for k,v in pins.items())
+assert run('git','-C',S,'diff','--binary','--','kernel/sched/ems')==(W/'repair.patch').read_bytes()
+assert (O/'include/config/kernel.release').read_text().strip()==h['REL']
+init=E/'main.c'
+work=P(tempfile.mkdtemp(prefix='e850-ems-panic-',dir='/tmp'))
+print('WORK',work,flush=True)
+out=work/'build';src=work/'tree';m=src/'kernel/sched/ems'
+shutil.copytree(O,out,symlinks=True)
+m.mkdir(parents=True)
+for p in S.iterdir():
+ if p.is_dir() and p.name not in ('.git','kernel'): (src/p.name).symlink_to(p)
+for directory in ('kernel','kernel/sched'):
+ for p in (S/directory).iterdir():
+  if p.name not in ('ems','sched') and not p.name.startswith('.'): (src/directory/p.name).symlink_to(p)
+for f in E.iterdir():
+ if (f.name in ['Makefile','Kbuild'] or f.suffix in ('.h','.c','.S')) and not f.name.endswith('.mod.c'):
+  assert f.is_file() and not f.is_symlink()
+  shutil.copyfile(f,m/f.name)
+sp.run(['patch','--fuzz=0','--batch','-p1','-i',str(patch)],env=env,cwd=src,check=True)
+assert sha(m/'main.c')=='b05261f65f3cc9c39e08a6af6bacd2578f56b2fbcfcf845cd33d7b265a648509'
+assert all(sha(f)==sha(E/f.name) for f in m.iterdir() if f.name!='main.c')
+cmd=['make','-C',str(S),'O='+str(out),*h['FLAGS'],'M='+str(m),'-j3','modules']
+with (work/'build.log').open('xb') as log:
+ r=sp.run(cmd,env=env,stdout=log,stderr=sp.STDOUT,timeout=700)
+print('BUILD',r.returncode,sha(work/'build.log'),flush=True)
+assert r.returncode==0
+def exports(path):
+ return {(s[0],s[1],*s[3:]) for line in path.read_text().splitlines() if (s:=line.split())}
+def versions(file):
+ return {x.split()[1]:x.split()[0] for x in run('modprobe','--dump-modversions',file).decode().splitlines()}
+def compare():
+ a=E/'ems.ko';b=m/'ems.ko';c=work/'ems.ko'
+ assert not run('modinfo','-F','signer',b).strip() and not b.read_bytes().endswith(b'~Module signature appended~\n')
+ run(ll/'llvm-strip','--strip-debug','-o',c,b)
+ for key in ('name','vermagic','depends','softdep','firmware','signer','parm'):
+  assert run('modinfo','-F',key,a)==run('modinfo','-F',key,b)==run('modinfo','-F',key,c),key
+ assert len(exports(m/'Module.symvers'))==19 and exports(m/'Module.symvers')==exports(E/'Module.symvers')
+ old=versions(a);new=versions(b)
+ assert new==versions(c)
+ sym={t[1]:t[0] for line in (out/'Module.symvers').read_text().splitlines() if (t:=line.split())}
+ assert old.keys()<=new.keys() and (new.keys()-old.keys())=={'rb_next'} and all(new[n]==old[n] for n in old)
+ assert all(sym.get(n)==v for n,v in new.items()) and new['rb_next']=='0xca9360b5'
+ assert b'rb_next' in run(ll/'llvm-objdump','-r',c)
+ assert sha(out/'.config')==sha(O/'.config') and all(sha(k)==v for k,v in pins.items())
+ print('EXPORTS',19,'IMPORTS',len(old),len(new),'rb_next',new['rb_next'])
+ print('FULL',b.stat().st_size,sha(b),'COMPACT',c.stat().st_size,sha(c))
+compare()
+PY
+```
+
+### 17:24 KST 결과
+
+EMS 패치의 적용 후 파일이 앞서 빌드한 소스와 바이트 단위 일치한다. 과거 모듈 네 경로의 통합은 이력 확인 후 진행한다. R223. 패치 문맥 행에 대한 git diff --check에서 커밋 전에 중단됐다. 실물 명령은 발행하지 않았다. 최종 패치 a9a847361bcb7e426d2e3d008958fcdf79e4c09c2c871fdb788b125c2599408c, git apply --unidiff-zero --check 및 patch --fuzz=0으로 b05261f6… 일치. 같은 소스의 중복 빌드는 생략했다.

@@ -1033,3 +1033,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R222 · 새 ISP 서비스의 첫 부팅 이력에 포함된 Default
 
 [ISP 실물 경로](archive/20261217-isp-default_KO.md) 오프라인에서 실제 Monitor.attach를 호출하자 두 커널 시작 기록의 162번 iommu: Default domain type: Translated가 fault 부분 문자열로 탐지됐다. drivers/iommu/iommu.c의 기본 변환 모드 안내다. 이번 실물 시험은 이전 기록을 검토한 커서로 시작해 이 결함이 드러나지 않았다. 단어 Default 안의 fault만 제외하고 같은 줄의 별개 fault, violation과 IOMMU_PAGE_FAULT·TranslationFault 등은 검출한다. 개별 메시지를 삭제하지 않는다. 실물 2021개 행 중첩, 손상과 단절, 오류 동반 시 중단까지 회귀한다. 종전 실제 패닉과 독립된 문제다.
+
+### R223 · C 소스 패치의 문맥 공백 검사
+
+[ISP 실물 경로](archive/20261217-isp-default_KO.md) 탭 들여쓰기를 가진 문맥 행은 git diff --check에서 공백 다음 탭으로 보인다. 검사 설정을 유지하고 기존 카메라 패치와 같은 문맥 0 형식을 사용한다. 원문 SHA256과 변경 후 SHA256을 고정하고 git apply --unidiff-zero --check 및 patch --fuzz=0으로 이미 빌드한 소스와 일치하는지 확인한다. 두 번 나타나는 같은 원문에서 첫 대입은 보존한다.
