@@ -5815,3 +5815,7 @@ raw.json 840 f855a197c32ee269bda28fd8c936b4c57c120fa19d1dcdf3757dbc4228d309d9
 ## 2026-12-17 18:39 KST · [독립 POWER 조작과 Xfce 관측 준비](archive/20261217-isp-vblank_KO.md)
 
 사용자가 USB·UART 없이 DC만 연결하고 POWER를 한 번 눌러 동작등이 켜졌다고 확인했다. 로그인된 유선 Windows PC의 기존 자동 접속기와 두 아이콘을 확인 중이다. a121127. 최초 관측 시점의 PC SSH·뷰어는 0개였다. 새 부팅 ID를 확인하며 관측기는 앱을 직접 열지 않는다. 이전 실제 X11 촬영·상태 관측 코드에서 ISP 창 이름과 모듈 식별을 분리하고 자식 3765/4585 B를 컴파일했다. 센서와 IS 활성, 점유 소켓, 화면 크기, 표본 차이 및 CAM 보고값을 검증한다. 화면 원본은 WSL 사용자 전용이다.
+
+## 2026-12-17 18:40 KST · [독립 POWER의 자동 뷰어 연결](archive/20261217-isp-vblank_KO.md)
+
+사용자의 DC 단독 POWER 뒤 유선 PC 자동 뷰어가 실행되고 터널에 연결됐다. 새 부팅값과 수동 카메라 화면을 확인한다. 7ec8e11. PC 자동 접속기의 부모 프로세스와 연결 확인. VNC auto=True manual=False connected=1 responsive=True, Serial=False, 시작 바로가기 일치, VPN Running, 자동 실행 프로세스 1개. Windows 실행기 SHA256 5bbf2897a9e4420625ffacde8d850c9e5fd141ed175be22af3cdf8849ac26d10, 관측한 로그 앞 2795 B 65369D8ED4245D09DCFCB8A20E7D143F0918E799FC147922D1125521BCF349C0. 관측 시간 133초에는 사용자의 분리 준비가 포함되어 POWER 뒤 접속 지연으로 쓰지 않는다.
