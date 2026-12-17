@@ -2,6 +2,7 @@
 #include "e850-isp-session.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
@@ -468,9 +469,29 @@ static int await_frame(struct e850_session *s, struct e850_trial *t,
         int rc = observe(check, ctx, deadline, r);
         if (rc)
             return rc;
+        /* vb2 signals the SS1 OUTPUT leader after the 31P input, and
+         * M0P CAPTURE after I0S submission. An empty nonblocking DQBUF
+         * prints an error through the vendor console on this kernel.
+         * Neither readiness nor a wakeup substitutes for checking DQBUF. */
+        unsigned id = t->slot.request ? M0P : SS1;
+        if (!(t->returned & (1u << id))) {
+            struct pollfd p = { .fd = s->fd[id], .events = id == SS1 ? POLLOUT : POLLIN };
+            s->failed_node = id;
+            s->failed_op = 0;
+            int ready = poll(&p, 1, 5);
+            if (ready < 0)
+                return -errno;
+            if (!ready)
+                continue;
+            if ((p.revents & (POLLERR | POLLHUP | POLLNVAL)) ||
+                !(p.revents & p.events))
+                return -EIO;
+        }
         rc = e850_advance(s, t);
         if (rc != -EAGAIN)
             return rc;
+        if (t->slot.request && !(t->returned & (1u << M0P)))
+            continue;
         const struct timespec wait = { .tv_nsec = 1000000 };
         if (nanosleep(&wait, NULL))
             return -errno;

@@ -981,3 +981,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R209 · 연속 DMA 소유권과 매칭
 
 [ISP 실물 경로](archive/20261217-isp-stream_KO.md) 각 요청은 SS1·31P·M0P 및 I0S의 반환과 모든 CPU 동기화 종료를 확인한 뒤 새 제어값으로 큐에 넣는다. 요청 번호와 실제 센서 프레임을 분리한다. 이전 프레임 재사용, 메타 불일치, 중간 입출력·동기화·정지 오류를 주입하고 중단 후 재제출이 없는지 확인한다. 모의 코드에 uint8_t를 선언 전 사용하거나 같은 줄에 서로 다른 조건문을 이어붙인 초판은 -Werror가 거부했다. 선언 순서와 중괄호를 수정하고 WSL 및 ARM64 모의·실제용 4개 빌드를 모두 통과시킨다.
+
+### R210 · vb2 완료와 실제 CSI 오류를 분리
+
+[ISP 실물 경로](archive/20261217-isp-stream_KO.md) is-video.c에서 비어 있는 비차단 DQBUF의 -EAGAIN도 오류 로그를 낸다. is-video-3aap.c와 is-video-isp.c의 poll은 정상 준비 비트도 오류로 출력한다. 신호를 직접 반환하는 is-video-sensor.c의 SS1과 is-video-mcsp.c의 M0P에 대해서만 POLLOUT과 POLLIN을 기다린다. vb2_core_poll은 완료 큐의 DONE 또는 ERROR에서 신호를 반환한다. DQBUF의 오류 플래그, 프레임 식별자 검사, 커널 로그·온도 감시를 모두 유지한다. 상위 모형의 첫 조립은 with 본문 누락으로 구문 오류가 나서 실행 전 차단했다. 중첩 exec 본문까지 포함해 실제 과거 오류와 변조·누락 및 인접 장애를 재생한다.
