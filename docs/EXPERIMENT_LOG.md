@@ -5728,3 +5728,7 @@ R227에서 원문 회수 전에 발생한 검사기 괄호 오판을 수정했�
 ## 2026-12-17 17:58 KST · [3AA 오류 이후 실제 해제 확인](archive/20261217-isp-default_KO.md)
 
 f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장치 suspended/0, 42/40/39°C를 확인했다. ISP 서비스는 failed로 중단했고 자동 재시작하지 않았다. Xfce는 활성이다. 미회수한 커널 원문만 보완한다. e850-platform-obs-e4cd1d867c9a.json SHA256 c2cc1b4ce6de3f227d5e249d3a0efc09b24242a461be2707d00bcbc07fbda5bd. 첫 미등록 문제의 통과 범위는 CSI_ROUTED 1회와 139가 0-7/00/0으로 복원된 것까지다. DVFS 1, /lib/firmware, printk 8/4/1/7. FTDI e850-isp-ftdi-aunrjelq.log 3786 B SHA256 04951d48a23183b1e4ffcd9b2727f0996286e73a88f3e6177033cbf876fabe0d. 진단 0~4 완료 후 5에서 종료 1, 이전 내장 Python 구문은 정상이다. 후속 5개 최대 888 B, 새 회수기 SHA256 5ddb5415ff82b7083da13260a984f5455bb102bd1477ec642231b1feed7f05f2. 기존 로그와 센서는 변경하지 않는다.
+
+## 2026-12-17 17:59 KST · [3AA 진단 원문의 초기 순환 구간 처리](archive/20261217-isp-default_KO.md)
+
+493cb1c의 회수기에서 첫 17 B 뒤에 EPIPE가 확인됐다. 저장된 실시간 기록과 커널 순환 구간을 따로 읽어 원문 일치 여부를 판정한다. 카메라를 다시 기동하지 않는다. e850-platform-obs-f7476ca95633.json SHA256 2e5c8674c03635360f5c8c7f9e32ffea7dd5e0b1d76cf0f82744f2566c894da0. R229의 17 B 이후 EPIPE 재현 및 원문 두 조각 보존 확인. 사후 회수기 SHA256 8e600c77bbf6980b2d708a54b357e4227de65ff158e431055b6c0c6cb075b7ff, 전송 6개 최대 871 B. /dev/kmsg 읽기 위치 변동과 카메라 촬영 중의 3AA 결함을 구분한다.

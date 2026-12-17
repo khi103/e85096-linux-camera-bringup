@@ -3560,3 +3560,126 @@ PY
 ### 17:58 KST 결과
 
 f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장치 suspended/0, 42/40/39°C를 확인했다. ISP 서비스는 failed로 중단했고 자동 재시작하지 않았다. Xfce는 활성이다. 미회수한 커널 원문만 보완한다. e850-platform-obs-e4cd1d867c9a.json SHA256 c2cc1b4ce6de3f227d5e249d3a0efc09b24242a461be2707d00bcbc07fbda5bd. 첫 미등록 문제의 통과 범위는 CSI_ROUTED 1회와 139가 0-7/00/0으로 복원된 것까지다. DVFS 1, /lib/firmware, printk 8/4/1/7. FTDI e850-isp-ftdi-aunrjelq.log 3786 B SHA256 04951d48a23183b1e4ffcd9b2727f0996286e73a88f3e6177033cbf876fabe0d. 진단 0~4 완료 후 5에서 종료 1, 이전 내장 Python 구문은 정상이다. 후속 5개 최대 888 B, 새 회수기 SHA256 5ddb5415ff82b7083da13260a984f5455bb102bd1477ec642231b1feed7f05f2. 기존 로그와 센서는 변경하지 않는다.
+
+### 초기 17 B 뒤 EPIPE와 이후 원문 보존 모의
+
+WSL Ubuntu · SHA256 `d118e2c0001367d1a9eb2ebae05a4657e70e50a3e9e723062e47e119fb1918cb`
+
+```bash
+python3 -IB - <<'PY'
+import tempfile,zlib,base64,os,hashlib
+from unittest.mock import patch
+b="import os\nfd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)\nos.lseek(fd,0,0)\ngaps=[]\nwith open(\"after.kmsg\",\"xb\") as out:\n for i in range(16384):\n  try:b=os.read(fd,65536)\n  except BlockingIOError:break\n  except BrokenPipeError:\n   gaps.append(out.tell())\n   assert len(gaps)<=32\n   continue\n  assert b and out.tell()<8388608\n  out.write(b)\n else:raise RuntimeError()\nos.close(fd)\nassert out.closed and os.stat('after.kmsg').st_size>0\nprint('OBS=EPIPE:'+str(len(gaps))+':'+('_'.join(map(str,gaps)) or 'none'))\n".encode()
+code=compile(b,'after','exec')
+with tempfile.TemporaryDirectory() as d:
+ os.chdir(d)
+ with patch('os.open',return_value=99),patch('os.lseek'),patch('os.close'),patch('os.read',side_effect=[b'x'*17,BrokenPipeError(),b'next',BlockingIOError()]):
+  exec(code,{})
+ assert open('after.kmsg','rb').read()==b'x'*17+b'next'
+print(base64.b64encode(zlib.compress(b,9)).decode())
+print(hashlib.sha256(b).hexdigest())
+PY
+```
+
+### 사후 진단의 커널 순환 구간과 누락 위치 회수
+
+WSL Ubuntu · SHA256 `46709cba7e71659b54acc930dc59c119979f5cae1e0df7a07408eb735e034b55`
+
+```bash
+set -uo pipefail
+stats=$(
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='96c3959ef61897685c0e9a535ae72652be8988dd2680f08d2995e7a82e63fd8d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","umask 077;cd /run/e850-check-c1f16b289509;test \"$(sha256sum check.py|cut -c1-64)\" = bc1e0977a4676af27e8f1165255447059d6553d9ec104586844051ea913e235c;test \"$(stat -c %u.%a .)\" = 0.700;echo OBS=OLD:$(stat -c %s ring.kmsg 2>/dev/null||echo absent);test -s service.log;test -s continuity.kmsg;test -s check.py.log;test \"$(df -k --output=avail /dev/shm|tail -1)\" -gt 32768","umask 077;cd /run/e850-check-c1f16b289509;set -C;printf %s 'eNpNkMFPwjAYxe/7KxoubcMyUGRZFvCAciASRvBkjCHd9oF1W7u0RdD4x/t1GPC2vff66+uTTauNI9oGu3KqbaRbUIwOSvgcVI3d0xC1bLt5zFbLl5/ue5WtZsvs4YkH+FtbgIrtynAYDnmwF62dvr4FR+neSUfqiZ0DE3lUL+yd8h4nwhJ9cGlAdtoQSaQiRqg9sJt4lNxx1IkzX2nuyxgQpYfH4/Eo5ujAqYDWkVmti0qq/SKbG6NNmmOw+mcbXYFayxbONjrEV4tEi51KhtdHDuqacc/EQhZwghrr+hSfTEe3Xi+0clIdILhEciJUSa7HJ8koSeJhggkvHo10wHKEAu6SGiEtkM0BKc25Ces2K2ptAZ/Fgz+sP9uJ5ZlvI+uEY/S6HeUoba38hvth0Bqp0M1mz9P5erGep7RvnWGX/rxPUWJ0S6MPLRVrR' > after.z64","umask 077;cd /run/e850-check-c1f16b289509;set -C;printf %s 'MswEJ5NgqtTpRVQfP0vz2Sjqg==' >> after.z64","umask 077;cd /run/e850-check-c1f16b289509;set -C;python3 -IB -c 'import zlib,base64;print(zlib.decompress(base64.b64decode(open(\"after.z64\",\"rb\").read(),validate=True)).decode(),end=\"\")' >after.py; test \"$(sha256sum after.py|cut -c1-64)\" = 8e600c77bbf6980b2d708a54b357e4227de65ff158e431055b6c0c6cb075b7ff;python3 -IB after.py 2>after.err || { echo OBS=KERR:$(tail -1 after.err|cut -c1-90|tr -c 'a-zA-Z0-9_' '_');exit 92; };echo OBS=RING:$(stat -c %s after.kmsg)","umask 077;cd /run/e850-check-c1f16b289509;d=/dev/shm/e850-private-c1f16b289509;mkdir -m 700 \"$d\";tar --format=ustar -cf \"$d/capture.tar\" continuity.kmsg after.kmsg service.log check.py.log c9bb19eb1281.log b76a22d11a5c.log;cd \"$d\";test \"$(stat -c %s capture.tar)\" -lt 16777216;test \"$(stat -c %a.%h capture.tar)\" = 600.1;echo OBS=DATA:c1f16b289509:$(stat -c %s capture.tar):$(sha256sum capture.tar|cut -c1-64);chown 1000 capture.tar;chown 1000 ."]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+)
+rc=$?
+set -e
+printf '%s\n' "$stats"
+test "$rc" = 0
+IFS=: read -r marker nonce n h < <(printf '%s\n' "$stats"|grep '^DATA:')
+[[ "$marker" = DATA && "$nonce" = c1f16b289509 && "$n" =~ ^[0-9]+$ && "$h" =~ ^[0-9a-f]{64}$ ]]
+python3 -I - read "$nonce" "$n" "$h" <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+import re,tarfile,io
+import sys
+token,extent,expected=sys.argv[2],int(sys.argv[3]),sys.argv[4]
+boot='96c3959ef61897685c0e9a535ae72652be8988dd2680f08d2995e7a82e63fd8d'
+assert re.fullmatch('[a-f0-9]{12}',token) and re.fullmatch('[a-f0-9]{64}',expected)
+path='/dev/shm/e850-private-'+token+'/capture.tar'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(stat -c %a.%u.%h.%s '+path+')" = 600.1000.1.'+str(extent)+';test "$(sha256sum '+path+'|cut -c1-64)" = '+expected+'; cat '+path
+s.run(['sh','-n','-c',cmd],check=True)
+data=ssh(cmd)
+assert len(data)==extent<=16777216 and hashlib.sha256(data).hexdigest()==expected
+p=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-isp-observation-'))
+(p/'capture.tar').write_bytes(data)
+assert (p/'capture.tar').read_bytes()==data
+print('EVIDENCE',p.name,len(data),expected)
+allowed={'continuity.kmsg','after.kmsg','service.log','check.py.log','c9bb19eb1281.log','b76a22d11a5c.log'}
+with tarfile.open(fileobj=io.BytesIO(data),mode='r:') as archive:
+ members=archive.getmembers()
+ assert set(a.name for a in members)==allowed and len({a.name for a in members})==len(members)
+ for a in members:
+  assert a.isfile() and 0<=a.size<=8388608
+  b=archive.extractfile(a).read()
+  assert len(b)==a.size
+  f=p/a.name
+  if f.parent!=p:f.parent.mkdir(mode=0o700,exist_ok=True)
+  with f.open('xb') as of:of.write(b)
+  print(a.name,a.size,hashlib.sha256(b).hexdigest())
+  if a.name.endswith('.json') and a.name!='timing.json':print(json.loads(b))
+PY
+```
+
+### 17:59 KST 결과
+
+493cb1c의 회수기에서 첫 17 B 뒤에 EPIPE가 확인됐다. 저장된 실시간 기록과 커널 순환 구간을 따로 읽어 원문 일치 여부를 판정한다. 카메라를 다시 기동하지 않는다. e850-platform-obs-f7476ca95633.json SHA256 2e5c8674c03635360f5c8c7f9e32ffea7dd5e0b1d76cf0f82744f2566c894da0. R229의 17 B 이후 EPIPE 재현 및 원문 두 조각 보존 확인. 사후 회수기 SHA256 8e600c77bbf6980b2d708a54b357e4227de65ff158e431055b6c0c6cb075b7ff, 전송 6개 최대 871 B. /dev/kmsg 읽기 위치 변동과 카메라 촬영 중의 3AA 결함을 구분한다.
