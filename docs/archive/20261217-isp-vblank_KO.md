@@ -3068,3 +3068,292 @@ PY
 ### 18:40 KST 결과
 
 사용자의 DC 단독 POWER 뒤 유선 PC 자동 뷰어가 실행되고 터널에 연결됐다. 새 부팅값과 수동 카메라 화면을 확인한다. 7ec8e11. PC 자동 접속기의 부모 프로세스와 연결 확인. VNC auto=True manual=False connected=1 responsive=True, Serial=False, 시작 바로가기 일치, VPN Running, 자동 실행 프로세스 1개. Windows 실행기 SHA256 5bbf2897a9e4420625ffacde8d850c9e5fd141ed175be22af3cdf8849ac26d10, 관측한 로그 앞 2795 B 65369D8ED4245D09DCFCB8A20E7D143F0918E799FC147922D1125521BCF349C0. 관측 시간 133초에는 사용자의 분리 준비가 포함되어 POWER 뒤 접속 지연으로 쓰지 않는다.
+
+### 동일 독립 기동에서 ISP 종료와 두 수신 소켓·CAM·절전 복귀
+
+WSL Ubuntu · SHA256 `c3f4919542dbf923b8ffe7dfd0987910de6657abb1bc5155863b937ca7cc0d8a`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,runpy,shlex,base64,zlib,io,contextlib
+uid=os.getuid()
+rt=P('/run/e850-desktop-'+pwd.getpwuid(uid).pw_name)
+home=rt/'workspace'
+desk=home/'Desktop'
+os.environ.update(HOME=str(home),XDG_RUNTIME_DIR=str(rt),DISPLAY=':90',XAUTHORITY=str(rt/'Xauthority'),LANG='C.UTF-8')
+import re,time
+import ctypes as c,os,time,sys,subprocess as sp
+from pathlib import Path
+x=c.CDLL('libX11.so.6')
+L=c.c_ulong;D=c.c_void_p;S=c.c_char_p;U=c.c_uint;I=c.c_int;PTR=c.POINTER
+def api(name,ret,*args):
+ f=getattr(x,name);f.argtypes=args;f.restype=ret;return f
+display=api('XOpenDisplay',D,S)(None)
+assert display
+root=api('XDefaultRootWindow',L,D)(display)
+atom=api('XInternAtom',L,D,S,I)
+get=api('XGetWindowProperty',I,D,L,L,c.c_long,c.c_long,I,L,PTR(L),PTR(I),PTR(L),PTR(L),PTR(D))
+free=api('XFree',I,D)
+def prop(w,key):
+ kind,fmt,n,after,p=L(),I(),L(),L(),D()
+ assert get(display,w,atom(display,key,0),0,512,0,0,c.byref(kind),c.byref(fmt),c.byref(n),c.byref(after),c.byref(p))==0
+ if not p:return []
+ try:
+  if fmt.value==32:return c.cast(p,PTR(L))[:n.value]
+  if fmt.value==8:return c.string_at(p,n.value)
+  return []
+ finally:free(p)
+def windows():return set(prop(root,b'_NET_CLIENT_LIST'))
+def live(ids):
+ matches=[]
+ for w in ids:
+  s=prop(w,b'_NET_WM_NAME') or prop(w,b'WM_NAME')
+  if s and (s.startswith(b'OV5647  |  LIVE #') or s==b'OV5647 ISP'):matches.append((w,s))
+ return matches
+def v(path):return P(path).read_text().strip()
+def devices():return [v('/sys/bus/platform/devices/'+i+'/power/runtime_status') for i in ('14410000.is_sensor1','14430000.exynos_is')]
+def read():
+ return {'active':len(live(windows())),'latest':P('/run/e850-camera/latest').exists(),'ready':all(P('/run/e850-'+t+'/preview.sock').is_socket() for t in ('camera','isp')),'freq':int(v('/sys/class/devfreq/17000040.devfreq_cam/cur_freq')),'devices':devices(),'max':thermal()}
+def released(x):
+ return x['active']==0 and not x['latest'] and x['ready'] and x['freq']==650000 and x['devices']==['suspended','suspended']
+def run(*a):
+ return sp.check_output(a,text=True,timeout=6).strip()
+samples=[]
+for i in range(150):
+ t=read()
+ samples.append(t)
+ if released(t) and len(samples)>1 and released(samples[-2]):break
+ time.sleep(.5)
+units=['e850-isp@e850','e850-isp-icon@e850','e850-xfce@e850','e850-access','e850-wifi','e850-tailscaled']
+d={'samples':samples,'boot':sys.argv[1],'uptime':v('/proc/uptime').split()[0],'restarts':run('systemctl','show','-p','NRestarts','--value',*units).split(),'active':run('systemctl','is-active',*units).split(),'failed':len(run('systemctl','--failed','--no-legend','--no-pager','--plain').splitlines()),'storage':int(v('/sys/fs/ext4/mmcblk0p24/errors_count')),'usb':v('/sys/class/udc/13600000.dwc3/state'),'net':v('/sys/class/net/wlan0/carrier')}
+print(json.dumps(d))
+'''
+compile(code,'post','exec')
+d=json.loads(ssh('python3 -I - bca40651710653f960179bbf818433aeee3195096f15bf27f453b4bc0c264bfd',code.encode()))
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-released-',suffix='.json',delete=False) as f:
+ b=json.dumps(d,sort_keys=True,indent=2).encode()
+ f.write(b)
+ print(P(f.name).name,len(b),hashlib.sha256(b).hexdigest())
+q=d.pop('samples')
+print(d,len(q),q[-1],max(x['max'] for x in q))
+assert len(q)>1 and all(x['active']==0 and not x['latest'] and x['ready'] and x['freq']==650000 and x['devices']==['suspended','suspended'] for x in q[-2:])
+assert d['failed']==d['storage']==0 and d['active']==['active']*6 and d['restarts']==['0']*6 and d['net']=='1' and d['usb']=='not attached'
+PY
+```
+
+### 동일한 사용자 Xfce 세션의 RAW10 촬영·창 전환·프레임 증거
+
+WSL Ubuntu · SHA256 `3f9feb44bd083d74e398de23589b07e82a7fa79ae26c50bbe0235ee02d302e73`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=285)
+ if r.returncode or r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-cold-obs-err-',delete=False) as f:f.write(r.stderr);print(P(f.name).name)
+  raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import base64,zlib,struct,array,time
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,runpy,shlex,base64,zlib,io,contextlib
+uid=os.getuid()
+rt=P('/run/e850-desktop-'+pwd.getpwuid(uid).pw_name)
+home=rt/'workspace'
+desk=home/'Desktop'
+os.environ.update(HOME=str(home),XDG_RUNTIME_DIR=str(rt),DISPLAY=':90',XAUTHORITY=str(rt/'Xauthority'),LANG='C.UTF-8')
+import re,time
+import ctypes as c,os,time,sys,subprocess as sp
+from pathlib import Path
+x=c.CDLL('libX11.so.6')
+L=c.c_ulong;D=c.c_void_p;S=c.c_char_p;U=c.c_uint;I=c.c_int;PTR=c.POINTER
+def api(name,ret,*args):
+ f=getattr(x,name);f.argtypes=args;f.restype=ret;return f
+display=api('XOpenDisplay',D,S)(None)
+assert display
+root=api('XDefaultRootWindow',L,D)(display)
+atom=api('XInternAtom',L,D,S,I)
+get=api('XGetWindowProperty',I,D,L,L,c.c_long,c.c_long,I,L,PTR(L),PTR(I),PTR(L),PTR(L),PTR(D))
+free=api('XFree',I,D)
+def prop(w,key):
+ kind,fmt,n,after,p=L(),I(),L(),L(),D()
+ assert get(display,w,atom(display,key,0),0,512,0,0,c.byref(kind),c.byref(fmt),c.byref(n),c.byref(after),c.byref(p))==0
+ if not p:return []
+ try:
+  if fmt.value==32:return c.cast(p,PTR(L))[:n.value]
+  if fmt.value==8:return c.string_at(p,n.value)
+  return []
+ finally:free(p)
+def windows():return set(prop(root,b'_NET_CLIENT_LIST'))
+def live(ids):
+ matches=[]
+ for w in ids:
+  s=prop(w,b'_NET_WM_NAME') or prop(w,b'WM_NAME')
+  if s and s.startswith(b'OV5647  |  LIVE #'):matches.append((w,s))
+ return matches
+lib=c.CDLL('libX11.so.6')
+ptr=c.c_void_p
+def fn(name,restype,*args):
+ f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
+op=fn('XOpenDisplay',ptr,c.c_char_p)
+grab=fn('XGetImage',ptr,ptr,c.c_ulong,c.c_int,c.c_int,c.c_uint,c.c_uint,c.c_ulong,c.c_int)
+pixel=fn('XGetPixel',c.c_ulong,ptr,c.c_int,c.c_int)
+dispose=fn('XDestroyImage',c.c_int,ptr)
+close=fn('XCloseDisplay',c.c_int,ptr)
+def chunk(t,b):return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b))
+def snapshot(window):
+ rootid=L();xx=I();yy=I();ww=U();hh=U();border=U();depth=U()
+ geom=fn('XGetGeometry',I,D,L,PTR(L),PTR(I),PTR(I),PTR(U),PTR(U),PTR(U),PTR(U))
+ assert geom(display,window,*[c.byref(x) for x in (rootid,xx,yy,ww,hh,border,depth)])
+ w,h=ww.value,hh.value
+ assert (w,h,depth.value)==(640,480,24)
+ assert live({window})
+ d=op(None)
+ assert d
+ try:
+  img=grab(d,window,0,0,w,h,0xffffff,2)
+  assert img
+  try:
+   raw=b''.join(b'\0'+b''.join((pixel(img,x,y)&0xffffff).to_bytes(3,'big') for x in range(w)) for y in range(h))
+  finally:dispose(img)
+ finally:close(d)
+ assert len(set(raw))>12
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+
+assert hashlib.sha256((desk/'OV5647.desktop').read_bytes()).hexdigest()=='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+latest=P('/run/e850-camera/latest')
+def slot(full):
+ with latest.open('rb') as f:
+  q=os.fstat(f.fileno())
+  assert q.st_uid==0 and stat.S_IMODE(q.st_mode)==0o640 and stat.S_ISREG(q.st_mode) and q.st_size==614416
+  fcntl.flock(f,fcntl.LOCK_SH)
+  seq,stamp=struct.unpack('<QQ',f.read(16))
+  raw=f.read() if full else b''
+  fcntl.flock(f,fcntl.LOCK_UN)
+ assert seq>0 and 0<=time.monotonic_ns()-stamp<=1500000000
+ return [seq,stamp],raw
+def info(win):
+ t=live({win} & windows())
+ assert len(t)==1
+ m=re.fullmatch(rb'OV5647  \|  LIVE #(\d+)  \|  (\d+\.\d+) fps  \|  RAW10 software color',t[0][1])
+ assert m
+ return [int(m[1]),float(m[2])]
+def cam():
+ return int(P('/sys/class/devfreq/17000040.devfreq_cam/cur_freq').read_text())
+before=cam()
+for i in range(252):
+ if i%5==0:thermal()
+ current=live(windows())
+ if current and latest.exists():break
+ time.sleep(.4)
+else:raise RuntimeError('no active preview')
+assert len(current)==1
+win=current[0][0]
+q=[]
+for k in range(24):
+ entry,_=slot(False)
+ q.append([*info(win),*entry,cam(),thermal()])
+ time.sleep(.25)
+first=snapshot(win)
+r,raw=slot(True)
+time.sleep(.5)
+final=snapshot(win)
+meta=dict(before=before,first_temp=start,final_temp=thermal(),rows=q,raw_slot=r)
+for k,pic in (('first',first),('final',final),('raw',raw)):
+ meta[k]=base64.b64encode(pic).decode()
+print(json.dumps(meta))
+'''
+compile(code,'observe','exec')
+result=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-visible-'))
+print('EVIDENCE',result.name,flush=True)
+meta=json.loads(ssh('python3 -I - bca40651710653f960179bbf818433aeee3195096f15bf27f453b4bc0c264bfd',code.encode()))
+def save(name,b):
+ with (result/name).open('xb') as f:f.write(b)
+ print(name,len(b),hashlib.sha256(b).hexdigest())
+def unpack(b):
+ assert b[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',b[16:24])==(640,480)
+ data=zlib.decompress(b[41:41+int.from_bytes(b[33:37],'big')])
+ assert len(data)==480*1921 and not any(data[::1921])
+ return b''.join(data[i+1:i+1921] for i in range(0,len(data),1921))
+imgs=[]
+for key in ('first','final','raw'):
+ b=base64.b64decode(meta.pop(key),validate=True)
+ if key=='raw':
+  save('preview-640x480.bggr10le',b)
+  a=array.array('H',b)
+  assert len(a)==640*480 and min(a)<max(a)<=1023
+  print('RAW10',min(a),max(a))
+ else:
+  save('xfce-'+key+'.png',b)
+  imgs.append(unpack(b))
+q=meta['rows']
+meta['rate_raw']=(q[-1][2]-q[0][2])*1e9/(q[-1][3]-q[0][3])
+meta['changed_bytes']=sum(a!=b for a,b in zip(*imgs))
+meta['chroma_bytes']=sum(a!=b for a,b in zip(imgs[0][0::3],imgs[0][2::3]))
+save('metrics.json',json.dumps(meta,indent=2).encode())
+print('TITLE',q[0][:2],q[-1][:2],'RAW',q[0][2],q[-1][2],round(meta['rate_raw'],2),'CAM',sorted(set(v[-2] for v in q)),'MAX',max(v[-1] for v in q),'DIFF',meta['changed_bytes'],'CHROMA',meta['chroma_bytes'])
+assert len(q)==24 and q[-1][0]>q[0][0] and q[-1][1]>0 and all(u[2]<v[2] and u[3]<v[3] for u,v in zip(q,q[1:]))
+assert meta['changed_bytes'] and meta['chroma_bytes'] and max(v[-1] for v in q)<76000
+PY
+```
+
+### 18:41 KST 결과
+
+독립 DC 부팅 bca40651에서 14개 서비스 모두 active, USB not attached, Xfce의 OV5647 ISP 창 640×480 실영상 두 장을 확인했다. CAM 690000 kHz, 최고 58°C. ISP 종료 후 같은 세션의 RAW 확인을 진행한다. 602af10. WSL e850-dc-clock-_85_wpis.json 2450 B 94c910eb9394040ff6c22193ab10379a58703a6a567595f7bc56e446995d9f1e. 커널 기준 Xfce 32.845초, ISP 아이콘 33.275초, Wi-Fi 37.137초, 원격 SSH 44.643초. 재시작·실패 0, KST/NTP 정상. USB 미연결, HDMI sysfs 값은 unavailable로 별도 판정. 실행 중 IS와 센서 active, 커널 두 모듈 note 및 세 아이콘 지문 일치. Xfce 창의 대응 바이트 721359개 변화, 첫 영상 R/B 차이 267964픽셀. 사용자 촬영본은 별도다. 이전 관측기의 활성 서비스 주체를 e850-isp로 바꾸고 두 소켓에 대해 검사한다. WSL 비공개 원본은 아래에 보존했다.
+
+```text
+e850-dc-isp-ghyc76qf
+xfce-first.png 597560 33c22835bc3d66a127a995ae59cf8607897cfb629cfb786de8732fd76bb536bc
+xfce-final.png 598854 383b7e2ca778a6971b9eaabbefb8f00ad2a74ffd6189261e8cc7980f3169973d
+metrics.json 586 f5eb0545f2eb8ab2938b544fcc3a54505770ec4610d03368a2a95e546a345998
+```

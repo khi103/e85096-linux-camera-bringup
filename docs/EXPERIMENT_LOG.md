@@ -5819,3 +5819,14 @@ raw.json 840 f855a197c32ee269bda28fd8c936b4c57c120fa19d1dcdf3757dbc4228d309d9
 ## 2026-12-17 18:40 KST · [독립 POWER의 자동 뷰어 연결](archive/20261217-isp-vblank_KO.md)
 
 사용자의 DC 단독 POWER 뒤 유선 PC 자동 뷰어가 실행되고 터널에 연결됐다. 새 부팅값과 수동 카메라 화면을 확인한다. 7ec8e11. PC 자동 접속기의 부모 프로세스와 연결 확인. VNC auto=True manual=False connected=1 responsive=True, Serial=False, 시작 바로가기 일치, VPN Running, 자동 실행 프로세스 1개. Windows 실행기 SHA256 5bbf2897a9e4420625ffacde8d850c9e5fd141ed175be22af3cdf8849ac26d10, 관측한 로그 앞 2795 B 65369D8ED4245D09DCFCB8A20E7D143F0918E799FC147922D1125521BCF349C0. 관측 시간 133초에는 사용자의 분리 준비가 포함되어 POWER 뒤 접속 지연으로 쓰지 않는다.
+
+## 2026-12-17 18:41 KST · [독립 부팅 후 하드웨어 ISP 수동 실행 실측](archive/20261217-isp-vblank_KO.md)
+
+독립 DC 부팅 bca40651에서 14개 서비스 모두 active, USB not attached, Xfce의 OV5647 ISP 창 640×480 실영상 두 장을 확인했다. CAM 690000 kHz, 최고 58°C. ISP 종료 후 같은 세션의 RAW 확인을 진행한다. 602af10. WSL e850-dc-clock-_85_wpis.json 2450 B 94c910eb9394040ff6c22193ab10379a58703a6a567595f7bc56e446995d9f1e. 커널 기준 Xfce 32.845초, ISP 아이콘 33.275초, Wi-Fi 37.137초, 원격 SSH 44.643초. 재시작·실패 0, KST/NTP 정상. USB 미연결, HDMI sysfs 값은 unavailable로 별도 판정. 실행 중 IS와 센서 active, 커널 두 모듈 note 및 세 아이콘 지문 일치. Xfce 창의 대응 바이트 721359개 변화, 첫 영상 R/B 차이 267964픽셀. 사용자 촬영본은 별도다. 이전 관측기의 활성 서비스 주체를 e850-isp로 바꾸고 두 소켓에 대해 검사한다. WSL 비공개 원본은 아래에 보존했다.
+
+```text
+e850-dc-isp-ghyc76qf
+xfce-first.png 597560 33c22835bc3d66a127a995ae59cf8607897cfb629cfb786de8732fd76bb536bc
+xfce-final.png 598854 383b7e2ca778a6971b9eaabbefb8f00ad2a74ffd6189261e8cc7980f3169973d
+metrics.json 586 f5eb0545f2eb8ab2938b544fcc3a54505770ec4610d03368a2a95e546a345998
+```
