@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[별도 ISP 시험 부팅](archive/20261217-isp-eof_KO.md)은 Image-r3 및 DTB 30f86673…를 유지한다. b6609ba6… 기반 시험 initramfs f2083f3a…의 1회 바인드로 fimc-is 32dcebb7…와 CIS dc79716a…를 조합한다. 직접 작성한 [종료 동기화](../tools/boot-stabilization/ov5647-isp-frame-end.patch)는 이 CIS에만 적용했다. [제어 라이브러리](../tools/desktop/e850-isp-frame.c) da588f06…는 이전과 같은 d8ac4d82…에 4700 K 컬러 제어 52 B f433a78d…와 TONEMAP_MODE_FAST를 사용한다. 아래 수동 곡선 입력은 이전 시험에 해당한다. 실물 출력의 화질 불량으로 배포 대상에서 보류했다.
+
 [실물 ISP 입력과 로그](archive/20261217-isp-active_KO.md)에서 DDK·RTA 85a9df0, 중립 후보 d8ac4d82…, 4700 K 입력 c0434685…, 촬영기 f6510cec…를 시험했다. 640×480 RAW10 → SS1·VC0 → 31S·31P(BA81) → I0S → M0S·M0P(NV12) 구성이다. 센서 크기 직후 SS1 형식을 먼저 확정해야 한다. 펌웨어 검색 경로는 한 요청 동안만 RAM 경로를 우선하고 기본값으로 복귀한다. 정식 패키지에는 실험용 튜닝과 제어기를 넣지 않는다.
 
 [시험 부팅](archive/20261217-isp-integration_KO.md)은 b6609ba6…를 [조립기](../tools/boot-stabilization/e850-isp-boot-package.py)로 바꾼 별도 8f58b2a1…와 기본 DTB 30f86673…를 사용한다. fimc-is.ko 32dcebb7…와 is-cis-ov5647.ko c46d27f2…의 적재를 확인했다. 기본 부팅·설치 목록은 그대로다. [후보 빌드와 검증](archive/20261217-isp-arm64_KO.md)에 제어 패치와 SIRC 입력 확인을 기록했다.
