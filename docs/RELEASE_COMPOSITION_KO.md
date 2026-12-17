@@ -1,6 +1,6 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[30 fps 실물 후보](archive/20261217-isp-vblank_KO.md)는 1517cafd… initramfs, EMS 15a52fb7…, fimc-is 32dcebb7…, OV5647 CIS 25a25ef3…, e850-isp.py e273b0b6…이다. 원래 60 fps 후보 f0f430e3…의 3AA 지연을 분리해 ISP 진입 때만 VTS를 1050으로 바꿨다. RAW는 기존 모드다. 저장된 기본 프로필 교환과 networkd의 링크 소유권 분리는 아직 검증 전이다.
+[독립 전원 실측 구성](archive/20261217-isp-vblank_KO.md)은 1517cafd… initramfs, EMS 15a52fb7…, fimc-is 32dcebb7…, OV5647 CIS 25a25ef3…, e850-isp.py e273b0b6…이다. ISP는 VTS 1050, RAW는 원래 VGA 모드다. `30-e850-link-owner.conf`로 wlan0를 올리는 작업을 기존 기동기로 일원화했다. 기본 부팅 적용과 DC 단독 두 아이콘 동작을 모두 확인했다. 아래 이전 후보 해시는 그 시점에만 해당한다.
 
 [별도 ISP 시험 부팅](archive/20261217-isp-eof_KO.md)은 Image-r3 및 DTB 30f86673…를 유지한다. b6609ba6… 기반 시험 initramfs f2083f3a…의 1회 바인드로 fimc-is 32dcebb7…와 CIS dc79716a…를 조합한다. 직접 작성한 [종료 동기화](../tools/boot-stabilization/ov5647-isp-frame-end.patch)는 이 CIS에만 적용했다. [제어 라이브러리](../tools/desktop/e850-isp-frame.c) da588f06…는 이전과 같은 d8ac4d82…에 4700 K 컬러 제어 52 B f433a78d…와 TONEMAP_MODE_FAST를 사용한다. 아래 수동 곡선 입력은 이전 시험에 해당한다. 실물 출력의 화질 불량으로 배포 대상에서 보류했다.
 

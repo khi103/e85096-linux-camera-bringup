@@ -3503,3 +3503,42 @@ PY
 ### 18:43 KST 결과
 
 독립 부팅에서 77개 모듈·17개 서비스 파일·375개 패키지·14개 열거 파티션을 저장했다. RAW 창과 슬롯이 감지된 뒤 LIVE 창이 표본 도중 사라졌다. 자동 재실행 없이 장치와 창 상태를 확인한다. 46a1d2e. e850-dc-inventory-3ht6c7l_.json 27107 B 860490be3b17296d7e2addf567fb1ab2f33b259a5204a8e2756bd7e79fa90291. e850-cold-obs-err-jo5lvr3j 125 B 9ce204833a82bfe9f99025b7a2a3bdb5919dd0b2586abdfa2d95fe4e958564ea, info 96번 줄 LIVE 창 개수 불일치. 기동 자체가 실패했는지 사용자 닫기 또는 상태 전환인지 구분해야 한다.
+
+### 이미 저장한 기본 부팅 UART 원본을 WSL 일반 계정으로 읽을 수 있게 비공개 보존
+
+WSL Ubuntu · SHA256 `c26190651a5d508e74da591fb3d36b545c33e1ecd92dc4f5d0c3e4b7bb59b2de`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$(id -u)" "$(id -g)" <<'PY'
+import hashlib,sys,os,re,pathlib,stat
+p=pathlib.Path.home()/'.local/share/e850-evidence'
+uid,gid=map(int,sys.argv[1:])
+assert uid>0 and gid>0 and p.resolve(strict=True)==p and p.stat().st_uid==uid and stat.S_IMODE(p.stat().st_mode)==0o700
+q=p/'e850-isp-default-jhyaq6cy/session.log'
+assert q.resolve(strict=True)==q and q.is_file() and q.stat().st_uid==0 and q.stat().st_size==249578
+b=q.read_bytes()
+def sha(s):return hashlib.sha256(s).hexdigest()
+assert sha(b)=='9745b4d0d2c707660aa1487f6190ada0f604756eaa6aaa2ca11225b79f0520b7'
+os.setgroups([]);os.setgid(gid);os.setuid(uid);os.umask(0o077)
+out=p/'e850-ov5647-default-uart-9745b4d0.log'
+if not os.path.lexists(out):
+ with out.open('xb') as f:
+  assert f.write(b)==len(b)
+  f.flush();os.fsync(f.fileno())
+assert out.resolve(strict=True)==out and out.stat().st_uid==uid and stat.S_IMODE(out.stat().st_mode)==0o600 and out.read_bytes()==b
+print(out.name,len(b),sha(b))
+last=-1
+for marker in (b'All filesystems unmounted.',b'Restarting system',b'U-Boot 2026.01-dirty',b'Loading Environment from MMC',b'Hit any key to stop autoboot:',b'Starting kernel ...',b'Linux version 5.10.157',b'Kernel command line:',b'Root identity matched:',b'OV5647 ISP modules selected for this boot',b'Handing PID1 to /sbin/init'):
+ i=b.find(marker)
+ print(i,marker.decode())
+ assert i>last
+ last=i
+for marker in (b'NOTICE:',b'BL31',b'USB_STATE=CONFIGURED',b'login:',b'Started OpenBSD',b'eth0: link up',b'WLAN_DRIVER_READY',b'Started E850',b'wlbt:',b'Kernel panic'):
+ print('POSITION',b.find(marker),marker.decode())
+print('RECEIVED',b.count(b'\n'))
+PY
+```
+
+### 18:46 KST 결과
+
+독립 POWER → Wi-Fi → PC 자동 Xfce → 수동 ISP → 수동 RAW → 절전 복귀 통과. 사용자가 RAW 움직임과 직접 X로 닫기를 확인했다. 이 구간의 추가 FPS·파일 저장만 미완료다. UART는 직전 정상 재부팅 기록으로 구분한다. 54196a7의 읽기 전용 상태 확인에서 active 창 0, latest 없음, 두 소켓 준비, 650000 kHz, sensor1·IS suspended, 48°C, e850-isp success/active/재시작 0이었다. 최초 LIVE와 유효한 공유 슬롯을 확인한 뒤 창이 닫혔다. 완성 표본을 요구하는 관측기 중단을 장치 고장으로 분류하지 않는다. 독립 POWER 때 UART는 연결하지 않았다. 직전 동일 기본 구성의 FTDI 기록 9745b4d0…을 원본 보존한 채 개인 계정 폴더에 모드 0600으로 복사·검증한다. 이전 GUI 종료 이후 추가 전원 상태는 추정하지 않는다.

@@ -1,6 +1,6 @@
 # 최종 실습 가이드의 기능 검증 증거
 
-[21초 ISP와 RAW 전환](archive/20261217-isp-vblank_KO.md)에서 WSL e850-isp-observation-fd_2r0x4 및 e850-isp-boot-xfce-__iy6kne/xfce에 기록했다. 208ad10, 640×480, 3XP/M0P 643쌍, ISP 표시 19.830 fps, RAW 표시 19.597 fps, X11 4·90·280번 표본 3개, 최고 56°C, IRQ·PM 복귀 및 PC VNC 연결 확인. 이전 60 fps의 [성공 구간](archive/20261217-isp-service_KO.md)과 [지연 실패](archive/20261217-isp-default_KO.md)는 별도로 보존한다. 최종 DC 기동과 사용자의 아이콘 조작 증거는 아직 없다.
+[최종 OV5647 독립 실측](archive/20261217-isp-vblank_KO.md)에서 사용자 POWER 한 번, USB 미연결, PC 자동 VNC, 14개 활성 유닛, ISP 컬러 화면 2장, RAW 움직임과 직접 닫기, 양쪽 절전 복귀를 확인했다. 18:40 KST WSL e850-dc-isp-ghyc76qf/xfce-first.png 및 xfce-final.png, metrics.json을 보존했다. 새 RAW 스크린샷·fps는 사용자가 관측 중 창을 닫아 없다. 동일 코드의 21초 통합 시험에서 ISP 19.830 fps, RAW 19.597 fps였다. 독립 POWER와 케이블 연결 시험 수치를 섞지 않는다.
 
 [15:00 KST 단일 ISP 실측](archive/20261217-isp-eof_KO.md) cae1eba. e850-isp-observation-zq0rfc8q/frame/m0p.nv12, m0p.ppm, review.json은 M0P 1번 프레임의 전달 성공과 화질 실패를 함께 보여준다. tail.kmsg #2592~2631과 health.json에서 수직 소거 구간 설정과 FS/FE 정합, CAM 복귀를 확인한다. 보고서의 오류 분석에 사용하며 정상 컬러 예시로 쓰지 않는다. 원본은 비공개로 보존한다.
 
