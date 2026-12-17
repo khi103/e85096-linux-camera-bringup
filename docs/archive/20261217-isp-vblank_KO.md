@@ -2644,3 +2644,55 @@ exit "$r"
 ### 18:34 KST 결과
 
 수신 전용 UART에서 정상 기본 부팅을 확인했다. 1517cafd 기본 파일과 이전 b6609ba6 복구본, 적용된 모듈, 두 카메라 아이콘, 최초 무선 기동 시각과 PC 터널을 대조한다. 66dd2c0. e850-isp-default-jhyaq6cy, e850-platform-obs-3ff12d2998a6.json 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. FTDI_READY 1100, CONTROL 0, DEFAULT_ACM_ORDER_OK 및 DEFAULT_LATE_RX_OK. U-Boot 명령이나 키 송신 없음. COM12 후속 관측은 기존 boot ID 거부, 10개 최대 956 B 사전 점검. DC 단독 기동은 별도이다.
+
+### 사용자가 Power Off를 누를 때 FTDI 수신 전용 종료 관측
+
+WSL Ubuntu · SHA256 `3204b610574a42560fd170d465ef337817e42cc5a027a2a2f4cc878a94ae796f`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$(id -u)" "$(id -g)" <<'PY'
+from pathlib import Path as P
+import hashlib,os,sys,time,runpy,termios,select,tempfile,stat
+os.umask(0o077)
+p=P('tools/functional-acceptance/e850-wifi-recovery-reboot.py')
+assert hashlib.sha256(p.read_bytes()).hexdigest()=='738951a10697eb64c35201b14240136dd9f9918117aa5927dc24af33f6ac3940'
+ns=runpy.run_path(str(p))
+base=P.home()/'.local/share/e850-evidence'
+uid=int(sys.argv[1]);gid=int(sys.argv[2])
+assert uid>0 and gid>0 and base.stat().st_uid==uid and not base.stat().st_mode&0o022 and base.resolve()==base
+fd,attrs=ns['uart']()
+try:
+ os.setgroups([]);os.setgid(gid);os.setuid(uid)
+ assert os.geteuid()==uid
+ k,n=tempfile.mkstemp(dir=base,prefix='e850-isp-shutdown-',suffix='.log')
+ path=P(n)
+ with os.fdopen(k,'wb',buffering=0) as out:
+  stop=path.with_suffix('.done')
+  assert not stop.exists()
+  tail=b''
+  end=time.monotonic()+300
+  print('RX_READY',path.name,flush=True)
+  while time.monotonic()<end and out.tell()<6000000:
+   if select.select([fd],[],[],.20)[0]:
+    b=os.read(fd,8192)
+    if not b:raise RuntimeError('FTDI lost')
+    out.write(b)
+    tail=(tail+b)[-100000:]
+    if b'reboot: Power down' in tail:break
+   if stop.is_file() and time.time()-stop.stat().st_mtime>2:break
+  out.flush()
+finally:
+ termios.tcsetattr(fd,termios.TCSANOW,attrs)
+ os.close(fd)
+b=path.read_bytes()
+print('RX_END',len(b),hashlib.sha256(b).hexdigest(),{q.decode():b.count(q) for q in (b'Kernel panic',b'BUG:',b'Call trace:',b'SysMMU',b'ITMON',b'EXT4-fs error',b'CSIS',b'TuneSet',b'Unhandled fault')},flush=True)
+markers=(b"Remounting '/' read-only",b'All filesystems unmounted.',b'systemd-shutdown[1]: Powering off.',b'reboot: Power down')
+print('CHECK',[b.find(x) for x in markers],flush=True)
+assert all(x in b for x in markers) and not any(x in b for x in (b'Kernel panic',b'EXT4-fs error',b'Buffer I/O error',b'BUG:',b'JBD2: Detected IO errors'))
+print('ORDERLY_OFF_OK',flush=True)
+PY
+```
+
+### 18:35 KST 결과
+
+기본 부팅 실물 통과. 1517cafd 기본, b6609ba6 복구본으로 교환됐으며 77개 적재, 실패 유닛 0, Wi-Fi 자동 인증과 PC SSH·터널·VNC 각 1개, 아이콘 3개 확인. 사용자가 현장에 있어 GUI로 정상 종료 후 독립 DC 절차를 진행한다. a91639b. FTDI e850-isp-default-jhyaq6cy/session.log 249578 B 9745b4d0d2c707660aa1487f6190ada0f604756eaa6aaa2ca11225b79f0520b7, 자동 선택 ISP 한 번, U-Boot 프롬프트 0. COM12 e850-platform-obs-cc6e11014e53.json 7762189115cc24228931b94636cb06150e352498aab91e76f16cb8680a740bb6. 새 부팅 b77a1d35, 7개 지문 일치, ext4 0, PM suspended 0, DVFS 1, 41/40/40°C, poweroff.socket listening. networkd manual, 준비 3회 완료 후 37.044초에 UP, 38.430초에 carrier, 동적 IPv4 1, 시각 동기화 완료. 후속 수신기는 기존 FTDI 열기와 정상 종료 4개 원문 조건을 사용하며 보드 송신이 없다.

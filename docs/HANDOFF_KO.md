@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 18:34 KST)
-- [ISP 실물 시험 준비](archive/20261217-isp-vblank_KO.md) 수신 전용 UART에서 정상 기본 부팅을 확인했다. 1517cafd 기본 파일과 이전 b6609ba6 복구본, 적용된 모듈, 두 카메라 아이콘, 최초 무선 기동 시각과 PC 터널을 대조한다.
+## 현재 재개 지점 (2026-12-17 18:35 KST)
+- [ISP 실물 시험 준비](archive/20261217-isp-vblank_KO.md) 기본 부팅 실물 통과. 1517cafd 기본, b6609ba6 복구본으로 교환됐으며 77개 적재, 실패 유닛 0, Wi-Fi 자동 인증과 PC SSH·터널·VNC 각 1개, 아이콘 3개 확인. 사용자가 현장에 있어 GUI로 정상 종료 후 독립 DC 절차를 진행한다.
 - 선행 [ARM64 시험](archive/20261217-isp-arm64_KO.md), [초기 보정 입력](archive/20261217-isp-from_KO.md), [제어 준비](archive/20261217-isp-prepare_KO.md), [시험 부팅](archive/20261217-isp-eof_KO.md)과 [12쌍 수신](archive/20261217-isp-stream_KO.md)은 완료했다. 현물은 1회 부팅의 32dcebb7/dc79716a, initramfs f2083f3a 구성이다. 원래 b6609ba6 및 환경은 보존했다. 기본 부팅의 RAW 아이콘과 별도로 이 부팅에서 검증 중이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
 - 첫 DC 차단 때 RTC가 2022년으로 돌아가 Wi-Fi 인증서의 유효 기간 오류가 발생했다. 955086c에서 정상 종료 시각을 복원해 첫 독립 기동을 확인했다. 이후 systemd-timesyncd와 Asia/Seoul을 설정하고 다시 DC를 차단한 뒤 정상 인증과 시각 동기화를 확인했다.
