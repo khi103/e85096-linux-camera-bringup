@@ -5446,3 +5446,7 @@ UART 명령 65개 기록 재생과 잘못된 입력 6개 거부 통과. 다음�
 ## 2026-12-17 13:59 KST · [부팅 전 환경과 실제 사용 세션 확인](archive/20261217-isp-integration_KO.md)
 
 6e17c2ff…에서 종료 차단 작업과 다른 로그인 0, 환경 및 77개 모듈을 확인했다. 다음 명령은 재부팅 없는 check 분기다. 82dddd6 이후 COM12 4/4 RC0. e850-platform-obs-6ef1a86c47e7.json 394ba882874cd4385077f9eecbcb4054cd9639a11ca80e0d98d02916477309a3. 45/45/43°C, 7개 서비스 active, ttyGS0 외 로그인 0, 작업·억제·지연 장치 0, 카메라 유휴, 환경 01b99e84… 유지. 시작 기록 160702 B ce2f6275…, 마지막 순번 2026. e850-isp-trial-reboot와 보드의 카메라 감시기 287b3bef…를 사용한다. 14f5cc0의 코드와 이전 1999개 기록에 28개 대역을 붙여 정상·결함·누락 8조건 통과. check 전용 dry 16줄 최대 911 B, 보드 검사 코드 ad30fa1e0bf4ca37b45a5c00640b831065cdb78ce5fb36d57396655691d6f5d5.
+
+## 2026-12-17 14:01 KST · [실물 정상 재부팅 전 점검 통과](archive/20261217-isp-integration_KO.md)
+
+실물 check에서 PREBOOT_CHECK_OK 2817. 기존 기본 부팅을 저장한 채 독립 FTDI 수신을 먼저 확보해 한 번만 시험 모듈을 선택한다. 아직 전환 전이다. c698fd2 이후 COM12 16/16 RC0 e850-platform-obs-2ef7128b060a.json 3fcdd0a2cfced213f86fa0442f9b19b791b3dbb2c054a4be0dba65106fbfa8ab. 원본과 후보, U-Boot 환경, 커널 기록, 세션·작업 및 동기화 후 I/O 정지 조건 통과. 독립 표본 최고 51°C, Monitor 최고 50°C, 가용 263972 KiB. 기존 acm_external_start의 FTDI 단독 수신 확인 후 최신 부팅 ID·가용 시간 한정으로 재검사한다. 64초 내에 정상 재부팅을 요청하고 fresh countdown 90초 안에서만 1회 UART 입력한다. 기존 사본과 현재 기본 이미지 SHA256·CRC 확인, UART 제어와 셸 컴파일 및 COM12 1줄 최대 731 B dry 통과. 예외 시 강제 RESET·자동 재시도·저장 환경 변경을 하지 않는다. ISP 펌웨어 등록과 촬영은 이 단계에 포함하지 않는다.

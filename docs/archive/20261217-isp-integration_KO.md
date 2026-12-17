@@ -1120,3 +1120,179 @@ PY
 ### 13:59 KST 결과
 
 6e17c2ff…에서 종료 차단 작업과 다른 로그인 0, 환경 및 77개 모듈을 확인했다. 다음 명령은 재부팅 없는 check 분기다. 82dddd6 이후 COM12 4/4 RC0. e850-platform-obs-6ef1a86c47e7.json 394ba882874cd4385077f9eecbcb4054cd9639a11ca80e0d98d02916477309a3. 45/45/43°C, 7개 서비스 active, ttyGS0 외 로그인 0, 작업·억제·지연 장치 0, 카메라 유휴, 환경 01b99e84… 유지. 시작 기록 160702 B ce2f6275…, 마지막 순번 2026. e850-isp-trial-reboot와 보드의 카메라 감시기 287b3bef…를 사용한다. 14f5cc0의 코드와 이전 1999개 기록에 28개 대역을 붙여 정상·결함·누락 8조건 통과. check 전용 dry 16줄 최대 911 B, 보드 검사 코드 ad30fa1e0bf4ca37b45a5c00640b831065cdb78ce5fb36d57396655691d6f5d5.
+
+### 6e17c2ff…에서만 가능한 FTDI 수신 준비와 COM12 정상 재시작 및 시험 모듈 선택
+
+WSL Ubuntu · SHA256 `777da2c3a9f74019adeeea621b6c3d9817adac39fe4ffc6960b1b07fdcd7d408`
+
+```bash
+set -eu
+umask 077
+python3 -I - <<'OUTER'
+from pathlib import Path
+import subprocess as sp,sys,re,time
+body=r'''from pathlib import Path
+import hashlib,re,sys
+from pathlib import Path
+import sys,runpy,inspect,re,hashlib
+assert hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest()=='13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027'
+ns=runpy.run_path(sys.argv[1])
+f,ctx,hdsha=ns['tmu_boot'](True,settled=True,wlan=True,pair_trial=True,pair_install=True,opp_install=True,ports_install=True)
+z,promote,ins,x,mf,new,env=ctx
+t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+import types
+assert hashlib.sha256(env).hexdigest()=='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e'
+g=ns['acm_external_start'].__globals__.copy()
+assert g['PAIR_CRC']['ports']==('2572fbf2','aab39030')
+g['PAIR_CRC']={**g['PAIR_CRC'],'ports':('a9438ca7','f004e89e')}
+lan=inspect.getsource(ns['lan_supply_edit'])
+start=lan.index("    verify('regulator-name', 'vmmc')")
+end=lan.index("    verify('regulator-name', 'vdd_lan')")
+lan=lan[:start]+lan[end:]
+assert 'fdt set' not in lan and 'regulator-always-on' in lan
+exec(lan,g)
+import zlib,json
+private=Path.home()/'.local/share/e850-evidence'
+package=private/'e850-inactive-isp-pair-rpkjujfz'
+candidate=package/'trial-initramfs.cpio.gz'
+firm=private/'e850-early-pair-ct54k0_e/candidate/ov5647.dtb'
+image=Path.home()/'soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/arch/arm64/boot/Image'
+def checked_payload(candidate):
+ data=candidate.read_bytes()
+ assert candidate.resolve()==candidate and len(data)==2769564
+ assert hashlib.sha256(data).hexdigest()=='8f58b2a1113622321269ccfe73fb9fc181473ca2da73c8e2faa016d1f2c6041d' and zlib.crc32(data)==0x2e34bb99
+ return data
+checked_payload(candidate)
+assert len(image.read_bytes())==46926148 and zlib.crc32(image.read_bytes())==0x7ab0f2cf
+assert hashlib.sha256(firm.read_bytes()).hexdigest()=='30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af' and zlib.crc32(firm.read_bytes())==0xa9438ca7
+mani=(package/'manifest.json').read_bytes()
+assert hashlib.sha256(mani).hexdigest()=='3a642dbab2a68b1bec78c859dc94100a51327cd70c7405ce7315834269721a5b'
+alt=json.loads(mani)['target']+'/'
+assert alt=='/opt/e850-isp-32dcebb7-c46d27f2/'
+def replace_one(s,a,b):
+ assert s.count(a)==1,a
+ return s.replace(a,b)
+loader=inspect.getsource(ns['i2c_loaded'])
+loader=replace_one(loader,'    for addr,name,n,crc in files:',"""    need(pair=='ports' and lan_supply and not itmon and files[1:]==((0x8c000000,'ov5647.dtb',161412,'a9438ca7'),(0x8c300000,'trial-initramfs.cpio.gz',2764600,'f004e89e')), 'scoped boot inputs')
+    files=files[:2]+((0x8c300000,'trial-initramfs.cpio.gz',2769564,'2e34bb99'),)
+    for addr,name,n,crc in files:""")
+loader=replace_one(loader,"        text=a.command(fd,f'ext4load", """        if name=='trial-initramfs.cpio.gz':path='"""+alt+"""'+name
+        text=a.command(fd,f'ext4load""")
+loader=replace_one(loader,"        a.note('LAN9514_RAM_FDT_READBACK_PASS' if lan_supply else 'ITMON_PEER_CRC_AND_FDT_PASS '+pair)\n        return 'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'","        a.note('ISP_MODULES_BOOT_CRC_AND_FDT_PASS')\n        return 'booti 0x80000000 0x8c300000:0x2a429c 0x8c000000'")
+exec(loader,g)
+assert g['i2c_loaded'].__globals__['lan_supply_edit'] is g['lan_supply_edit']
+assert promote.env_check(env,saved,new)==[(0,5),(65536,4)]
+assert ns['PAIR_CRC']['ports']==('2572fbf2','aab39030')
+import tempfile,contextlib,os,zipfile,subprocess as sp,time
+from unittest.mock import patch
+entry=ns['acm_external_start']
+base_image=private/'e850-early-ov-edrqir5b/trial-initramfs.cpio.gz'
+assert hashlib.sha256(base_image.read_bytes()).hexdigest()=='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643'
+assert zlib.crc32(base_image.read_bytes())==0x8a763079
+g['acm_payload']=checked_payload
+backup=private/'e850-pre-recovery-ai2ce9e8.zip'
+ns['checked'](backup,'085581c75fae4b1a4dca582603cb9f6c1c2123e2fe74b5281dbffe12fd9e24c1',23144002)
+with zipfile.ZipFile(backup) as zf:
+ assert zf.testzip() is None
+ for n,p,crc in [('boot/Image-r3',Path.home()/'soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/arch/arm64/boot/Image','7ab0f2cf'),('boot/e850-r3-tmu-trial/ov5647.dtb',ns['PORT_ROOT']/'ov5647.dtb','2572fbf2'),('boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz',ns['PORT_ROOT']/'trial-initramfs.cpio.gz','aab39030')]:
+  data=zf.read(n)
+  assert data==p.read_bytes() and zlib.crc32(data)==int(crc,16)
+print('BOOT_ORIGINALS_MATCH',len(env),new['bootcmd'].split()[0],flush=True)
+assert new['e850_dtb']=='ext4load mmc 0:18 8c000000 '+ns['I2C_DTB']+' && test "${filesize}" = 27684'
+assert 'saveenv' not in new['bootcmd']
+ps=Path('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=sp.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+result=Path(tempfile.mkdtemp(dir=private,prefix='e850-isp-once-'))
+def known_frames(data):
+ lines=data.splitlines(keepends=True)
+ if len(lines)!=4 or not all(x.endswith(b'\r\n') for x in lines):return False
+ expr=rb'^\[ *\d+\.\d+\] \[\d+: +kworker/u16:\d+: +\d+\] wlbt: (.*)\r\n$'
+ parts=[re.fullmatch(expr,v) for v in lines]
+ return all(parts) and [m[1] for m in parts]==[
+ b'slsi_rx_event_log_indication: WIFI_EVENT_FW_BEACON_REPORT_REQUEST, Operating Class:0, Measurement Mode:Undefined,Measurement Duration:14',
+ b'slsi_rx_event_log_indication: Received Radio Measurement Frame (Radio Measurement Rep)',
+ b'slsi_wlan_dump_public_action_subtype: Received Radio Measurement Frame (Radio Measurement Req)',
+ b'slsi_wlan_dump_public_action_subtype: Received Radio Measurement Frame (Link Measurement Req)']
+def observed(data):
+ if known_frames(data):return True
+ if not data.endswith(b'\r\n'):return False
+ history=(private/'e850-isp-idle-e75l7xpv.kmsg').read_bytes()
+ assert hashlib.sha256(history).hexdigest()=='1bb53ad424cd542b5397e8a425e7591b0cac61b3a493fe52d508816f5fdbafa0'
+ for line in data.splitlines(keepends=True):
+  x=re.fullmatch(rb'\[ *\d+\.\d+\] \[\d+: +kworker/u16:\d+: +\d+\] (wlbt: slsi_rx_debug: WF_FW_INFO: \|cpu PHY\|id 0x203C\|arg 0x00000003\|count 1\|timestamp) +\d+\|\r\n',line)
+  if not x or history.count(b';'+x[1])<2:return False
+ return bool(data)
+sample=(private/'e850-isp-boot-i637v513/session.log').read_bytes()
+assert hashlib.sha256(sample).hexdigest()=='12f8922344ad01282535780ecb33f3cfc635655ccb18313189b2fcb4582a1077'
+frame=sample.split(b'recovery\n',1)[1]
+assert observed(frame) and not any(observed(b) for b in [frame[:-1],frame+b'Kernel panic\r\n',frame.replace(b'203C',b'203D'),b'',frame.replace(b'0003',b'0004')])
+def quiet_check(log,offset,result,a,fd):
+ if log.tell()!=offset:
+  log.flush()
+  assert observed((result/'session.log').read_bytes()[offset:]),'Unexpected activity'
+  offset=log.tell()
+  a.read_uart(fd,3)
+  assert log.tell()==offset,'No quiet interval'
+record=(private/'e850-isp-boot-_3kb9lt2/session.log').read_bytes()
+assert hashlib.sha256(record).hexdigest()=='406f49a96f58731697b895cdf6824263d71c93164e34e49156f991a6802f8dd1'
+raw=record.split(b'recovery\n',1)[1]
+assert known_frames(raw) and not any(known_frames(b) for b in [raw[:-1],raw+b'Kernel panic\n',raw.replace(b'Rep)',b'bad)'),b'=> ',b'',b'login:'])
+g['quiet_check']=quiet_check
+exec(f.once(inspect.getsource(entry),"need(log.tell()==quiet,'UART still active before external start')","quiet_check(log,quiet,result,a,fd)"),g)
+entry=g['acm_external_start']
+wait_start=g['acm_window']
+console=sys.stdout
+def signal(msg):print(msg,file=console,flush=True)
+signal('PRIVATE '+result.name)
+assert entry.__globals__['acm_payload'] is checked_payload and g['i2c_loaded'].__globals__ is g
+assert 'saveenv' not in loader and 'fdt set' not in lan
+def trigger(a,fd):
+ check='set -eu; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756; test -d /boot/e850-ov-ready-30f86673; cut -d. -f1 /proc/uptime'
+ out=sp.check_output(['ssh.exe','-T','-F',cfg,'-o','StrictHostKeyChecking=yes','-o','BatchMode=yes','e850',check],timeout=12,text=True).splitlines()
+ assert len(out)==1
+ limit=int(out[0])+64
+ signal('FTDI_READY '+str(limit))
+ wait_start(a,fd)
+ signal('FRESH_PROMPT')
+def boot(m,a,fd,new,resume,integration,plan,candidate):
+ m.uart_gate(a,fd,new)
+ cmd=g['i2c_loaded'](a,fd,resume,integration,plan,new,pair='ports',lan_supply=True)
+ assert cmd=='booti 0x80000000 0x8c300000:0x2a429c 0x8c000000'
+ signal('THREE_CRC_FDT_OK')
+ a.send(fd,cmd+'\r')
+ text=a.read_uart(fd,240,lambda v:m.kernel_end(v,'boot'))
+ m.kernel_ok(text)
+ ns['acm_uart_order'](text)
+ signal('KERNEL_ACM_ORDER_OK')
+with (result/'progress.log').open('x') as progress,contextlib.redirect_stdout(progress),patch.dict(entry.__globals__,note=signal,acm_window=trigger,acm_ram_trial=boot):
+ assert entry.__globals__['acm_window'] is trigger and wait_start is not trigger
+ entry(f,ctx,candidate,result,receive_only=False)
+print('RECONNECT_PENDING',flush=True)'''
+compile(body,'controller','exec')
+cmd=['wsl.exe','--distribution','Ubuntu-24.04','--user','root','--exec','/usr/bin/env','HOME='+str(Path.home()),'/usr/bin/python3','-I','-',str(Path('tools/boot-stabilization/e850-ov-functional-trial.py').resolve())]
+proc=sp.Popen(cmd,stdin=sp.PIPE,stdout=sp.PIPE,text=True)
+proc.stdin.write(body)
+proc.stdin.close()
+sent=False
+for line in proc.stdout:
+ print(line.strip(),flush=True)
+ m=re.fullmatch(r'FTDI_READY (\d+)',line.strip())
+ if m:
+  assert not sent and proc.poll()==None
+  sent=True
+  limit=int(m[1])
+  job="set -e\npowershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match \"VID_1D6B&PID_0104\" -and $_.FriendlyName -match \"\\(COM12\\)\" -and $_.Status -eq \"OK\"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains \"COM12\"){ \"ACM_NOT_READY\";exit 4 };\"ACM_READY\"'\npython3 -I - pair live <<'PY'\nimport runpy,hashlib,json,secrets,sys,re,subprocess,os\nfrom pathlib import Path\nos.umask(0o077)\nm=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')\nhelper,preflight,port=m['load']()\ntoken=secrets.token_hex(6)\nboot='6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'\nassert re.fullmatch('[0-9a-f]{64}',boot)\nguard='set -eu; test \"$(id -u)\" = 0 && test \"$(cat /proc/1/comm)\" = systemd && test \"$(tr -d \"\\\\n\" </proc/sys/kernel/random/boot_id | sha256sum | cut -d\" \" -f1)\" = '+boot+' && test \"$(cat /sys/class/udc/13600000.dwc3/state)\" = configured || exit 23; '\nextra=[f'test \"$(sha256sum /run/e850-check-2ef7128b060a/check.py|cut -c1-64)\" = ad30fa1e0bf4ca37b45a5c00640b831065cdb78ce5fb36d57396655691d6f5d5 && systemd-run --unit=e850-isp-once-6e17c2ff --property=RuntimeMaxSec=120 --property=SendSIGKILL=no /usr/bin/python3 -I -B /run/e850-check-2ef7128b060a/check.py restart {boot} {limit}']\nlines=[];marks=[]\nfor s in extra:\n mark='WIFI_CHECK_'+token+'_'+str(len(marks))\n marks.append(mark)\n lines.append(\"( \"+guard+s+\" ); printf '\\\\n%s %s\\\\n' \"+mark+' \"$?\"')\nfor line in lines:\n assert len(line.encode())<=1000\n subprocess.run(['bash','-n','-c',line],check=True)\nlabels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'\nassert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])\nassert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\\nx','bad=0'])\nassert len(marks)==len(extra) and len(set(marks))==len(marks)\nprint('COUNT',len(marks),'MAX',max(map(len,lines)))\nif sys.argv[2]=='dry':sys.exit()\nlabels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'\nrc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)\nres=preflight.parse(rc,stdout,count)\nres['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]\nres['rc']=rc\np=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')\nwith p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)\nprint(p.name,hashlib.sha256(p.read_bytes()).hexdigest())\nprint(rc,res['steps'],*res['details'],sep='\\n')\nif rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)\nPY"
+  job=job.replace('extra=[f', 'limit='+str(limit)+'\nextra=[f')
+  assert proc.poll() is None and 0<limit<10**8
+  result=sp.run(['bash','-c',job],timeout=45)
+  print('CONTROL',result.returncode,flush=True)
+sys.exit(proc.wait())
+OUTER
+```
+
+### 14:01 KST 결과
+
+실물 check에서 PREBOOT_CHECK_OK 2817. 기존 기본 부팅을 저장한 채 독립 FTDI 수신을 먼저 확보해 한 번만 시험 모듈을 선택한다. 아직 전환 전이다. c698fd2 이후 COM12 16/16 RC0 e850-platform-obs-2ef7128b060a.json 3fcdd0a2cfced213f86fa0442f9b19b791b3dbb2c054a4be0dba65106fbfa8ab. 원본과 후보, U-Boot 환경, 커널 기록, 세션·작업 및 동기화 후 I/O 정지 조건 통과. 독립 표본 최고 51°C, Monitor 최고 50°C, 가용 263972 KiB. 기존 acm_external_start의 FTDI 단독 수신 확인 후 최신 부팅 ID·가용 시간 한정으로 재검사한다. 64초 내에 정상 재부팅을 요청하고 fresh countdown 90초 안에서만 1회 UART 입력한다. 기존 사본과 현재 기본 이미지 SHA256·CRC 확인, UART 제어와 셸 컴파일 및 COM12 1줄 최대 731 B dry 통과. 예외 시 강제 RESET·자동 재시도·저장 환경 변경을 하지 않는다. ISP 펌웨어 등록과 촬영은 이 단계에 포함하지 않는다.
