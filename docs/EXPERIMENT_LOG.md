@@ -5438,3 +5438,7 @@ WSL 모의 스트림의 주소 중첩을 수정해 삼성 보정 함수 진입�
 ## 2026-12-17 13:52 KST · [실물 모듈 21개와 격리한 프로필 9개 확인](archive/20261217-isp-integration_KO.md)
 
 실물 6e17c2ff…에서 /opt/e850-isp-32dcebb7-c46d27f2의 비활성 파일 9개와 플랫폼 모듈 21개 검사 통과. 다음은 UART 1회 선택과 부팅 전 점검이다. 현재 부팅은 기존 RAW다. 873a5df 이후 COM12 16/16 RC0, e850-platform-obs-3f17cc10b54c.json 97f2fcf6fa7eff2e471180ab8791d1bbc6bfbe4452de12866140ad71535e5b87. TMU 최대 49°C, ISP_ROOT_STAGE_PASS_21_NO_LOAD, HELD_NO_ACTIVATION 9. 기존 플랫폼의 startup.py·snapshot.ko·authorized는 검증 후 사본을 사용했다. 서비스, HDMI, 두 카메라 모듈과 계획, 시험용 initramfs를 포함해 전부 읽기 대조했다. systemd running, ext4 오류 0, 실제 fimc_is note SHA256 a853f7f2… 불변. 펌웨어·setfile 활성화와 부팅 변경, 장치 열기, ISP 촬영 미실시. 원본은 비공개 WSL, Library 미연결.
+
+## 2026-12-17 13:56 KST · [시험 부팅 명령의 길이와 CRC·경로 확인](archive/20261217-isp-integration_KO.md)
+
+UART 명령 65개 기록 재생과 잘못된 입력 6개 거부 통과. 다음은 실제 사용 중인 세션과 기동 로그의 연속성을 대조한다. 아직 재부팅하지 않았다. 6e7be5d 이후 WSL FTDI 0403:6001이 Attached, /dev/ttyUSB0 확인. COM12와 독립이다. 재생 대역에서 CRC 치환 오류가 났으며 R203으로 구분했다. 저장 환경 01b99e84…, Image-r3 CRC 7ab0f2cf와 DTB a9438ca7 유지. 시험 initramfs는 /opt/e850-isp-32dcebb7-c46d27f2/trial-initramfs.cpio.gz, 0x8c300000~0x8c5a429b, 2769564 B, CRC 2e34bb99. 저장 환경을 수정하지 않는 명령을 재생했다. 원본 973b5119…의 저장 파일 응답만 대역으로 치환했다. 실물 UART 송신은 없었다. COM12 읽기 전용 dry 4줄 최대 927 B.

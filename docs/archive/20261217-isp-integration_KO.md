@@ -663,3 +663,185 @@ PY
 ### 13:52 KST 결과
 
 실물 6e17c2ff…에서 /opt/e850-isp-32dcebb7-c46d27f2의 비활성 파일 9개와 플랫폼 모듈 21개 검사 통과. 다음은 UART 1회 선택과 부팅 전 점검이다. 현재 부팅은 기존 RAW다. 873a5df 이후 COM12 16/16 RC0, e850-platform-obs-3f17cc10b54c.json 97f2fcf6fa7eff2e471180ab8791d1bbc6bfbe4452de12866140ad71535e5b87. TMU 최대 49°C, ISP_ROOT_STAGE_PASS_21_NO_LOAD, HELD_NO_ACTIVATION 9. 기존 플랫폼의 startup.py·snapshot.ko·authorized는 검증 후 사본을 사용했다. 서비스, HDMI, 두 카메라 모듈과 계획, 시험용 initramfs를 포함해 전부 읽기 대조했다. systemd running, ext4 오류 0, 실제 fimc_is note SHA256 a853f7f2… 불변. 펌웨어·setfile 활성화와 부팅 변경, 장치 열기, ISP 촬영 미실시. 원본은 비공개 WSL, Library 미연결.
+
+### FTDI 시험본 로드 명령과 과거 로그 대조 (replay10b)
+
+WSL Ubuntu · SHA256 `9ec73224442d0e454d6aaf534ef5087da2298aee74e60de2a3453ebad7b9d25b`
+
+```bash
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/env HOME="$HOME" /usr/bin/python3 -I - "$PWD/tools/boot-stabilization/e850-ov-functional-trial.py" <<'DRY'
+from pathlib import Path
+import hashlib,re,sys
+from pathlib import Path
+import sys,runpy,inspect,re,hashlib
+assert hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest()=='13268ed412264c0c1564113c6b52055107784c170f8a0d1b580ab6e1259d9027'
+ns=runpy.run_path(sys.argv[1])
+f,ctx,hdsha=ns['tmu_boot'](True,settled=True,wlan=True,pair_trial=True,pair_install=True,opp_install=True,ports_install=True)
+z,promote,ins,x,mf,new,env=ctx
+t,r,cold,prep,integration,r15,prof,plan,manifest,packet,k=z
+base,r20,probe,resume,ctl,e,rr,m,kit,d,a,b,default,saved,expected,deploy,required=x
+import types
+assert hashlib.sha256(env).hexdigest()=='01b99e841cce9f25ade9f25ea70329cb4facb31c3c82b6cffffed53ee095af7e'
+g=ns['acm_external_start'].__globals__.copy()
+assert g['PAIR_CRC']['ports']==('2572fbf2','aab39030')
+g['PAIR_CRC']={**g['PAIR_CRC'],'ports':('a9438ca7','f004e89e')}
+lan=inspect.getsource(ns['lan_supply_edit'])
+start=lan.index("    verify('regulator-name', 'vmmc')")
+end=lan.index("    verify('regulator-name', 'vdd_lan')")
+lan=lan[:start]+lan[end:]
+assert 'fdt set' not in lan and 'regulator-always-on' in lan
+exec(lan,g)
+import zlib,json
+private=Path.home()/'.local/share/e850-evidence'
+package=private/'e850-inactive-isp-pair-rpkjujfz'
+candidate=package/'trial-initramfs.cpio.gz'
+firm=private/'e850-early-pair-ct54k0_e/candidate/ov5647.dtb'
+image=Path.home()/'soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/arch/arm64/boot/Image'
+def checked_payload(candidate):
+ data=candidate.read_bytes()
+ assert candidate.resolve()==candidate and len(data)==2769564
+ assert hashlib.sha256(data).hexdigest()=='8f58b2a1113622321269ccfe73fb9fc181473ca2da73c8e2faa016d1f2c6041d' and zlib.crc32(data)==0x2e34bb99
+ return data
+checked_payload(candidate)
+assert len(image.read_bytes())==46926148 and zlib.crc32(image.read_bytes())==0x7ab0f2cf
+assert hashlib.sha256(firm.read_bytes()).hexdigest()=='30f86673cbcfb891eb19275ae40e70fde1db6843e616deb25d072abb9e49c1af' and zlib.crc32(firm.read_bytes())==0xa9438ca7
+mani=(package/'manifest.json').read_bytes()
+assert hashlib.sha256(mani).hexdigest()=='3a642dbab2a68b1bec78c859dc94100a51327cd70c7405ce7315834269721a5b'
+alt=json.loads(mani)['target']+'/'
+assert alt=='/opt/e850-isp-32dcebb7-c46d27f2/'
+def replace_one(s,a,b):
+ assert s.count(a)==1,a
+ return s.replace(a,b)
+loader=inspect.getsource(ns['i2c_loaded'])
+loader=replace_one(loader,'    for addr,name,n,crc in files:',"""    need(pair=='ports' and lan_supply and not itmon and files[1:]==((0x8c000000,'ov5647.dtb',161412,'a9438ca7'),(0x8c300000,'trial-initramfs.cpio.gz',2764600,'f004e89e')), 'scoped boot inputs')
+    files=files[:2]+((0x8c300000,'trial-initramfs.cpio.gz',2769564,'2e34bb99'),)
+    for addr,name,n,crc in files:""")
+loader=replace_one(loader,"        text=a.command(fd,f'ext4load", """        if name=='trial-initramfs.cpio.gz':path='"""+alt+"""'+name
+        text=a.command(fd,f'ext4load""")
+loader=replace_one(loader,"        a.note('LAN9514_RAM_FDT_READBACK_PASS' if lan_supply else 'ITMON_PEER_CRC_AND_FDT_PASS '+pair)\n        return 'booti 0x80000000 0x8c300000:0x2a2f38 0x8c000000'","        a.note('ISP_MODULES_BOOT_CRC_AND_FDT_PASS')\n        return 'booti 0x80000000 0x8c300000:0x2a429c 0x8c000000'")
+exec(loader,g)
+assert g['i2c_loaded'].__globals__['lan_supply_edit'] is g['lan_supply_edit']
+assert promote.env_check(env,saved,new)==[(0,5),(65536,4)]
+assert ns['PAIR_CRC']['ports']==('2572fbf2','aab39030')
+trial=(Path.home()/'.local/share/e850-evidence/e850-fit-boot-oquzep4j/session.log').read_bytes()
+assert hashlib.sha256(trial).hexdigest()=='973b5119c84d3f73adab1a81ae2e9a79dca48715231f1d490bfa12a8dd9794a4'
+text=trial.decode(errors='replace').replace('\r','')
+parts=text.split('[HOST] U-Boot: ')[1:]
+first=next(i for i,v in enumerate(parts) if v.startswith('ext4load mmc 0:18 80000000 '))
+last=max(i for i,v in enumerate(parts[first:],first) if v.startswith('fdt header\n'))
+records=parts[first:last+1]
+old='/boot/e850-ov-ready-30f86673/'
+active='/boot/e850-r3-tmu-trial/'
+assert sum(s.startswith('ext4load') and old in s for s in records)==2
+# Remap only the explicit trial file, its count, its CRC range and the active DTB path.
+def mapped(s):
+ assert 'saveenv' not in s.split('\n')[0]
+ if s.startswith('ext4load mmc 0:18 8c300000 '):
+  return s.replace(old,alt).replace('2764600 bytes read','2769564 bytes read')
+ if s.startswith('crc32 8c300000 '):
+  return s.replace('2a2f38','2a429c').replace('8c5a2f37','8c5a429b').replace('f004e89e','2e34bb99')
+ return s
+assert sum(r.count('f004e89e') for r in records)==1
+records=[mapped(s) for s in records]
+assert 'f004e89e' not in ''.join(records) and sum(r.count('2e34bb99') for r in records)==1
+assert max(len(s.split('\n')[0]) for s in records)<1024
+key=re.match(r"setenv r([0-9a-f]{4})0 '",records[6])[1]
+from unittest.mock import patch
+def replay(rows):
+ pending=list(rows)
+ def read(fd,line,*args,**kw):
+  assert fd is None and 'saveenv' not in line and 'fdt set' not in line
+  actual,reply=pending.pop(0).split('\n',1)
+  assert actual.replace(old,active)==line,(len(pending),actual.split()[0],line.split()[0])
+  assert '\n=> ' in reply
+  return reply.replace(old,active).split('\n=> ',1)[0]+'\n=> '
+ sim=types.SimpleNamespace(read_env_value=a.read_env_value,command=read,check_crc=a.check_crc,verify_header=a.verify_header,note=lambda _:None)
+ with patch.object(integration,'os',types.SimpleNamespace(urandom=lambda n:bytes.fromhex(key) if n==2 else None)):
+  out=g['i2c_loaded'](sim,None,resume,integration,plan,new,pair='ports',lan_supply=True)
+ assert not pending and out=='booti 0x80000000 0x8c300000:0x2a429c 0x8c000000'
+replay(records)
+print('RAM_REPLAY',len(records),flush=True)
+for crc in ('7ab0f2cf','a9438ca7','2e34bb99'):
+ assert sum(s.count(crc) for s in records)==1
+ try:replay([s.replace(crc,'8a763079') for s in records])
+ except RuntimeError as ex:assert 'CRC/range mismatch' in str(ex)
+ else:raise AssertionError('CRC mismatch')
+for a1,b1 in [('2769564 bytes read','2764600 bytes read'),('8c5a429b','8c5a2f37'),(alt,'/boot/bad-input/')]:
+ failrows=[s.replace(a1,b1) for s in records]
+ assert failrows!=records
+ try:replay(failrows)
+ except (RuntimeError,AssertionError):pass
+ else:raise AssertionError('incorrect boot source, size or range')
+print('REJECT 6/6')
+DRY
+```
+
+### COM12에서 종료 전 조건과 부팅 로그 시작점 읽기
+
+WSL Ubuntu · SHA256 `dfcb75031818bf77bc049dc81504e5a643a494751aad9010b8e0de22c0267805`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for p in /run/e850-platform-startup.kmsg /run/e850-pair-3f17cc10b54c/stage.py /usr/local/libexec/e850-power.py /opt/e850-camera/e850-power.py;do if test -f \"$p\";then echo OBS=ANCHOR:$p:$(stat -c %s.%a.%u.%g.%h \"$p\"):$(sha256sum \"$p\"|cut -c1-64);fi;done;echo OBS=LAST:$(tail -c2000 /run/e850-platform-startup.kmsg|grep -E '^[0-9]+,[0-9]+,[0-9]+,'|tail -1|cut -d, -f2);echo OBS=MEM:$(wc -l </proc/modules);echo OBS=AUTH_FILES:$(test -f /run/e850-camera-startup.kmsg && echo 2||echo 1)","echo OBS=WHO:$(who|awk '{print $2}'|tr -c 'a-zA-Z0-9/.' '_');echo OBS=SESS:$(loginctl list-sessions --no-legend --no-pager|wc -l);echo OBS=JOBS:$(systemctl list-jobs --no-legend --no-pager|wc -l);echo OBS=INHIBIT:$(systemd-inhibit --list --no-legend --no-pager|wc -l);echo OBS=CAM:$(test -e /run/e850-camera/latest && echo ACTIVE ||echo IDLE);echo OBS=BUSY:$(ps -eo comm=|grep -Ec '^(apt|dpkg|dd|rsync|scp|make|vi|vim|nano|mousepad|gedit|emacs|code|firefox|chromium|libreoffice|minicom|screen|sftp-server)$'||true);echo OBS=DEFER:$(wc -l </sys/kernel/debug/devices_deferred)","for u in e850-platform e850-wifi e850-access e850-xfce@e850 e850-camera@e850 e850-camera-icon@e850 e850-poweroff.socket;do echo OBS=UNIT:$u:$(systemctl is-active \"$u\");done;echo OBS=TAINT:$(cat /proc/sys/kernel/tainted);echo OBS=BOOTENV:$(head -c131072 /dev/mmcblk0boot1|sha256sum|cut -c1-64);echo OBS=BOOTRO:$(cat /sys/block/mmcblk0boot1/force_ro);echo OBS=KINFO:$(test -L /sys/bus/platform/devices/debug-kinfo/driver && echo present||echo absent)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+replay10b → replay10 · SHA256 `3d55596355b13424ac06c9c56ea35b68da802026b9e55eeac4b72d5445101959`
+
+```diff
+--- replay10b
++++ replay10
+@@ -70,7 +70,5 @@
+  if s.startswith('crc32 8c300000 '):
+-  return s.replace('2a2f38','2a429c').replace('8c5a2f37','8c5a429b').replace('f004e89e','2e34bb99')
++  return s.replace('2a2f38','2a429c').replace('8c5a2f37','8c5a429b').replace('2e34bb99','2e34bb99')
+  return s
+-assert sum(r.count('f004e89e') for r in records)==1
+ records=[mapped(s) for s in records]
+-assert 'f004e89e' not in ''.join(records) and sum(r.count('2e34bb99') for r in records)==1
+ assert max(len(s.split('\n')[0]) for s in records)<1024
+@@ -92,3 +90,3 @@
+ print('RAM_REPLAY',len(records),flush=True)
+-for crc in ('7ab0f2cf','a9438ca7','2e34bb99'):
++for crc in ('7ab0f2cf','a9438ca7','f004e89e'):
+  assert sum(s.count(crc) for s in records)==1
+```
+
+### 13:56 KST 결과
+
+UART 명령 65개 기록 재생과 잘못된 입력 6개 거부 통과. 다음은 실제 사용 중인 세션과 기동 로그의 연속성을 대조한다. 아직 재부팅하지 않았다. 6e7be5d 이후 WSL FTDI 0403:6001이 Attached, /dev/ttyUSB0 확인. COM12와 독립이다. 재생 대역에서 CRC 치환 오류가 났으며 R203으로 구분했다. 저장 환경 01b99e84…, Image-r3 CRC 7ab0f2cf와 DTB a9438ca7 유지. 시험 initramfs는 /opt/e850-isp-32dcebb7-c46d27f2/trial-initramfs.cpio.gz, 0x8c300000~0x8c5a429b, 2769564 B, CRC 2e34bb99. 저장 환경을 수정하지 않는 명령을 재생했다. 원본 973b5119…의 저장 파일 응답만 대역으로 치환했다. 실물 UART 송신은 없었다. COM12 읽기 전용 dry 4줄 최대 927 B.
