@@ -5776,3 +5776,22 @@ f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장�
 ## 2026-12-17 18:26 KST · [실물 ISP 연속 영상과 RAW 복귀 통과](archive/20261217-isp-vblank_KO.md)
 
 실물 1517cafd 후보에서 VTS 1050을 읽고 ISP 643/643, Xfce 418회·21.029105초·서로 다른 세 표본 일치, 닫은 뒤 RAW 62/62·화면 60회·3.010676초를 확인했다. 두 세션 모두 정상 반환, 최대 56°C이다. 기본 부팅 전환 전에 증거를 회수한다. 208ad10. e850-platform-obs-3c914b320b57.json e7ba6d016a646762f997d7b1993830e1dd3f1faa2fc21e6e64219e16f0f1d9ef. e850-isp-ftdi-mktb07j_.log 13927 B 8cd8fa2261ae8aafcdb394af591f8412fef732070e8b543bb66aa9d157f0b83b. CSI_ROUTED 139 4 한 번, ISP_RELEASED 643 643 420 22106482 56000 0 [690000] 4023, CAM_REQUEST 650000 670000 670000, CAM_RELEASE 650000, RELEASED 62 62 3.219 55000 4346. 연속 기록 6b4a4acdb1e007f32ab33ec6875ff01417b27aa302f7763c70d3699b763236e2. 커널 패닉·BUG·ITMON·SysMMU·ext4 오류·CSIS 문자열 FTDI에서 0건. 자동 화면 관측은 PC에서 사용자가 클릭하는 독립 검증과 구분한다.
+
+## 2026-12-17 18:30 KST · [센서와 PC 표시 실측 및 전환 검사](archive/20261217-isp-vblank_KO.md)
+
+643쌍의 하드웨어 완료와 PM·IRQ 복원, SSH·VNC 각 1개를 확인했다. 저장된 부팅 환경을 유지하며 두 디렉터리를 교환하기 전 최종 상태를 확인한다. eb90252. e850-platform-obs-1af533a3fa8f.json 14780c6ccedb8b75c8b1ffd03bf34743e1d8f6118d8434c65e280985de3d544d. 3XP와 M0P F1~643, 21.401초, 중앙 간격 33.371 ms, 단계 차 중앙 8.440 ms, 최대 20.484 ms, 16 ms 이상 13개. CSI·3AA1·ISP0·MCS0 FS=FE=643, MCS DMA 643. 종료 후 4개 IRQ 모두 0-7, sensor1·IS suspended 0, DVFS 1, /lib/firmware, printk 8 4 1 7, 서비스 재기동 0회, 온도 42/42/40°C. Xfce 주기 중앙 48.33 ms 최대 111.28 ms. 2회 EPIPE 이전의 442와 812를 포함해 2560개 원문 중복 일치, 통합 #0~4353 누락 0, SHA256 f07dcab4c05ac1a4efedc3cfb907ff1805dd7d8f18be684e8c60f1df48dc762d. WSL 일반 사용자에서 tmu_boot가 요구한 FTDI 접근권 때문에 실제 WSL root로 과거 기록 재생, 수신 양성·실패 4개 확인, 실물 전환 전 모의 복귀·덮어쓰기 거부·오류 3개 거부 및 39개 최대 962 B. 실제 제어기 SHA256 6f4ba425f690a95f573c2cd3bba0c5b5f87f5cd49a1bebd9bc85f43c7db76bdb. 실물 check는 교환하지 않는다. 별도 restart에서만 20개씩 두 묶음을 검증하고 원자 교환한다. 개인 영상·원본 로그 보존 위치와 SHA256은 아래와 같다. Library 연결은 확인되지 않았다.
+
+```text
+e850-isp-observation-fd_2r0x4 471040 9230cc7a2b84275f8a06c5a1c3b3efbae2a14df5935d4d775bcffe77e2dd2b60
+continuity.kmsg 299142 6b4a4acdb1e007f32ab33ec6875ff01417b27aa302f7763c70d3699b763236e2
+after.kmsg 157237 64dce8c417687e99fcc590801007d27fb13153e8ff6a507efa6b85aa525303c7
+service.log 859 ce6785e33eea41e38cee59ee12be6c365ab78ecfbb8d8c3a3e9afb9ab0fd23eb
+check.py.log 494 bc106bc53d269daf3e8a4d4e26e693454a91b6bac8b7b1199670335fe599fabe
+display.txt 251 368ccd51278b795a7a3fcfa254e6ce012bbce163cba048f71d2d0aadb4317214
+PRIVATE e850-isp-boot-xfce-__iy6kne
+display.json 5852 fb35cddb6a558cc1bf0f88328f54a9a967dbc04de6d98da7d490ed62db54c6fc
+raw.json 840 f855a197c32ee269bda28fd8c936b4c57c120fa19d1dcdf3757dbc4228d309d9
+4.ppm 921615 0f87c1eb9467ddb4bb3c236761aea4f717ce79c9efeb0f7f215d102573eb8ed6
+90.ppm 921615 96bf2dedeea8f229c4a83a5b598a0fb9de0ede91f97a0e18c6aa2ca66448c20e
+280.ppm 921615 598cb1ba8660562535c198b62a9aedffe4d8caee8c2b1f74c59dabf33275e94c
+```

@@ -1,6 +1,6 @@
 # 최종 실습 가이드의 기능 검증 증거
 
-[2026-12-17 실물 서비스 전환](archive/20261217-isp-service_KO.md)에서 ISP 1886요청, Xfce 601회, RAW 62개와 두 소켓 재대기를 확인했다. [후속 복구](archive/20261217-isp-default_KO.md)에서는 정상 기본 부팅, ext4 복구 완료와 오류 0, PC SSH 터널과 VNC 재접속을 확인했다. 최초 패닉의 원인은 미확보이며 별도 EMS 루프는 원문 22075줄과 실제 바이너리로 확인했다. 초기 ISP 자동 서비스는 검증 중이다.
+[21초 ISP와 RAW 전환](archive/20261217-isp-vblank_KO.md)에서 WSL e850-isp-observation-fd_2r0x4 및 e850-isp-boot-xfce-__iy6kne/xfce에 기록했다. 208ad10, 640×480, 3XP/M0P 643쌍, ISP 표시 19.830 fps, RAW 표시 19.597 fps, X11 4·90·280번 표본 3개, 최고 56°C, IRQ·PM 복귀 및 PC VNC 연결 확인. 이전 60 fps의 [성공 구간](archive/20261217-isp-service_KO.md)과 [지연 실패](archive/20261217-isp-default_KO.md)는 별도로 보존한다. 최종 DC 기동과 사용자의 아이콘 조작 증거는 아직 없다.
 
 [15:00 KST 단일 ISP 실측](archive/20261217-isp-eof_KO.md) cae1eba. e850-isp-observation-zq0rfc8q/frame/m0p.nv12, m0p.ppm, review.json은 M0P 1번 프레임의 전달 성공과 화질 실패를 함께 보여준다. tail.kmsg #2592~2631과 health.json에서 수직 소거 구간 설정과 FS/FE 정합, CAM 복귀를 확인한다. 보고서의 오류 분석에 사용하며 정상 컬러 예시로 쓰지 않는다. 원본은 비공개로 보존한다.
 

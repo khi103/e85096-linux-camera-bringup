@@ -1,6 +1,6 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[기본 부팅 통합 후보](archive/20261217-isp-default_KO.md)의 initramfs는 `f0f430e3…`이며 EMS `15a52fb7…`, 기존 OV5647 ISP 드라이버 쌍 `32dcebb7…`·`dc79716a…`, 카메라 서비스 `ac358ea4…`를 사용한다. 구형 비활성 시험본 4개의 동일 DVS 파일은 공간 절약용으로만 공유한다. 두 복구본과 기본 부팅에는 별개 파일이 있다. 공유 경로에 덮어쓰지 않는다.
+[30 fps 실물 후보](archive/20261217-isp-vblank_KO.md)는 1517cafd… initramfs, EMS 15a52fb7…, fimc-is 32dcebb7…, OV5647 CIS 25a25ef3…, e850-isp.py e273b0b6…이다. 원래 60 fps 후보 f0f430e3…의 3AA 지연을 분리해 ISP 진입 때만 VTS를 1050으로 바꿨다. RAW는 기존 모드다. 저장된 기본 프로필 교환과 networkd의 링크 소유권 분리는 아직 검증 전이다.
 
 [별도 ISP 시험 부팅](archive/20261217-isp-eof_KO.md)은 Image-r3 및 DTB 30f86673…를 유지한다. b6609ba6… 기반 시험 initramfs f2083f3a…의 1회 바인드로 fimc-is 32dcebb7…와 CIS dc79716a…를 조합한다. 직접 작성한 [종료 동기화](../tools/boot-stabilization/ov5647-isp-frame-end.patch)는 이 CIS에만 적용했다. [제어 라이브러리](../tools/desktop/e850-isp-frame.c) da588f06…는 이전과 같은 d8ac4d82…에 4700 K 컬러 제어 52 B f433a78d…와 TONEMAP_MODE_FAST를 사용한다. 아래 수동 곡선 입력은 이전 시험에 해당한다. 실물 출력의 화질 불량으로 배포 대상에서 보류했다.
 
