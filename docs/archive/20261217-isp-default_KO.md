@@ -567,3 +567,58 @@ PY
 ### 17:00 KST 결과
 
 177b226 읽기 전송에서 Windows가 75초를 넘겼다. 이전 작업 4be3dd49e9f4를 재실행하지 않고 상태와 종료 로그를 회수한다. COM12 시작 확인 후 e850-wifi-recovery-reboot.py invoke(post=True)에서 TimeoutExpired. 보드 실패로 판정할 근거는 없으며 응답 JSON은 생성되지 않았다. R220 대역에서 불완전 STEP, 인수 비노출, 복원 확인. 사후 조회 건식 2개 최대 805자. WSL에서 e850-early-pair-ct54k0_e 20개 원본 대조, initramfs와 두 JSON만 변경. 새 목록 정렬·압축 JSON SHA256 28060cd346ad31e254f5eedf9fefb035a3e1988271698bbc613a35f22a2b183c. 실제 적용 전이다.
+
+### Windows·WSL에서 연결 상태만 확인
+
+WSL Ubuntu · SHA256 `8281b048b8eba302b37a4e4bc4863f34b6fc4b8441c5e200d6c8184b1fd5a629`
+
+```bash
+set -e
+for f in /sys/bus/usb/devices/1-1/{idVendor,idProduct,authorized,speed,power/runtime_status} /sys/class/tty/ttyUSB0/dev;do if [ -r "$f" ];then echo "${f##*/}=$(cat "$f")";fi;done
+if [ -c /dev/ttyUSB0 ];then stat -c '%F %a %u.%g' /dev/ttyUSB0;fi
+powershell.exe -NoProfile -NonInteractive -Command '
+$ErrorActionPreference="Stop"
+$devices = @(Get-PnpDevice -PresentOnly)
+foreach($d in $devices) {
+ if ($d.InstanceId -match "VID_(1D6B&PID_0104|0403&PID_6001|0000&PID_0002)") {
+  $tag=$Matches[1]
+  "DEVICE "+$tag+" "+$d.Class+" "+$d.Status+" "+$d.Problem
+ }
+}
+"COM12 "+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+usbipd list | ForEach-Object { if ($_ -match "^([0-9-]+)\s+(0403:6001|1d6b:0104|0000:0002)\s+.+?\s{2,}(Attached|Shared|Not shared)\s*$") { "BUS "+$Matches[1]+" "+$Matches[2]+" "+$Matches[3] } }
+$ssh = @(Get-Process -Name ssh -ErrorAction SilentlyContinue)
+$vnc = @(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+"SSH "+$ssh.Count+" VIEWER "+$vnc.Count
+Get-NetTCPConnection -ErrorAction Stop | Where-Object { $ssh.Id -contains $_.OwningProcess -or $vnc.Id -contains $_.OwningProcess } | Group-Object State | ForEach-Object {"LINK "+$_.Name+" "+$_.Count}
+'
+wsl.exe --distribution Ubuntu-24.04 --user root --exec /usr/bin/stat -c '%F %a %u.%g' /dev/ttyUSB0
+```
+
+### 기존 등록 대상과 호스트 키를 강제한 SSH 오류 분류
+
+WSL Ubuntu · SHA256 `19adb4b8c14e7d4fbf2c1bcb4b2848a13c5778c54a7c97a8071f5da5bd67c884`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+import re
+dest=s.check_output(['ssh.exe','-G','-F',cfg,'e850'],stderr=s.DEVNULL,timeout=8)
+p=re.findall(rb'(?m)^hostname ([^\r\n ]+)',dest)
+port=re.findall(rb'(?m)^port ([0-9]+)',dest)
+assert len(p)==1 and port==[b'22']
+r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','-o','ConnectionAttempts=1','-o','ConnectTimeout=6','e850','test "$(id -u)" = 1000 && head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64'],capture_output=True,timeout=14)
+tags=[x for x in ('timed out','refused','reset','no route','denied','host key','could not resolve','closed','unreachable','banner') if x in r.stderr.decode(errors='replace').lower()]
+print('SSH',r.returncode,len(r.stderr),tags,'BOOT_SAME',r.stdout.strip()==b'73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d','BOOT_HASH',bool(re.fullmatch(rb'[0-9a-f]{64}',r.stdout.strip())))
+PY
+```
+
+### 17:02 KST 결과
+
+c49de04 후 SSH 255, COM12 PnP 열거 성공 직후 OPEN:IOException으로 명령 전송 전 중단. 저장 변경을 보류하고 Windows와 FTDI 경로를 확인한다. e850-platform-obs-0c48b1bdbc93.json SHA256 3951e4e749f817269c6f9db02fca44767766684466bb89dd773a86545afaee8b, STEP 0개. SSH stderr 69 B만으로 원인을 단정할 수 없다. PnP, USBIP, 기존 연결 상태와 확인된 호스트 키를 사용해 검사한다. 전원·RESET·재연결은 수행하지 않는다.

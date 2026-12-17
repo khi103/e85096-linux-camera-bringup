@@ -5642,3 +5642,7 @@ bb280dd의 이력 생성 오류를 실제 실행 전에 발견해 원문 두 개
 ## 2026-12-17 17:00 KST · [보드 실행과 Windows 전송 분리](archive/20261217-isp-default_KO.md)
 
 177b226 읽기 전송에서 Windows가 75초를 넘겼다. 이전 작업 4be3dd49e9f4를 재실행하지 않고 상태와 종료 로그를 회수한다. COM12 시작 확인 후 e850-wifi-recovery-reboot.py invoke(post=True)에서 TimeoutExpired. 보드 실패로 판정할 근거는 없으며 응답 JSON은 생성되지 않았다. R220 대역에서 불완전 STEP, 인수 비노출, 복원 확인. 사후 조회 건식 2개 최대 805자. WSL에서 e850-early-pair-ct54k0_e 20개 원본 대조, initramfs와 두 JSON만 변경. 새 목록 정렬·압축 JSON SHA256 28060cd346ad31e254f5eedf9fefb035a3e1988271698bbc613a35f22a2b183c. 실제 적용 전이다.
+
+## 2026-12-17 17:02 KST · [관리 연결 상태 확인](archive/20261217-isp-default_KO.md)
+
+c49de04 후 SSH 255, COM12 PnP 열거 성공 직후 OPEN:IOException으로 명령 전송 전 중단. 저장 변경을 보류하고 Windows와 FTDI 경로를 확인한다. e850-platform-obs-0c48b1bdbc93.json SHA256 3951e4e749f817269c6f9db02fca44767766684466bb89dd773a86545afaee8b, STEP 0개. SSH stderr 69 B만으로 원인을 단정할 수 없다. PnP, USBIP, 기존 연결 상태와 확인된 호스트 키를 사용해 검사한다. 전원·RESET·재연결은 수행하지 않는다.
