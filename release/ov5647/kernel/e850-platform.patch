@@ -1,0 +1,3436 @@
+diff --git a/drivers/cpufreq/exynos-acme.c b/drivers/cpufreq/exynos-acme.c
+index f4e768060058ed99fbb8b7bb735754351da3dbea..3a285ce62a7919138ddb5b7fb2017bb064bf090b 100644
+--- a/drivers/cpufreq/exynos-acme.c
++++ b/drivers/cpufreq/exynos-acme.c
+@@ -439,0 +440,30 @@ static int exynos_cpufreq_offline(struct cpufreq_policy *policy)
++/* Resolve schedutil requests before passing them to ACME or the DM.
++ * Never advertise a frequency outside the current policy to the governor.
++ */
++static unsigned int exynos_cpufreq_resolve_freq(struct cpufreq_policy *policy,
++					       unsigned int target_freq)
++{
++	struct cpufreq_frequency_table *pos;
++	unsigned int min_khz = READ_ONCE(policy->min);
++	unsigned int max_khz = READ_ONCE(policy->max);
++	unsigned int freq, best = 0;
++	int idx, selected = -1;
++
++	cpufreq_for_each_valid_entry_idx(pos, policy->freq_table, idx) {
++		freq = pos->frequency;
++		if (freq < min_khz || freq > max_khz)
++			continue;
++		if (selected < 0 || (best < target_freq && freq > best) ||
++		    (freq >= target_freq && freq < best)) {
++			best = freq;
++			selected = idx;
++		}
++	}
++
++	if (unlikely(selected < 0))
++		return 0;
++
++	policy->cached_resolved_idx = selected;
++	return best;
++}
++
+@@ -445,0 +476 @@ static struct cpufreq_driver exynos_driver = {
++	.resolve_freq	= exynos_cpufreq_resolve_freq,
+@@ -866 +897,2 @@ static int init_dm(struct exynos_cpufreq_domain *domain,
+-		cur_freq = exynos_cpufreq_get(cpumask_any(&domain->cpus));
++		/* init_domain() has not linked this domain into domains yet. */
++		cur_freq = get_freq(domain);
+@@ -915 +947,3 @@ static int init_dm(struct exynos_cpufreq_domain *domain,
+-	return register_exynos_dm_freq_scaler(domain->dm_type, dm_scaler);
++	/* Constraints must precede boot QoS. Publish the callback per policy. */
++	domain->dm_ready = true;
++	return 0;
+@@ -1090,0 +1125,12 @@ static int exynos_cpufreq_policy_notifier(struct notifier_block *nb,
++	/*
++	 * A sibling's boot QoS can already enter DM. Only expose this
++	 * scaler once cpufreq_online() has published our per-CPU policy.
++	 * Keep the original cooling and QoS paths even on a DM error.
++	 */
++	if (domain->dm_ready) {
++		ret = register_exynos_dm_freq_scaler(domain->dm_type, dm_scaler);
++		if (ret)
++			pr_err("domain%d: DM scaler registration failed (%d)\n",
++			       domain->id, ret);
++	}
++
+diff --git a/drivers/cpufreq/exynos-acme.h b/drivers/cpufreq/exynos-acme.h
+index 8ea3ace50b6a49893638173893d718466727e623..927aad796ee18659f947be98601baea6107a2687 100644
+--- a/drivers/cpufreq/exynos-acme.h
++++ b/drivers/cpufreq/exynos-acme.h
+@@ -83,0 +84 @@ struct exynos_cpufreq_domain {
++	bool				dm_ready;
+diff --git a/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c b/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c
+index 4c8caa04e10dc98a15ebbfee40c67902754bd6fc..75855dc411a5bafcf989e2d45f53472f22eaf3ed 100644
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-3aa.c
+@@ -552,0 +553,5 @@ static int is_hw_3aa_shot(struct is_hw_ip *hw_ip, struct is_frame *frame,
++	if (frame->shot && !frame->shot->ctl.aa.aeTargetFpsRange[0]) {
++		mserr_hw("zero minimum target fps", instance, hw_ip);
++		return -EINVAL;
++	}
++
+@@ -793,2 +798,4 @@ config:
+-		if (ret)
+-			mserr_hw("set_ctrl fail", instance, hw_ip);
++		if (ret) {
++			mserr_hw("set_ctrl fail (%d)", instance, hw_ip, ret);
++			goto restore_dma;
++		}
+@@ -810,0 +818 @@ config:
++restore_dma:
+@@ -816 +824,2 @@ config:
+-	set_bit(HW_CONFIG, &hw_ip->state);
++	if (!ret)
++		set_bit(HW_CONFIG, &hw_ip->state);
+@@ -1029,0 +1039,2 @@ static int is_hw_3aa_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong hw
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -1034,0 +1046,2 @@ static int is_hw_3aa_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong hw
++		if (ret)
++			return ret;
+@@ -1073,0 +1087,2 @@ static int is_hw_3aa_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++	if (scenario >= IS_MAX_SCENARIO)
++		return -EINVAL;
+@@ -1086,0 +1102,4 @@ static int is_hw_3aa_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++	if (setfile_index >= BITS_PER_LONG ||
++	    !test_bit(setfile_index, &hw_3aa->lib[instance].tune_count))
++		return -EINVAL;
++
+@@ -1093,0 +1113,2 @@ static int is_hw_3aa_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++		if (!cal_addr)
++			return -EINVAL;
+@@ -1096,0 +1118,2 @@ static int is_hw_3aa_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++		if (ret)
++			return ret;
+@@ -1110 +1133 @@ static int is_hw_3aa_delete_setfile(struct is_hw_ip *hw_ip, u32 instance,
+-	int i, ret = 0;
++	int i, err, ret = 0;
+@@ -1129,0 +1153,2 @@ static int is_hw_3aa_delete_setfile(struct is_hw_ip *hw_ip, u32 instance,
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -1132 +1157 @@ static int is_hw_3aa_delete_setfile(struct is_hw_ip *hw_ip, u32 instance,
+-			ret = is_lib_isp_delete_tune_set(&hw_3aa->lib[instance],
++			err = is_lib_isp_delete_tune_set(&hw_3aa->lib[instance],
+@@ -1133,0 +1159,5 @@ static int is_hw_3aa_delete_setfile(struct is_hw_ip *hw_ip, u32 instance,
++			if (err) {
++				if (!ret)
++					ret = err;
++				continue;
++			}
+diff --git a/drivers/media/platform/exynos/camera/hardware/is-hw-control.c b/drivers/media/platform/exynos/camera/hardware/is-hw-control.c
+index db454312586b2085b6269ba3835820248a770540..62a82f3a829b26c2dbc41faf82fd8bf40f4d3ce9 100644
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-control.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-control.c
+@@ -2700 +2700 @@ static int parse_setfile_info(struct is_hw_ip *hw_ip,
+-	setfile->using_count = (u32)*(ulong *)(base + (num_ips * blk_size));
++	setfile->using_count = *(u32 *)(base + (num_ips * blk_size));
+@@ -2891 +2891 @@ int is_hardware_load_setfile(struct is_hardware *hardware, ulong addr,
+-	ulong setfile_table_idx = 0;
++	const u32 *counts;
+@@ -2893 +2892,0 @@ int is_hardware_load_setfile(struct is_hardware *hardware, ulong addr,
+-	enum exynos_sensor_position sensor_position;
+@@ -2908 +2907 @@ int is_hardware_load_setfile(struct is_hardware *hardware, ulong addr,
+-	sensor_position = hardware->sensor_position[instance];
++	counts = (const u32 *)header.num_setfile_base;
+@@ -2927,6 +2925,0 @@ int is_hardware_load_setfile(struct is_hardware *hardware, ulong addr,
+-				if (hw_slot) {
+-					unsigned long base = header.num_setfile_base;
+-					size_t blk_size = sizeof(u32);
+-
+-					setfile_table_idx = (u32)*(ulong *)(base + (ip * blk_size));
+-				}
+@@ -2947,3 +2939,0 @@ int is_hardware_load_setfile(struct is_hardware *hardware, ulong addr,
+-
+-			/* set setfile table idx for next setfile_table base */
+-			setfile_table_idx = (ulong)hw_ip->setfile[sensor_position].using_count;
+@@ -2952,5 +2942,2 @@ int is_hardware_load_setfile(struct is_hardware *hardware, ulong addr,
+-		/* increase setfile table base even though there is no valid HW slot */
+-		if (hw_ip)
+-			setfile_table_entry += setfile_table_idx;
+-		else
+-			setfile_table_entry++;
++		/* A skipped IP still owns its full group of table entries. */
++		setfile_table_entry += counts[ip];
+diff --git a/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c b/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c
+index 9b5ba552153b5e3917d41cf9069ca2da1443d1b1..e393bed33a6e1e351f2c14805a78bdb6d47b2ed9 100644
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-isp.c
+@@ -754,2 +754,4 @@ config:
+-		if (ret)
+-			mserr_hw("set_ctrl fail", instance, hw_ip);
++		if (ret) {
++			mserr_hw("set_ctrl fail (%d)", instance, hw_ip, ret);
++			return ret;
++		}
+@@ -792 +794,2 @@ config:
+-	set_bit(HW_CONFIG, &hw_ip->state);
++	if (!ret)
++		set_bit(HW_CONFIG, &hw_ip->state);
+@@ -919,0 +923,2 @@ static int is_hw_isp_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong hw
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -924,0 +930,2 @@ static int is_hw_isp_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong hw
++		if (ret)
++			return ret;
+@@ -965,0 +973,2 @@ static int is_hw_isp_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++	if (scenario >= IS_MAX_SCENARIO)
++		return -EINVAL;
+@@ -978,0 +988,4 @@ static int is_hw_isp_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++	if (setfile_index >= BITS_PER_LONG ||
++	    !test_bit(setfile_index, &hw_isp->lib[instance].tune_count))
++		return -EINVAL;
++
+@@ -987 +1000 @@ static int is_hw_isp_delete_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong
+-	int i, ret = 0;
++	int i, err, ret = 0;
+@@ -1016,0 +1030,2 @@ static int is_hw_isp_delete_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong
++	if (setfile->using_count > BITS_PER_LONG)
++		return -E2BIG;
+@@ -1019 +1034 @@ static int is_hw_isp_delete_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong
+-			ret = is_lib_isp_delete_tune_set(&hw_isp->lib[instance],
++			err = is_lib_isp_delete_tune_set(&hw_isp->lib[instance],
+@@ -1020,0 +1036,5 @@ static int is_hw_isp_delete_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong
++			if (err) {
++				if (!ret)
++					ret = err;
++				continue;
++			}
+diff --git a/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c b/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c
+index 7e6b57def8ef8b70527f88968fa292ec43410c1f..0ace1ff3f0aecbd3da3c6ce44f8f73ca17134ef3 100644
+--- a/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c
++++ b/drivers/media/platform/exynos/camera/hardware/is-hw-mcscaler-v3.c
+@@ -758,0 +759,2 @@ static int is_hw_mcsc_shot(struct is_hw_ip *hw_ip, struct is_frame *frame,
++	if (instance >= IS_STREAM_COUNT || !hw_mcsc || !hw_ip->region[instance])
++		return -EINVAL;
+@@ -796 +798 @@ static int is_hw_mcsc_shot(struct is_hw_ip *hw_ip, struct is_frame *frame,
+-	is_hw_mcsc_update_param(hw_ip, mcs_param, instance);
++	ret = is_hw_mcsc_update_param(hw_ip, mcs_param, instance);
+@@ -798,0 +801,2 @@ static int is_hw_mcsc_shot(struct is_hw_ip *hw_ip, struct is_frame *frame,
++	if (ret)
++		return ret;
+@@ -907,0 +912,2 @@ int is_hw_mcsc_update_register(struct is_hw_ip *hw_ip,
++	if (ret)
++		return ret;
+@@ -909,0 +916,2 @@ int is_hw_mcsc_update_register(struct is_hw_ip *hw_ip,
++	if (ret)
++		return ret;
+@@ -910,0 +919,2 @@ int is_hw_mcsc_update_register(struct is_hw_ip *hw_ip,
++	if (ret)
++		return ret;
+@@ -911,0 +922,2 @@ int is_hw_mcsc_update_register(struct is_hw_ip *hw_ip,
++	if (ret)
++		return ret;
+@@ -912,0 +925,2 @@ int is_hw_mcsc_update_register(struct is_hw_ip *hw_ip,
++	if (ret)
++		return ret;
+@@ -913,0 +928,2 @@ int is_hw_mcsc_update_register(struct is_hw_ip *hw_ip,
++	if (ret)
++		return ret;
+@@ -924,0 +941 @@ int is_hw_mcsc_update_param(struct is_hw_ip *hw_ip,
++	u32 position;
+@@ -934,0 +952,18 @@ int is_hw_mcsc_update_param(struct is_hw_ip *hw_ip,
++	/* The coefficient and clamp paths both dereference cur_setfile. */
++	if (!hw_mcsc || instance >= IS_STREAM_COUNT ||
++	    cap->max_output > ARRAY_SIZE(param->output))
++		return -EINVAL;
++	position = hw_ip->hardware->sensor_position[instance];
++	if (position >= SENSOR_POSITION_MAX ||
++	    !test_bit(HW_TUNESET, &hw_ip->state) ||
++	    !hw_mcsc->cur_setfile[position][instance]) {
++		mserr_hw("no selected MCSC tuning for position %u", instance, hw_ip, position);
++		return -EINVAL;
++	}
++	for (i = MCSC_OUTPUT0; i < cap->max_output; i++) {
++		if (test_bit(i, &hw_mcsc->out_en) &&
++		    param->output[i].dma_cmd != DMA_OUTPUT_COMMAND_DISABLE &&
++		    param->output[i].yuv_range >= ARRAY_SIZE(hw_mcsc->cur_setfile[position][instance]->sc_bchs))
++			return -EINVAL;
++	}
++
+@@ -941,2 +976,6 @@ int is_hw_mcsc_update_param(struct is_hw_ip *hw_ip,
+-	ret |= is_hw_mcsc_otf_input(hw_ip, &param->input, instance);
+-	ret |= is_hw_mcsc_dma_input(hw_ip, &param->input, instance);
++	ret = is_hw_mcsc_otf_input(hw_ip, &param->input, instance);
++	if (ret)
++		goto out;
++	ret = is_hw_mcsc_dma_input(hw_ip, &param->input, instance);
++	if (ret)
++		goto out;
+@@ -947 +986,3 @@ int is_hw_mcsc_update_param(struct is_hw_ip *hw_ip,
+-		ret |= is_hw_mcsc_update_register(hw_ip, param, i, instance);
++		ret = is_hw_mcsc_update_register(hw_ip, param, i, instance);
++		if (ret)
++			goto out;
+@@ -959 +1000 @@ int is_hw_mcsc_update_param(struct is_hw_ip *hw_ip,
+-	ret |= is_hw_mcsc_hwfc_mode(hw_ip, &param->input, hwfc_output_ids, dma_output_ids, instance);
++	ret = is_hw_mcsc_hwfc_mode(hw_ip, &param->input, hwfc_output_ids, dma_output_ids, instance);
+@@ -962,0 +1004 @@ int is_hw_mcsc_update_param(struct is_hw_ip *hw_ip,
++out:
+@@ -1050 +1092 @@ static int is_hw_mcsc_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong h
+-	struct hw_mcsc_setfile *setfile_addr;
++	u32 version;
+@@ -1071,0 +1114,2 @@ static int is_hw_mcsc_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong h
++	if ((u32)sensor_position >= SENSOR_POSITION_MAX)
++		return -EINVAL;
+@@ -1087,11 +1131,3 @@ static int is_hw_mcsc_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong h
+-	if (setfile->table[0].size != sizeof(struct hw_mcsc_setfile))
+-		mswarn_hw("tuneset size(%x) is not matched to setfile structure size(%lx)",
+-			instance, hw_ip, setfile->table[0].size,
+-			sizeof(struct hw_mcsc_setfile));
+-
+-	/* copy MCSC setfile set */
+-	setfile_addr = (struct hw_mcsc_setfile *)setfile->table[0].addr;
+-	memcpy(hw_mcsc->setfile[sensor_position], setfile_addr,
+-		sizeof(struct hw_mcsc_setfile) * setfile->using_count);
+-
+-	/* check each setfile Magic numbers */
++	/* Verify every entry before publishing any scaler parameters. */
++	if (!setfile->using_count || setfile->using_count > IS_MAX_SETFILE)
++		return -EINVAL;
+@@ -1099 +1135 @@ static int is_hw_mcsc_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong h
+-		setfile_addr = &hw_mcsc->setfile[sensor_position][setfile_index];
++		const void *src = (const void *)setfile->table[setfile_index].addr;
+@@ -1101 +1137,7 @@ static int is_hw_mcsc_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong h
+-		if (setfile_addr->setfile_version != MCSC_SETFILE_VERSION) {
++		if (!src || setfile->table[setfile_index].size != sizeof(struct hw_mcsc_setfile)) {
++			mserr_hw("invalid MCSC entry %d, size %u", instance, hw_ip,
++				setfile_index, setfile->table[setfile_index].size);
++			return -EINVAL;
++		}
++		memcpy(&version, src, sizeof(version));
++		if (version != MCSC_SETFILE_VERSION) {
+@@ -1103,2 +1145 @@ static int is_hw_mcsc_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong h
+-				instance, hw_ip, setfile_index,
+-				setfile_addr->setfile_version);
++				instance, hw_ip, setfile_index, version);
+@@ -1108,0 +1150,5 @@ static int is_hw_mcsc_load_setfile(struct is_hw_ip *hw_ip, u32 instance, ulong h
++	for (setfile_index = 0; setfile_index < setfile->using_count; setfile_index++)
++		memcpy(&hw_mcsc->setfile[sensor_position][setfile_index],
++			(const void *)setfile->table[setfile_index].addr,
++			sizeof(struct hw_mcsc_setfile));
++
+@@ -1142,0 +1189,2 @@ static int is_hw_mcsc_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++	if ((u32)sensor_position >= SENSOR_POSITION_MAX)
++		return -EINVAL;
+@@ -1144,0 +1193,2 @@ static int is_hw_mcsc_apply_setfile(struct is_hw_ip *hw_ip, u32 scenario,
++	if (scenario >= IS_MAX_SCENARIO || !test_bit(HW_TUNESET, &hw_ip->state))
++		return -EINVAL;
+@@ -3054 +3104,5 @@ int is_hw_mcsc_restore(struct is_hw_ip *hw_ip, u32 instance)
+-	is_hw_mcsc_reset(hw_ip, instance);
++	if (!hw_mcsc || !hw_mcsc->back_param || instance >= IS_STREAM_COUNT)
++		return -EINVAL;
++	ret = is_hw_mcsc_reset(hw_ip, instance);
++	if (ret)
++		return ret;
+@@ -3060 +3114,3 @@ int is_hw_mcsc_restore(struct is_hw_ip *hw_ip, u32 instance)
+-	is_hw_mcsc_update_param(hw_ip, &param->mcs, instance);
++	ret = is_hw_mcsc_update_param(hw_ip, &param->mcs, instance);
++	if (ret)
++		return ret;
+diff --git a/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c b/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c
+index 3a8468cd0a547b134615c3e343ec897f4c10c7fb..965ac209fcfca2a9dd06d1f452569c4d197ba5f9 100644
+--- a/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c
++++ b/drivers/media/platform/exynos/camera/interface/is-interface-ddk.c
+@@ -666 +666,12 @@ int __nocfi is_lib_isp_set_ctrl(struct is_hw_ip *hw_ip,
+-	return 0;
++	/* Only these callers cancel before dispatching a rejected shot. */
++	switch (hw_ip->id) {
++	case DEV_HW_3AA0:
++	case DEV_HW_3AA1:
++	case DEV_HW_3AA2:
++	case DEV_HW_3AA3:
++	case DEV_HW_ISP0:
++	case DEV_HW_ISP1:
++		return ret;
++	default:
++		return 0;
++	}
+@@ -847 +858 @@ int __nocfi is_lib_isp_load_cal_data(struct is_lib_isp *this,
+-	char version[32];
++	char version[IS_CAL_VER_SIZE] = { 0 };
+@@ -854,2 +865,3 @@ int __nocfi is_lib_isp_load_cal_data(struct is_lib_isp *this,
+-	memcpy(version, (void *)(addr + 0x20), (IS_CAL_VER_SIZE - 1));
+-	version[IS_CAL_VER_SIZE] = '\0';
++	if (!addr)
++		return -EINVAL;
++	memcpy(version, (void *)(addr + 0x20), sizeof(version) - 1);
+@@ -860 +872 @@ int __nocfi is_lib_isp_load_cal_data(struct is_lib_isp *this,
+-		err_lib("apply_tune_set fail (%d)", ret);
++		err_lib("load_cal_data fail (%d)", ret);
+@@ -879 +891 @@ int __nocfi is_lib_isp_get_cal_data(struct is_lib_isp *this,
+-		err_lib("apply_tune_set fail (%d)", ret);
++		err_lib("get_cal_data fail (%d)", ret);
+diff --git a/drivers/media/platform/exynos/camera/interface/is-interface-library.c b/drivers/media/platform/exynos/camera/interface/is-interface-library.c
+index d5bd0c80026a7580bbcdfbec1812da14834b1b64..22fb40aefd36177a7659b9159b802505d374b965 100644
+--- a/drivers/media/platform/exynos/camera/interface/is-interface-library.c
++++ b/drivers/media/platform/exynos/camera/interface/is-interface-library.c
+@@ -2510 +2510 @@ int __nocfi is_load_ddk_bin(int loadType)
+-	struct is_binary bin;
++	struct is_binary bin, original;
+@@ -2515 +2514,0 @@ int __nocfi is_load_ddk_bin(int loadType)
+-	size_t bin_size;
+@@ -2523 +2522 @@ int __nocfi is_load_ddk_bin(int loadType)
+-	bin_size = VRA_LIB_SIZE + DDK_LIB_SIZE;
++	const size_t bin_size = VRA_LIB_SIZE + DDK_LIB_SIZE;
+@@ -2525 +2524 @@ int __nocfi is_load_ddk_bin(int loadType)
+-	bin_size = DDK_LIB_SIZE;
++	const size_t bin_size = DDK_LIB_SIZE;
+@@ -2561,0 +2561,10 @@ int __nocfi is_load_ddk_bin(int loadType)
++	/* The CDH-adjusted view never owns the allocation. */
++	original = bin;
++#if !defined(USE_TZ_CONTROLLED_MEM_ATTRIBUTE) && defined(USE_CDH_BINARY)
++	if (!bin.data || bin.size <= CDH_SIZE) {
++		err_lib("DDK header incomplete (%zu)", bin.size);
++		release_binary(&original);
++		return -EINVAL;
++	}
++#endif
++
+@@ -2569,0 +2579,12 @@ int __nocfi is_load_ddk_bin(int loadType)
++	/* The copy must cover the code, and a reload also skips CDH. */
++	if (!bin.data || bin.size > bin_size ||
++	    bin.size <= CAMERA_BINARY_DDK_DATA_OFFSET ||
++	    (loadType == BINARY_LOAD_DATA &&
++	     (bin.size <= CAMERA_BINARY_DDK_DATA_OFFSET + CDH_SIZE ||
++	      bin.size < CAMERA_BINARY_VRA_DATA_OFFSET + CDH_SIZE + CAMERA_BINARY_VRA_DATA_SIZE)) ||
++	    (loadType != BINARY_LOAD_ALL && loadType != BINARY_LOAD_DATA)) {
++		err_lib("invalid DDK payload (%zu, type %d)", bin.size, loadType);
++		release_binary(&original);
++		return -EINVAL;
++	}
++
+@@ -2592 +2613 @@ int __nocfi is_load_ddk_bin(int loadType)
+-			return ret;
++			goto fail;
+@@ -2599 +2620 @@ int __nocfi is_load_ddk_bin(int loadType)
+-			return ret;
++			goto fail;
+@@ -2628 +2649 @@ int __nocfi is_load_ddk_bin(int loadType)
+-			return ret;
++			goto fail;
+@@ -2635 +2656 @@ int __nocfi is_load_ddk_bin(int loadType)
+-			return ret;
++			goto fail;
+@@ -2671 +2692 @@ int __nocfi is_load_ddk_bin(int loadType)
+-	release_binary(&bin);
++	release_binary(&original);
+@@ -2685 +2706 @@ int __nocfi is_load_ddk_bin(int loadType)
+-			goto fail;
++			return ret;
+@@ -2715 +2736 @@ fail:
+-	release_binary(&bin);
++	release_binary(&original);
+@@ -2820,0 +2842,8 @@ int __nocfi is_load_rta_bin(int loadType)
++	if (!bin.data || bin.size <= CAMERA_BINARY_RTA_DATA_OFFSET ||
++	    bin.size > RTA_LIB_SIZE ||
++	    (loadType != BINARY_LOAD_ALL && loadType != BINARY_LOAD_DATA)) {
++		err_lib("invalid RTA payload (%zu, type %d)", bin.size, loadType);
++		release_binary(&bin);
++		return -EINVAL;
++	}
++
+@@ -2837 +2866 @@ int __nocfi is_load_rta_bin(int loadType)
+-			return ret;
++			goto fail;
+@@ -2863 +2892 @@ int __nocfi is_load_rta_bin(int loadType)
+-			return ret;
++			goto fail;
+@@ -2901 +2930 @@ int __nocfi is_load_rta_bin(int loadType)
+-			goto fail;
++			return ret;
+diff --git a/drivers/media/platform/exynos/camera/is-core.c b/drivers/media/platform/exynos/camera/is-core.c
+index 6d57b5a4b0f95717dea30bf0fa65dd72743d09fb..7d4d88a2b27fce073ee72c3f4e9800474b23cbe9 100644
+--- a/drivers/media/platform/exynos/camera/is-core.c
++++ b/drivers/media/platform/exynos/camera/is-core.c
+@@ -64,0 +65,2 @@ struct device *is_dev = NULL;
++/* Internal readiness publication; no struct ABI change. */
++bool e850_camera_core_probe_ready;
+@@ -1104,0 +1107 @@ static int is_probe(struct platform_device *pdev)
++	smp_store_release(&e850_camera_core_probe_ready, false);
+@@ -1595,0 +1599,2 @@ static int is_probe(struct platform_device *pdev)
++	smp_store_release(&e850_camera_core_probe_ready, true);
++	probe_info("E850_CAMERA_CORE_READY\n");
+@@ -1647,0 +1653 @@ static void is_shutdown(struct platform_device *pdev)
++	smp_store_release(&e850_camera_core_probe_ready, false);
+diff --git a/drivers/media/platform/exynos/camera/is-device-csi_v4.c b/drivers/media/platform/exynos/camera/is-device-csi_v4.c
+index fb7146642f281b74a8fc32270d6f1178e44bbd83..8616d5c201c80aa835e92470b218f1bcb748135b 100644
+--- a/drivers/media/platform/exynos/camera/is-device-csi_v4.c
++++ b/drivers/media/platform/exynos/camera/is-device-csi_v4.c
+@@ -397,0 +398 @@ static void csis_check_vc_dma_buf(struct is_device_csi *csi)
++	struct is_device_sensor *sensor = v4l2_get_subdev_hostdata(*csi->subdev);
+@@ -418 +419,2 @@ static void csis_check_vc_dma_buf(struct is_device_csi *csi)
+-				if (frame && frame->result) {
++				if (frame && frame->result && !(vc == CSI_VIRTUAL_CH_0 &&
++				    e850_raw_sensor_only(sensor) && dma_subdev == &sensor->ssvc0)) {
+@@ -471 +473 @@ static void csis_flush_vc_buf_done(struct is_device_csi *csi, u32 vc,
+-	device = container_of(csi->subdev, struct is_device_sensor, subdev_csi);
++	device = v4l2_get_subdev_hostdata(*csi->subdev);
+@@ -486 +487,0 @@ static void csis_flush_vc_buf_done(struct is_device_csi *csi, u32 vc,
+-	FIMC_BUG_VOID(!ldr_framemgr);
+@@ -487,0 +489,35 @@ static void csis_flush_vc_buf_done(struct is_device_csi *csi, u32 vc,
++	FIMC_BUG_VOID(!vctx);
++
++	/* Return existing RAW bypass buffers, not arbitrary leaderless nodes. */
++	if (vc == CSI_VIRTUAL_CH_0 && e850_raw_sensor_only(device) &&
++	    dma_subdev == &device->ssvc0 && !dma_subdev->leader) {
++		u32 left = framemgr->num_frames;
++		while (left--) {
++			bool associated = false;
++			u32 index = 0, fcount = 0;
++
++			framemgr_e_barrier_irqs(framemgr, 0, flags);
++			frame = peek_frame(framemgr, target);
++			if (!frame) {
++				framemgr_x_barrier_irqr(framemgr, 0, flags);
++				break;
++			}
++			if (target == FS_PROCESS) {
++				if (frame->stream) {
++					index = frame->stream->findex;
++					fcount = frame->stream->fcount;
++					associated = true;
++				} else {
++					merr("RAW VC0 flush missing stream association", csi);
++				}
++			}
++			trans_frame(framemgr, frame, FS_COMPLETE);
++			CALL_VOPS(vctx, done, frame->index, state);
++			framemgr_x_barrier_irqr(framemgr, 0, flags);
++			if (associated)
++				e850_raw_vc0_done(device, index, fcount, true);
++		}
++		return;
++	}
++
++	FIMC_BUG_VOID(!ldr_framemgr);
+@@ -723,0 +760,3 @@ static void csi_dma_tag(struct v4l2_subdev *subdev,
++	struct is_device_sensor *sensor = v4l2_get_subdev_hostdata(subdev);
++	bool raw_done = false;
++	u32 raw_index = 0, raw_fcount = 0;
+@@ -754,0 +794,12 @@ static void csi_dma_tag(struct v4l2_subdev *subdev,
++			if (vc == CSI_VIRTUAL_CH_0 && e850_raw_sensor_only(sensor) &&
++			    f_subdev == &sensor->ssvc0 && !f_subdev->leader) {
++				if (frame->stream) {
++					raw_index = frame->stream->findex;
++					raw_fcount = frame->stream->fcount;
++					raw_done = true;
++				} else {
++					merr("RAW VC0 completed without stream association", csi);
++					frame->result = IS_SHOT_UNPROCESSED;
++				}
++			}
++
+@@ -770,0 +822,3 @@ static void csi_dma_tag(struct v4l2_subdev *subdev,
++		if (raw_done)
++			e850_raw_vc0_done(sensor, raw_index, raw_fcount,
++				done_state == VB2_BUF_STATE_ERROR);
+@@ -1032,0 +1087 @@ static void csi_err_handle(struct is_device_csi *csi)
++	struct is_device_sensor *sensor = v4l2_get_subdev_hostdata(*csi->subdev);
+@@ -1045 +1100,16 @@ static void csi_err_handle(struct is_device_csi *csi)
+-			csis_flush_vc_buf_done(csi, vc, FS_PROCESS, VB2_BUF_STATE_ERROR);
++			if (vc == CSI_VIRTUAL_CH_0 && e850_raw_sensor_only(sensor) &&
++			    dma_subdev == &sensor->ssvc0 && !dma_subdev->leader) {
++				struct is_framemgr *fm = GET_SUBDEV_FRAMEMGR(dma_subdev);
++				struct is_frame *frame;
++				unsigned long flags;
++				/* Mark error, retain DMA ownership until DMA done or stop. */
++				if (fm) {
++					framemgr_e_barrier_irqs(fm, 0, flags);
++					frame = peek_frame(fm, FS_PROCESS);
++					if (frame)
++						frame->result = IS_SHOT_CORRUPTED_FRAME;
++					framemgr_x_barrier_irqr(fm, 0, flags);
++				}
++			} else {
++				csis_flush_vc_buf_done(csi, vc, FS_PROCESS, VB2_BUF_STATE_ERROR);
++			}
+@@ -2542,0 +2613 @@ static int csi_s_buffer(struct v4l2_subdev *subdev, void *buf, unsigned int *siz
++	struct is_device_sensor *sensor;
+@@ -2544,0 +2616 @@ static int csi_s_buffer(struct v4l2_subdev *subdev, void *buf, unsigned int *siz
++	sensor = v4l2_get_subdev_hostdata(subdev);
+@@ -2553 +2625,3 @@ static int csi_s_buffer(struct v4l2_subdev *subdev, void *buf, unsigned int *siz
+-	if (!test_bit(CSIS_DMA_ENABLE, &csi->state))
++	if (!test_bit(CSIS_DMA_ENABLE, &csi->state)) {
++		if (e850_raw_sensor_only(sensor))
++			ret = -EINVAL;
+@@ -2554,0 +2629 @@ static int csi_s_buffer(struct v4l2_subdev *subdev, void *buf, unsigned int *siz
++	}
+@@ -2573,0 +2649,18 @@ static int csi_s_buffer(struct v4l2_subdev *subdev, void *buf, unsigned int *siz
++	if (vc == CSI_VIRTUAL_CH_0 && e850_raw_sensor_only(sensor) &&
++	    dma_subdev == &sensor->ssvc0 && !dma_subdev->leader) {
++		/* Caller owns the VC framemgr lock. Never publish an unarmed frame. */
++		if (frame->state != FS_REQUEST ||
++		    test_bit(IS_SUBDEV_VOTF_USE, &dma_subdev->state))
++			return -EINVAL;
++		if (!test_bit(CSIS_START_STREAM, &csi->state) ||
++		    framemgr->queued_count[FS_PROCESS] ||
++		    csi_hw_g_output_dma_enable(csi->vc_reg[csi->scm][vc], vc) ||
++		    csi_hw_g_output_cur_dma_enable(csi->vc_reg[csi->scm][vc], vc))
++			return -EAGAIN;
++		csi_s_buf_addr(csi, frame, vc);
++		csi_s_output_dma(csi, vc, true);
++		csi->cur_dma_enable[vc] = 1;
++		trans_frame(framemgr, frame, FS_PROCESS);
++		return 0;
++	}
++
+diff --git a/drivers/media/platform/exynos/camera/is-device-ischain.c b/drivers/media/platform/exynos/camera/is-device-ischain.c
+index a5c93e9db20dca14a4b763b89a87913ba04d6f39..76b7bff1d9c9cb8a67349b1fc8fef39f793dea37 100644
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -50,0 +51 @@
++#include "is-interface-library.h"
+@@ -60,0 +62 @@
++#include "is-dvfs-name.h"
+@@ -883,0 +886,115 @@ void is_ischain_savefirm(struct is_device_ischain *this)
++/* Check the complete file before giving the first IP its tuning data. */
++static int e850_setfile_layout(const struct is_binary *bin)
++{
++	const union __setfile_header *h = bin->data;
++	const struct __setfile_table_entry *entry;
++	const u32 *counts;
++	u32 ips, scenarios, start, ip, i;
++	size_t pos, payload, bytes = bin->size;
++
++	if (!h || bytes < sizeof(h->magic_number))
++		return -EINVAL;
++	if (h->magic_number == SET_FILE_MAGIC_NUMBER) {
++		pos = sizeof(h->ver_3);
++		if (bytes < pos)
++			return -EINVAL;
++		ips = h->ver_3.subip_num;
++		scenarios = h->ver_3.scenario_num;
++		start = h->ver_3.setfile_offset;
++		if (ips > 32)
++			return -EINVAL;
++	} else if (h->magic_number == SET_FILE_MAGIC_NUMBER - 1) {
++		pos = sizeof(h->ver_2);
++		if (bytes < pos)
++			return -EINVAL;
++		ips = h->ver_2.subip_num;
++		scenarios = h->ver_2.scenario_num;
++		start = h->ver_2.setfile_offset;
++		if (ips < 3 || ips > 6)
++			return -EINVAL;
++	} else {
++		return -EINVAL;
++	}
++
++	if (!ips || !scenarios || scenarios > IS_MAX_SCENARIO || start > bytes)
++		return -EINVAL;
++	pos += ips * scenarios * sizeof(u32);
++	if (pos + ips * sizeof(u32) > start)
++		return -EINVAL;
++
++	counts = bin->data + pos;
++	pos += ips * sizeof(u32);
++	payload = bytes - start;
++	for (ip = 0; ip < ips; ip++) {
++		if (counts[ip] > IS_MAX_SETFILE ||
++		    counts[ip] > (start - pos) / sizeof(*entry))
++			return -EINVAL;
++		entry = bin->data + pos;
++		for (i = 0; i < counts[ip]; i++) {
++			if (entry[i].offset > payload ||
++			    entry[i].size > payload - entry[i].offset)
++				return -EINVAL;
++		}
++		pos += counts[ip] * sizeof(*entry);
++	}
++	return 0;
++}
++
++/* erd850 85a9df0, ISV8 PF01. TuneSetApply can report an incomplete
++ * read without changing its return value. Check both 3AA entries before
++ * power and again on the bytes that will be copied for this sensor.
++ */
++static int e850_setfile_input(const struct is_binary *bin, int ov5647)
++{
++	const union __setfile_header *h = bin->data;
++	const struct __setfile_table_entry *entry;
++	const u32 *map, *counts;
++	const unsigned char *p;
++	static const u32 sizes[] = { 327440, 327440, 972, 60, 60 };
++	u32 i, j, offset = 0;
++	int ret;
++
++	if (ov5647 && ((ulong)bin->data & 3))
++		return -EINVAL;
++	ret = e850_setfile_layout(bin);
++	if (ret || !ov5647)
++		return ret;
++
++	/* Only this sensor's reviewed SIRC R2.02.00 profile is supported. */
++	if (bin->size != 656956 || h->magic_number != SET_FILE_MAGIC_NUMBER ||
++	    h->ver_3.designed_bit != 0x608 ||
++	    memcmp(h->ver_3.version_code, "ISV8", 4) ||
++	    memcmp(h->ver_3.revision_code, "PF01", 4) ||
++	    h->ver_3.scenario_num != 70 || h->ver_3.subip_num != 3 ||
++	    h->ver_3.setfile_offset != 920)
++		return -EINVAL;
++
++	map = bin->data + sizeof(h->ver_3);
++	counts = map + 3 * 70;
++	if (counts[0] != 2 || counts[1] != 1 || counts[2] != 2)
++		return -EINVAL;
++	for (i = 0; i < 3; i++)
++		for (j = 0; j < 70; j++)
++			if (map[i * 70 + j] >= counts[i])
++				return -EINVAL;
++	entry = (const void *)(counts + 3);
++	for (i = 0; i < ARRAY_SIZE(sizes); i++) {
++		if (entry[i].offset != offset || entry[i].size != sizes[i])
++			return -EINVAL;
++		offset += sizes[i];
++	}
++
++	for (i = 0; i < counts[0]; i++) {
++		u32 header[2];
++
++		p = bin->data + h->ver_3.setfile_offset + entry[i].offset;
++		memcpy(header, p, sizeof(header));
++		if (header[0] != 0x35700068 || header[1] != 327429 ||
++		    memcmp(p + sizeof(header), "SIRC-ISP-SDK-R2.02.00",
++			   sizeof("SIRC-ISP-SDK-R2.02.00")) ||
++		    memcmp(p + entry[i].size - 3, "\0\0\0", 3))
++			return -EINVAL;
++	}
++	return 0;
++}
++
+@@ -913,0 +1031,19 @@ static int is_ischain_loadsetf(struct is_device_ischain *device,
++	if (ret) {
++		merr("setfile request failed (%d)", device, ret);
++		goto out;
++	}
++
++	if (!bin.data || !bin.size) {
++		ret = -EINVAL;
++		goto release;
++	}
++	if (bin.size > SETFILE_SIZE) {
++		ret = -EFBIG;
++		goto release;
++	}
++
++	ret = e850_setfile_input(&bin, module->sensor_id == SENSOR_NAME_OV5647);
++	if (ret) {
++		merr("invalid setfile layout (%d)", device, ret);
++		goto release;
++	}
+@@ -919,0 +1056 @@ static int is_ischain_loadsetf(struct is_device_ischain *device,
++release:
+@@ -926 +1063 @@ out:
+-		minfo("Camera: the Setfile were applied successfully.\n", device);
++		minfo("Camera: setfile copied for tuning.\n", device);
+@@ -1241,0 +1379 @@ static int is_itf_setfile(struct is_device_ischain *device,
++		ret = -EINVAL;
+@@ -1357 +1495 @@ int is_itf_stream_on(struct is_device_ischain *device)
+-				static_ctrl->scenarios[static_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(static_ctrl));
+@@ -2572 +2710 @@ int is_ischain_g_ddk_setfile_version(struct is_device_ischain *device,
+-	int position;
++	const char *ddk, *setfile;
+@@ -2574,0 +2713,12 @@ int is_ischain_g_ddk_setfile_version(struct is_device_ischain *device,
++	/* The 3AA node can be open before a sensor or tuning is bound. */
++	if (!device || !user_ptr)
++		return -EINVAL;
++	if (!test_bit(IS_ISCHAIN_OPEN, &device->state) ||
++	    !test_bit(IS_ISCHAIN_INIT, &device->state) ||
++	    IS_ERR_OR_NULL(device->sensor))
++		return -EAGAIN;
++	ddk = get_binary_version(IS_BIN_LIBRARY, IS_BIN_LIB_HINT_DDK);
++	setfile = get_binary_version(IS_BIN_SETFILE, device->sensor->position);
++	if (!ddk || !setfile || !ddk[0] || !setfile[0])
++		return -ENODATA;
++
+@@ -2582,3 +2732,2 @@ int is_ischain_g_ddk_setfile_version(struct is_device_ischain *device,
+-	strncpy(version_info->ddk_version, get_binary_version(IS_BIN_LIBRARY, IS_BIN_LIB_HINT_DDK), 60);
+-	position = device->sensor->position;
+-	strncpy(version_info->setfile_version, get_binary_version(IS_BIN_SETFILE, position), 60);
++	strscpy(version_info->ddk_version, ddk, sizeof(version_info->ddk_version));
++	strscpy(version_info->setfile_version, setfile, sizeof(version_info->setfile_version));
+@@ -2588 +2737,2 @@ int is_ischain_g_ddk_setfile_version(struct is_device_ischain *device,
+-	ret = copy_to_user(user_ptr, version_info, sizeof(struct ddk_setfile_ver));
++	if (copy_to_user(user_ptr, version_info, sizeof(*version_info)))
++		ret = -EFAULT;
+@@ -2781,0 +2932,64 @@ int is_ischain_probe(struct is_device_ischain *device,
++/* Only the single-front E850 OV5647 profile has this input contract.
++ * Check before opening the device manager or requesting power and BTS.
++ * Do not retain a borrowed firmware pointer or replace the load-time checks.
++ */
++static int e850_ov5647_isp_inputs(struct is_device_ischain *device)
++{
++#if IS_ENABLED(CONFIG_CAMERA_CIS_OV5647_OBJ) && defined(USE_ONE_BINARY) && \
++	defined(USE_RTA_BINARY) && defined(USE_CDH_BINARY) && \
++	!defined(USE_TZ_CONTROLLED_MEM_ATTRIBUTE) && !defined(CAMERA_FW_LOADING_FROM)
++	struct is_core *core = platform_get_drvdata(device->pdev);
++	struct is_vender_specific *priv;
++#ifndef DISABLE_SETFILE
++	struct is_binary bin;
++	int ret;
++	unsigned int i;
++	static const struct {
++		const char *path;
++		const char *name;
++		size_t min_bytes;
++		size_t max_bytes;
++	} inputs[] = {
++		{ IS_SETFILE_SDCARD_PATH, "setfile_ov5647.bin", 1, SETFILE_SIZE },
++		{ IS_ISP_LIB_SDCARD_PATH, IS_ISP_LIB, CDH_SIZE + CAMERA_BINARY_DDK_DATA_OFFSET + 1,
++		  CDH_SIZE + VRA_LIB_SIZE + DDK_LIB_SIZE },
++		{ IS_ISP_LIB_SDCARD_PATH, IS_RTA_LIB, CAMERA_BINARY_RTA_DATA_OFFSET + 1, RTA_LIB_SIZE },
++	};
++
++#endif
++	if (!core || !core->vender.private_data)
++		return -ENODEV;
++	priv = core->vender.private_data;
++	if (priv->front_sensor_id != SENSOR_NAME_OV5647 || priv->rear_sensor_id ||
++	    priv->rear2_sensor_id || priv->rear3_sensor_id ||
++	    priv->rear4_sensor_id || priv->front2_sensor_id)
++		return 0;
++
++#ifdef DISABLE_SETFILE
++	/* No load/apply means no MCSC coefficients or clamp selection. */
++	merr("OV5647 ISP requires an MCSC tuning selection", device);
++	return -EOPNOTSUPP;
++#else
++
++	for (i = 0; i < ARRAY_SIZE(inputs); i++) {
++		setup_binary_loader(&bin, 3, -EAGAIN, NULL, NULL);
++		ret = request_binary(&bin, inputs[i].path, inputs[i].name, &device->pdev->dev);
++		if (!ret) {
++			if (!bin.data || bin.size < inputs[i].min_bytes)
++				ret = -EINVAL;
++			else if (bin.size > inputs[i].max_bytes)
++				ret = -EFBIG;
++			else if (!i)
++				ret = e850_setfile_input(&bin, 1);
++			release_binary(&bin);
++		}
++		if (ret) {
++			merr("ISP input %s unavailable before power (%d)", device, inputs[i].name, ret);
++			return ret;
++		}
++	}
++#endif
++#endif
++	return 0;
++}
++
+@@ -2794,0 +3009,4 @@ static int is_ischain_open(struct is_device_ischain *device)
++	ret = e850_ov5647_isp_inputs(device);
++	if (ret)
++		return ret;
++
+@@ -4598 +4816,3 @@ const struct is_queue_ops is_ischain_ypp_ops = {
+-int is_ischain_mcs_open(struct is_device_ischain *device,
++static DEFINE_MUTEX(e850_mcs_lifecycle_lock);
++
++static int e850_mcs_open_locked(struct is_device_ischain *device,
+@@ -4642 +4862,12 @@ err_group_open:
+-int is_ischain_mcs_close(struct is_device_ischain *device,
++int is_ischain_mcs_open(struct is_device_ischain *device,
++	struct is_video_ctx *vctx)
++{
++	int ret;
++
++	mutex_lock(&e850_mcs_lifecycle_lock);
++	ret = e850_mcs_open_locked(device, vctx);
++	mutex_unlock(&e850_mcs_lifecycle_lock);
++	return ret;
++}
++
++static int e850_mcs_close_locked(struct is_device_ischain *device,
+@@ -4653,0 +4885,5 @@ int is_ischain_mcs_close(struct is_device_ischain *device,
++	if (!test_bit(IS_GROUP_OPEN, &group->state) ||
++	    group->id >= GROUP_ID_MAX || group->leader.vctx != vctx) {
++		merr("MCS close does not own open group", device);
++		return -EINVAL;
++	}
+@@ -4695,0 +4932,11 @@ int is_ischain_mcs_close(struct is_device_ischain *device,
++int is_ischain_mcs_close(struct is_device_ischain *device,
++	struct is_video_ctx *vctx)
++{
++	int ret;
++
++	mutex_lock(&e850_mcs_lifecycle_lock);
++	ret = e850_mcs_close_locked(device, vctx);
++	mutex_unlock(&e850_mcs_lifecycle_lock);
++	return ret;
++}
++
+diff --git a/drivers/media/platform/exynos/camera/is-device-sensor.h b/drivers/media/platform/exynos/camera/is-device-sensor.h
+index bd9b32d3bd6399582376a4454c6226f88a6b66d4..0db35496cb0e714f2e390a84c6456df828250a2b 100644
+--- a/drivers/media/platform/exynos/camera/is-device-sensor.h
++++ b/drivers/media/platform/exynos/camera/is-device-sensor.h
+@@ -512,0 +513,3 @@ int is_sensor_front_stop(struct is_device_sensor *device);
++bool e850_raw_sensor_only(struct is_device_sensor *device);
++void e850_raw_vc0_done(struct is_device_sensor *device, u32 index,
++	u32 fcount, bool failed);
+diff --git a/drivers/media/platform/exynos/camera/is-device-sensor_v2.c b/drivers/media/platform/exynos/camera/is-device-sensor_v2.c
+index c1410cb521a5ab116f1ad9a2c986834035dc4988..55c4d22c638682981cf5116a57193450a50759a3 100644
+--- a/drivers/media/platform/exynos/camera/is-device-sensor_v2.c
++++ b/drivers/media/platform/exynos/camera/is-device-sensor_v2.c
+@@ -40,0 +41 @@
++extern bool e850_camera_core_probe_ready;
+@@ -47,0 +49 @@
++#include "is-dvfs-name.h"
+@@ -836,0 +839,83 @@ IS_TIMER_FUNC(is_sensor_dtp)
++/* Sensor-only OV5647 topology established by the existing RAW bypass. */
++bool e850_raw_sensor_only(struct is_device_sensor *device)
++{
++	struct is_group *group;
++
++	if (!device || device->sensor_id != SENSOR_NAME_OV5647 ||
++	    device->ischain)
++		return false;
++	group = &device->group_sensor;
++	return group->id < GROUP_ID_MAX &&
++		group->device_type == IS_DEVICE_SENSOR &&
++		group->head == group && group->tail == group &&
++		!group->child && group->device &&
++		group->device->sensor == device &&
++		test_bit(IS_GROUP_OPEN, &group->state);
++}
++
++/* Called with the leader framemgr lock. Both FEND and VC0 DMA must
++ * finish before the leader may be recycled or its shot credit returned.
++ * A flush is an error completion, never an invented successful frame.
++ */
++static void e850_raw_finish_locked(struct is_device_sensor *device,
++	struct is_framemgr *fm, struct is_frame *frame)
++{
++	struct is_group *group = &device->group_sensor;
++	struct is_video_ctx *vctx = group->leader.vctx;
++
++	if (frame->state != FS_PROCESS || frame->out_flag)
++		return;
++	if (WARN_ON(!vctx))
++		return;
++	atomic_inc(&group->smp_shot_count);
++	up(&device->groupmgr->gtask[group->id].smp_resource);
++	trans_frame(fm, frame, FS_COMPLETE);
++	CALL_VOPS(vctx, done, frame->index,
++		frame->result ? VB2_BUF_STATE_ERROR : VB2_BUF_STATE_DONE);
++}
++
++/* CSI calls this only after releasing the VC framemgr lock, so no
++ * VC->leader lock inversion against group cancellation. The index
++ * and fcount are snapshotted before returning the VC buffer.
++ */
++void e850_raw_vc0_done(struct is_device_sensor *device, u32 index,
++	u32 fcount, bool failed)
++{
++	struct is_framemgr *fm;
++	struct is_frame *frame;
++	unsigned long flags;
++
++	if (WARN_ON(!e850_raw_sensor_only(device)))
++		return;
++	fm = GET_SUBDEV_FRAMEMGR(&device->group_sensor.leader);
++	if (WARN_ON(!fm))
++		return;
++	framemgr_e_barrier_irqs(fm, 0, flags);
++	if (index >= fm->num_frames) {
++		merr("RAW VC0 leader index out of range", device);
++		goto unlock;
++	}
++	frame = &fm->frames[index];
++	if ((frame->state != FS_REQUEST && frame->state != FS_PROCESS) ||
++	    frame->fcount != fcount ||
++	    !test_bit(device->ssvc0.id, &frame->out_flag)) {
++		merr("RAW VC0 leader ownership mismatch (index %u fcount %u)",
++			device, index, fcount);
++		goto unlock;
++	}
++	if (failed && !frame->result)
++		frame->result = IS_SHOT_UNPROCESSED;
++	clear_bit(device->ssvc0.id, &frame->out_flag);
++	e850_raw_finish_locked(device, fm, frame);
++unlock:
++	framemgr_x_barrier_irqr(fm, 0, flags);
++}
++
++static ulong e850_raw_waiting_fend(struct is_frame *frame, void *data)
++{
++	/* find_frame returns the first frame for which the callback is zero. */
++	struct is_device_sensor *sensor = data;
++	return !test_bit(sensor->group_sensor.leader.id, &frame->out_flag) ||
++		!test_bit(sensor->ssvc0.id, &frame->bak_flag);
++}
++
+@@ -848 +933,4 @@ static int is_sensor_start(struct is_device_sensor *device)
+-			merr("ischain is NULL", device);
++			if (e850_raw_sensor_only(device))
++				minfo("RAW sensor-only start\n", device);
++			else
++				merr("ischain is NULL", device);
+@@ -953,0 +1042,2 @@ static int is_sensor_stop(struct is_device_sensor *device)
++		if (e850_raw_sensor_only(device) && !sysfs_debug.pattern_en)
++			return __is_sensor_stop(device);
+@@ -1070,0 +1161 @@ int is_sensor_buf_tag(struct is_device_sensor *device,
++	bool raw = e850_raw_sensor_only(device) && f_subdev == &device->ssvc0 && !f_subdev->leader;
+@@ -1090,0 +1182,2 @@ int is_sensor_buf_tag(struct is_device_sensor *device,
++		if (raw && ret == -EAGAIN)
++			goto unlock;
+@@ -1097 +1190,5 @@ int is_sensor_buf_tag(struct is_device_sensor *device,
+-			trans_frame(framemgr, frame, FS_PROCESS);
++			/* csi_s_buffer already moved the RAW frame under this VC lock. */
++			if (raw)
++				set_bit(f_subdev->id, &ldr_frame->bak_flag);
++			else
++				trans_frame(framemgr, frame, FS_PROCESS);
+@@ -1112 +1209 @@ int is_sensor_buf_tag(struct is_device_sensor *device,
+-		ret = -EINVAL;
++		ret = raw ? -EAGAIN : -EINVAL;
+@@ -1114,0 +1212 @@ int is_sensor_buf_tag(struct is_device_sensor *device,
++unlock:
+@@ -1333 +1431,5 @@ static int is_sensor_notify_by_fend(struct is_device_sensor *device, void *arg,
+-	frame = peek_frame(framemgr, FS_PROCESS);
++	if (e850_raw_sensor_only(device) && framemgr->queued_count[FS_PROCESS])
++		frame = find_frame(framemgr, FS_PROCESS, e850_raw_waiting_fend,
++			device);
++	else
++		frame = peek_frame(framemgr, FS_PROCESS);
+@@ -1363,0 +1466,6 @@ static int is_sensor_notify_by_fend(struct is_device_sensor *device, void *arg,
++		if (e850_raw_sensor_only(device)) {
++			if (status && !frame->result)
++				frame->result = status;
++			e850_raw_finish_locked(device, framemgr, frame);
++			goto unlock;
++		}
+@@ -1373,0 +1482 @@ static int is_sensor_notify_by_fend(struct is_device_sensor *device, void *arg,
++unlock:
+@@ -1447,0 +1557,38 @@ static int is_sensor_notify_by_dma_end(struct is_device_sensor *device, void *ar
++/* Serialize RAW tag selection with FEND and VC completion. Lock order:
++ * leader -> VC; the DMA completion path drops the VC lock before leader.
++ */
++static int e850_raw_line_tag(struct is_device_sensor *device,
++	struct is_framemgr *fm)
++{
++	struct is_group *group = &device->group_sensor;
++	struct is_frame *frame;
++	unsigned long flags;
++	int ret = 0;
++
++	if (!test_bit(IS_SENSOR_FRONT_START, &device->state) ||
++	    test_bit(IS_SENSOR_BACK_NOWAIT_STOP, &device->state) ||
++	    !test_bit(IS_SUBDEV_START, &device->ssvc0.state))
++		return 0;
++	framemgr_e_barrier_irqs(fm, 0, flags);
++	if (fm->queued_count[FS_PROCESS] > 1) {
++		ret = -EOVERFLOW;
++		goto unlock;
++	}
++	frame = peek_frame(fm, FS_PROCESS);
++	if (!frame || !test_bit(group->leader.id, &frame->out_flag) ||
++	    test_bit(device->ssvc0.id, &frame->bak_flag) ||
++	    test_bit(IS_SENSOR_BACK_NOWAIT_STOP, &device->state))
++		goto unlock;
++	if (device->ssvc0.leader) {
++		ret = -EINVAL;
++		goto unlock;
++	}
++	/* Busy is a defer, not a failed shot or cancellation of other buffers. */
++	ret = is_sensor_buf_tag(device, &device->ssvc0, device->subdev_csi, frame);
++	if (ret == -EAGAIN)
++		ret = 0;
++unlock:
++	framemgr_x_barrier_irqr(fm, 0, flags);
++	return ret;
++}
++
+@@ -1463,0 +1611,2 @@ static int is_sensor_notify_by_line(struct is_device_sensor *device,
++	if (e850_raw_sensor_only(device))
++		return e850_raw_line_tag(device, framemgr);
+@@ -1663 +1812 @@ static int is_sensor_probe(struct platform_device *pdev)
+-	if (is_dev == NULL) {
++	if (!smp_load_acquire(&e850_camera_core_probe_ready) || is_dev == NULL) {
+@@ -1777 +1926 @@ static int is_sensor_probe(struct platform_device *pdev)
+-	is_group_probe(device->groupmgr, &device->group_sensor, device, NULL,
++	ret = is_group_probe(device->groupmgr, &device->group_sensor, device, NULL,
+@@ -1779,0 +1929,4 @@ static int is_sensor_probe(struct platform_device *pdev)
++	if (ret) {
++		merr("is_group_probe is fail(%d)", device, ret);
++		goto p_err;
++	}
+@@ -1835,0 +1989,2 @@ static int is_sensor_probe(struct platform_device *pdev)
++	/* Publish only after group, VC and DMA initialization. */
++	smp_mb__before_atomic();
+@@ -1836,0 +1992 @@ static int is_sensor_probe(struct platform_device *pdev)
++	info("E850_CAMERA_SENSOR_READY device_id=%u\n", device_id);
+@@ -1849,0 +2006,3 @@ int is_sensor_open(struct is_device_sensor *device,
++	if (!test_bit(IS_SENSOR_PROBE, &device->state))
++		return -EAGAIN;
++	smp_mb();
+@@ -1959,0 +2119 @@ int is_sensor_close(struct is_device_sensor *device)
++	int raw_front_ret = 0;
+@@ -1994,0 +2155,2 @@ int is_sensor_close(struct is_device_sensor *device)
++	if (e850_raw_sensor_only(device) && test_bit(IS_SENSOR_FRONT_START, &device->state))
++		raw_front_ret = is_sensor_front_stop(device);
+@@ -1999 +2161,4 @@ int is_sensor_close(struct is_device_sensor *device)
+-	ret = is_sensor_front_stop(device);
++	if (!e850_raw_sensor_only(device) || test_bit(IS_SENSOR_FRONT_START, &device->state))
++		ret = is_sensor_front_stop(device);
++	else
++		ret = raw_front_ret;
+@@ -3681,0 +3847 @@ static int is_sensor_back_stop(void *qdevice,
++	int group_ret;
+@@ -3697,0 +3864 @@ static int is_sensor_back_stop(void *qdevice,
++	group_ret = ret;
+@@ -3733,0 +3901,2 @@ static int is_sensor_back_stop(void *qdevice,
++	if (e850_raw_sensor_only(device) && group_ret)
++		ret = group_ret;
+@@ -3776,0 +3946,23 @@ p_skip:
++/* OV5647 mode tables can transiently stream before the LP-11 writes.
++ * Complete the existing mode worker before arming CSIS, not after it.
++ */
++static int e850_ov5647_wait_mode(struct is_module_enum *module)
++{
++	struct is_device_sensor_peri *peri = module->private_data;
++	struct is_cis *cis;
++
++	if (!peri || !peri->subdev_cis)
++		return -ENODEV;
++
++	cis = &peri->cis;
++	if (cis->id != SENSOR_NAME_OV5647 || cis->subdev != peri->subdev_cis ||
++	    !cis->cis_data)
++		return -ENODEV;
++
++	flush_work(&cis->mode_setting_work);
++	if (peri->mode_change_first || cis->stream_state != CIS_STREAM_SET_DONE)
++		return -EIO;
++
++	return 0;
++}
++
+@@ -3823,0 +4016,8 @@ int is_sensor_front_start(struct is_device_sensor *device,
++	if (module->sensor_id == SENSOR_NAME_OV5647) {
++		ret = e850_ov5647_wait_mode(module);
++		if (ret) {
++			merr("OV5647 mode not ready before CSIS (%d)", device, ret);
++			goto p_err;
++		}
++	}
++
+@@ -3858 +4058 @@ int is_sensor_front_start(struct is_device_sensor *device,
+-				external_ctrl->scenarios[external_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(external_ctrl));
+@@ -3889,0 +4090 @@ int is_sensor_front_stop(struct is_device_sensor *device)
++	int csi_ret;
+@@ -3909,0 +4111,13 @@ int is_sensor_front_stop(struct is_device_sensor *device)
++	if (e850_raw_sensor_only(device)) {
++		struct is_framemgr *fm = GET_SUBDEV_FRAMEMGR(&device->group_sensor.leader);
++		unsigned long flags;
++		/* Synchronize with the sole RAW line tag producer before stopping CSI. */
++		if (fm) {
++			framemgr_e_barrier_irqs(fm, 0, flags);
++			set_bit(IS_SENSOR_BACK_NOWAIT_STOP, &device->state);
++			framemgr_x_barrier_irqr(fm, 0, flags);
++		} else {
++			merr("RAW stop missing leader framemgr", device);
++			set_bit(IS_SENSOR_BACK_NOWAIT_STOP, &device->state);
++		}
++	}
+@@ -3916,3 +4130,5 @@ int is_sensor_front_stop(struct is_device_sensor *device)
+-	ret = v4l2_subdev_call(subdev_csi, video, s_stream, IS_DISABLE_STREAM);
+-	if (ret)
+-		merr("v4l2_csi_call(s_stream) is fail(%d)", device, ret);
++	csi_ret = v4l2_subdev_call(subdev_csi, video, s_stream, IS_DISABLE_STREAM);
++	if (csi_ret)
++		merr("v4l2_csi_call(s_stream) is fail(%d)", device, csi_ret);
++	if (!ret)
++		ret = csi_ret;
+@@ -3959 +4175,2 @@ void is_sensor_group_force_stop(struct is_device_sensor *device, u32 group_id)
+-	if (test_bit(IS_SENSOR_OTF_OUTPUT, &device->state))
++	if (test_bit(IS_SENSOR_OTF_OUTPUT, &device->state) &&
++	    !e850_raw_sensor_only(device))
+@@ -3961,0 +4179,10 @@ void is_sensor_group_force_stop(struct is_device_sensor *device, u32 group_id)
++	if (e850_raw_sensor_only(device)) {
++		struct is_device_csi *csi = v4l2_get_subdevdata(device->subdev_csi);
++		/* Never return a buffer whose DMA could still be active. */
++		if (!csi || test_bit(CSIS_START_STREAM, &csi->state) ||
++		    test_bit(CSIS_DMA_FLUSH_WAIT, &csi->state)) {
++			merr("RAW force stop requires quiesced CSI", device);
++			return;
++		}
++	}
++
+@@ -3987,0 +4215,15 @@ void is_sensor_group_force_stop(struct is_device_sensor *device, u32 group_id)
++		if (e850_raw_sensor_only(device)) {
++			if (frame->out_flag & ~BIT(group->leader.id)) {
++				merr("RAW force stop has outstanding DMA ownership", device);
++				break;
++			}
++			frame->result = IS_SHOT_UNPROCESSED;
++			clear_bit(group->leader.id, &frame->out_flag);
++			e850_raw_finish_locked(device, framemgr, frame);
++			if (frame->state != FS_COMPLETE) {
++				merr("RAW forced completion did not advance", device);
++				break;
++			}
++			frame = peek_frame(framemgr, FS_PROCESS);
++			continue;
++		}
+@@ -4033,0 +4276,2 @@ int is_sensor_runtime_suspend(struct device *dev)
++	int query_ret = 0;
++	bool query_only;
+@@ -4053,0 +4298,9 @@ int is_sensor_runtime_suspend(struct device *dev)
++	query_only = device->device_id == 1 &&
++		device->pdata && device->pdata->scenario == SENSOR_SCENARIO_NORMAL &&
++		!device->subdev_module &&
++		!test_bit(IS_SENSOR_S_INPUT, &device->state) &&
++		!test_bit(IS_SENSOR_S_CONFIG, &device->state) &&
++		!test_bit(IS_SENSOR_GPIO_ON, &device->state) &&
++		!test_bit(IS_SENSOR_FRONT_START, &device->state) &&
++		!test_bit(IS_SENSOR_BACK_START, &device->state) &&
++		!test_bit(IS_SENSOR_STAND_ALONE, &device->state);
+@@ -4055 +4308 @@ int is_sensor_runtime_suspend(struct device *dev)
+-	if (ret)
++	if (ret) {
+@@ -4056,0 +4310,3 @@ int is_sensor_runtime_suspend(struct device *dev)
++		if (query_only)
++			query_ret = ret;
++	}
+@@ -4065,0 +4322,17 @@ int is_sensor_runtime_suspend(struct device *dev)
++	/* QUERYCAP-only close: no selected module or GPIO to release.
++	 * Balance the CSI/internal clock acquired by runtime resume.
++	 * Never clear clock state manually or hide a power error.
++	 */
++	if (query_only) {
++		if (ret && !query_ret)
++			query_ret = ret;
++		if (!query_ret && test_bit(IS_SENSOR_ICLK_ON, &device->state))
++			query_ret = is_sensor_iclk_off(device);
++		if (query_ret)
++			merr("unselected sensor clock suspend failed(%d)", device, query_ret);
++		else
++			minfo("E850_QUERY_ONLY_PM_BALANCED", device);
++		ret = query_ret;
++		goto p_err;
++	}
++
+@@ -4165,0 +4439,2 @@ p_err:
++	if (query_only && query_ret)
++		ret = query_ret;
+@@ -4167 +4442 @@ p_err:
+-	return 0;
++	return query_only ? ret : 0;
+@@ -4261,0 +4537,16 @@ static int is_sensor_shot(struct is_device_ischain *ischain,
++	/* RAW VC0 is armed only by the line tasklet, after FS_PROCESS publication. */
++	if (e850_raw_sensor_only(sensor)) {
++		unsigned int i, requested = 0;
++		if (!frame->shot_ext || !sensor->ssvc0.vid)
++			return -EINVAL;
++		for (i = 0; i < CAPTURE_NODE_MAX; i++) {
++			struct camera2_node *node = &frame->shot_ext->node_group.capture[i];
++			if (!node->request)
++				continue;
++			if (node->vid != sensor->ssvc0.vid)
++				return -EINVAL;
++			requested++;
++		}
++		return requested == 1 ? 0 : -EINVAL;
++	}
++
+diff --git a/drivers/media/platform/exynos/camera/is-dt.c b/drivers/media/platform/exynos/camera/is-dt.c
+index 7d44a95c85569c649485c1a93f530e1186b20456..fc62813abd25784eec66ef19de3885ff4a0bdb42 100644
+--- a/drivers/media/platform/exynos/camera/is-dt.c
++++ b/drivers/media/platform/exynos/camera/is-dt.c
+@@ -23,0 +24 @@
++#include "vendor/default/e850-front-profile.h"
+@@ -370,0 +372 @@ int is_parse_dt(struct platform_device *pdev)
++	int front_profile;
+@@ -408,3 +410,16 @@ int is_parse_dt(struct platform_device *pdev)
+-	ret = of_property_read_u32(np, "chain_config", &core->chain_config);
+-	if (ret)
+-		probe_warn("chain configuration read is fail(%d)", ret);
++	vender_np = of_get_child_by_name(np, "vender");
++	front_profile = e850_front_profile(vender_np);
++	if (front_profile < 0) {
++		probe_err("invalid OV5647 front profile (%d)", front_profile);
++		of_node_put(vender_np);
++		ret = front_profile;
++		goto p_err;
++	}
++	if (front_profile && !of_find_property(np, "chain_config", NULL)) {
++		core->chain_config = 0;
++		probe_info("single OV5647 front module, default chain\n");
++	} else {
++		ret = of_property_read_u32(np, "chain_config", &core->chain_config);
++		if (ret)
++			probe_warn("chain configuration read is fail(%d)", ret);
++	}
+@@ -436,2 +451 @@ int is_parse_dt(struct platform_device *pdev)
+-	vender_np = of_get_child_by_name(np, "vender");
+-	if (vender_np) {
++	if (vender_np && !front_profile) {
+@@ -442,0 +457 @@ int is_parse_dt(struct platform_device *pdev)
++	of_node_put(vender_np);
+diff --git a/drivers/media/platform/exynos/camera/is-dvfs-name.h b/drivers/media/platform/exynos/camera/is-dvfs-name.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..24b8ee014013adde30ebca8bc0fc00deab5780c2
+--- /dev/null
++++ b/drivers/media/platform/exynos/camera/is-dvfs-name.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef E850_IS_DVFS_NAME_H
++#define E850_IS_DVFS_NAME_H
++
++#include "is-dvfs.h"
++
++/* DEFAULT and MAX can be valid decisions without a matching array entry. */
++static inline const char *e850_dvfs_name(const struct is_dvfs_scenario_ctrl *ctrl)
++{
++	int idx;
++
++	if (!ctrl || !ctrl->scenarios)
++		return "no scenario list";
++	idx = READ_ONCE(ctrl->cur_scenario_idx);
++	if (idx == -1)
++		return "fallback";
++	if (idx < 0 || idx >= ctrl->scenario_cnt)
++		return "invalid scenario index";
++	return ctrl->scenarios[idx].scenario_nm ?: "unnamed scenario";
++}
++
++#endif
+diff --git a/drivers/media/platform/exynos/camera/is-dvfs.c b/drivers/media/platform/exynos/camera/is-dvfs.c
+index 13327ffa8847fb1cc3f9fc559e27b15071c1bf1b..e9626022d5ebbc0a81654cb67cf4e97139bf3d5f 100644
+--- a/drivers/media/platform/exynos/camera/is-dvfs.c
++++ b/drivers/media/platform/exynos/camera/is-dvfs.c
+@@ -20,0 +21 @@
++#include "is-dvfs-name.h"
+@@ -542 +543 @@ int is_get_qos(struct is_core *core, u32 type, u32 scenario_id)
+-	if (type >= IS_DVFS_END) {
++	if (type >= IS_DVFS_END || scenario_id >= IS_SN_END) {
+@@ -897 +898 @@ void is_dual_dvfs_update(struct is_device_ischain *device,
+-				static_ctrl->scenarios[static_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(static_ctrl));
+diff --git a/drivers/media/platform/exynos/camera/is-groupmgr.c b/drivers/media/platform/exynos/camera/is-groupmgr.c
+index 7e90431a807a625d8413e13b8d5a066707aa88a0..9f5ee1692a29c5c1afd82d7ed60288e8ebff6b81 100644
+--- a/drivers/media/platform/exynos/camera/is-groupmgr.c
++++ b/drivers/media/platform/exynos/camera/is-groupmgr.c
+@@ -41,0 +42 @@
++#include "is-dvfs-name.h"
+@@ -1795,6 +1795,0 @@ int is_group_open(struct is_groupmgr *groupmgr,
+-	group->logical_id = id;
+-	group->id = id;
+-	stream = group->instance;
+-	slot = group->slot;
+-	gtask = &groupmgr->gtask[id];
+-
+@@ -1806,0 +1802,6 @@ int is_group_open(struct is_groupmgr *groupmgr,
++	group->logical_id = id;
++	group->id = id;
++	stream = group->instance;
++	slot = group->slot;
++	gtask = &groupmgr->gtask[id];
++
+@@ -2129,0 +2131,7 @@ int is_group_start(struct is_groupmgr *groupmgr,
++			if (e850_raw_sensor_only(sensor)) {
++				/* One pending shot credit, one initial shot, then frame sync. */
++				group->init_shots = 1;
++				group->asyn_shots = 0;
++				group->skip_shots = 1;
++				group->sync_shots = 1;
++			}
+@@ -3250 +3258,7 @@ p_skip_sync:
+-	if ((!is_pm_qos_request_active(&device->user_qos)) && (sysfs_debug.en_dvfs)) {
++	/* The sensor-only RAW bypass has no ISP chain to select a scenario for.
++	 * Keep the real ISP policy, user QoS and domain governors unchanged.
++	 */
++	if (!(device->sensor && group == &device->sensor->group_sensor &&
++	      !test_bit(IS_SENSOR_STAND_ALONE, &device->sensor->state) &&
++	      e850_raw_sensor_only(device->sensor)) &&
++	    (!is_pm_qos_request_active(&device->user_qos)) && (sysfs_debug.en_dvfs)) {
+@@ -3262 +3276 @@ p_skip_sync:
+-				dynamic_ctrl->scenarios[dynamic_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(dynamic_ctrl));
+@@ -3271 +3285 @@ p_skip_sync:
+-				static_ctrl->scenarios[static_ctrl->cur_scenario_idx].scenario_nm);
++				e850_dvfs_name(static_ctrl));
+diff --git a/drivers/media/platform/exynos/camera/is-i2c-config.c b/drivers/media/platform/exynos/camera/is-i2c-config.c
+index e5ba809f3bfc7199af78ce8226027f6dafd0cdb8..1194579e45c8a785120b810e4b022957d38fd94d 100644
+--- a/drivers/media/platform/exynos/camera/is-i2c-config.c
++++ b/drivers/media/platform/exynos/camera/is-i2c-config.c
+@@ -29,0 +30 @@ int is_i2c_pin_config(struct i2c_client *client, int state)
++	bool ov5647_default = false;
+@@ -48,0 +50,13 @@ int is_i2c_pin_config(struct i2c_client *client, int state)
++#ifdef CONFIG_OF
++	if (client->addr == 0x36 && client->dev.of_node && i2c_dev->of_node) {
++		const char *compat, *name;
++		if (!of_property_read_string(client->dev.of_node, "compatible", &compat) &&
++		    !strcmp(compat, "samsung,exynos-is-cis-ov5647") &&
++		    of_property_count_strings(i2c_dev->of_node, "pinctrl-names") == 1 &&
++		    !of_property_read_string(i2c_dev->of_node, "pinctrl-names", &name) &&
++		    !strcmp(name, "default")) {
++			strcpy(pin_ctrl, "default");
++			ov5647_default = true;
++		}
++	}
++#endif
+@@ -50 +64 @@ int is_i2c_pin_config(struct i2c_client *client, int state)
+-	if (IS_ERR_OR_NULL(pinctrl_i2c))
++	if (IS_ERR_OR_NULL(pinctrl_i2c)) {
+@@ -52 +66,3 @@ int is_i2c_pin_config(struct i2c_client *client, int state)
+-	else
++		if (ov5647_default)
++			ret = IS_ERR(pinctrl_i2c) ? PTR_ERR(pinctrl_i2c) : -EINVAL;
++	} else
+diff --git a/drivers/media/platform/exynos/camera/is-resourcemgr.c b/drivers/media/platform/exynos/camera/is-resourcemgr.c
+index 03b4e5d03ebd51151a7f940306907144f2aa0ce4..b82ffecd3bfe61b873994865c05e755a46208251 100644
+--- a/drivers/media/platform/exynos/camera/is-resourcemgr.c
++++ b/drivers/media/platform/exynos/camera/is-resourcemgr.c
+@@ -67,0 +68 @@
++extern bool e850_camera_core_probe_ready;
+@@ -290 +291 @@ static int pablo_alloc_n_map(struct is_mem *mem, struct vm_struct *vm, pgprot_t
+-	struct page **tpages;
++	int filled = 0;
+@@ -298,2 +298,0 @@ static int pablo_alloc_n_map(struct is_mem *mem, struct vm_struct *vm, pgprot_t
+-	tpages = pages;
+-
+@@ -312 +311,3 @@ static int pablo_alloc_n_map(struct is_mem *mem, struct vm_struct *vm, pgprot_t
+-		if (i >= npages) {
++		/* One scatterlist entry can span many pages. */
++		if (!page || sg->offset || !IS_ALIGNED(sg->length, PAGE_SIZE) ||
++		    npages_this_entry <= 0 || npages_this_entry > npages - filled) {
+@@ -320 +321,8 @@ static int pablo_alloc_n_map(struct is_mem *mem, struct vm_struct *vm, pgprot_t
+-			*(tpages++) = page++;
++			pages[filled++] = page++;
++	}
++
++	if (filled != npages) {
++		probe_err("incomplete camera mapping: %d pages missing", npages - filled);
++		CALL_VOID_BUFOP(pb, free, pb);
++		vfree(pages);
++		return -EINVAL;
+@@ -1616,0 +1625,3 @@ int is_resource_open(struct is_resourcemgr *resourcemgr, u32 rsc_type, void **de
++	/* Video nodes may be published during core probe. */
++	if (!smp_load_acquire(&e850_camera_core_probe_ready))
++		return -EAGAIN;
+@@ -1621,0 +1633,8 @@ int is_resource_open(struct is_resourcemgr *resourcemgr, u32 rsc_type, void **de
++	/* Do not touch group/subdevice state before sensor probe publishes readiness. */
++	if (rsc_type < RESOURCE_TYPE_ISCHAIN) {
++		if (rsc_type >= IS_SENSOR_COUNT)
++			return -ENODEV;
++		if (!test_bit(IS_SENSOR_PROBE, &core->sensor[rsc_type].state))
++			return -EAGAIN;
++		smp_mb();
++	}
+diff --git a/drivers/media/platform/exynos/camera/is-subdev-ctrl.c b/drivers/media/platform/exynos/camera/is-subdev-ctrl.c
+index 7c0f4e48f3ef3d46a1f95abce3d051166802b5fc..e3482b6978a102a4bfa42b82d09be07297a17d1d 100644
+--- a/drivers/media/platform/exynos/camera/is-subdev-ctrl.c
++++ b/drivers/media/platform/exynos/camera/is-subdev-ctrl.c
+@@ -461,0 +462,2 @@ int is_sensor_subdev_close(struct is_device_sensor *device,
++	int stop_ret = 0;
++	bool raw;
+@@ -474 +476,3 @@ int is_sensor_subdev_close(struct is_device_sensor *device,
+-	vctx->subdev = NULL;
++	raw = e850_raw_sensor_only(device) && subdev == &device->ssvc0;
++	if (!raw)
++		vctx->subdev = NULL;
+@@ -483,0 +488,10 @@ int is_sensor_subdev_close(struct is_device_sensor *device,
++	if (raw) {
++		struct vb2_queue *vbq = GET_QUEUE(vctx)->vbq;
++		stop_ret = ret;
++		if (vbq && vbq->streaming) {
++			ret = vb2_streamoff(vbq, vbq->type);
++			if (ret && !stop_ret)
++				stop_ret = ret;
++		}
++		vctx->subdev = NULL;
++	}
+@@ -489 +503 @@ p_err:
+-	return ret;
++	return stop_ret ? stop_ret : ret;
+diff --git a/drivers/media/platform/exynos/camera/is-video-3aa.c b/drivers/media/platform/exynos/camera/is-video-3aa.c
+index bbca42b2e94ce2dc93054a0a5f3966f8ad09b751..e1a99e0a23d739d2a099bded69b427141b1e9c08 100644
+--- a/drivers/media/platform/exynos/camera/is-video-3aa.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aa.c
+@@ -366 +365,0 @@ static int is_3aa_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+@@ -827,0 +827,2 @@ static int is_3aa_video_s_ext_ctrl(struct file *file, void *priv,
++			if (ret)
++				goto p_err;
+diff --git a/drivers/media/platform/exynos/camera/is-video-3aac.c b/drivers/media/platform/exynos/camera/is-video-3aac.c
+index 0b271818fd52ae75ce9d65122085f53834c1a709..08a4bd7653141ee66f0ced8b4e31edf48f45fc29 100644
+--- a/drivers/media/platform/exynos/camera/is-video-3aac.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aac.c
+@@ -357 +356,0 @@ static int is_3xc_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-3aaf.c b/drivers/media/platform/exynos/camera/is-video-3aaf.c
+index c068598cd8a1bfc085eb7808fc2bb10ac03842c2..eeac2704daade01c36223bcf0d02b7c104d16f86 100644
+--- a/drivers/media/platform/exynos/camera/is-video-3aaf.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aaf.c
+@@ -357 +356,0 @@ static int is_3xf_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-3aag.c b/drivers/media/platform/exynos/camera/is-video-3aag.c
+index eba2e6bb459cba3761cb667fc3b085910f6ef846..669bc618743b2fe1e23fafe2438e35e5639aad14 100644
+--- a/drivers/media/platform/exynos/camera/is-video-3aag.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aag.c
+@@ -357 +356,0 @@ static int is_3xg_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-3aal.c b/drivers/media/platform/exynos/camera/is-video-3aal.c
+index ac5b86bde757d5b47d6af4f1689393d805f03297..330a83b62c58dccf77b0e8e72167262a1463fa38 100644
+--- a/drivers/media/platform/exynos/camera/is-video-3aal.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aal.c
+@@ -359 +358,0 @@ static int is_3xl_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-3aao.c b/drivers/media/platform/exynos/camera/is-video-3aao.c
+index 8a16f484e3c5396b65f68a56d0582574661c9223..539a59c0d9954372ec561f959921af7c18cd07b4 100644
+--- a/drivers/media/platform/exynos/camera/is-video-3aao.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aao.c
+@@ -359 +358,0 @@ static int is_3xo_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-3aap.c b/drivers/media/platform/exynos/camera/is-video-3aap.c
+index 2ed492bf52b590d8dc162e7558b376f10e6592b1..a68764ef1c3cb6814f36f1301b08ff9ea6106c52 100644
+--- a/drivers/media/platform/exynos/camera/is-video-3aap.c
++++ b/drivers/media/platform/exynos/camera/is-video-3aap.c
+@@ -358 +357,0 @@ static int is_3xp_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-clh.c b/drivers/media/platform/exynos/camera/is-video-clh.c
+index 93a5dabfc3224f4aa835afaadbaaf5585b4f760d..3925a69c54a88c803045244458ef5fbf5fdb3b32 100644
+--- a/drivers/media/platform/exynos/camera/is-video-clh.c
++++ b/drivers/media/platform/exynos/camera/is-video-clh.c
+@@ -264 +263,0 @@ static int is_clxs_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-isp.c b/drivers/media/platform/exynos/camera/is-video-isp.c
+index 36ef94878dac66b0e2264b609cb022fb5cbdbb67..7f41d9248a015015c24e18cbc2534436dc028589 100644
+--- a/drivers/media/platform/exynos/camera/is-video-isp.c
++++ b/drivers/media/platform/exynos/camera/is-video-isp.c
+@@ -295 +294,0 @@ static int is_ixs_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ispc.c b/drivers/media/platform/exynos/camera/is-video-ispc.c
+index 800028f324733be5e4c056f37e582b3dd217f121..844fe5febd427ecf7cabbf2a3a7af3a8e39bf56c 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ispc.c
++++ b/drivers/media/platform/exynos/camera/is-video-ispc.c
+@@ -293 +292,0 @@ static int is_ixc_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ispg.c b/drivers/media/platform/exynos/camera/is-video-ispg.c
+index 41ecf8ed55172f4c13621467b2920072a0b1252b..7396678d0e6609be8c9b125a4b50b75ebdf9a070 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ispg.c
++++ b/drivers/media/platform/exynos/camera/is-video-ispg.c
+@@ -271 +270,0 @@ static int is_ixg_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ispp.c b/drivers/media/platform/exynos/camera/is-video-ispp.c
+index 2b2eb85ade803b56e8072b98c282c32e7f317b9b..4795d4102e34f6d2625e095c7b2deb0854e67c48 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ispp.c
++++ b/drivers/media/platform/exynos/camera/is-video-ispp.c
+@@ -294 +293,0 @@ static int is_ixp_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ispt.c b/drivers/media/platform/exynos/camera/is-video-ispt.c
+index 597af27d1bc76560446bb817fbb72f3055c0a90c..8d7b422e8588433d2ac2e66f7dd7e123dadef445 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ispt.c
++++ b/drivers/media/platform/exynos/camera/is-video-ispt.c
+@@ -270 +269,0 @@ static int is_ixt_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ispv.c b/drivers/media/platform/exynos/camera/is-video-ispv.c
+index bc68af809a4830c496c9a12fc6c0acbe8869c8d3..bc9b1d50cf53923b683b417ddccc07e013751783 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ispv.c
++++ b/drivers/media/platform/exynos/camera/is-video-ispv.c
+@@ -271 +270,0 @@ static int is_ixv_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ispw.c b/drivers/media/platform/exynos/camera/is-video-ispw.c
+index 414ac4989c88592ed87e8dee957a79d4b6072515..ce78a9d5e66270f06f1e1adb4441b14a186af5fd 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ispw.c
++++ b/drivers/media/platform/exynos/camera/is-video-ispw.c
+@@ -271 +270,0 @@ static int is_ixw_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-lme.c b/drivers/media/platform/exynos/camera/is-video-lme.c
+index d78aa8c72b3ceba1377a974ca13ae890359b25f0..f69e066b76a06ed41be436b23dfbc49ea48622d4 100644
+--- a/drivers/media/platform/exynos/camera/is-video-lme.c
++++ b/drivers/media/platform/exynos/camera/is-video-lme.c
+@@ -187 +186,0 @@ static int is_lme_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-mcs.c b/drivers/media/platform/exynos/camera/is-video-mcs.c
+index 882d0fe27d1f78726b09dc5045d727b3978c4498..ba60b3f0982d07217f711f493f9024aebc562fbc 100644
+--- a/drivers/media/platform/exynos/camera/is-video-mcs.c
++++ b/drivers/media/platform/exynos/camera/is-video-mcs.c
+@@ -299 +298,0 @@ static int is_mcs_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-mcsp.c b/drivers/media/platform/exynos/camera/is-video-mcsp.c
+index f14d5d89ef01ca16149c5baa0852a8e1bd4bd634..1ec60bf37eed22e120e38b2917f547c81ebc2f20 100644
+--- a/drivers/media/platform/exynos/camera/is-video-mcsp.c
++++ b/drivers/media/platform/exynos/camera/is-video-mcsp.c
+@@ -427 +426,0 @@ static int is_mxp_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-mec.c b/drivers/media/platform/exynos/camera/is-video-mec.c
+index 91ef0a207cc6993d6df0fd5eb812ff627e996acd..02c7d3ab8cf7b9634c6a338c3a8873ed2a524342 100644
+--- a/drivers/media/platform/exynos/camera/is-video-mec.c
++++ b/drivers/media/platform/exynos/camera/is-video-mec.c
+@@ -292 +291,0 @@ static int is_mexc_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-orbc.c b/drivers/media/platform/exynos/camera/is-video-orbc.c
+index 01a3a31e2401808e77d1a4a6969f139ad0187eb1..925ff930d97ded1a7a6f09586aae40ce1b1c6171 100644
+--- a/drivers/media/platform/exynos/camera/is-video-orbc.c
++++ b/drivers/media/platform/exynos/camera/is-video-orbc.c
+@@ -291 +290,0 @@ static int is_orbxc_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-pafrdma.c b/drivers/media/platform/exynos/camera/is-video-pafrdma.c
+index 0b145d6e2a4f3ba3cce5e82616b41999732cb88e..23fb6d4b2c957627dc109863ad2a888edcf61461 100644
+--- a/drivers/media/platform/exynos/camera/is-video-pafrdma.c
++++ b/drivers/media/platform/exynos/camera/is-video-pafrdma.c
+@@ -366 +365,0 @@ static int is_paf_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-sensor.c b/drivers/media/platform/exynos/camera/is-video-sensor.c
+index 37e69da0c9f493806f2a957ef81b166306b1de6d..66868fa2a4a69717a4e410256089070bf0422ac0 100644
+--- a/drivers/media/platform/exynos/camera/is-video-sensor.c
++++ b/drivers/media/platform/exynos/camera/is-video-sensor.c
+@@ -276 +275,0 @@ static int is_ssx_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ssvc0.c b/drivers/media/platform/exynos/camera/is-video-ssvc0.c
+index 6d3920e3da66bad9ab2b0476092a1133ebbf7d52..b284c17008db6d88ab44424a66613e6ae993866f 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ssvc0.c
++++ b/drivers/media/platform/exynos/camera/is-video-ssvc0.c
+@@ -254 +254 @@ static unsigned int is_ssxvc0_video_poll(struct file *file,
+-	if (ret)
++	if (ret & EPOLLERR)	/* e850: ret is the poll mask (65 = POLLIN|POLLRDNORM), not an error */
+@@ -310 +309,0 @@ static int is_ssxvc0_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ssvc1.c b/drivers/media/platform/exynos/camera/is-video-ssvc1.c
+index d923ae0fa59d8f1e169804ebd3f71df32db7610a..df8319e7d6b0df5f68203b878ee718561ec0a9ad 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ssvc1.c
++++ b/drivers/media/platform/exynos/camera/is-video-ssvc1.c
+@@ -302 +301,0 @@ static int is_ssxvc1_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ssvc2.c b/drivers/media/platform/exynos/camera/is-video-ssvc2.c
+index 9700e053faee948d0ee3b061891603ad6e91e55f..994f3f00bb8dc3449bace8a09530b1a141b24274 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ssvc2.c
++++ b/drivers/media/platform/exynos/camera/is-video-ssvc2.c
+@@ -302 +301,0 @@ static int is_ssxvc2_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ssvc3.c b/drivers/media/platform/exynos/camera/is-video-ssvc3.c
+index 4a4133b432fa2351bb33b90f61e296edc5f1fec2..870bd4aadc06333d18d94ee672d75c730c0da181 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ssvc3.c
++++ b/drivers/media/platform/exynos/camera/is-video-ssvc3.c
+@@ -302 +301,0 @@ static int is_ssxvc3_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-vra.c b/drivers/media/platform/exynos/camera/is-video-vra.c
+index c11ec3f90adbeba1b6a9c18b84853c0f4868a5ea..d51633ad7e47513183c38523d5d95e864a4c4baa 100644
+--- a/drivers/media/platform/exynos/camera/is-video-vra.c
++++ b/drivers/media/platform/exynos/camera/is-video-vra.c
+@@ -256 +255,0 @@ static int is_vra_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/is-video-ypp.c b/drivers/media/platform/exynos/camera/is-video-ypp.c
+index ca4c7cc3d65c1988a2bd566621975cf777618c2d..bc800bde35472d3ea1c3c8569cc3a30c6be71edc 100644
+--- a/drivers/media/platform/exynos/camera/is-video-ypp.c
++++ b/drivers/media/platform/exynos/camera/is-video-ypp.c
+@@ -266 +265,0 @@ static int is_ypp_video_querycap(struct file *file, void *fh,
+-	cap->device_caps |= cap->capabilities;
+diff --git a/drivers/media/platform/exynos/camera/ischain/is-v8_20_0/is-subdev-3aa.c b/drivers/media/platform/exynos/camera/ischain/is-v8_20_0/is-subdev-3aa.c
+index dd62ac01083fb2e1ed80b35ee74701cff8807de5..53de98f6048bc6141dd5b4fe60375e264a3d8686 100644
+--- a/drivers/media/platform/exynos/camera/ischain/is-v8_20_0/is-subdev-3aa.c
++++ b/drivers/media/platform/exynos/camera/ischain/is-v8_20_0/is-subdev-3aa.c
+@@ -221 +221,5 @@ static int is_ischain_3aa_cfg(struct is_subdev *leader,
+-	otf_input->order = OTF_INPUT_ORDER_BAYER_GR_BG;
++	/* Match the OV5647 CIS phase at the sensor input, before Bayer crop. */
++	if (otf_input->cmd == OTF_INPUT_COMMAND_ENABLE && sensor->sensor_id == SENSOR_NAME_OV5647)
++		otf_input->order = OTF_INPUT_ORDER_BAYER_BG_GR;
++	else
++		otf_input->order = OTF_INPUT_ORDER_BAYER_GR_BG;
+@@ -251 +255 @@ static int is_ischain_3aa_cfg(struct is_subdev *leader,
+-	dma_input->dma_crop_height = in_width;
++	dma_input->dma_crop_height = in_height;
+diff --git a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647-setA.h b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647-setA.h
+index fca57f69aaecd590439ea1752e9fa3f191735641..51b1c1bcf4d61aff4b8e1580444ebebb7b0aeca4 100644
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647-setA.h
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647-setA.h
+@@ -114 +114 @@ static const u32 sensor_ov5647_setfile_A_640x480[] = {
+-	0x0100, 0x01, 0x1,
++	OV5647_REG_SW_STANDBY, 0x00, 0x1, /* start after CSIS arm */
+@@ -117 +117 @@ static const u32 sensor_ov5647_setfile_A_640x480[] = {
+-/* 1296x972: 2x2 binned full FOV, RAW10, ~46 fps (90 registers) */
++/* 1296x972: 2x2 binned full FOV, RAW10, ~30 fps (90 registers) */
+diff --git a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+index e0d6d69224891897cc68dfe09dd996e1f788fd75..c4cef94bb5e64f145b36cc55f3881253f6799408 100644
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/cis/is-cis-ov5647.c
+@@ -12 +12 @@
+- * Exposure and gain controls are not implemented (the framework skips NULL cis_ops); the
++ * Exposure and gain limits are read-only. With the default configuration the
+@@ -19,0 +20 @@
++#include <linux/math64.h>
+@@ -27,0 +29 @@
++#include "is-device-csi.h"
+@@ -38,2 +40,2 @@ static const struct {
+-	{  640,  480, 55000000, 1852, 0x1f8, 60 },
+-	{ 1296,  972, 81666700, 1896, 0x59b, 46 },
++	{  640,  480, 58333000, 1852, 0x1f8, 60 },
++	{ 1296,  972, 81666700, 1896, 0x59b, 30 },
+@@ -61 +63,6 @@ static int ov5647_read(struct is_cis *cis, u16 reg, u8 *val)
+-static void ov5647_set_mode_data(cis_shared_data *d, u32 mode)
++/* 58.333 MHz / (1852 * 1050) is 29.997 Hz. Keep the PLL, line
++ * length, link rate and the standalone RAW mode unchanged. */
++#define OV5647_PREVIEW_VTS	1050U
++#define OV5647_PREVIEW_FPS	30U
++
++static void ov5647_set_timing(cis_shared_data *d, u32 mode, u32 vts, u32 fps)
+@@ -67,4 +74,16 @@ static void ov5647_set_mode_data(cis_shared_data *d, u32 mode)
+-	d->frame_length_lines = ov5647_modes[mode].vts;
+-	d->max_fps = ov5647_modes[mode].fps;
+-	d->frame_time = 1000 / ov5647_modes[mode].fps;
+-	d->min_frame_us_time = 1000000 / ov5647_modes[mode].fps;
++	d->frame_length_lines = vts;
++	d->max_fps = fps;
++	/* Linux c063632b494b corrects the VGA pixel rate without a PLL write.
++	 * Report the configured timing, not the rounded DT mode label.
++	 */
++	d->line_readOut_time = div_u64((u64)d->line_length_pck * 1000000000, d->pclk);
++	d->rolling_shutter_skew = (u64)(d->cur_height - 1) * d->line_readOut_time;
++	d->frame_valid_us_time = div_u64((u64)d->line_length_pck *
++					 d->cur_height * 1000000, d->pclk);
++	d->min_frame_us_time = div_u64((u64)d->line_length_pck *
++				       d->frame_length_lines * 1000000, d->pclk);
++	d->frame_time = d->min_frame_us_time / 1000; /* is-interface-sensor.h: ms */
++	d->min_coarse_integration_time = 4;
++	d->max_margin_coarse_integration_time = 4;
++	d->max_coarse_integration_time = d->frame_length_lines - 4;
++	d->cur_coarse_integration_time_step = 1;
+@@ -71,0 +91,15 @@ static void ov5647_set_mode_data(cis_shared_data *d, u32 mode)
++	/* All four setA modes use 0x3a18:19 = 0x00f8. Gain code is Q4.
++	 * Advertise this profile's range, not the entire 10-bit field.
++	 */
++	d->min_analog_gain[0] = 0x10;
++	d->max_analog_gain[0] = 0xf8;
++	d->min_analog_gain[1] = d->min_analog_gain[0] * 1000 / 16;
++	d->max_analog_gain[1] = d->max_analog_gain[0] * 1000 / 16;
++	/* No independent framework digital gain stage (use_dgain = false). */
++	d->min_digital_gain[1] = 1000;
++	d->max_digital_gain[1] = 1000;
++}
++
++static void ov5647_set_mode_data(cis_shared_data *d, u32 mode)
++{
++	ov5647_set_timing(d, mode, ov5647_modes[mode].vts, ov5647_modes[mode].fps);
+@@ -114 +148 @@ static int sensor_ov5647_cis_log_status(struct v4l2_subdev *subdev)
+-	u8 val;
++	u8 val[ARRAY_SIZE(regs)];
+@@ -115,0 +150,3 @@ static int sensor_ov5647_cis_log_status(struct v4l2_subdev *subdev)
++	/* Keep every register and the first read error. Avoid twelve interleaved
++	 * console writes during the first frame on the slow UART console.
++	 */
+@@ -117,4 +154,9 @@ static int sensor_ov5647_cis_log_status(struct v4l2_subdev *subdev)
+-		ret = ov5647_read(cis, regs[i], &val);
+-		if (ret)
+-			break;
+-		pr_info("[OV5647] 0x%04x = 0x%02x\n", regs[i], val);
++		ret = ov5647_read(cis, regs[i], &val[i]);
++		if (ret) {
++			int j;
++
++			for (j = 0; j < i; j++)
++				pr_info("[OV5647] 0x%04x = 0x%02x\n", regs[j], val[j]);
++			pr_err("[OV5647] read 0x%04x failed (%d)\n", regs[i], ret);
++			return ret;
++		}
+@@ -121,0 +164,6 @@ static int sensor_ov5647_cis_log_status(struct v4l2_subdev *subdev)
++
++	BUILD_BUG_ON(ARRAY_SIZE(regs) != 12);
++	pr_info("[OV5647] 0100=%02x 300d=%02x 4202=%02x 4800=%02x 4814=%02x "
++		"3034=%02x 3035=%02x 3036=%02x 3808=%02x 3809=%02x 380a=%02x 380b=%02x\n",
++		val[0], val[1], val[2], val[3], val[4], val[5], val[6],
++		val[7], val[8], val[9], val[10], val[11]);
+@@ -138,3 +186,2 @@ static int sensor_ov5647_cis_set_global_setting(struct v4l2_subdev *subdev)
+- * No exposure/gain cis_ops are implemented, and the mode tables leave the sensor in manual
+- * exposure with ~2 lines (0x3500-02 = 0x000200): frames come out black. Like the mainline
+- * driver's defaults, start from 1000 lines / gain 0x20 and let the sensor's own AEC/AGC run.
++ * Seed automatic exposure using the Linux OV5647 default, clamped to VTS - 4.
++ * Keep the module's own automatic control. No ISP AE callbacks are implied.
+@@ -151 +198 @@ MODULE_PARM_DESC(test_pattern, "colour bar test pattern (0x503d = 0x80) instead
+-static void ov5647_apply_exposure(struct is_cis *cis)
++static int ov5647_apply_exposure(struct is_cis *cis)
+@@ -156,6 +203,17 @@ static void ov5647_apply_exposure(struct is_cis *cis)
+-		ret = ov5647_write(cis, 0x3500, 0x00);		/* exposure[19:16]: 1000 lines << 4 */
+-		ret |= ov5647_write(cis, 0x3501, 0x3e);
+-		ret |= ov5647_write(cis, 0x3502, 0x80);
+-		ret |= ov5647_write(cis, 0x350a, 0x00);		/* AGC gain */
+-		ret |= ov5647_write(cis, 0x350b, 0x20);
+-		ret |= ov5647_write(cis, 0x3503, 0x00);		/* AEC + AGC auto */
++		u32 vts = cis->cis_data->frame_length_lines;
++		u32 exposure;
++
++		if (vts < 8 || vts > 0xffff)
++			return -ERANGE;
++		exposure = min_t(u32, 1000, vts - 4) << 4;
++		ret = ov5647_write(cis, 0x3500, (exposure >> 16) & 0x0f);
++		if (!ret)
++			ret = ov5647_write(cis, 0x3501, (exposure >> 8) & 0xff);
++		if (!ret)
++			ret = ov5647_write(cis, 0x3502, exposure & 0xff);
++		if (!ret)
++			ret = ov5647_write(cis, 0x350a, 0x00);		/* AGC gain */
++		if (!ret)
++			ret = ov5647_write(cis, 0x350b, 0x20);
++		if (!ret)
++			ret = ov5647_write(cis, 0x3503, 0x00);		/* AEC + AGC auto */
+@@ -164 +222,2 @@ static void ov5647_apply_exposure(struct is_cis *cis)
+-	ret |= ov5647_write(cis, 0x503d, test_pattern ? 0x80 : 0x00);
++	if (!ret)
++		ret = ov5647_write(cis, 0x503d, test_pattern ? 0x80 : 0x00);
+@@ -166,0 +226 @@ static void ov5647_apply_exposure(struct is_cis *cis)
++	return ret;
+@@ -173 +233 @@ static int sensor_ov5647_cis_mode_change(struct v4l2_subdev *subdev, u32 mode)
+-	int ret;
++	int ret, exposure_ret;
+@@ -208 +268 @@ static int sensor_ov5647_cis_mode_change(struct v4l2_subdev *subdev, u32 mode)
+-	ov5647_apply_exposure(cis);
++	exposure_ret = ov5647_apply_exposure(cis);
+@@ -210,5 +270 @@ static int sensor_ov5647_cis_mode_change(struct v4l2_subdev *subdev, u32 mode)
+-	/*
+-	 * The mode table leaves the sensor streaming, but CSIS is only enabled at stream on,
+-	 * ~0.4 s later. CSIS then starts in the middle of a frame, and about every second stream
+-	 * start the SoC hung without any log. Keep MIPI in LP-11 until cis_stream_on.
+-	 */
++	/* VGA is still in standby. Keep the link parked for all modes. */
+@@ -222,0 +279,3 @@ static int sensor_ov5647_cis_mode_change(struct v4l2_subdev *subdev, u32 mode)
++	if (exposure_ret)
++		return exposure_ret;
++
+@@ -227,0 +287,132 @@ static int sensor_ov5647_cis_mode_change(struct v4l2_subdev *subdev, u32 mode)
++/* SC_CMMN_MISC_CTRL.fst_stby_ctr. Request sleep in vertical blank,
++ * not after a line in the middle of an OTF input frame. */
++#define OV5647_SC_MISC_CTRL	0x3021
++#define OV5647_STBY_AT_LINE	BIT(5)
++
++static struct is_device_csi *ov5647_preview_csi(struct v4l2_subdev *sd,
++					       struct is_cis *cis)
++{
++	struct is_device_sensor *sensor = v4l2_get_subdev_hostdata(sd);
++	struct is_device_csi *csi;
++
++	/* The approved sensor-only RAW path has no ischain. */
++	if (cis->cis_data->cur_width != 640 || cis->cis_data->cur_height != 480)
++		return NULL;
++	if (!sensor)
++		return ERR_PTR(-ENODEV);
++	if (!sensor->ischain || test_bit(IS_SENSOR_STAND_ALONE, &sensor->state))
++		return NULL;
++	if (sensor->sensor_id != SENSOR_NAME_OV5647 || !sensor->subdev_csi)
++		return ERR_PTR(-ENODEV);
++	csi = v4l2_get_subdevdata(sensor->subdev_csi);
++	return csi ? csi : ERR_PTR(-ENODEV);
++}
++
++/* This runs only in standby, after the CSI and chip checks. The next
++ * mode_change programs the original VTS before enabling a RAW session. */
++static int ov5647_preview_period(struct is_cis *cis)
++{
++	cis_shared_data *d = cis->cis_data;
++	u8 h, l;
++	int ret;
++
++	if (d->stream_on || d->pclk != ov5647_modes[0].pclk ||
++	    d->line_length_pck != ov5647_modes[0].hts ||
++	    (d->frame_length_lines != ov5647_modes[0].vts &&
++	     d->frame_length_lines != OV5647_PREVIEW_VTS))
++		return -ERANGE;
++	ret = ov5647_read(cis, 0x380c, &h);
++	if (!ret)
++		ret = ov5647_read(cis, 0x380d, &l);
++	if (ret)
++		return ret;
++	if (((h << 8) | l) != ov5647_modes[0].hts)
++		return -EIO;
++
++	ret = ov5647_write(cis, 0x380e, OV5647_PREVIEW_VTS >> 8);
++	if (!ret)
++		ret = ov5647_write(cis, 0x380f, OV5647_PREVIEW_VTS & 0xff);
++	if (!ret)
++		ret = ov5647_read(cis, 0x380e, &h);
++	if (!ret)
++		ret = ov5647_read(cis, 0x380f, &l);
++	if (ret)
++		return ret;
++	if (((h << 8) | l) != OV5647_PREVIEW_VTS)
++		return -EIO;
++
++	ov5647_set_timing(d, 0, OV5647_PREVIEW_VTS, OV5647_PREVIEW_FPS);
++	probe_info("OV5647 ISP HTS=%u VTS=%u period=%u us\n",
++		   d->line_length_pck, d->frame_length_lines, d->min_frame_us_time);
++	return 0;
++}
++
++static int ov5647_select_vblank(struct is_cis *cis)
++{
++	u8 high, low, old, value;
++	int ret;
++
++	ret = ov5647_read(cis, OV5647_REG_CHIPID_H, &high);
++	if (!ret)
++		ret = ov5647_read(cis, OV5647_REG_CHIPID_L, &low);
++	if (ret)
++		return ret;
++	if (((high << 8) | low) != OV5647_CHIP_ID)
++		return -ENODEV;
++	ret = ov5647_read(cis, OV5647_SC_MISC_CTRL, &old);
++	if (ret)
++		return ret;
++	if (old == 0xff)
++		return -EIO;
++	if (old & OV5647_STBY_AT_LINE) {
++		ret = ov5647_write(cis, OV5647_SC_MISC_CTRL, old & ~OV5647_STBY_AT_LINE);
++		if (ret)
++			return ret;
++	}
++	ret = ov5647_read(cis, OV5647_SC_MISC_CTRL, &value);
++	if (ret)
++		return ret;
++	if (value != (old & ~OV5647_STBY_AT_LINE))
++		return -EIO;
++	probe_info("OV5647 preview standby 3021=%02x->%02x\n", old, value);
++	return 0;
++}
++
++/* CSIS publishes vblank_count at frame end, after dropping vvalid. Keep
++ * both MIPI lanes and the clock available until FS and FE match and no
++ * new FS arrives for one nominal VGA period. A delay alone is not ACK. */
++static int ov5647_drain_preview(struct is_cis *cis, struct is_device_csi *csi)
++{
++	const u32 frame_us = cis->cis_data->min_frame_us_time;
++	int i, ret, count;
++	u8 state;
++
++	ret = ov5647_write(cis, OV5647_REG_SW_STANDBY, 0x00);
++	if (ret)
++		return ret;
++	if (cis->cis_data->frame_length_lines != OV5647_PREVIEW_VTS ||
++	    frame_us != div_u64((u64)ov5647_modes[0].hts * OV5647_PREVIEW_VTS *
++				1000000, ov5647_modes[0].pclk))
++		return -ERANGE;
++	for (i = 0; i < 12; i++) {
++		count = atomic_read(&csi->fcount);
++		if (!count || atomic_read(&csi->vvalid) ||
++		    atomic_read(&csi->vblank_count) != count) {
++			usleep_range(frame_us / 4, frame_us / 4 + 500);
++			continue;
++		}
++		usleep_range(frame_us, frame_us + 1000);
++		if (atomic_read(&csi->vvalid) || atomic_read(&csi->vblank_count) != count ||
++		    atomic_read(&csi->fcount) != count)
++			continue;
++		ret = ov5647_read(cis, OV5647_REG_SW_STANDBY, &state);
++		if (ret)
++			return ret;
++		if (state & 1)
++			return -EIO;
++		probe_info("OV5647 preview CSI drained FS=FE=%d\n", count);
++		return 0;
++	}
++	return -ETIMEDOUT;
++}
++
+@@ -231,0 +423,3 @@ static int sensor_ov5647_cis_stream_on(struct v4l2_subdev *subdev)
++	bool vga;
++	u8 state;
++	struct is_device_csi *csi;
+@@ -236,0 +431,23 @@ static int sensor_ov5647_cis_stream_on(struct v4l2_subdev *subdev)
++	FIMC_BUG(!cis->cis_data);
++	vga = cis->cis_data->cur_width == 640 && cis->cis_data->cur_height == 480;
++	if (vga) {
++		ret = ov5647_read(cis, OV5647_REG_SW_STANDBY, &state);
++		if (ret)
++			return ret;
++		if (state & 1)
++			return -EIO;
++	}
++
++	csi = ov5647_preview_csi(subdev, cis);
++	if (IS_ERR(csi))
++		return PTR_ERR(csi);
++	if (csi) {
++		ret = ov5647_select_vblank(cis);
++		if (!ret)
++			ret = ov5647_preview_period(cis);
++		if (ret) {
++			err("OV5647 preview standby select or timing failed (%d)", ret);
++			return ret;
++		}
++	}
++
+@@ -242,0 +460,3 @@ static int sensor_ov5647_cis_stream_on(struct v4l2_subdev *subdev)
++	/* Start the first full frame only after VC0, VTS and the link are ready. */
++	if (!ret && vga)
++		ret = ov5647_write(cis, OV5647_REG_SW_STANDBY, 0x01);
+@@ -253,0 +474,2 @@ static int sensor_ov5647_cis_stream_off(struct v4l2_subdev *subdev)
++	struct is_device_csi *csi;
++	int drain = 0;
+@@ -259,0 +482 @@ static int sensor_ov5647_cis_stream_off(struct v4l2_subdev *subdev)
++	FIMC_BUG(!cis->cis_data);
+@@ -260,0 +484,10 @@ static int sensor_ov5647_cis_stream_off(struct v4l2_subdev *subdev)
++	csi = ov5647_preview_csi(subdev, cis);
++	if (IS_ERR(csi))
++		drain = PTR_ERR(csi);
++	else if (csi && cis->cis_data->stream_on)
++		drain = ov5647_drain_preview(cis, csi);
++	if (drain)
++		err("OV5647 preview drain failed (%d)", drain);
++
++	/* Keep the existing park sequence on errors. Never report a
++	 * successful shutdown after a missing frame end or I2C error. */
+@@ -265,0 +499,3 @@ static int sensor_ov5647_cis_stream_off(struct v4l2_subdev *subdev)
++	if (!ret && (!csi || IS_ERR(csi) || !cis->cis_data->stream_on) &&
++	    cis->cis_data->cur_width == 640 && cis->cis_data->cur_height == 480)
++		ret = ov5647_write(cis, OV5647_REG_SW_STANDBY, 0x00);
+@@ -268,0 +505,2 @@ static int sensor_ov5647_cis_stream_off(struct v4l2_subdev *subdev)
++	if (drain)
++		return drain;
+@@ -273,0 +512,87 @@ static int sensor_ov5647_cis_stream_off(struct v4l2_subdev *subdev)
++/* sensor_get_ctrl() seeds ctrl.value with -1. A missing callback would
++ * report success with UINT_MAX. Return the nominal fixed-VTS range in us,
++ * rounded inward. Automatic VTS extension is not a per-frame measurement.
++ */
++static int ov5647_exposure_limit(struct v4l2_subdev *sd, u32 *us, bool upper)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++	const cis_shared_data *d;
++	u32 hts, vts, pclk, i;
++	u64 ticks;
++
++	if (!us)
++		return -EINVAL;
++	*us = 0;
++	if (!cis || !cis->cis_data)
++		return -EINVAL;
++	d = cis->cis_data;
++	hts = d->line_length_pck;
++	vts = d->frame_length_lines;
++	pclk = d->pclk;
++	for (i = 0; i < ARRAY_SIZE(ov5647_modes); i++)
++		if (hts == ov5647_modes[i].hts && pclk == ov5647_modes[i].pclk &&
++		    (vts == ov5647_modes[i].vts ||
++		     (!i && vts == OV5647_PREVIEW_VTS &&
++		      d->cur_width == 640 && d->cur_height == 480 &&
++		      d->max_fps == OV5647_PREVIEW_FPS)))
++			break;
++	if (i == ARRAY_SIZE(ov5647_modes) || !pclk || vts < 8 ||
++	    d->min_coarse_integration_time != 4 ||
++	    d->max_coarse_integration_time != vts - 4)
++		return -ERANGE;
++
++	ticks = (u64)(upper ? vts - 4 : 4) * hts * 1000000;
++	*us = div_u64(ticks + (upper ? 0 : pclk - 1), pclk);
++	return 0;
++}
++
++static int ov5647_min_exposure_time(struct v4l2_subdev *sd, u32 *us)
++{
++	return ov5647_exposure_limit(sd, us, false);
++}
++
++static int ov5647_max_exposure_time(struct v4l2_subdev *sd, u32 *us)
++{
++	return ov5647_exposure_limit(sd, us, true);
++}
++
++static int ov5647_min_analog_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->min_analog_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
++static int ov5647_min_digital_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->min_digital_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
++static int ov5647_max_analog_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->max_analog_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
++static int ov5647_max_digital_gain(struct v4l2_subdev *sd, u32 *gain)
++{
++	struct is_cis *cis = sd ? to_cis(sd) : NULL;
++
++	if (!gain)
++		return -EINVAL;
++	*gain = cis && cis->cis_data ? cis->cis_data->max_digital_gain[1] : 0;
++	return *gain ? 0 : -EINVAL;
++}
++
+@@ -274,0 +600,6 @@ static struct is_cis_ops cis_ops = {
++	.cis_get_min_exposure_time = ov5647_min_exposure_time,
++	.cis_get_min_analog_gain = ov5647_min_analog_gain,
++	.cis_get_min_digital_gain = ov5647_min_digital_gain,
++	.cis_get_max_exposure_time = ov5647_max_exposure_time,
++	.cis_get_max_analog_gain = ov5647_max_analog_gain,
++	.cis_get_max_digital_gain = ov5647_max_digital_gain,
+diff --git a/drivers/media/platform/exynos/camera/sensor/module_framework/is-device-sensor-peri.c b/drivers/media/platform/exynos/camera/sensor/module_framework/is-device-sensor-peri.c
+index d3ee5b0ee59f228c20fbf6bd39cda0a74049620a..e72538f61743a4e0b21451e34b6b1526aac0be32 100644
+--- a/drivers/media/platform/exynos/camera/sensor/module_framework/is-device-sensor-peri.c
++++ b/drivers/media/platform/exynos/camera/sensor/module_framework/is-device-sensor-peri.c
+@@ -1731,0 +1732,4 @@ void is_sensor_cis_mode_setting_work(struct work_struct *data)
++			if (cis->id == SENSOR_NAME_OV5647) {
++				cis->stream_state = CIS_STREAM_SET_ERR;
++				sensor_peri->mode_change_first = true;
++			}
+@@ -2021,2 +2025,14 @@ int is_sensor_peri_s_stream(struct is_device_sensor *device,
+-		/* set mode_change or initial exp/gain and stats */
+-		is_sensor_setting_mode_change(sensor_peri);
++		/* RAW OV5647 owns exposure in its CIS mode setup. No host AE ops. */
++		if (e850_raw_sensor_only(device) && cis->id == SENSOR_NAME_OV5647 &&
++		    cis == &sensor_peri->cis && cis->cis_ops &&
++		    cis->exp_gain_cnt == EXPOSURE_GAIN_COUNT_INVALID &&
++		    cis->cis_ops->cis_mode_change && cis->cis_ops->cis_stream_on &&
++		    !cis->cis_ops->cis_adjust_frame_duration &&
++		    !cis->cis_ops->cis_set_frame_duration &&
++		    !cis->cis_ops->cis_set_exposure_time &&
++		    !cis->cis_ops->cis_set_analog_gain &&
++		    !cis->cis_ops->cis_set_digital_gain) {
++			minfo("E850_RAW_CIS_EXPOSURE_OWNED; framework AE not supported\n", device);
++		} else {
++			is_sensor_setting_mode_change(sensor_peri);
++		}
+diff --git a/drivers/media/platform/exynos/camera/vendor/default/e850-front-profile.h b/drivers/media/platform/exynos/camera/vendor/default/e850-front-profile.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..86198ffa2e3cb0daee25cbdbd8b3666a689f7f77
+--- /dev/null
++++ b/drivers/media/platform/exynos/camera/vendor/default/e850-front-profile.h
+@@ -0,0 +1,15 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#ifndef E850_FRONT_PROFILE_H
++#define E850_FRONT_PROFILE_H
++#if IS_ENABLED(CONFIG_CAMERA_VENDER_DEFAULT) && IS_ENABLED(CONFIG_CAMERA_CIS_OV5647_OBJ) && \
++	!IS_ENABLED(CONFIG_CAMERA_OIS_SELECT) && !IS_ENABLED(CONFIG_CAMERA_APERTURE_SELECT) && \
++	!IS_ENABLED(CONFIG_SECURE_CAMERA_USE)
++#define E850_CHECK_FRONT_PROFILE
++int e850_front_profile(struct device_node *vender);
++#else
++static inline int e850_front_profile(struct device_node *vender)
++{
++	return 0;
++}
++#endif
++#endif
+diff --git a/drivers/media/platform/exynos/camera/vendor/default/is-vender.c b/drivers/media/platform/exynos/camera/vendor/default/is-vender.c
+index 93acad4a29bf9f20476fbb3e3b7f4ca89e2d1b6f..49a38a1c7778ba1275b448035cd71dd0375e7dfc 100644
+--- a/drivers/media/platform/exynos/camera/vendor/default/is-vender.c
++++ b/drivers/media/platform/exynos/camera/vendor/default/is-vender.c
+@@ -95,0 +96,62 @@ int is_vender_probe(struct is_vender *vender)
++#include "e850-front-profile.h"
++#ifdef E850_CHECK_FRONT_PROFILE
++/* The OV5647 DT has one module and no OIS or aperture.
++ * Select this binding only for a single matching module.
++ */
++int e850_front_profile(struct device_node *vender)
++{
++	struct device_node *sensor, *next;
++	const char *name;
++	u32 id, pos;
++	unsigned int i;
++	static const char * const extra[] = {
++		"rear_sensor_id", "rear2_sensor_id", "rear3_sensor_id",
++		"rear4_sensor_id", "front2_sensor_id", "secure_sensor_id",
++		"ois_sensor_index", "aperture_sensor_index"
++	};
++
++	sensor = of_find_compatible_node(NULL, NULL, "samsung,sensor-module");
++	if (!sensor)
++		return 0;
++	if (of_property_read_string(sensor, "sensor_name", &name) ||
++	    strcmp(name, "OV5647")) {
++		of_node_put(sensor);
++		return 0;
++	}
++	if (of_find_property(sensor, "status", NULL) &&
++	    (of_property_read_string(sensor, "status", &name) ||
++	     (strcmp(name, "okay") && strcmp(name, "ok")))) {
++		of_node_put(sensor);
++		return 0;
++	}
++	next = of_find_compatible_node(of_node_get(sensor), NULL, "samsung,sensor-module");
++	if (next) {
++		of_node_put(next);
++		of_node_put(sensor);
++		return 0;
++	}
++	if (of_property_count_u32_elems(sensor, "sensor_id") != 1 ||
++	    of_property_read_u32(sensor, "sensor_id", &id) || id != SENSOR_NAME_OV5647 ||
++	    of_property_count_u32_elems(sensor, "position") != 1 ||
++	    of_property_read_u32(sensor, "position", &pos) || pos != SENSOR_POSITION_FRONT ||
++	    of_property_read_string(sensor, "setfile_name", &name) ||
++	    strcmp(name, "setfile_ov5647.bin")) {
++		of_node_put(sensor);
++		return -EINVAL;
++	}
++	of_node_put(sensor);
++	if (!vender || of_property_count_u32_elems(vender, "front_sensor_id") != 1 ||
++	    of_property_read_u32(vender, "front_sensor_id", &id) ||
++	    id != SENSOR_NAME_OV5647)
++		return -EINVAL;
++	for (i = 0; i < ARRAY_SIZE(extra); i++)
++		if (of_find_property(vender, extra[i], NULL))
++			return 0;
++
++	rear_sensor_id = rear2_sensor_id = rear3_sensor_id = rear4_sensor_id = SENSOR_NAME_NOTHING;
++	front2_sensor_id = SENSOR_NAME_NOTHING;
++	front_sensor_id = id;
++	return 1;
++}
++#endif
++
+diff --git a/drivers/misc/samsung/scsc/mxproc.c b/drivers/misc/samsung/scsc/mxproc.c
+index 6764dae065b9e79c2bac8d72c021c365f9d7531b..b5bd9b3f6a778d9cdd8d90e8617570a620897cb8 100755
+--- a/drivers/misc/samsung/scsc/mxproc.c
++++ b/drivers/misc/samsung/scsc/mxproc.c
+@@ -439 +439,2 @@ int mxproc_create_ctrl_proc_dir(struct mxproc *mxproc, struct mxman *mxman)
+-	MX_PROCFS_ADD_FILE(mxproc, mx_panic, parent, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH);
++	/* e850: root only (was 0666): even a read forces a FW panic */
++	MX_PROCFS_ADD_FILE(mxproc, mx_panic, parent, S_IRUSR | S_IWUSR);
+diff --git a/drivers/net/wireless/scsc/dev.c b/drivers/net/wireless/scsc/dev.c
+index 33510cf80ae6f899bdcebf0d8415dbc44f0cec5a..bbafa67ec237f4b410bbd5b8d1cae9c619a258fc 100755
+--- a/drivers/net/wireless/scsc/dev.c
++++ b/drivers/net/wireless/scsc/dev.c
+@@ -299,2 +299 @@ void slsi_add_log_to_system_error_buffer(struct slsi_dev *sdev, char *input_buff
+-	int pos = sdev->sys_error_log_buf.pos;
+-	int buf_size = sdev->sys_error_log_buf.log_buf_size - pos;
++	int pos, buf_size;
+@@ -305 +304,4 @@ void slsi_add_log_to_system_error_buffer(struct slsi_dev *sdev, char *input_buff
+-	sdev->sys_error_log_buf.pos += scnprintf(sdev->sys_error_log_buf.log_buf + pos, buf_size - pos, "[%d.%d] ", time[0], time[1]);
++	/* e850: pos read under the lock; buf_size is already what is left (was "buf_size - pos": negative past 2 KB, vsnprintf WARN) */
++	pos = sdev->sys_error_log_buf.pos;
++	buf_size = sdev->sys_error_log_buf.log_buf_size - pos;
++	sdev->sys_error_log_buf.pos += scnprintf(sdev->sys_error_log_buf.log_buf + pos, buf_size, "[%d.%d] ", time[0], time[1]);
+@@ -310 +312 @@ void slsi_add_log_to_system_error_buffer(struct slsi_dev *sdev, char *input_buff
+-	sdev->sys_error_log_buf.pos += scnprintf(sdev->sys_error_log_buf.log_buf + pos, buf_size - pos, input_buffer);
++	sdev->sys_error_log_buf.pos += scnprintf(sdev->sys_error_log_buf.log_buf + pos, buf_size, "%s", input_buffer);
+diff --git a/drivers/soc/samsung/debug/e850-itmon-tables.h b/drivers/soc/samsung/debug/e850-itmon-tables.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c0e6675884c6bf7cf4726977007638b7cc52e4d4
+--- /dev/null
++++ b/drivers/soc/samsung/debug/e850-itmon-tables.h
+@@ -0,0 +1,239 @@
++/*
++ * Copyright (c) 2019 Samsung Electronics Co., Ltd.
++ *		http://www.samsung.com
++ *
++ * IPs Traffic Monitor(ITMON) Driver for Samsung Exynos3830 SOC
++ * By Hosung Kim (hosung0.kim@samsung.com)
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++*/
++/* Adapted to native 5.10 structures. Order defines the vector bits. */
++static const struct itmon_rpathinfo erd_rpathinfo[] = {
++	{ 0, "ALIVE", "NRT_MEM", GENMASK(3, 0) },
++	{ 1, "CHUB", "NRT_MEM", GENMASK(3, 0) },
++	{ 2, "WLBT", "NRT_MEM", GENMASK(3, 0) },
++	{ 3, "COREX", "NRT_MEM", GENMASK(3, 0) },
++	{ 4, "CSSYS", "NRT_MEM", GENMASK(3, 0) },
++	{ 5, "HSI", "NRT_MEM", GENMASK(3, 0) },
++	{ 6, "G3D", "NRT_MEM", GENMASK(3, 0) },
++	{ 7, "GNSS", "NRT_MEM", GENMASK(3, 0) },
++	{ 8, "IS1", "NRT_MEM", GENMASK(3, 0) },
++	{ 9, "MFCMSCL", "NRT_MEM", GENMASK(3, 0) },
++	{ 10, "CP_1", "NRT_MEM", GENMASK(3, 0) },
++	{ 0, "IS0", "RT_MEM", GENMASK(2, 0) },
++	{ 1, "DPU", "RT_MEM", GENMASK(2, 0) },
++	{ 2, "WLBT", "RT_MEM", GENMASK(2, 0) },
++	{ 3, "GNSS", "RT_MEM", GENMASK(2, 0) },
++	{ 4, "CP_1", "RT_MEM", GENMASK(2, 0) },
++	{ 5, "IS1", "RT_MEM", GENMASK(2, 0) },
++	{ 6, "AUD", "RT_MEM", GENMASK(2, 0) },
++	{ 0, "CP_0", "CP_MEM", GENMASK(2, 0) },
++	{ 1, "AUD", "CP_MEM", GENMASK(2, 0) },
++	{ 2, "WLBT", "CP_MEM", GENMASK(2, 0) },
++	{ 3, "CP_1", "CP_MEM", GENMASK(2, 0) },
++	{ 0, "AUD", "PERI", GENMASK(3, 0) },
++	{ 1, "APM", "PERI", GENMASK(3, 0) },
++	{ 2, "IS1", "PERI", GENMASK(3, 0) },
++	{ 3, "MFCMSCL", "PERI", GENMASK(3, 0) },
++	{ 4, "CP_0", "PERI", GENMASK(3, 0) },
++	{ 5, "CP_1", "PERI", GENMASK(3, 0) },
++	{ 6, "WLBT", "PERI", GENMASK(3, 0) },
++	{ 7, "CHUB", "PERI", GENMASK(3, 0) },
++	{ 8, "COREX", "PERI", GENMASK(3, 0) },
++	{ 9, "CSSYS", "PERI", GENMASK(3, 0) },
++	{ 10, "DPU", "PERI", GENMASK(3, 0) },
++	{ 11, "HSI", "PERI", GENMASK(3, 0) },
++	{ 12, "G3D", "PERI", GENMASK(3, 0) },
++	{ 13, "GNSS", "PERI", GENMASK(3, 0) },
++	{ 14, "IS0", "PERI", GENMASK(3, 0) },
++};
++static const struct itmon_masterinfo erd_masterinfo[] = {
++	{ "DPU", BIT(0), "SYSMMU_D_DPU", GENMASK(0, 0) },
++	{ "DPU", 0, "DPU_DMA", GENMASK(0, 0) },
++	{ "AUD", BIT(0), "SYSMMU_D_AUD", GENMASK(0, 0) },
++	{ "AUD", 0, "SPUS/SPUM", GENMASK(2, 0) },
++	{ "AUD", BIT(1), "ABOX CA7", GENMASK(2, 0) },
++	{ "AUD", BIT(1) | BIT(2), "AUDEN", GENMASK(2, 0) },
++	{ "IS0", BIT(0), "SYSMMU_D0_IS", GENMASK(0, 0) },
++	{ "IS0", 0, "CSIS", GENMASK(1, 0) },
++	{ "IS0", BIT(1), "IPP", GENMASK(1, 0) },
++	{ "IS1", BIT(0), "SYSMMU_D1_IS", GENMASK(0, 0) },
++	{ "IS1", 0, "ITP", GENMASK(2, 0) },
++	{ "IS1", BIT(1), "MCSC", GENMASK(2, 0) },
++	{ "IS1", BIT(2), "GDC", GENMASK(2, 0) },
++	{ "IS1", BIT(1) | BIT(2), "VRA", GENMASK(2, 0) },
++	{ "HSI", 0, "MMC_CARD", GENMASK(0, 0) },
++	{ "HSI", BIT(0), "USB", GENMASK(0, 0) },
++	{ "CHUB", 0, "CM4_CHUB", GENMASK(0, 0) },
++	{ "COREX", 0, "RTIC", GENMASK(2, 0) },
++	{ "COREX", BIT(0), "SSS", GENMASK(2, 0) },
++	{ "COREX", BIT(1), "PDMA", GENMASK(2, 0) },
++	{ "COREX", BIT(0) | BIT(1), "SPDMA", GENMASK(2, 0) },
++	{ "COREX", BIT(2), "MMC_EMBD", GENMASK(2, 0) },
++	{ "G3D", 0, "G3D", 0 },
++	{ "CSSYS", 0, "CSSYS", 0 },
++	{ "APM", 0, "APM", 0 },
++	{ "MFCMSCL", BIT(0), "SYSMMU_D_MFCMSCL", GENMASK(0, 0) },
++	{ "MFCMSCL", 0, "MFC", GENMASK(1, 0) },
++	{ "MFCMSCL", BIT(0), "JPEG", GENMASK(1, 0) },
++	{ "MFCMSCL", BIT(1), "MCSC", GENMASK(1, 0) },
++	{ "MFCMSCL", BIT(0) | BIT(1), "M2M", GENMASK(1, 0) },
++	{ "CP_", 0, "U-CPU", GENMASK(6, 5) },
++	{ "CP_", BIT(3) | BIT(4) | BIT(5), "L-CPU", GENMASK(6, 4) },
++	{ "CP_", BIT(5), "DMA0", GENMASK(6, 0) },
++	{ "CP_", BIT(0) | BIT(5), "DMA1", GENMASK(6, 0) },
++	{ "CP_", BIT(1) | BIT(5), "DMA2", GENMASK(6, 0) },
++	{ "CP_", BIT(3) | BIT(5) | BIT(6), "CSXAP", GENMASK(6, 0) },
++	{ "CP_", BIT(3) | BIT(5), "DataMover", GENMASK(6, 0) },
++	{ "CP_", BIT(4) | BIT(5), "LMAC", GENMASK(6, 0) },
++	{ "CP_", BIT(5) | BIT(6), "HarqMover", GENMASK(6, 0) },
++	{ "WLBT", 0, "CR4", GENMASK(0, 0) },
++	{ "WLBT", BIT(0), "ENC_DMA", GENMASK(4, 0) },
++	{ "GNSS", BIT(1), "CM7F", GENMASK(5, 0) },
++	{ "GNSS", 0, "XMDA0", GENMASK(5, 0) },
++	{ "GNSS", BIT(0), "XMDA1", GENMASK(5, 0) },
++};
++static const struct itmon_nodeinfo erd_data_path[] = {
++	{ .name = "APM", .type = M_NODE, .phy_regs = 0x12413000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "AUD", .type = M_NODE, .phy_regs = 0x12403000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CHUB", .type = M_NODE, .phy_regs = 0x12423000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "COREX", .type = M_NODE, .phy_regs = 0x12433000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CSSYS", .type = M_NODE, .phy_regs = 0x12443000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "DPU", .type = M_NODE, .phy_regs = 0x12453000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "G3D", .type = M_NODE, .phy_regs = 0x12473000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "GNSS", .type = M_NODE, .phy_regs = 0x12483000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "HSI", .type = M_NODE, .phy_regs = 0x12463000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "IS0", .type = M_NODE, .phy_regs = 0x12493000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "IS1", .type = M_NODE, .phy_regs = 0x124A3000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "MFCMSCL", .type = M_NODE, .phy_regs = 0x124B3000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CP_0", .type = M_NODE, .phy_regs = 0x124C3000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CP_1", .type = M_NODE, .phy_regs = 0x124D3000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "WLBT", .type = M_NODE, .phy_regs = 0x124E3000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CP_MEM0", .type = S_NODE, .phy_regs = 0x12533000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CP_MEM1", .type = S_NODE, .phy_regs = 0x12543000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "NRT_MEM0", .type = S_NODE, .phy_regs = 0x12513000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "NRT_MEM1", .type = S_NODE, .phy_regs = 0x12523000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "RT_MEM0", .type = S_NODE, .phy_regs = 0x124F3000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "RT_MEM1", .type = S_NODE, .phy_regs = 0x12503000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "PERI", .type = S_NODE, .phy_regs = 0x12553000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++};
++static const struct itmon_nodeinfo erd_peri_path[] = {
++	{ .name = "M_CPU", .type = M_NODE, .phy_regs = 0x12803000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "M_PERI", .type = M_NODE, .phy_regs = 0x12813000,
++	  .time_val = 0, .tmout_enabled = false, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "ALIVE", .type = S_NODE, .phy_regs = 0x12823000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "AUD", .type = S_NODE, .phy_regs = 0x12833000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CHUB", .type = S_NODE, .phy_regs = 0x12953000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "COREP_SFR", .type = S_NODE, .phy_regs = 0x12883000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "COREP_TREX", .type = S_NODE, .phy_regs = 0x12873000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CPU_CL0", .type = S_NODE, .phy_regs = 0x12843000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CPU_CL1", .type = S_NODE, .phy_regs = 0x12853000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CSSYS", .type = S_NODE, .phy_regs = 0x12863000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "DPU", .type = S_NODE, .phy_regs = 0x12893000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "G3D", .type = S_NODE, .phy_regs = 0x128B3000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "GIC", .type = S_NODE, .phy_regs = 0x128C3000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "GNSS", .type = S_NODE, .phy_regs = 0x128D3000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "HSI", .type = S_NODE, .phy_regs = 0x128A3000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "ISP", .type = S_NODE, .phy_regs = 0x128E3000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "MFCMSCL", .type = S_NODE, .phy_regs = 0x128F3000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "MFC0", .type = S_NODE, .phy_regs = 0x12903000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "MFC1", .type = S_NODE, .phy_regs = 0x12913000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "CP", .type = S_NODE, .phy_regs = 0x12923000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "PERI", .type = S_NODE, .phy_regs = 0x12933000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++	{ .name = "WLBTP", .type = S_NODE, .phy_regs = 0x12943000,
++	  .time_val = TMOUT_VAL, .tmout_enabled = true, .tmout_frz_enabled = false,
++	  .err_enabled = true, .prt_chk_enabled = true, .retention = false },
++};
++static const struct itmon_nodegroup erd_groups[] = {
++	{ .name = "DATA", .phy_regs = 0x12563000, .path_type = DATA_FROM_INFO2,
++	  .nodesize = ARRAY_SIZE(erd_data_path) },
++	{ .name = "PERI", .phy_regs = 0x12973000, .path_type = PERI,
++	  .nodesize = ARRAY_SIZE(erd_peri_path) },
++};
+diff --git a/drivers/soc/samsung/debug/exynos-itmon.c b/drivers/soc/samsung/debug/exynos-itmon.c
+index 19345235563088b0b2bdd140b9be67c0e5bd4c15..8ed1bb7adc48d9c4af289af6bc23b0665b2deb7d 100644
+--- a/drivers/soc/samsung/debug/exynos-itmon.c
++++ b/drivers/soc/samsung/debug/exynos-itmon.c
+@@ -15,0 +16 @@
++#include <linux/mm.h>
+@@ -1702,0 +1704,44 @@ static void itmon_parse_dt(struct itmon_dev *itmon)
++#include "e850-itmon-tables.h"
++
++/* Use only the explicitly selected ERD3830 layout. Never synthesize a
++ * firmware header or modify the debug snapshot / keepdata reservation.
++ */
++static int e850_itmon_tables(struct itmon_dev *itmon)
++{
++	struct device *dev = itmon->dev;
++	struct device_node *np = dev->of_node;
++	struct itmon_platdata *pdata = itmon->pdata;
++	const u32 expected[] = { 0, 462, 4, 0, 461, 4 };
++	u32 spec[ARRAY_SIZE(expected)];
++
++	if (!IS_ENABLED(CONFIG_SOC_S5E3830) ||
++	    !of_machine_is_compatible("samsung,exynos3830") ||
++	    !of_device_is_compatible(np, "samsung,exynos-itmon") ||
++	    of_property_read_bool(np, "big-bus-supporting") ||
++	    of_property_read_bool(np, "support-irq-oring") ||
++	    of_property_read_bool(np, "interrupt-affinity") ||
++	    of_property_read_bool(np, "interrupts-extended") ||
++	    of_property_count_u32_elems(np, "interrupts") != ARRAY_SIZE(expected) ||
++	    of_property_read_u32_array(np, "interrupts", spec, ARRAY_SIZE(spec)) ||
++	    memcmp(spec, expected, sizeof(spec)))
++		return dev_err_probe(dev, -EINVAL, "E850 ITMON layout mismatch\n");
++
++#define E850_DUP(t) devm_kmemdup(dev, t, sizeof(t), GFP_KERNEL)
++	pdata->rpathinfo = E850_DUP(erd_rpathinfo);
++	pdata->masterinfo = E850_DUP(erd_masterinfo);
++	pdata->nodegroup = E850_DUP(erd_groups);
++	if (!pdata->rpathinfo || !pdata->masterinfo || !pdata->nodegroup)
++		return -ENOMEM;
++	pdata->nodegroup[0].nodeinfo = E850_DUP(erd_data_path);
++	pdata->nodegroup[1].nodeinfo = E850_DUP(erd_peri_path);
++#undef E850_DUP
++	if (!pdata->nodegroup[0].nodeinfo || !pdata->nodegroup[1].nodeinfo)
++		return -ENOMEM;
++	pdata->num_rpathinfo = ARRAY_SIZE(erd_rpathinfo);
++	pdata->num_masterinfo = ARRAY_SIZE(erd_masterinfo);
++	pdata->num_nodegroup = ARRAY_SIZE(erd_groups);
++	dev_info(dev, "E850 ITMON static layout: %u + %u nodes\n",
++		 pdata->nodegroup[0].nodesize, pdata->nodegroup[1].nodesize);
++	return 0;
++}
++
+@@ -1716,0 +1762,2 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
++	if (!rmem_np)
++		return dev_err_probe(dev, -ENODEV, "missing ITMON memory-region\n");
+@@ -1717,0 +1765,6 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
++	if (of_property_read_bool(dev->of_node, "samsung,exynos3830-static-itmon") &&
++	    !of_property_read_bool(rmem_np, "no-map")) {
++		of_node_put(rmem_np);
++		return dev_err_probe(dev, -EINVAL, "E850 no-map missing\n");
++	}
++	of_node_put(rmem_np);
+@@ -1720 +1773 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
+-		return -ENOMEM;
++		return -ENODEV;
+@@ -1722,0 +1776,8 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
++	if (!PAGE_ALIGNED(rmem->base) || !PAGE_ALIGNED(rmem->size) ||
++	    rmem->size < sizeof(*kdata) || rmem->size / PAGE_SIZE > INT_MAX)
++		return dev_err_probe(dev, -EINVAL, "invalid ITMON reservation\n");
++	if (of_property_read_bool(dev->of_node, "samsung,exynos3830-static-itmon")) {
++		if (rmem->base != 0xeffef000 || rmem->size != SZ_64K)
++			return dev_err_probe(dev, -EINVAL, "E850 reservation mismatch\n");
++		return e850_itmon_tables(itmon);
++	}
+@@ -1724 +1785,3 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
+-	pages = kzalloc(sizeof(struct page *) * page_size, GFP_KERNEL);
++	pages = kcalloc(page_size, sizeof(*pages), GFP_KERNEL);
++	if (!pages)
++		return -ENOMEM;
+@@ -1741,0 +1805 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
++		vunmap(vaddr);
+@@ -2090,0 +2155 @@ static int itmon_probe(struct platform_device *pdev)
++	bool erd = of_property_read_bool(pdev->dev.of_node, "samsung,exynos3830-static-itmon");
+@@ -2115,2 +2180,3 @@ static int itmon_probe(struct platform_device *pdev)
+-	if (itmon_load_keepdata(itmon) < 0)
+-		return -ENOMEM;
++	ret = itmon_load_keepdata(itmon);
++	if (ret)
++		return ret;
+@@ -2149,0 +2216,3 @@ static int itmon_probe(struct platform_device *pdev)
++		if (erd && (!irq || irq > U16_MAX ||
++			    (i && irq == GET_IRQ(pdata->nodegroup[0].irq))))
++			return dev_err_probe(&pdev->dev, -EINVAL, "E850 IRQ mismatch\n");
+@@ -2154,7 +2223,7 @@ static int itmon_probe(struct platform_device *pdev)
+-		of_property_read_u32_index(pdev->dev.of_node, "interrupt-affinity", i, &val);
+-		itmon_set_irq_affinity(itmon, irq, val);
+-
+-		pdata->nodegroup[i].irq |= SET_AFFINITY(val);
+-
+-		irq_set_status_flags(irq, IRQ_NOAUTOEN);
+-		disable_irq(irq);
++		if (!erd) {
++			of_property_read_u32_index(pdev->dev.of_node, "interrupt-affinity", i, &val);
++			itmon_set_irq_affinity(itmon, irq, val);
++			pdata->nodegroup[i].irq |= SET_AFFINITY(val);
++			irq_set_status_flags(irq, IRQ_NOAUTOEN);
++			disable_irq(irq);
++		}
+@@ -2163 +2232,2 @@ static int itmon_probe(struct platform_device *pdev)
+-				       IRQF_NOBALANCING, dev_name, itmon);
++				       IRQF_NOBALANCING | (erd ? IRQF_NO_AUTOEN : 0),
++				       dev_name, itmon);
+@@ -2243 +2313 @@ static int itmon_resume(struct device *dev)
+-		if (irq)
++		if (irq && !of_property_read_bool(dev->of_node, "samsung,exynos3830-static-itmon"))
+diff --git a/drivers/thermal/samsung/exynos_tmu_v2.c b/drivers/thermal/samsung/exynos_tmu_v2.c
+index 41f0ea4c99f6095831f15e3f6aa8ad16ea3a5674..fc63ed5b8993afee2c86829a20524d291b1d0fda 100644
+--- a/drivers/thermal/samsung/exynos_tmu_v2.c
++++ b/drivers/thermal/samsung/exynos_tmu_v2.c
+@@ -1965,0 +1966,34 @@ static int exynos_thermal_create_debugfs(void);
++/* STEP55: limit the boot-time correction to the evidenced E850 TMU_TOP layout. */
++static bool e850_tmu_top_layout(struct exynos_tmu_data *data)
++{
++	static const char * const paths[] = {
++		"/LITTLE0@10070000", "/LITTLE1@10070000", "/G3D@10070000"
++	};
++	struct device_node *np;
++	struct resource res;
++	u32 id, mask;
++	unsigned int i;
++	bool ok;
++
++	if (!of_machine_is_compatible("samsung,exynos3830") ||
++	    data->soc != SOC_ARCH_EXYNOS3830 || data->id < 0 ||
++	    data->id >= ARRAY_SIZE(paths) ||
++	    data->sensors != (1U << (data->id + 1)))
++		return false;
++	for (i = 0; i < ARRAY_SIZE(paths); i++) {
++		np = of_find_node_by_path(paths[i]);
++		if (!np)
++			return false;
++		ok = of_device_is_available(np) &&
++		     of_device_is_compatible(np, "samsung,exynos3830-tmu") &&
++		     !of_address_to_resource(np, 0, &res) &&
++		     res.start == 0x10070000ULL && resource_size(&res) == 0x800 &&
++		     !of_property_read_u32(np, "id", &id) && id == i &&
++		     !of_property_read_u32(np, "sensors", &mask) && mask == (1U << (i + 1));
++		of_node_put(np);
++		if (!ok)
++			return false;
++	}
++	return true;
++}
++
+@@ -2013,0 +2048,8 @@ static int exynos_tmu_probe(struct platform_device *pdev)
++	/* A zero boot value leaves the DT's probes 1..3 outside the scan.
++	 * Reuse the vendor control sequence; do not add a live MMIO write.
++	 */
++	if (!data->num_probe && e850_tmu_top_layout(data)) {
++		data->num_probe = 3;
++		dev_info(&pdev->dev, "E850_STEP55 NUM_PROBE 0->3 zone=%d\n", data->id);
++	}
++
+diff --git a/kernel/sched/ems/balance.c b/kernel/sched/ems/balance.c
+index de2a40c54e16b9160332c1d7db570655a3c1ff91..cde74e4307ad7b0157de6348b613a0d60a321f2b 100644
+--- a/kernel/sched/ems/balance.c
++++ b/kernel/sched/ems/balance.c
+@@ -703 +703 @@ out_unlock:
+-void lb_init(void)
++int lb_init(void)
+@@ -706,0 +707 @@ void lb_init(void)
++	return lb_env && lb_work ? 0 : -ENOMEM;
+diff --git a/kernel/sched/ems/core.c b/kernel/sched/ems/core.c
+index c2b2e4e2fa7add2da8d34309cc70f4902b035d8c..fe33db74a9277385696594a958e5d8497ec250ed 100644
+--- a/kernel/sched/ems/core.c
++++ b/kernel/sched/ems/core.c
+@@ -629,0 +630,7 @@ static unsigned int compute_system_energy(struct tp_env *env, int dst_cpu,
++	{
++		int cpu;
++		for_each_possible_cpu(cpu)
++			if (!states[cpu].capacity || !states[cpu].weight)
++				return UINT_MAX;
++	}
++
+@@ -1332,0 +1340,2 @@ int core_init(struct device_node *ems_dn)
++	if (!__pcpu_csd)
++		return -ENOMEM;
+diff --git a/kernel/sched/ems/cpufreq.c b/kernel/sched/ems/cpufreq.c
+index d1daa68f6214012e2fe3c1a84290b0fce2009715..dd903112889aa856d8358dbcdc2331753542a490 100644
+--- a/kernel/sched/ems/cpufreq.c
++++ b/kernel/sched/ems/cpufreq.c
+@@ -384,3 +384 @@ int cpufreq_init(void)
+-	fclamp_init();
+-
+-	return 0;
++	return fclamp_init();
+diff --git a/kernel/sched/ems/ecs_dynamic.c b/kernel/sched/ems/ecs_dynamic.c
+index 64bd1b83b075bcb9abee7633bc063151e99602db..d00fb0d9c1bfdd8cccb15892e6c3b91cce00a884 100644
+--- a/kernel/sched/ems/ecs_dynamic.c
++++ b/kernel/sched/ems/ecs_dynamic.c
+@@ -305,0 +306,7 @@ static int update_domain_info(struct dynamic_dom *domain, int slower_misfit_cnt)
++	if (!domain->nr_cpu) {
++		/* Do not divide or publish an empty governor domain. */
++		cpumask_copy(&domain->governor_cpus, &domain->cpus);
++		domain->nr_cpu = cpumask_weight(&domain->governor_cpus);
++		if (!domain->nr_cpu)
++			return misfit;
++	}
+@@ -548,5 +555,11 @@ init_dynamic_dom(struct device_node *dn, struct list_head *domain_list, int doma
+-	if (!of_property_read_string(dn, "default-cpus", &buf))
+-		cpulist_parse(buf, &domain->default_cpus);
+-
+-	if (!of_property_read_string(dn, "cpus", &buf))
+-		cpulist_parse(buf, &domain->cpus);
++	if (of_property_read_string(dn, "default-cpus", &buf) ||
++	    cpulist_parse(buf, &domain->default_cpus) ||
++	    of_property_read_string(dn, "cpus", &buf) ||
++	    cpulist_parse(buf, &domain->cpus) ||
++	    cpumask_empty(&domain->default_cpus) ||
++	    !cpumask_subset(&domain->default_cpus, &domain->cpus) ||
++	    !cpumask_subset(&domain->cpus, cpu_possible_mask)) {
++		kfree(domain);
++		return -EINVAL;
++	}
++	cpumask_copy(&domain->governor_cpus, &domain->cpus);
+diff --git a/kernel/sched/ems/ems.h b/kernel/sched/ems/ems.h
+index de5127e6fea245825b2e15554b55725c39978e2b..ec65103591d17f33e3e6308d55a3f2908b8b7013 100644
+--- a/kernel/sched/ems/ems.h
++++ b/kernel/sched/ems/ems.h
+@@ -216,0 +217,3 @@ extern int hook_init(void);
++extern bool e850_ems_provider_ready;
++extern bool e850_ems_scheduler_ready;
++extern bool et_tables_valid(void);
+@@ -252 +255 @@ extern int et_init(struct kobject *ems_kobj);
+-extern void et_init_table(struct cpufreq_policy *policy);
++extern int et_init_table(struct cpufreq_policy *policy);
+@@ -438 +441 @@ extern int frt_select_task_rq_rt(struct task_struct *p, int prev_cpu, int sd_fla
+-extern void fv_init_table(struct cpufreq_policy *policy);
++extern int fv_init_table(struct cpufreq_policy *policy);
+@@ -1105 +1108 @@ extern void lb_tick(struct rq *rq);
+-extern void lb_init(void);
++extern int lb_init(void);
+diff --git a/kernel/sched/ems/energy_table.c b/kernel/sched/ems/energy_table.c
+index 019d26eb50b7cbc3d61453e528c86d385070ff49..053d97bd419edbeec1d837ef14247ed062a26d3b 100644
+--- a/kernel/sched/ems/energy_table.c
++++ b/kernel/sched/ems/energy_table.c
+@@ -94 +94 @@ static int get_cap_index(struct energy_state *states, int size, unsigned long ca
+-	if (size == 0)
++	if (!states || size <= 0)
+@@ -101 +101 @@ static int get_cap_index(struct energy_state *states, int size, unsigned long ca
+-	return min(i, size);
++	return min(i, size - 1);
+@@ -108 +108 @@ static int get_dpower_index(struct energy_state *states, int size, unsigned long
+-	if (size == 0)
++	if (!states || size <= 0)
+@@ -115 +115 @@ static int get_dpower_index(struct energy_state *states, int size, unsigned long
+-	return min(i, size);
++	return min(i, size - 1);
+@@ -122 +122 @@ static int get_freq_index(struct energy_state *states, int size, unsigned long f
+-	if (size == 0)
++	if (!states || size <= 0)
+@@ -129 +129 @@ static int get_freq_index(struct energy_state *states, int size, unsigned long f
+-	return min(i, size);
++	return min(i, size - 1);
+@@ -415 +415 @@ unsigned long et_cur_cap(int cpu)
+-	if (unlikely(table->cur_index < 0))
++	if (!table->states || table->cur_index >= table->nr_states)
+@@ -568 +568 @@ unsigned long et_compute_system_energy(const struct list_head *csd_head,
+-	struct energy_state dsu_state;
++	struct energy_state dsu_state = { 0 };
+@@ -1250 +1250 @@ void et_init_dsu_table(unsigned long *freq_table, unsigned int *volt_table, int
+-	if (unlikely(!dsu_table))
++	if (unlikely(!dsu_table) || !freq_table || !volt_table || size <= 0) {
+@@ -1251,0 +1252,2 @@ void et_init_dsu_table(unsigned long *freq_table, unsigned int *volt_table, int
++		return;
++	}
+@@ -1273 +1275 @@ EXPORT_SYMBOL_GPL(et_init_dsu_table);
+-void et_init_table(struct cpufreq_policy *policy)
++int et_init_table(struct cpufreq_policy *policy)
+@@ -1275 +1277,2 @@ void et_init_table(struct cpufreq_policy *policy)
+-	struct energy_table *table;
++	struct energy_table *table = per_cpu_et(policy->cpu);
++	struct energy_state *states;
+@@ -1278,5 +1281 @@ void et_init_table(struct cpufreq_policy *policy)
+-	int table_size = 0, i = 0;
+-
+-	table = per_cpu_et(policy->cpu);
+-	if (unlikely(!table))
+-		return;
++	int table_size = 0, i = 0, ret = -EINVAL;
+@@ -1283,0 +1283,5 @@ void et_init_table(struct cpufreq_policy *policy)
++	if (!table || !policy->freq_table || !table->mips_mhz ||
++	    !cpumask_equal(&table->cpus, policy->related_cpus))
++		return -EINVAL;
++	if (table->states || table->nr_states)
++		return -EALREADY;
+@@ -1285,2 +1289,2 @@ void et_init_table(struct cpufreq_policy *policy)
+-	if (unlikely(!dev))
+-		return;
++	if (!dev)
++		return -ENODEV;
+@@ -1288,7 +1292,4 @@ void et_init_table(struct cpufreq_policy *policy)
+-	/* Count valid frequency */
+-	cpufreq_for_each_entry(cursor, policy->freq_table) {
+-		if ((cursor->frequency > policy->cpuinfo.max_freq) ||
+-				(cursor->frequency < policy->cpuinfo.min_freq))
+-			continue;
+-
+-		table_size++;
++	cpufreq_for_each_valid_entry(cursor, policy->freq_table) {
++		if (cursor->frequency <= policy->cpuinfo.max_freq &&
++		    cursor->frequency >= policy->cpuinfo.min_freq)
++			table_size++;
+@@ -1296,2 +1296,0 @@ void et_init_table(struct cpufreq_policy *policy)
+-
+-	/* There is no valid frequency in the table, cancels building energy table */
+@@ -1299,7 +1298,4 @@ void et_init_table(struct cpufreq_policy *policy)
+-		return;
+-
+-	table->states = kcalloc(table_size, sizeof(struct energy_state), GFP_KERNEL);
+-	if (!table->states)
+-		return;
+-
+-	table->nr_states = table_size;
++		return -ENODATA;
++	states = kcalloc(table_size, sizeof(*states), GFP_KERNEL);
++	if (!states)
++		return -ENOMEM;
+@@ -1307,2 +1303 @@ void et_init_table(struct cpufreq_policy *policy)
+-	/* Fill the energy table with frequency, dynamic/static power and voltage */
+-	cpufreq_for_each_entry(cursor, policy->freq_table) {
++	cpufreq_for_each_valid_entry(cursor, policy->freq_table) {
+@@ -1311 +1306 @@ void et_init_table(struct cpufreq_policy *policy)
+-		unsigned long f_hz;
++		unsigned long f_hz, voltage;
+@@ -1313,2 +1308,2 @@ void et_init_table(struct cpufreq_policy *policy)
+-		if ((cursor->frequency > policy->cpuinfo.max_freq) ||
+-				(cursor->frequency < policy->cpuinfo.min_freq))
++		if (cursor->frequency > policy->cpuinfo.max_freq ||
++		    cursor->frequency < policy->cpuinfo.min_freq)
+@@ -1316,5 +1311,15 @@ void et_init_table(struct cpufreq_policy *policy)
+-
+-		f_hz = cursor->frequency * 1000;
+-		opp = dev_pm_opp_find_freq_ceil(dev, &f_hz);
+-
+-		state = &table->states[i++];
++		/* Existing energy lookup requires strictly ascending states. */
++		if (i >= table_size || !cursor->frequency ||
++		    (i && cursor->frequency <= states[i - 1].frequency))
++			goto fail;
++		f_hz = (unsigned long)cursor->frequency * 1000;
++		opp = dev_pm_opp_find_freq_exact(dev, f_hz, true);
++		if (IS_ERR(opp)) {
++			ret = PTR_ERR(opp);
++			goto fail;
++		}
++		voltage = dev_pm_opp_get_voltage(opp);
++		dev_pm_opp_put(opp);
++		if (voltage < 1000)
++			goto fail;
++		state = &states[i++];
+@@ -1322,6 +1327,5 @@ void et_init_table(struct cpufreq_policy *policy)
+-		state->voltage = dev_pm_opp_get_voltage(opp) / 1000;
+-
+-		state->dynamic_power = get_dynamic_power(state->frequency, state->voltage,
+-				table->dynamic_coeff);
+-		state->static_power = get_static_power(table->spt, state->voltage,
+-				table->static_coeff, default_temp);
++		state->voltage = voltage / 1000;
++		state->dynamic_power = get_dynamic_power(state->frequency,
++			state->voltage, table->dynamic_coeff);
++		state->static_power = get_static_power(table->spt,
++			state->voltage, table->static_coeff, default_temp);
+@@ -1329 +1333,5 @@ void et_init_table(struct cpufreq_policy *policy)
+-
++	if (i != table_size)
++		goto fail;
++	/* Scheduler publication must remain closed during table construction. */
++	table->states = states;
++	table->nr_states = table_size;
+@@ -1330,0 +1339,22 @@ void et_init_table(struct cpufreq_policy *policy)
++	return 0;
++fail:
++	kfree(states);
++	return ret;
++}
++
++bool et_tables_valid(void)
++{
++	int cpu, i;
++
++	if (!energy_table)
++		return false;
++	for_each_possible_cpu(cpu) {
++		struct energy_table *table = per_cpu_et(cpu);
++		if (!table || !table->states || !table->nr_states)
++			return false;
++		for (i = 0; i < table->nr_states; i++)
++			if (!table->states[i].capacity || !table->states[i].frequency ||
++			    !table->states[i].voltage)
++				return false;
++	}
++	return true;
+@@ -1447 +1477,2 @@ int et_init(struct kobject *ems_kobj)
+-		kfree(energy_table);
++		free_percpu(energy_table);
++		energy_table = NULL;
+diff --git a/kernel/sched/ems/freq_variant.c b/kernel/sched/ems/freq_variant.c
+index 5310b742bd37dc2a5d9029b03391cd27a30402cf..97d9a03dc043fefb62d26df9d871bd00925de4c1 100644
+--- a/kernel/sched/ems/freq_variant.c
++++ b/kernel/sched/ems/freq_variant.c
+@@ -164 +164 @@ static struct kobj_type ktype_fv = {
+-void fv_init_table(struct cpufreq_policy *policy)
++int fv_init_table(struct cpufreq_policy *policy)
+@@ -173,2 +173,2 @@ void fv_init_table(struct cpufreq_policy *policy)
+-	if (unlikely(!pol))
+-		return;
++	if (unlikely(!pol || !policy->freq_table))
++		return -ENODEV;
+@@ -177 +177 @@ void fv_init_table(struct cpufreq_policy *policy)
+-	if (!init_table->states) {
++	if (!init_table->states || !init_table->nr_state) {
+@@ -179 +179 @@ void fv_init_table(struct cpufreq_policy *policy)
+-		return;
++		return -ENODATA;
+@@ -183 +183 @@ void fv_init_table(struct cpufreq_policy *policy)
+-	cpufreq_for_each_entry(cursor, policy->freq_table) {
++	cpufreq_for_each_valid_entry(cursor, policy->freq_table) {
+@@ -191 +191 @@ void fv_init_table(struct cpufreq_policy *policy)
+-		return;
++		return -ENODATA;
+@@ -195 +195 @@ void fv_init_table(struct cpufreq_policy *policy)
+-		return;
++		return -ENOMEM;
+@@ -199 +199 @@ void fv_init_table(struct cpufreq_policy *policy)
+-	cpufreq_for_each_entry(cursor, policy->freq_table) {
++	cpufreq_for_each_valid_entry(cursor, policy->freq_table) {
+@@ -221,0 +222 @@ void fv_init_table(struct cpufreq_policy *policy)
++	return 0;
+@@ -259,2 +260,2 @@ static int fv_dt_parse(struct kobject *ems_kobj)
+-		if (tmp_size < 0)
+-			return -1;
++		if ((int)tmp_size <= 0 || (tmp_size & 1))
++			return -EINVAL;
+@@ -272,2 +273,4 @@ static int fv_dt_parse(struct kobject *ems_kobj)
+-		if (!tmp_states)
+-			return -1;
++		if (!states) {
++			kfree(tmp_states);
++			return -ENOMEM;
++		}
+diff --git a/kernel/sched/ems/freqboost.c b/kernel/sched/ems/freqboost.c
+index 930be306a23e9a150e0155386b942e91f9365b0a..6b6699d731804898e59e249e7068a5e846aa9d05 100644
+--- a/kernel/sched/ems/freqboost.c
++++ b/kernel/sched/ems/freqboost.c
+@@ -284,0 +285,2 @@ int freqboost_can_attach(struct cgroup_taskset *tset)
++		if (dst_bg < 0 || dst_bg >= CGROUP_COUNT)
++			dst_bg = CGROUP_ROOT;
+diff --git a/kernel/sched/ems/hook.c b/kernel/sched/ems/hook.c
+index c7e0c801bf3a4eebf3fcd9a12cb148f24a4e3f4d..45e509cbc18830ab9eaa45b418158a16f7b0387f 100644
+--- a/kernel/sched/ems/hook.c
++++ b/kernel/sched/ems/hook.c
+@@ -12,0 +13 @@
++#include <trace/events/task.h>
+@@ -30,0 +32,3 @@ static void ems_hook_select_task_rq_fair(void *data,
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
++
+@@ -48,0 +53,3 @@ static void ems_hook_select_task_rq_rt(void *data,
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
++
+@@ -61,0 +69,3 @@ static void ems_hook_find_lowest_rq(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -66,0 +77,3 @@ static void ems_hook_scheduler_tick(void *data, struct rq *rq)
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -72,0 +86,3 @@ static void ems_hook_exit_idle(void *data, int state,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -78,0 +95,3 @@ static void ems_hook_enter_idle(void *data, int *state,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -84,0 +104,3 @@ static void ems_hook_enqueue_task(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -90,0 +113,3 @@ static void ems_hook_dequeue_task(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -96,0 +122,3 @@ static void ems_hook_can_migrate_task(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -102,0 +131,3 @@ static void ems_hook_find_busiest_queue(void *data, int dst_cpu, struct sched_gr
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -108,0 +140,3 @@ static void ems_hook_cpu_cgroup_can_attach(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -114,0 +149,3 @@ static void ems_hook_rebalance_domains(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -120,0 +158,3 @@ static void ems_hook_nohz_balancer_kick(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -127,0 +168,3 @@ static void ems_hook_newidle_balance(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -132,0 +176,3 @@ static void ems_hook_post_init_entity_util_avg(void *data, struct sched_entity *
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -137,0 +184,3 @@ static void ems_hook_find_new_ilb(void *data, struct cpumask *nohz_idle_cpus_mas
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -142,0 +192,3 @@ static void ems_hook_sched_fork_init(void *data, struct task_struct *p)
++
++	if (!smp_load_acquire(&e850_ems_provider_ready))
++		return;
+@@ -148,0 +201,3 @@ static void ems_hook_schedule(void *data, struct task_struct *prev,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -154,0 +210,3 @@ static void ems_hook_set_task_cpu(void *data, struct task_struct *p,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -160,0 +219,3 @@ static void ems_hook_update_misfit_status(void *data, struct task_struct *p,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -169,0 +231,3 @@ static void ems_hook_pelt_cfs_tp(void *data, struct cfs_rq *cfs_rq)
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -174,0 +239,3 @@ static void ems_hook_pelt_rt_tp(void *data, struct rq *rq)
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -179,0 +247,3 @@ static void ems_hook_pelt_dl_tp(void *data, struct rq *rq)
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -184,0 +255,3 @@ static void ems_hook_pelt_irq_tp(void *data, struct rq *rq)
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -191,0 +265,3 @@ static void ems_hook_pelt_se_tp(void *data, struct sched_entity *se)
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -197,0 +274,3 @@ static void ems_hook_sched_overutilized_tp(void *data,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -204,0 +284,3 @@ static void ems_hook_arch_set_freq_scale(void *data, const struct cpumask *cpus,
++
++	if (!smp_load_acquire(&e850_ems_scheduler_ready))
++		return;
+@@ -207,0 +290,8 @@ static void ems_hook_arch_set_freq_scale(void *data, const struct cpumask *cpus,
++/* Normal copy_process publication happens before this tracepoint and before wake. */
++static void e850_ems_newtask(void *unused, struct task_struct *p,
++			     unsigned long clone_flags)
++{
++	if (smp_load_acquire(&e850_ems_provider_ready))
++		ems_sched_fork_init(p);
++}
++
+@@ -211,0 +302,4 @@ int hook_init(void)
++	ret = register_trace_task_newtask(e850_ems_newtask, NULL);
++	if (ret)
++		return ret;
++
+diff --git a/kernel/sched/ems/main.c b/kernel/sched/ems/main.c
+index c00a796e1169dab205dcb2c04ff41ae2b9c5c6cf..feb4683ff80c9f1ef4342c963ee2864b5fb48519 100644
+--- a/kernel/sched/ems/main.c
++++ b/kernel/sched/ems/main.c
+@@ -10,0 +11,3 @@
++#include <linux/stop_machine.h>
++#include <linux/moduleparam.h>
++#include <linux/sched/signal.h>
+@@ -87 +90 @@ static int ems_panic_notifier_call(struct notifier_block *nb,
+-				next_node = rq->dl.pushable_dl_tasks_root.rb_leftmost;
++				next_node = rb_next(next_node);
+@@ -346,3 +349 @@ static int ems_init_ioctl(void)
+-	ems_register_misc_device();
+-
+-	return 0;
++	return ems_register_misc_device();
+@@ -354,3 +355,11 @@ static int ems_init_ioctl(void)
+-static cpumask_var_t cpus_to_visit;
+-static void parsing_done_workfn(struct work_struct *work);
+-static DECLARE_WORK(parsing_done_work, parsing_done_workfn);
++static cpumask_t cpus_to_visit;
++static bool e850_ems_tables_ready;
++static bool e850_ems_policy_failed;
++bool e850_ems_provider_ready;
++bool e850_ems_scheduler_ready;
++static bool e850_ems_probe_attempted;
++static DEFINE_MUTEX(e850_ems_activate_lock);
++module_param_named(provider_ready, e850_ems_provider_ready, bool, 0444);
++module_param_named(tables_ready, e850_ems_tables_ready, bool, 0444);
++module_param_named(policy_failed, e850_ems_policy_failed, bool, 0444);
++module_param_named(scheduler_ready, e850_ems_scheduler_ready, bool, 0444);
+@@ -361,0 +371 @@ static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
++	int ret;
+@@ -362,0 +373,5 @@ static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
++	if (val == CPUFREQ_REMOVE_POLICY) {
++		/* A new policy generation requires a fresh review, not reactivation. */
++		WRITE_ONCE(e850_ems_policy_failed, true);
++		return NOTIFY_OK;
++	}
+@@ -364,6 +379,7 @@ static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
+-		return 0;
+-
+-	cpumask_andnot(cpus_to_visit, cpus_to_visit, policy->related_cpus);
+-
+-	et_init_table(policy);
+-	fv_init_table(policy);
++		return NOTIFY_DONE;
++	if (READ_ONCE(e850_ems_policy_failed))
++		return NOTIFY_BAD;
++	if (!cpumask_subset(policy->related_cpus, &cpus_to_visit)) {
++		WRITE_ONCE(e850_ems_policy_failed, true);
++		return NOTIFY_BAD;
++	}
+@@ -371 +387,10 @@ static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
+-	if (cpumask_empty(cpus_to_visit)) {
++	ret = et_init_table(policy);
++	if (!ret)
++		ret = fv_init_table(policy);
++	if (ret) {
++		WRITE_ONCE(e850_ems_policy_failed, true);
++		pr_err("E850 EMS policy%u table failure: %d\n", policy->cpu, ret);
++		return notifier_from_errno(ret);
++	}
++	cpumask_andnot(&cpus_to_visit, &cpus_to_visit, policy->related_cpus);
++	if (cpumask_empty(&cpus_to_visit)) {
+@@ -373,3 +398,6 @@ static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
+-
+-		pr_debug("ems: energy: init energy table done\n");
+-		schedule_work(&parsing_done_work);
++		if (!et_tables_valid()) {
++			WRITE_ONCE(e850_ems_policy_failed, true);
++			return NOTIFY_BAD;
++		}
++		smp_store_release(&e850_ems_tables_ready, true);
++		pr_info("E850 EMS tables ready; scheduling still gated\n");
+@@ -377,2 +405 @@ static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
+-
+-	return 0;
++	return NOTIFY_OK;
+@@ -386 +413 @@ static struct notifier_block ems_cpufreq_policy_notifier = {
+-static void parsing_done_workfn(struct work_struct *work)
++static int ems_init_cpufreq_notifier(void)
+@@ -388 +415,2 @@ static void parsing_done_workfn(struct work_struct *work)
+-	cpufreq_unregister_notifier(&ems_cpufreq_policy_notifier,
++	cpumask_copy(&cpus_to_visit, cpu_possible_mask);
++	return cpufreq_register_notifier(&ems_cpufreq_policy_notifier,
+@@ -390,13 +417,0 @@ static void parsing_done_workfn(struct work_struct *work)
+-	free_cpumask_var(cpus_to_visit);
+-}
+-
+-static void ems_init_cpufreq_notifier(void)
+-{
+-	if (!alloc_cpumask_var(&cpus_to_visit, GFP_KERNEL))
+-		return;
+-
+-	cpumask_copy(cpus_to_visit, cpu_possible_mask);
+-
+-	if (cpufreq_register_notifier(&ems_cpufreq_policy_notifier,
+-					CPUFREQ_POLICY_NOTIFIER))
+-		free_cpumask_var(cpus_to_visit);
+@@ -430 +445 @@ int cpuctl_task_group_idx(struct task_struct *p)
+-	idx = css->id - 1;
++	idx = css ? css->id - 1 : CGROUP_ROOT;
+@@ -433 +448,2 @@ int cpuctl_task_group_idx(struct task_struct *p)
+-	return idx;
++	/* Debian can create CPU cgroups outside the vendor group table. */
++	return idx >= 0 && idx < CGROUP_COUNT ? idx : CGROUP_ROOT;
+@@ -920,0 +937,80 @@ int busy_cpu_ratio = 150;
++/* All online CPUs are stopped while existing tasks and rq accounting are seeded.
++ * This is an explicit, one-way activation candidate; never auto-enable from probe.
++ */
++static int e850_ems_seed_tasks(void *unused)
++{
++	struct task_struct *g, *p;
++	int cpu;
++
++	if (!cpumask_equal(cpu_online_mask, cpu_possible_mask) ||
++	    READ_ONCE(e850_ems_policy_failed) || !et_tables_valid())
++		return -EAGAIN;
++
++	read_lock(&tasklist_lock);
++	for_each_process_thread(g, p) {
++		if (!cpu_possible(task_cpu(p)) || task_on_rq_migrating(p)) {
++			read_unlock(&tasklist_lock);
++			return -EBUSY;
++		}
++	}
++	qjump_rq_list_init();
++	for_each_possible_cpu(cpu) {
++		struct rq *rq = cpu_rq(cpu);
++		ems_rq_nr_misfited(rq) = 0;
++		ems_rq_migrated(rq) = 0;
++		ems_sched_fork_init(rq->idle);
++	}
++	for_each_process_thread(g, p) {
++		ems_sched_fork_init(p);
++		if (task_on_rq_queued(p)) {
++			tex_enqueue_task(p, task_cpu(p));
++			freqboost_enqueue_task(p, task_cpu(p), 0);
++		}
++	}
++	smp_store_release(&e850_ems_scheduler_ready, true);
++	read_unlock(&tasklist_lock);
++	return 0;
++}
++
++static int e850_ems_activate(const char *value, const struct kernel_param *kp)
++{
++	bool request;
++	int cpu, ret;
++
++	ret = kstrtobool(value, &request);
++	if (ret || !request)
++		return -EINVAL;
++	mutex_lock(&e850_ems_activate_lock);
++	ret = -EAGAIN;
++	if (!smp_load_acquire(&e850_ems_provider_ready) ||
++	    !smp_load_acquire(&e850_ems_tables_ready) ||
++	    READ_ONCE(e850_ems_policy_failed))
++		goto out;
++	if (e850_ems_scheduler_ready) {
++		ret = -EALREADY;
++		goto out;
++	}
++	for_each_possible_cpu(cpu) {
++		struct cpufreq_policy *policy = cpufreq_cpu_get(cpu);
++		if (!policy)
++			goto out;
++		if (!READ_ONCE(policy->cur) || !policy->freq_table ||
++		    !cpumask_test_cpu(cpu, policy->related_cpus)) {
++			cpufreq_cpu_put(policy);
++			goto out;
++		}
++		cpufreq_cpu_put(policy);
++	}
++	ret = stop_machine(e850_ems_seed_tasks, NULL, cpumask_of(0));
++	if (!ret)
++		pr_info("E850 EMS scheduler publication complete\n");
++out:
++	mutex_unlock(&e850_ems_activate_lock);
++	return ret;
++}
++
++static const struct kernel_param_ops e850_ems_activate_ops = {
++	.set = e850_ems_activate,
++};
++module_param_cb(activate_scheduler, &e850_ems_activate_ops, NULL, 0200);
++
+@@ -924,0 +1021,8 @@ static int ems_probe(struct platform_device *pdev)
++	if (e850_ems_probe_attempted)
++		return -EALREADY;
++	e850_ems_probe_attempted = true;
++	/* Existing restricted hooks/notifiers do not have a complete unwind. */
++	__module_get(THIS_MODULE);
++	if (!cpu_rq(0)->stop)
++		return -ENODEV;
++
+@@ -934,3 +1038,15 @@ static int ems_probe(struct platform_device *pdev)
+-	core_init(pdev->dev.of_node);
+-	et_init(ems_kobj);
+-	mlt_init(ems_kobj, pdev->dev.of_node);
++	ret = core_init(pdev->dev.of_node);
++	if (ret) {
++		pr_err("E850 EMS core_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = et_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS et_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = mlt_init(ems_kobj, pdev->dev.of_node);
++	if (ret) {
++		pr_err("E850 EMS mlt_init failed: %d\n", ret);
++		return ret;
++	}
+@@ -938,10 +1054,50 @@ static int ems_probe(struct platform_device *pdev)
+-	profile_sched_init(ems_kobj);
+-	ontime_init(ems_kobj);
+-	cpufreq_init();
+-	ego_pre_init(ems_kobj);
+-	freqboost_init();
+-	frt_init(ems_kobj);
+-	ecs_init(ems_kobj);
+-	ecs_gov_stage_init(ems_kobj);
+-	ecs_gov_dynamic_init(ems_kobj);
+-	sysbusy_init(ems_kobj);
++	ret = profile_sched_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS profile_sched_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = ontime_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS ontime_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = cpufreq_init();
++	if (ret) {
++		pr_err("E850 EMS cpufreq_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = ego_pre_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS ego_pre_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = freqboost_init();
++	if (ret) {
++		pr_err("E850 EMS freqboost_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = frt_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS frt_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = ecs_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS ecs_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = ecs_gov_stage_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS ecs_gov_stage_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = ecs_gov_dynamic_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS ecs_gov_dynamic_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = sysbusy_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS sysbusy_init failed: %d\n", ret);
++		return ret;
++	}
+@@ -949,2 +1105,10 @@ static int ems_probe(struct platform_device *pdev)
+-	emstune_init(ems_kobj, pdev->dev.of_node, &pdev->dev);
+-	fv_init(ems_kobj);
++	ret = emstune_init(ems_kobj, pdev->dev.of_node, &pdev->dev);
++	if (ret) {
++		pr_err("E850 EMS emstune_init failed: %d\n", ret);
++		return ret;
++	}
++	ret = fv_init(ems_kobj);
++	if (ret) {
++		pr_err("E850 EMS fv_init failed: %d\n", ret);
++		return ret;
++	}
+@@ -952 +1116,3 @@ static int ems_probe(struct platform_device *pdev)
+-	lb_init();
++	ret = lb_init();
++	if (ret)
++		return ret;
+@@ -957 +1123 @@ static int ems_probe(struct platform_device *pdev)
+-		WARN_ON("EMS failed to register vendor hook\n");
++		pr_err("E850 EMS hook registration failed: %d\n", ret);
+@@ -960,2 +1126,3 @@ static int ems_probe(struct platform_device *pdev)
+-
+-	ems_init_ioctl();
++	ret = ems_init_ioctl();
++	if (ret)
++		return ret;
+@@ -972,6 +1139,8 @@ static int ems_probe(struct platform_device *pdev)
+-	pr_info("EMS initialized\n");
+-
+-	atomic_notifier_chain_register(&panic_notifier_list, &ems_panic_nb);
+-
+-	ems_init_cpufreq_notifier();
+-
++	ret = atomic_notifier_chain_register(&panic_notifier_list, &ems_panic_nb);
++	if (ret)
++		return ret;
++	ret = ems_init_cpufreq_notifier();
++	if (ret)
++		return ret;
++	smp_store_release(&e850_ems_provider_ready, true);
++	pr_info("E850 EMS provider ready; scheduling gated\n");
+@@ -989,0 +1159 @@ static struct platform_driver ems_driver = {
++		.suppress_bind_attrs = true,
+diff --git a/kernel/sched/ems/multi_load.c b/kernel/sched/ems/multi_load.c
+index 02d044a79d040f59f6a8056d0eb83c35c5c27a82..85c40471bf3ab8d131209e73a8a35b183fe97c81 100644
+--- a/kernel/sched/ems/multi_load.c
++++ b/kernel/sched/ems/multi_load.c
+@@ -731,0 +732,2 @@ static void mlt_update_nr_run(struct rq *rq)
++	if (!mnr->accomulate_time)
++		return;
+@@ -988 +989,0 @@ int mlt_init(struct kobject *ems_kobj, struct device_node *dn)
+-	struct task_struct *p;
+@@ -1010,9 +1011,3 @@ int mlt_init(struct kobject *ems_kobj, struct device_node *dn)
+-		mlt_alloc_and_init(mlt, cpu, CGROUP_COUNT, now, uarch_supported);
+-		mlt_alloc_and_init(mlt_cs, cpu, CSTATE_MAX, now, false);
+-	}
+-
+-	rcu_read_lock();
+-	list_for_each_entry_rcu(p, &init_task.tasks, tasks) {
+-		get_task_struct(p);
+-		mlt_task_init(p);
+-		put_task_struct(p);
++		if (mlt_alloc_and_init(mlt, cpu, CGROUP_COUNT, now, uarch_supported) ||
++		    mlt_alloc_and_init(mlt_cs, cpu, CSTATE_MAX, now, false))
++			return -ENOMEM;
+@@ -1020 +1014,0 @@ int mlt_init(struct kobject *ems_kobj, struct device_node *dn)
+-	rcu_read_unlock();
+diff --git a/kernel/sched/ems/profile.c b/kernel/sched/ems/profile.c
+index 320325c1fa87444dfb824c46716faac340be0b00..68acde6389bd4d9bf1f06d7b0de1f4fb3ab91e06 100644
+--- a/kernel/sched/ems/profile.c
++++ b/kernel/sched/ems/profile.c
+@@ -427,2 +427,4 @@ rq_unlock:
+-	system_profile_data->ed_ar_avg = (ed_ar_avg_sum * SCHED_CAPACITY_SCALE) / slowest_cap_scale;
+-	system_profile_data->pd_ar_avg = (pd_ar_avg_sum * SCHED_CAPACITY_SCALE) / perf_cap_scale;
++	system_profile_data->ed_ar_avg = slowest_cap_scale ?
++		(ed_ar_avg_sum * SCHED_CAPACITY_SCALE) / slowest_cap_scale : 0;
++	system_profile_data->pd_ar_avg = perf_cap_scale ?
++		(pd_ar_avg_sum * SCHED_CAPACITY_SCALE) / perf_cap_scale : 0;
+diff --git a/kernel/sched/ems/sysbusy.c b/kernel/sched/ems/sysbusy.c
+index 7b0074f829fea5e8797d7987e422489db0fd3e3c..2b998bf05002e2c9d3d2272934904de0b0b7287e 100644
+--- a/kernel/sched/ems/sysbusy.c
++++ b/kernel/sched/ems/sysbusy.c
+@@ -16,0 +17 @@ enum sysbusy_type {
++	SYSBUSY_HOMOGENEOUS,
+@@ -459 +460 @@ static enum sysbusy_state determine_sysbusy_state(void)
+-		if (!is_somac)
++		if (!is_somac || sysbusy.type == SYSBUSY_HOMOGENEOUS)
+@@ -746,0 +748,2 @@ static bool check_cpn_candidate(int num, int *slow_to_slow, int *slow_to_fast)
++	if (nr_clusters <= 0 || nr_clusters > MAX_NR_CLUSTERS)
++		return false;
+@@ -761,0 +765,2 @@ static bool check_cpn_candidate(int num, int *slow_to_slow, int *slow_to_fast)
++			if (cluster_id < 0 || cluster_id >= MAX_NR_CLUSTERS)
++				return false;
+@@ -832,0 +838,16 @@ static int sysbusy_calculate_cpn(void)
++	/* All CPUs can legitimately have the same capacity (e.g. E850 A55).
++	 * In that case both speed masks cover all possible CPUs. CPN/SOMAC
++	 * rotation is not applicable; ordinary sysbusy states remain enabled.
++	 */
++	if (cpumask_empty(cpu_slowest_mask()) ||
++	    cpumask_empty(cpu_fastest_mask()) ||
++	    !cpumask_subset(cpu_slowest_mask(), cpu_possible_mask) ||
++	    !cpumask_subset(cpu_fastest_mask(), cpu_possible_mask))
++		return -EINVAL;
++	if (cpumask_equal(cpu_slowest_mask(), cpu_possible_mask) &&
++	    cpumask_equal(cpu_fastest_mask(), cpu_possible_mask)) {
++		sysbusy.type = SYSBUSY_HOMOGENEOUS;
++		pr_info("E850 EMS homogeneous capacity: asymmetric SOMAC rotation not applicable\n");
++		return 0;
++	}
++

@@ -5916,3 +5916,23 @@ RAM 검증 환경 종료 후 POWER 한 번으로 기존 Debian과 Windows 원격
 [전원 전환과 실행 소스](archive/20261217-private-image/README.md#보존-후-사용자-요청으로-확인한-정상-부팅). 비공개 UART e850-power-observe-vn17khw9.uart 144418 B SHA-256 71b9343d8be93c3cf6cacd11e2064f3a21ac5e9a60dfc3f4d53d43a787319b6b. UART 송신 없음. Power down → Power off(0), COM12 제거. Windows Close 예외와 스택 출력은 R237 참조. 새 배너 시작 14323 B, 기본 e850.storage=boot, 코어 검사 및 p24 확인, systemd, 20:29:11 KST desktop=True, 창 및 터널 각 1. 부팅 시각은 초기 실습 때 식별 문자열을 넣은 로컬 커스텀 U-Boot와 같다. 현물 부트로더 전체를 다시 읽어 대조한 것은 아니다. 실제 사용자용 백업을 덮어쓰지 않는다.
 
 부팅에 사용한 환경 12개만 추린 [참고 파일](../release/ov5647/platform/uboot-reference.txt) SHA-256 af493d3fe9effba26b1bfffda2c983eb569d8fd6d5ce5d433d5a226ca5c866c8. UART에서 일회성 검증 부팅 전에 대조한 값이며 개인 식별 문자열과 전체 환경은 제외했다. 새 조립본의 이미지 길이는 다시 계산한다.
+
+## 2026-12-17 20:40 KST · DVS 작업 분리와 Debian 배포용 rootfs 작성 전 확인
+
+DVS는 별도 저장소의 독립 작업으로 이관한다. 현재 대화는 PC에서만 OV5647 배포본을 조립하며 실제 장비와 직렬 포트를 점유하지 않는다.
+
+기존 참고용 포크와 별개로 비공개 독립 main을 만들고 부모 없는 초기 커밋 e2c7e40과 원격 일치를 확인했다. 관련 계정·펌웨어·강의 파일은 넣지 않았다. 보드의 실제 최근 전원과 센서 상태는 새 작업에서 확인한다.
+
+Debian PC 조립에서 앞선 설치 대조 시험은 컨테이너와 함께 결과가 소멸했다. 이번에는 별도 산출물 debian-arm64.tar를 만드는 첫 실행이다. tools/e850-install.py 0ea8098cd5c6bc9abeb7c6c5724235c0032d04fbc76cfa35d26654efcbe48fbb, debian-build.sh 3de17279ee38091ded2c13786e1234398e5e1af70304c7592417d24b976d98a4. 고정된 375개 패키지의 이름·버전·아키텍처와 색인, debootstrap 원문 일치, sh 구문과 6종 경로·개인 설정 거부 확인. 실제 시스템은 xfdesktop, xfce4-panel, Openbox를 사용한다. Linux 일반 계정에서 Docker 소켓 접근이 없어 기존 WSL Docker 명령으로 네트워크·기기 분리를 유지했다. 1 MiB 표준 출력 전달 대조 완료. 외부 저장 장치와 새 보드 설치·복구 실증은 범위 밖이다.
+
+## 2026-12-17 20:45 KST · 실물에서 교체한 모듈 원본과 고정 패치 통합
+
+WSL에서 최종 드라이버 8개에 반영된 72개 소스 파일과 별도 TMU 진단 모듈의 원문을 확인했다. 기능 결과와 분리하여 증분 빌드한다.
+
+기본 패치 후 Git 트리 3d08d1c11223d7ef0029bdbf12084349721ec163에 e850-platform.patch SHA-256 eeed9d0e49b5c6f490cba475ba81b633e2eddce2b4e36a5d9ef06dab6c292446를 별도 인덱스에서 적용했다. 트리 1a3d5e983757d00303d82518f5b0b3ca4d568fe9, 실측 빌드의 해당 C/H 파일 72/72 바이트 일치, 중복 적용 거부. TMU 모듈 원문 1c393b9a… 동일. 초기 3개 모듈 표본에서 디버그 경로를 제거해도 20바이트 build-id가 달랐다. 실제 모듈 식별자를 이전 값으로 덮지 않고 조립 시점의 해시와 런타임 검사를 연동한다. PC에서 만든 새 작업 경로에만 적용한다.
+
+## 2026-12-17 20:51 KST · 실사용 모듈 77개 ABI와 Device Tree 실물 파일 비교
+
+PC 증분 빌드에서 원래 Image와 심벌 전체 보존을 확인했다. 모듈 77개의 개별 검사, 새 DTB 속성 5429개와 순서 대조가 통과했다. 실물 적용은 하지 않는다.
+
+WSL 도구의 platform_modules 진입부 f4bd3b7c…와 [배포 구성](../release/ov5647/kernel/README.md). R238에서 패치 두 모드만 수정해 af78498aec39e30a8e164fdd0fda2102c3462c911e6adb18e379921f7a1cc529로 고정했다. 도구 ded738cdd6ea812da7f8b75ea775e1fe30f58d10d867e3e78248b41661e6367f, 이미지 조립 라이브러리 e6d7cca168f7bb8fa0006e907ca57bdbecdebffc3013ae633427bf15dd774c70. 빌드 경로에서 modules와 별도 TMU의 modpost, 원래 커널 Image 불변, 15329개 심벌 일치. 모듈 77개의 name·vermagic·depends·적재 순서와 가져온 모든 심벌 CRC·build-id note 확인. DT 초기 소스 08e3623b…, 패치 7f6d30be58d073aa9eaf5339592f82705cac5509e2aaad8a302953b478bfeee0, 실제와 같은 역변환 소스 a9f8794a…, 재컴파일 161854 B fb44e1b83e6862655d867eefba67f7712e2d361f12b33c1981645cdf960859b8. 초기 RAM의 실사용 core.sh와 41개 내부 모듈 색인 순서를 확보했다. Debian 저장본은 생성 중이다.

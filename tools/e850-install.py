@@ -448,28 +448,34 @@ def git_at(root, *args):
                                    env=host_env(), text=True).strip()
 
 
-def build_base(folder, jobs):
+def kernel_make(folder, jobs):
     src, out = folder / "vendor-src", folder / "build"
     clang = folder / "clang-r450784e/bin"
-    need(folder.resolve() == folder and re.fullmatch(r"[/a-zA-Z0-9_.+-]+", str(folder)),
-         "커널 빌드 경로에 공백 또는 특수문자가 있습니다")
-    need(git_at(src, "rev-parse", "HEAD") == VENDOR_HEAD
-         and git_at(src, "write-tree") == BASE_TREE, "기본 패치 확인")
-    git_at(src, "diff", "--exit-code", "--")
-    need(not git_at(src, "ls-files", "--others"), "커널 소스에 추가 파일")
     env = host_env()
     env.update(PATH=str(clang) + ":" + env["PATH"], KBUILD_BUILD_USER="builder",
                KBUILD_BUILD_HOST="e850", KBUILD_BUILD_VERSION="1",
                KBUILD_BUILD_TIMESTAMP="Tue Dec 8 05:35:11 UTC 2026")
     need("8508608, based on r450784e" in subprocess.check_output(
         ["clang", "--version"], text=True, env=env, timeout=30), "Clang 버전")
-    out.mkdir(mode=0o700)
-    config = out / ".config"
-    shutil.copyfile(pinned(KERNEL / "kernel.config", KCONFIG), config)
     make = ["make", "-C", src, "O=" + str(out), "ARCH=arm64", "LLVM=1", "LLVM_IAS=1",
             "CROSS_COMPILE=aarch64-linux-gnu-", "CROSS_COMPILE_COMPAT=arm-linux-gnueabi-",
             "CROSS_COMPILE_ARM32=arm-linux-gnueabi-", "TARGET_SOC=s5e3830",
             "KCFLAGS=-D__ANDROID_COMMON_KERNEL__", "-j" + str(jobs)]
+    return env, make
+
+
+def build_base(folder, jobs):
+    src, out = folder / "vendor-src", folder / "build"
+    need(folder.resolve() == folder and re.fullmatch(r"[/a-zA-Z0-9_.+-]+", str(folder)),
+         "커널 빌드 경로에 공백 또는 특수문자가 있습니다")
+    need(git_at(src, "rev-parse", "HEAD") == VENDOR_HEAD
+         and git_at(src, "write-tree") == BASE_TREE, "기본 패치 확인")
+    git_at(src, "diff", "--exit-code", "--")
+    need(not git_at(src, "ls-files", "--others"), "커널 소스에 추가 파일")
+    env, make = kernel_make(folder, jobs)
+    out.mkdir(mode=0o700)
+    config = out / ".config"
+    shutil.copyfile(pinned(KERNEL / "kernel.config", KCONFIG), config)
     log = folder / "build.log"
     print("KERNEL_BUILD_LOG", log, flush=True)
     with log.open("xb") as stream:
@@ -559,6 +565,52 @@ def linux_sources(folder):
     fetch_clang(folder)
 
 
+PLATFORM_TREE = "1a3d5e983757d00303d82518f5b0b3ca4d568fe9"
+PLATFORM_PATCH = "af78498aec39e30a8e164fdd0fda2102c3462c911e6adb18e379921f7a1cc529"
+
+
+def platform_modules(folder, jobs):
+    src, out = folder / "vendor-src", folder / "build"
+    need(folder.resolve() == folder and re.fullmatch(r"[/a-zA-Z0-9_.+-]+", str(folder)),
+         "올바른 커널 작업 경로가 필요합니다")
+    need(git_at(src, "rev-parse", "HEAD") == VENDOR_HEAD, "기본 커널 원본")
+    tree = git_at(src, "write-tree")
+    need(tree in (BASE_TREE, PLATFORM_TREE), "커널 변경분이 다릅니다")
+    git_at(src, "diff", "--exit-code", "--")
+    need(not git_at(src, "ls-files", "--others"), "커널 소스에 추가 파일")
+    pinned(out / ".config", KCONFIG)
+    first = out / "arch/arm64/boot/Image"
+    before = sha(first.read_bytes())
+    need((out / "include/config/kernel.release").read_text().strip() == KREL, "kernel.release")
+    patch = pinned(KERNEL / "e850-platform.patch", PLATFORM_PATCH)
+    if tree == BASE_TREE:
+        git_at(src, "apply", "--unidiff-zero", "--index", "--check", patch)
+        git_at(src, "apply", "--unidiff-zero", "--index", patch)
+    need(git_at(src, "write-tree") == PLATFORM_TREE, "교체 모듈 소스 확인")
+    snapshot = out / "ext-e850-tmu"
+    snapshot.mkdir(exist_ok=True, mode=0o700)
+    need(snapshot.resolve() == snapshot, "TMU 경로")
+    for key, digest in {"e850_tmu_init_read.c": "1c393b9a82686ed9997fc3f5d1191b745c3fab4f49fc70afcfe2a869ca68b70e",
+                        "Makefile": "19406d497cc3a9fb4cc45cfd935c75ad8d0054144aa4d8bb1412eb113b6f5b46"}.items():
+        if not os.path.lexists(snapshot / key):
+            add_bytes(snapshot, key, pinned(TOOLS / "platform" / key, digest).read_bytes())
+        pinned(snapshot / key, digest)
+    env, make = kernel_make(folder, jobs)
+    with tempfile.NamedTemporaryFile(dir=folder, prefix="platform-", suffix=".log", delete=False) as stream:
+        print("PLATFORM_BUILD_LOG", stream.name, flush=True)
+        for args in (["modules"], ["M=" + str(snapshot), "modules"]):
+            subprocess.run(make + args, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                           timeout=4 * 3600, check=True)
+    pinned(out / ".config", KCONFIG)
+    pinned(out / "modules.order", "8eec9c696ecc384f4ca9e4347af4dd3ef439b055c57a7c2cc4656fe081e52098")
+    need(sha(first.read_bytes()) == before, "기본 Image 변경")
+    expected = gzip.decompress(pinned(KERNEL / "Module.symvers.gz",
+        "b63841a310e5f575b502867e8ed57b61cee58746d4f0e635ffd78e071167a73c").read_bytes())
+    need(sorted((out / "Module.symvers").read_bytes().splitlines()) == sorted(expected.splitlines()),
+         "교체 모듈 적용 후 심벌 불일치")
+    print("PLATFORM_ABI_OK", PLATFORM_TREE, before, flush=True)
+
+
 def kernel_command(work, jobs, offline):
     need(not offline, "kernel은 고정한 벤더 원본과 컴파일러를 직접 취득합니다")
     need(hasattr(tarfile, "data_filter"), "tarfile.data_filter가 필요합니다")
@@ -571,12 +623,140 @@ def kernel_command(work, jobs, offline):
 
 
 
+DEBOOTSTRAP = {
+    "url": "https://deb.debian.org/debian/pool/main/d/debootstrap/debootstrap_1.0.128+nmu2+deb12u2_all.deb",
+    "bytes": 45106, "sha256": "63f354316e9bbe747b143b7b0d83e5f237c90314a17734fba9ff202c2ef02760",
+}
+ARM64_IMAGE = "ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb"
+DEBIAN_BUILD = "3de17279ee38091ded2c13786e1234398e5e1af70304c7592417d24b976d98a4"
+
+
+def debian_inputs(work, paths, debs, system, mirror, offline):
+    bootstrap = obtain(work / "cache", "debootstrap", DEBOOTSTRAP, offline)
+    tool = mirror.parent / "bootstrap"
+    subprocess.run(["/usr/bin/dpkg-deb", "-x", bootstrap, tool], check=True, timeout=30)
+    pins = inputs()[0]
+    pool, index = mirror / "pool", mirror / "dists/bookworm"
+    packages = index / "main/binary-arm64/Packages"
+    pool.mkdir(parents=True)
+    packages.parent.mkdir(parents=True)
+    for package in system:
+        key = debs[package]
+        check(paths[key], key, pins[key])
+        os.link(paths[key], pool / Path(key).name)
+
+    def apt(*args):
+        return subprocess.check_output(["/usr/bin/apt-ftparchive", *args],
+                                       cwd=mirror, timeout=120, env=host_env())
+
+    raw = apt("packages", "pool")
+    seen = set()
+    for item in raw.decode().strip().split("\n\n"):
+        row = dict(line.split(": ", 1) for line in item.splitlines()
+                   if not line.startswith(" ") and ": " in line)
+        name = row["Package"]
+        need(name in system and name not in seen, "패키지 색인")
+        key = debs[name]
+        need(row["SHA256"] == pins[key]["sha256"]
+             and row["Filename"] == "pool/" + Path(key).name
+             and (row["Version"], row["Architecture"]) == system[name], name)
+        seen.add(name)
+    need(seen == system.keys(), "패키지 색인 누락")
+    packages.write_bytes(raw)
+    (index / "Release").write_bytes(apt(
+        "-o", "APT::FTPArchive::Release::Codename=bookworm",
+        "-o", "APT::FTPArchive::Release::Suite=bookworm",
+        "-o", "APT::FTPArchive::Release::Architectures=arm64",
+        "-o", "APT::FTPArchive::Release::Components=main", "release", "dists/bookworm"))
+    (mirror / "include").write_text(",".join(sorted(system)) + "\n")
+    (mirror / "expect").write_text("".join("%s\t%s\t%s\n" % (name, *system[name])
+                                           for name in sorted(system)))
+    busybox = early_inputs(paths, debs)["bin/busybox"]
+    add_bytes(mirror, "busybox", busybox, 0o700)
+    add_bytes(mirror, "start", pinned(PROFILE / "debian-build.sh", DEBIAN_BUILD).read_bytes())
+    return tool
+
+
+def verify_debian(tar):
+    need(regular(tar) and tar.stat().st_size > 250_000_000, "Debian 아카이브 크기")
+    needed = {"etc/fstab", "etc/shadow", "etc/machine-id", "var/lib/dpkg/status",
+              "usr/lib/systemd/systemd", "usr/sbin/sshd", "usr/bin/Xtigervnc",
+              "usr/bin/xfce4-panel", "usr/bin/xfdesktop", "usr/bin/openbox", "usr/bin/python3.11", "usr/sbin/wpa_supplicant"}
+    seen = set()
+    with tarfile.open(tar, mode="r:") as bundle:
+        for member in bundle:
+            path = PurePosixPath(member.name)
+            name = str(path)
+            need(not path.is_absolute() and ".." not in path.parts and name not in seen
+                 and (member.isreg() or member.isdir() or member.issym() or member.islnk()), "Debian 항목 경로 또는 종류")
+            seen.add(name)
+            need(not name.startswith(("etc/ssh/ssh_host_", "root/.ssh/", "home/"))
+                 and name not in {"var/lib/systemd/random-seed", "var/lib/tailscale/tailscaled.state"},
+                 "공유할 수 없는 개인 설정")
+            if name == "etc/machine-id":
+                need(member.isreg() and member.size == 0, name)
+            if name == "usr/sbin/init":
+                need(member.issym() and member.linkname == "/lib/systemd/systemd", "systemd")
+            if name in needed:
+                need(member.isreg(), name)
+                needed.remove(name)
+    need("usr/sbin/init" in seen and not needed, "Debian 누락 " + repr(sorted(needed)))
+    print("DEBIAN_TREE_OK", len(seen), flush=True)
+
+
+def docker_cmd(engine):
+    if engine == "wsl":
+        exe = shutil.which("wsl.exe")
+        distro = os.environ.get("WSL_DISTRO_NAME", "")
+        need(exe and re.fullmatch(r"Ubuntu(?:-[0-9]+[.][0-9]+)?", distro)
+             and re.fullmatch(r"/mnt/c/windows/system32/wsl[.]exe", exe.lower()),
+             "WSL Docker 경로와 배포판을 확인하세요")
+        return [exe, "--distribution", distro, "--user", "root", "--exec", "/usr/bin/docker"]
+    return ["/usr/bin/docker"]
+
+
+def debian_command(work, paths, debs, system, offline, engine):
+    need(re.fullmatch(r"[/a-zA-Z0-9_.+-]+", str(work)), "Debian 작업 폴더 경로")
+    docker = docker_cmd(engine)
+    output = work / "debian-arm64.tar"
+    need(not os.path.lexists(output), "기존 Debian 산출물을 보존합니다")
+    need(shutil.disk_usage(work).free > 5 * 1024**3, "Debian 빌드 공간 부족")
+    subprocess.run(docker + ["image", "inspect", "--format", "{{.Id}}", ARM64_IMAGE],
+                   check=True, timeout=45)
+    with tempfile.TemporaryDirectory(dir=work, prefix=".bookworm-") as scratch:
+        src = Path(scratch) / "input"
+        tools = debian_inputs(work, paths, debs, system, src, offline)
+        cmd = docker + ["run", "--rm", "--pull=never", "--platform", "linux/arm64",
+                        "--network=none", "--security-opt=no-new-privileges",
+                        "--mount", f"type=bind,source={tools},target=/tools,readonly",
+                        "--mount", f"type=bind,source={src},target=/input,readonly",
+                        ARM64_IMAGE, "/bin/sh", "/input/start"]
+        with tempfile.NamedTemporaryFile(dir=work, prefix="debian-", suffix=".log",
+                                         delete=False) as log:
+            print("DEBIAN_BUILD_LOG", log.name, flush=True)
+            archive = Path(scratch) / "debian.tar"
+            with archive.open("xb") as stream:
+                subprocess.run(cmd, stdout=stream, stderr=log, check=True, timeout=4 * 3600)
+                stream.flush()
+                os.fsync(stream.fileno())
+        text = Path(log.name).read_text(errors="replace").splitlines()
+        need(text[-3:] == ["ROOTFS_DPKG_OK", "ROOTFS_FACTORY_EMPTY", "ROOTFS_STREAM_OK"],
+             "Debian 완료 표지")
+        verify_debian(archive)
+        with archive.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        os.link(archive, output)
+        print("DEBIAN_BASE", output, output.stat().st_size, digest, "TARGET_INSTALL_NOT_RUN")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=["fetch", "prepare", "kernel"])
+    cli.add_argument("action", choices=["fetch", "prepare", "kernel", "debian", "modules"])
     cli.add_argument("--jobs", type=int, default=2, choices=range(1, 17), help="커널 병렬 빌드 수")
     cli.add_argument("--work", type=Path, default=Path.home() / "e850-build")
     cli.add_argument("--offline", action="store_true", help="검증된 로컬 캐시만 사용")
+    cli.add_argument("--engine", choices=("docker", "wsl"), default="docker",
+                     help="격리 ARM64 빌드용 Docker 접근 방식")
     args = cli.parse_args()
     need(os.geteuid() != 0, "WSL 일반 계정으로 실행하세요")
     need(sys.version_info >= (3, 11), "Python 3.11 이상 필요")
@@ -586,11 +766,17 @@ def main():
     work.mkdir(mode=0o700, parents=True, exist_ok=True)
     need(work.resolve(strict=True) == work and work.stat().st_uid == os.getuid()
          and not work.stat().st_mode & 0o077, "개인 작업 폴더가 필요합니다")
+    if args.action == "modules":
+        platform_modules(work / "linux", args.jobs)
+        return
     if args.action == "kernel":
         kernel_command(work, args.jobs, args.offline)
         return
     files, debs, system = inputs()
     paths = download(work / "cache", files, args.offline)
+    if args.action == "debian":
+        debian_command(work, paths, debs, system, args.offline, args.engine)
+        return
     if args.action == "fetch":
         return
     with tempfile.TemporaryDirectory(dir=work, prefix=".assemble-") as temp:

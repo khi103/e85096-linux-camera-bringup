@@ -30,3 +30,28 @@ python3 -I tools/e850-install.py kernel --jobs 3
 ## 실측 구성과의 차이
 
 기본 142개와 외부 2개 모듈 전체가 부팅 중에 적재되는 것은 아니다. [실측 목록](../modules.tsv)의 77개 중 기존 기본 빌드의 25개는 그대로, 43개는 `llvm-strip --strip-debug`를 적용한 결과와 바이트가 같았다. `exynos_itmon`, `ems`, `exynos_thermal`, `exynos_acme`, `fimc_is`, `is_cis_ov5647`, `scsc_mx`, `scsc_wlan`은 후속 교체본이고 `e850_tmu_init_read`는 추가 모듈이다. 이 9개와 최종 DTB, initramfs를 연동해야 기존 보드와 같은 서비스 경로를 사용할 수 있다. 모듈 이름만 같다고 기본 파일로 대체하지 않는다.
+
+## 현재 플랫폼 모듈
+
+기본 빌드 다음에 같은 작업 폴더에서 실행한다.
+
+```bash
+python3 -I tools/e850-install.py modules --jobs 3
+```
+
+[교체 패치](e850-platform.patch)는 기본 트리에서 72개 파일을 변경한다. 개별 시험용 Makefile에서 다른 모듈을 제외하던 변경은 통합 빌드에 넣지 않는다. 적용 후 Git 트리는 `1a3d5e983757d00303d82518f5b0b3ca4d568fe9`다. `PLATFORM_ABI_OK`는 Image 보존과 기본 커널의 전체 심벌 버전 확인 결과다. 유효한 빌드에서도 사용한 작업 경로가 디버그 정보와 ELF build-id에 반영된다. 기존 build-id를 강제로 넣지 않는다.
+
+| 교체 모듈 | 수정 이유와 적용 방식 |
+| --- | --- |
+| exynos_itmon | 실제 3830의 인터커넥트 경로와 벡터에 맞는 GPL 표를 사용한다. [표 변환 코드](../../../tools/boot-stabilization/e850-itmon-tables.py)와 DT 속성을 함께 대조한다. |
+| ems | CPUFreq와 열 관리보다 먼저 공급자를 등록하고 정책이 두 클러스터에 모두 준비된 뒤 스케줄러를 활성화한다. 패닉 알림 경로의 부적절한 순회도 수정했다. |
+| exynos_thermal, exynos_acme | TMU의 ACPM 초기화 결과와 실제 온도 상태를 구분한다. DM 도메인 준비, 정책 등록 순서를 검사한다. [초기화 코드](../initramfs/e850-r3-core/core.sh)에 준비 조건과 순서가 있다. |
+| e850_tmu_init_read | [별도 모듈](../../../tools/platform/e850_tmu_init_read.c)로 LITTLE0, LITTLE1, G3D의 초기화와 보호 상태를 조회한다. |
+| fimc_is, is_cis_ov5647 | 센서 제어, DDK·RTA, setfile 검사, 3AA/ISP/MCSC 경로와 DMA 수신, 프레임 종료 및 OV5647 VTS를 실측 구성에 맞춘다. [ISP·RAW 수신 이력](../../../docs/archive/20261217-isp-vblank_KO.md)을 참고한다. |
+| scsc_mx, scsc_wlan | 참고 구현을 대조한 mx_panic 접근 권한과 커널 로그 버퍼 잔여 길이·잠금 수정이다. 보드의 무선 펌웨어 및 서명된 규제 정보와 결합한다. |
+
+## Device Tree
+
+Android Clang으로 `s5e3830.dts`와 `board/erd/s5e3830-erd3830.dts`를 전처리하고 DTC 1.7.0과 fdtoverlay로 합친다. [보드 패치](e850-board.patch)는 합성한 DTS에서 OV5647 타이밍·카메라 DVFS, ITMON, eMMC CQE, CPU 8개의 PSCI 번호, 보드 전원과 미사용 노드 구성을 반영한다. DT의 보수적인 기본 명령행은 U-Boot에서 매번 [실제 부팅 설정](../platform/uboot-reference.txt)의 `e850_fdt`로 교체된다.
+
+실제 보드 DTB와 배포용 DTB를 토큰 단위로 비교했다. 예약 영역·노드·속성 5,429개의 이름·값·순서는 일치했다. 문자열 테이블과 패딩 차이로 각각 161,412 B와 161,854 B다. 배포본은 역변환 DTS와 재컴파일 DTB 모두를 고정한다. 기존 DTB의 파일 크기를 새 파일의 U-Boot 조건에 사용하지 않는다.
