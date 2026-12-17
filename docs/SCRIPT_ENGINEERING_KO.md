@@ -1049,3 +1049,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R225 확인 · CSI가 등록될 때만 경로 설정
 
 [ISP 실물 경로](archive/20261217-isp-default_KO.md) 실제 비어 있는 IRQ 139를 구 버전에 재생해 같은 누락을 확인했다. is_sensor_front_start의 CSI s_stream이 성공해야 csi_request_irq와 register_irq_proc가 끝난다. Linux의 초기 설정 단계가 끝나기 전에 사용자 공간에서 CSI별 affinity를 미리 쓸 수 없다. 서비스가 첫 await_frame의 커널 검사에서 실제 CSI 소유자, 초기 마스크, hint와 유효 CPU를 확인한 뒤 CPU 4를 지정한다. 첫 프레임 전달 전에 실제 경로가 준비되지 않으면 거부한다. 부모는 자식이 실패해도 이미 설정한 IRQ를 복원한다. 두 번째 실행부터 원래의 등록된 IRQ 경로를 사용한다. 실측 로그로 구 구현 실패 및 수정 후 cold/hot 정상과 14개 반례를 모의 검증했다.
+
+### R226 · R172 임시 점검 수명과 전송 단위 분리
+
+[ISP 실물 경로](archive/20261217-isp-default_KO.md) 직전 점검의 FileNotFoundError로 failed 상태가 남았고 다음 검사에서 systemctl is-system-running이 비정상으로 종료했다. 검사기는 이 부팅의 두 일회성 유닛 전체, 스크립트 SHA, Transient·Result·종료 코드, 종료 줄과 원인, 촬영 미진입을 확인하고 원문을 별도 저장한 뒤 해당 두 유닛만 reset-failed한다. 후속 systemd-run은 --collect와 전용 파일로 완료를 확인한다. 다른 실패, 누락, 해시 변동, 카메라 진입은 금지한다. 전달 인자의 축약은 systemd-run을 만드는 줄에만 적용한다. 넓은 치환으로 포함한 Python의 --property까지 변형된 모의를 SHA 대조로 차단했고 실제 전송 진입 전 길이와 해시를 재검사했다.
