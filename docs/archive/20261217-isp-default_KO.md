@@ -1,0 +1,259 @@
+
+# OV5647 ISP와 RAW의 기본 부팅 적용
+
+[직전 실물 시험](20261217-isp-service_KO.md)에서 두 경로를 전환한 뒤 대기 복귀를 확인했다. 아래 명령은 해당 학생 보드의 당시 상태에 고정된 이력이다. 신규 보드에서 그대로 실행하지 않는다. 원본과 개인 로그는 비공개로 보관한다.
+
+### 기존 부팅 구성과 저장 여유 확인
+
+WSL Ubuntu · SHA256 `0055893a9a743f527957fc0c2e08b3c1116f51a16cbb3cc0b714c8bff68543b7`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for x in / /boot /opt /var/log/journal /run;do if test -d \"$x\";then echo OBS=FS:$x:$(stat -c %d \"$x\"):$(df -k --output=avail \"$x\"|tail -1|tr -d ' '):$(findmnt -no FSTYPE -T \"$x\");fi;done;echo OBS=KMSG:$(journalctl --disk-usage|tr -cd a-zA-Z0-9.);echo OBS=SYSTEM:$(systemctl is-system-running)","for p in /var/log/journal /var/cache/apt/archives /var/lib/apt/lists /var/log /opt/e850-isp/firmware /opt/e850-isp-fw-85a9df0 /opt/e850-isp-32dcebb7-dc79716a /opt/e850-isp-32dcebb7-c46d27f2 /boot/e850-r3-tmu-trial;do if test -d \"$p\";then echo OBS=ALLOC:$p:$(du -ks \"$p\"|cut -f1);fi;done; echo OBS=CAM:$(cat /sys/bus/platform/devices/14410000.is_sensor1/power/runtime_usage)","for p in /boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz /boot/e850-r3-tmu-trial/ov5647.dtb /opt/e850-isp-32dcebb7-dc79716a/trial-initramfs.cpio.gz;do test -f \"$p\" && echo OBS=PATH:$p:$(stat -c %a:%u:%h:%s \"$p\"):$(sha256sum \"$p\"|cut -c1-64);done;echo OBS=ACTIVE:$(systemctl show e850-platform -p ActiveState --value)","systemd-analyze cat-config systemd/journald.conf|grep -E '^(Storage|SystemMaxUse|RuntimeMaxUse|SystemKeepFree|Compress|MaxRetentionSec|SystemMaxFileSize)='|sed 's/^/OBS=CONF:/' ;for n in e850-isp-ready-bb480778893c e850-isp@e850 e850-camera@e850 e850-camera-icon@e850;do echo OBS=UNIT:$n:$(systemctl show \"$n\" -p ActiveState --value);done"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 같은 CPIO를 고정 크기에 맞게 재압축
+
+WSL Ubuntu · SHA256 `c4c7148124726138ec27623fb81c7b3ffb557801094dd51488edb48f4470cecc`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,gzip,hashlib,runpy,zlib,subprocess as sp,tempfile
+os.umask(0o077)
+d=P.home()/'.local/share/e850-evidence'
+sha=lambda b:hashlib.sha256(b).hexdigest()
+old=(d/'e850-early-ov-edrqir5b/trial-initramfs.cpio.gz').read_bytes()
+new=(d/'e850-isp-package-5asrm8e3/trial-initramfs.cpio.gz').read_bytes()
+assert sha(old)=='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643' and len(old)==0x2a2f38
+assert sha(new)=='f2083f3a413952312f7e8dad4bf7c9a4c866c2253456c846609b1f5890fa0dff' and len(new)==2769579
+raw=gzip.decompress(new)
+assert sha(raw)=='4aa13ff23444f5f6df541c3e7f6c119cd27885a07b719e318046c20ee975df56'
+codec=runpy.run_path('tools/debian-rootfs/e850-fix-storage-initramfs.py')
+a=codec['parse'](gzip.decompress(old))
+b=codec['parse'](raw)
+assert len(a)==len(b)==131 and [x[0] for x in a]==[x[0] for x in b]
+assert [x[0] for x,y in zip(a,b) if x!=y]==['bin/stage1-storage']
+files={x[0]:x[3] for x in b}
+assert files['e850-r3-core/core.sh']==P('initramfs/ov5647/e850-r3-core/core.sh').read_bytes()
+helper=files['bin/stage1-storage']
+assert helper.splitlines().count(b'    root="$NR/opt/e850-isp-32dcebb7-dc79716a"')==1 and helper.count(b'mount -o bind')==4
+sp.run(['sh','-n'],input=helper,check=True)
+print('BOOT_CPIO',len(b),len(raw),sha(raw),flush=True)
+print(sp.check_output(['/usr/bin/pigz','-V'],text=True).strip(),flush=True)
+c=sp.run(['/usr/bin/pigz','-n','-11','-I','1','-p','2','-c'],input=raw,capture_output=True,check=True,timeout=300,env={'PATH':'/usr/bin:/bin'})
+assert not c.stderr and 0<len(c.stdout)<=len(old)
+result=c.stdout.ljust(len(old),b'\0')
+assert gzip.decompress(result)==raw==sp.check_output(['gzip','-dc'],input=result)
+assert codec['parse'](gzip.decompress(result))==b
+root=P(tempfile.mkdtemp(prefix='e850-isp-fit-',dir=d))
+with (root/'trial-initramfs.cpio.gz').open('xb') as f:
+ assert f.write(result)==len(old)
+ f.flush();os.fsync(f.fileno())
+assert (root/'trial-initramfs.cpio.gz').read_bytes()==result
+print('FIT_VERIFIED',root.name,len(c.stdout),len(result),sha(result),'%08x'%zlib.crc32(result))
+PY
+```
+
+### 이전 전환용 파일 목록의 적용 범위 확인
+
+WSL Ubuntu · SHA256 `4077c2f219d44d479fedc8a14b586ca52e6e99c601606404db1a26a0eb02dd29`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,json
+home=P.home()/'.local/share/e850-evidence/e850-fit-peer-420kvjuj'
+def pinned(name,h):
+ data=(home/name).read_bytes()
+ assert hashlib.sha256(data).hexdigest()==h
+ return data
+orig=json.loads(pinned('original.json','8ce61e876b4f9a6a0f4257a0f8d0ebddd26f814b1fc067459fb2400d0b4ca990'))
+dest=json.loads(pinned('target.json','a1414b6137a591c2fe7a4e1eafdc8fd2a6c8ba9d1e5faf745c0b53c3e752e1e5'))
+docs={k:pinned(k,dest[k]) for k in ['boot-identity.json','trial-boot-plan.json']}
+print(len(dest),[n for n in dest if orig.get(n)!=dest[n]])
+for k,b in docs.items():
+ print(k,len(b),list(json.loads(b))[:35],b.count(b'b6609ba6'),b.count(b'2764600'))
+ for line in b.splitlines():
+  if b'initramfs' in line or b'b6609ba6' in line or b'2764600' in line: print(line[:134])
+PY
+```
+
+### 희소 파일로 보존 가능한 범위의 대역 검증
+
+WSL Ubuntu · SHA256 `f7f71adbd8e7267b23085b9f3a0231fc697de408da2b01b8207ebc8338236329`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,fcntl,os,stat,subprocess,tempfile,time,sys,shutil
+Mi=2**20
+def need(x):
+ if not x:raise RuntimeError('guard')
+def stable(a):
+ return (a.st_dev,a.st_ino,a.st_size,a.st_blocks,a.st_ctime_ns,a.st_mtime_ns,a.st_mode,a.st_nlink,a.st_uid,a.st_gid)
+def metadata(p):
+ s=p.lstat()
+ return (s.st_size,s.st_uid,s.st_gid,s.st_mode,s.st_mtime_ns,{k:os.getxattr(p,k) for k in os.listxattr(p)})
+def sync(p):
+ fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)
+ try:os.fsync(fd)
+ finally:os.close(fd)
+def digest(p):return hashlib.sha256(p.read_bytes()).digest()
+def closed(p):
+ if not p.name.endswith('.journal~'):return False
+ s=p.lstat()
+ return stat.S_ISREG(s.st_mode) and s.st_nlink==1 and s.st_uid==os.geteuid() and not s.st_mode&0o022 and p.resolve()==p and s.st_size<=32*Mi and time.time()-s.st_mtime>300
+def check():
+ need(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text().strip()=='0')
+ need(P('/sys/kernel/debug/exynos-thermal/emul_call').read_text().strip()=='0')
+ z=list(P('/sys/class/thermal').glob('thermal_zone[0-9]*'))
+ need(len(z)==3)
+ for a in z:
+  t=int((a/'temp').read_text())
+  need(5000<=t<76000 and t!=10000 and (a/'mode').read_text().strip()=='enabled')
+ need(shutil.disk_usage('/boot').free>=256*Mi)
+def other_handle(p):
+ for fd in P('/proc').glob('[0-9]*/fd/*'):
+  try:
+   if os.readlink(fd)==str(p):return True
+  except (FileNotFoundError,ProcessLookupError):pass
+ return False
+
+def assess(d,guard):
+ files=sorted(d.glob('*/*.journal~'))
+ n=sz=est=0
+ seq=hashlib.sha256()
+ for p in files:
+  guard()
+  need(p.parent.stat().st_uid==os.geteuid() and not p.parent.stat().st_mode&0o022)
+  if not closed(p) or other_handle(p):continue
+  s=p.lstat()
+  with p.open('rb') as f:
+   fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   need(stable(s)==stable(os.fstat(f.fileno())))
+   b=f.read()
+   need(len(b)==s.st_size and stable(s)==stable(p.lstat()))
+  seq.update(hashlib.sha256(b).digest())
+  used=s.st_blocks*512
+  gain=used-4096*sum(b[i:i+4096]!=bytes(4096) for i in range(0,len(b),4096))
+  if gain>=Mi:n+=1;est+=gain
+  sz+=used
+ guard()
+ return len(files),sz,n,est,seq.hexdigest()
+def main():
+ d=P('/var/log/journal')
+ need(os.geteuid()==0 and d.stat().st_dev==P('/boot').stat().st_dev and d.resolve()==d)
+ print('CHECK',*assess(d,check),flush=True)
+
+with tempfile.TemporaryDirectory() as td:
+ d=P(td);s=d/'sample';s.mkdir()
+ b=b'abc'+bytes(Mi*2)+b'123';p=s/'archive.journal~';p.write_bytes(b);os.utime(p,(time.time()-600,)*2)
+ (s/'system.journal').write_bytes(b)
+ (s/'other.journal~').symlink_to(p)
+ with p.open('rb') as f: assert assess(d,lambda:None)[1:4]==(0,0,0)
+ a=assess(d,lambda:None)
+ assert a[0]==2 and a[2]==1 and a[3]>=Mi and p.read_bytes()==b and a[4]==hashlib.sha256(hashlib.sha256(b).digest()).hexdigest()
+ print('CHECK_OK',*a[:4])
+PY
+```
+
+### 비활성 과거 저널의 미할당 가능 공간을 읽기 전용으로 산출
+
+WSL Ubuntu · SHA256 `2643b332471d4e417216daf59deb9198612e9afae1aa426e562ded1e6e0ce49d`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+from pathlib import Path as P
+pr="from pathlib import Path as P\nimport hashlib,fcntl,os,stat,subprocess,tempfile,time,sys,shutil\nMi=2**20\ndef need(x):\n if not x:raise RuntimeError('guard')\ndef stable(a):\n return (a.st_dev,a.st_ino,a.st_size,a.st_blocks,a.st_ctime_ns,a.st_mtime_ns,a.st_mode,a.st_nlink,a.st_uid,a.st_gid)\ndef metadata(p):\n s=p.lstat()\n return (s.st_size,s.st_uid,s.st_gid,s.st_mode,s.st_mtime_ns,{k:os.getxattr(p,k) for k in os.listxattr(p)})\ndef sync(p):\n fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)\n try:os.fsync(fd)\n finally:os.close(fd)\ndef digest(p):return hashlib.sha256(p.read_bytes()).digest()\ndef closed(p):\n if not p.name.endswith('.journal~'):return False\n s=p.lstat()\n return stat.S_ISREG(s.st_mode) and s.st_nlink==1 and s.st_uid==os.geteuid() and not s.st_mode&0o022 and p.resolve()==p and s.st_size<=32*Mi and time.time()-s.st_mtime>300\ndef check():\n need(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text().strip()=='0')\n need(P('/sys/kernel/debug/exynos-thermal/emul_call').read_text().strip()=='0')\n z=list(P('/sys/class/thermal').glob('thermal_zone[0-9]*'))\n need(len(z)==3)\n for a in z:\n  t=int((a/'temp').read_text())\n  need(5000<=t<76000 and t!=10000 and (a/'mode').read_text().strip()=='enabled')\n need(shutil.disk_usage('/boot').free>=256*Mi)\ndef other_handle(p):\n for fd in P('/proc').glob('[0-9]*/fd/*'):\n  try:\n   if os.readlink(fd)==str(p):return True\n  except (FileNotFoundError,ProcessLookupError):pass\n return False\n\ndef assess(d,guard):\n files=sorted(d.glob('*/*.journal~'))\n n=sz=est=0\n seq=hashlib.sha256()\n for p in files:\n  guard()\n  need(p.parent.stat().st_uid==os.geteuid() and not p.parent.stat().st_mode&0o022)\n  if not closed(p) or other_handle(p):continue\n  s=p.lstat()\n  with p.open('rb') as f:\n   fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)\n   need(stable(s)==stable(os.fstat(f.fileno())))\n   b=f.read()\n   need(len(b)==s.st_size and stable(s)==stable(p.lstat()))\n  seq.update(hashlib.sha256(b).digest())\n  used=s.st_blocks*512\n  gain=used-4096*sum(b[i:i+4096]!=bytes(4096) for i in range(0,len(b),4096))\n  if gain>=Mi:n+=1;est+=gain\n  sz+=used\n guard()\n return len(files),sz,n,est,seq.hexdigest()\ndef main():\n d=P('/var/log/journal')\n need(os.geteuid()==0 and d.stat().st_dev==P('/boot').stat().st_dev and d.resolve()==d)\n print('CHECK',*assess(d,check),flush=True)\nif __name__=='__main__':main()"
+compile(pr,'entry','exec')
+import gzip,base64
+raw=pr.encode()
+packed=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(packed))==raw
+src='/run/e850-sparse-'+token+'/check.py'
+job='e850-isp-sparse-'+token
+extra=['umask 077; mkdir -m 700 '+str(P(src).parent)]
+extra.extend(f"umask 077; printf %s '{packed[i:i+490]}' >> {src}.b64" for i in range(0,len(packed),490))
+extra.append(f'umask 077; base64 -d {src}.b64 | gzip -d > {src};test "$(sha256sum {src}|cut -c1-64)" = {hashlib.sha256(raw).hexdigest()} && systemd-run --unit={job} --property=RuntimeMaxSec=90 --property=SendSIGKILL=no /usr/bin/python3 -I -B {src}')
+extra.extend(['for i in 1 2 3 4;do if ! systemctl is-active --quiet '+job+'; then break;fi;sleep 1;done']*4)
+extra.append("journalctl -b -u "+job+" -o cat --no-pager|grep -E '^SPARSE|^CHECK|^RuntimeError|^AssertionError|^ERR|^ISP_|^TMU|^GUARD'|tail -10|cut -c1-220|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=JOB:/';echo OBS=RC:$(systemctl show "+job+" -p ExecMainStatus --value);echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ')")
+print('UNIT',token)
+extra.insert(0,"test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)")
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 16:55 KST 결과
+
+a757b25 후 기존 U-Boot 크기에 맞춘 ISP 후보 5b10bf2e… 검증. 실제 기본 부팅은 기존 b6609ba6…이다. 다음은 복구 여유 확보 후 현재 부팅 목록 대조이다. COM12 5/5, e850-platform-obs-99d9314f36d6.json SHA256 0c20231184b2c08a682fd6c23f6ea60519cdd54591ffcb1d1490f1865d276e92. p24 ext4 가용 264720 KiB는 256 MiB 기준에서 2576 KiB만 남아 후보 한 개보다 작다. 저널 143172 KiB, /run tmpfs 719964 KiB 가용. 43/43/42°C, running, 촬영 없음. WSL에서 원본 f2083f3a…는 2769579 B로 4979 B 초과. stage1 경로 끝에 /를 가정했던 준비 검사를 실제 대입문과 bind 4건으로 고쳤다. b6609ba6…와 131개 항목 중 bin/stage1-storage만 다르다. pigz 2.8 압축 2597037 B, 0으로 채워 2764600 B, gzip 두 경로 복원과 CPIO 전부 일치. e850-isp-fit-urmw0art/trial-initramfs.cpio.gz SHA256 5b10bf2e3b08cc76ad36d19f49605c255d723b3110be4b7f8653ef53e4939a2d CRC32 376c5f52. 원문 9845248 B SHA256 4aa13ff23444f5f6df541c3e7f6c119cd27885a07b719e318046c20ee975df56. 예전 20개 목록은 bf3c887b…용이므로 그대로 적용하지 않는다. 과거 .journal~ 중 열린 파일과 링크 제외 및 원문 유지 WSL 양성·음성 확인, COM 건식 12개 최대 912자. 실물 공간 산출은 대기.

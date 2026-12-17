@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 16:50 KST)
-- [ISP 실물 시험 준비](archive/20261217-isp-service_KO.md) a44334c 실물 서비스에서 ISP 30초 1886요청·Xfce 601회·X11 세 장 일치 → RAW 62개·60회 표시 → 재대기 성공. 다음은 기본 부팅용 크기와 eMMC 여유 확인, 서비스 및 두 아이콘 영구 적용이다.
+## 현재 재개 지점 (2026-12-17 16:55 KST)
+- [ISP 실물 시험 준비](archive/20261217-isp-default_KO.md) a757b25 후 기존 U-Boot 크기에 맞춘 ISP 후보 5b10bf2e… 검증. 실제 기본 부팅은 기존 b6609ba6…이다. 다음은 복구 여유 확보 후 현재 부팅 목록 대조이다.
 - 선행 [ARM64 시험](archive/20261217-isp-arm64_KO.md), [초기 보정 입력](archive/20261217-isp-from_KO.md), [제어 준비](archive/20261217-isp-prepare_KO.md), [시험 부팅](archive/20261217-isp-eof_KO.md)과 [12쌍 수신](archive/20261217-isp-stream_KO.md)은 완료했다. 현물은 1회 부팅의 32dcebb7/dc79716a, initramfs f2083f3a 구성이다. 원래 b6609ba6 및 환경은 보존했다. 기본 부팅의 RAW 아이콘과 별도로 이 부팅에서 검증 중이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
 - 첫 DC 차단 때 RTC가 2022년으로 돌아가 Wi-Fi 인증서의 유효 기간 오류가 발생했다. 955086c에서 정상 종료 시각을 복원해 첫 독립 기동을 확인했다. 이후 systemd-timesyncd와 Asia/Seoul을 설정하고 다시 DC를 차단한 뒤 정상 인증과 시각 동기화를 확인했다.
