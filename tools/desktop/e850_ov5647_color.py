@@ -16,6 +16,33 @@ class Color(ctypes.Structure):
     _fields_ = [('matrix', ctypes.c_int32 * 9), ('gains', ctypes.c_float * 4)]
 
 
+class ToneMap(ctypes.Structure):
+    _fields_ = [('xy', ctypes.c_float * 64)]
+
+
+def reference_tonemap(source):
+    """Map the pinned base curve to N23 without dropping an endpoint.
+
+    This is the static reference only, before any scene-dependent contrast.
+    """
+    raw = Path(source).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != SOURCE_SHA256:
+        raise ValueError('unexpected OV5647 source')
+    data = next(a['rpi.contrast']['gamma_curve'] for a in json.loads(raw)['algorithms']
+                if 'rpi.contrast' in a)
+    points = list(zip(data[::2], data[1::2]))
+    if len(data) != 66 or points[0] != (0, 0) or points[-1] != (65535, 65535):
+        raise ValueError('unexpected reference endpoints')
+    for i in range(1, len(points) - 1):
+        (x0, y0), (x, y), (x1, y1) = points[i-1:i+2]
+        if (y-y0) * (x1-x0) == (y1-y0) * (x-x0):
+            del points[i]
+            break
+    if len(points) != 32:
+        raise ValueError('no redundant knot in OV5647 curve')
+    return ToneMap(tuple(value / 65535 for pair in points for value in pair))
+
+
 def _interpolate(rows, kelvin):
     for (lo, left), (hi, right) in zip(rows, rows[1:]):
         if lo <= kelvin <= hi:

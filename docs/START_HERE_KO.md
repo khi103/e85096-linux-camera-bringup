@@ -1,5 +1,7 @@
 # E850-96 처음부터 재현하기: 실행 순서와 증거
 
+[기본값·기존 센서 변환·전용 입력 시험](archive/20261217-isp-defaults_KO.md)에서 만든 784 B 밝기 곡선과 972 B 출력 계수는 초기 setfile로 설치하지 않는다. 정상 RAW 경로의 커널 설정은 유지한다.
+
 [OV5647 ISP 시험 아이콘](archive/20261217-isp-icon_KO.md)은 현재 세션에서 준비 상태만 확인했다. 실제 영상은 기존 OV5647 Camera 아이콘으로 본다. ISP 아이콘과 임시 파일은 정상 설치 목록에서 제외한다.
 
 [OV5647 수동 실행](archive/20261216-camera-service_KO.md)과 [VGA 시작 순서 수정](archive/20261216-vga-start_KO.md)을 적용한 시험 부팅에서 Wi-Fi와 기존 Windows 뷰어가 다시 연결됐다. 25초 시험에서 521장 수신과 Xfce 512회 갱신, 설치 앱에서 두 번 열기와 종료를 확인했다. 이후 수동 RESET 복구에서 로그인 중인 Windows의 자동 대기 프로세스만으로 뷰어가 열렸다. [저장된 기본 경로의 일반 재부팅](archive/20261216-ov-fit-trial_KO.md)에서도 UART 송신 없이 부팅됐고 Wi-Fi와 Windows 원격 뷰어가 자동 연결됐다. [카메라 주파수 요청과 실측](archive/20261216-cam-request_KO.md)에서 Xfce 아이콘 실행 전후 CAM은 650000 → 670000 → 650000 kHz로 변했다. 독립 POWER와 PC 신규 로그인은 미검증이다.

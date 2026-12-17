@@ -73,6 +73,13 @@ int e850_31s(void *shot, size_t size, uint32_t request, uint32_t leader_format);
 int e850_validate_31s(const void *shot, size_t size, uint32_t request);
 /* Optional manual color after 31S preparation. Does not supply a setfile. */
 int e850_set_color(void *shot, size_t size, const struct e850_color *color);
+/* Optional common R/G/B curve, 32 normalized (input, output) pairs.
+ * Only frame metadata. Never substitute this for a 3AA/ISP setfile. */
+struct e850_tonemap { float xy[64]; };
+int e850_set_tonemap(void *shot, size_t size, uint32_t request,
+                     const struct e850_tonemap *curve);
+int e850_check_tonemap(const void *shot, size_t size, uint32_t request,
+                       uint32_t frame, const struct e850_tonemap *curve);
 /* Compare the returned dynamic metadata against the original request.
  * A mismatch is evidence to inspect, not proof of a hardware fault. */
 int e850_check_color(const void *shot, size_t size, uint32_t request,

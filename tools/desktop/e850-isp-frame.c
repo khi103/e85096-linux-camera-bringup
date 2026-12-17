@@ -35,6 +35,16 @@ _Static_assert(offsetof(Shot, shot.ctl.color.transform) == 2876 &&
                offsetof(Shot, shot.dm.aa.awbMode) == 13192, "PABLO color");
 _Static_assert(offsetof(Shot, shot.ctl.request.frameCount) == 3588 &&
                offsetof(Shot, shot.dm.request.frameCount) == 14136, "PABLO counters");
+_Static_assert(TONEMAP_MODE_CONTRAST_CURVE == 1 &&
+               sizeof(struct e850_tonemap) == 256 &&
+               offsetof(Shot, shot.ctl.tonemap.curveBlue) == 3980 &&
+               offsetof(Shot, shot.ctl.tonemap.curveGreen) == 4236 &&
+               offsetof(Shot, shot.ctl.tonemap.curveRed) == 4492 &&
+               offsetof(Shot, shot.ctl.tonemap.mode) == 4752 &&
+               offsetof(Shot, shot.dm.tonemap.curveBlue) == 22376 &&
+               offsetof(Shot, shot.dm.tonemap.curveGreen) == 22632 &&
+               offsetof(Shot, shot.dm.tonemap.curveRed) == 22888 &&
+               offsetof(Shot, shot.dm.tonemap.mode) == 23148, "PABLO tone curve");
 
 static const uint32_t vga[] = {0, 0, E850_WIDTH, E850_HEIGHT};
 
@@ -292,6 +302,60 @@ int e850_set_color(void *shot, size_t size, const struct e850_color *color)
     memcpy(c->gains, color->gains, sizeof(c->gains));
     s->shot.ctl.aa.awbLock = AA_AWB_LOCK_OFF;
     s->shot.ctl.aa.awbMode = AA_AWBMODE_OFF;
+    return 0;
+}
+
+static int check_reference_curve(const struct e850_tonemap *curve)
+{
+    if (!curve)
+        return -EINVAL;
+    const float *xy = curve->xy;
+    if (xy[0] != 0 || xy[1] != 0 || xy[62] != 1 || xy[63] != 1)
+        return -ERANGE;
+    for (unsigned i = 2; i < 64; i += 2)
+        if (!(xy[i] > xy[i - 2] && xy[i + 1] >= xy[i - 1]))
+            return -ERANGE;
+    return 0;
+}
+
+int e850_set_tonemap(void *shot, size_t size, uint32_t request,
+                     const struct e850_tonemap *curve)
+{
+    int rc = e850_validate_31s(shot, size, request);
+    if (rc)
+        return rc;
+    rc = check_reference_curve(curve);
+    if (rc)
+        return rc;
+    Shot *s = shot;
+    struct camera2_tonemap_ctl *t = &s->shot.ctl.tonemap;
+    memcpy(t->curveBlue, curve->xy, sizeof(curve->xy));
+    memcpy(t->curveGreen, curve->xy, sizeof(curve->xy));
+    memcpy(t->curveRed, curve->xy, sizeof(curve->xy));
+    t->mode = TONEMAP_MODE_CONTRAST_CURVE;
+    return 0;
+}
+
+int e850_check_tonemap(const void *shot, size_t size, uint32_t request,
+                       uint32_t frame, const struct e850_tonemap *curve)
+{
+    if (!plane(shot, size) || !request || !frame)
+        return -EINVAL;
+    int rc = check_reference_curve(curve);
+    if (rc)
+        return rc;
+    const Shot *s = shot;
+    if (s->invalid || s->shot.magicNumber != SHOT_MAGIC_NUMBER ||
+        s->shot.ctl.request.frameCount != request ||
+        s->shot.dm.request.frameCount != frame)
+        return -EBADMSG;
+    const struct camera2_tonemap_dm *t = &s->shot.dm.tonemap;
+    if (t->mode != TONEMAP_MODE_CONTRAST_CURVE)
+        return -ENODATA;
+    if (memcmp(t->curveRed, curve->xy, sizeof(curve->xy)) ||
+        memcmp(t->curveGreen, curve->xy, sizeof(curve->xy)) ||
+        memcmp(t->curveBlue, curve->xy, sizeof(curve->xy)))
+        return -ERANGE;
     return 0;
 }
 

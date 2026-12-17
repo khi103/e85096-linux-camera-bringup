@@ -5115,3 +5115,11 @@ e1913d3에서 사용자 요청을 반영했다. [이전 제외 사유와 재개 
 기존 Xfce 아이콘은 2c664f24…, RAW 서비스와 센서·ISP 유휴 확인. SSH 일반 계정이 읽은 현행 커널 펌웨어 후보 5곳과 추가 setfile 위치에 필수 3개 입력 없음. WSL erd850 공식 b15a82a9…에는 is_lib.bin 5581712 B와 is_rta.bin 2496320 B가 있다. 직접 생성한 972 B MCSC만으로 센서 setfile을 구성할 수 없다. 기존 앱을 분리해 보존하고 현재 세션에만 별도 클라이언트를 추가한다. 대역에서 요청 1건과 미지원 7건 확인. ARM64 뷰어 변환기 교차 빌드 및 전송 전 DRY_OK 114900 3351. 실물 ISP 촬영 미실시.
 
 08:50 KST [ISP 아이콘 실행](archive/20261217-isp-icon_KO.md). 일반 사용자 전용 /run에만 설치, 템플릿과 실제 아이콘 desktop-file-validate 통과. Xfce의 Exec 명령을 실행하여 ISP_UNAVAILABLE Missing Missing Missing Offline 창을 확인하고 자동 종료했다. 실제 ISP 스트림 0건, 기존 RAW 아이콘과 대기 소켓 유지, 센서와 ISP 절전, 44→48°C. e850-isp-status-wq0w_v3b.png 15012 B SHA256 `9c1655a8e9bc3b6d8cf65994b22c135beb6c7b0bc88af9af1d79143c39103082`. WSL 비공개, Library 미연결. 실물 생산자 서비스 미구현 및 호환 보정 미확보.
+
+## 2026-12-17 09:41 KST · e8bffde 이후 ISP 기본값 시험
+
+[기본값·변환·제작](archive/20261217-isp-defaults_KO.md). 실제 .cmd와 Clang으로 DISABLE_SETFILE 조합의 e850_setfile_layout 선언 오류를 재현했다. 별도 패치 적용 후 두 구성 모두 is-device-ischain.o 빌드 성공. 기본 구성의 입력 검사 함수는 로그 행 번호만 변경됐다. 매크로 설정 시 적재와 적용은 없어지고 shot은 남는다. WSL·QEMU의 실제 함수 대역에서 MCSC 미선택 시 -EINVAL, 972 B만 적용 시 MCSC 선택 성공이나 3AA·ISP 보정 호출 0회. 입력이 있는 3AA 대조군만 DDK apply·load_cal·get_cal 각 1회. 실제 펌웨어 미실행. 라이브러리 내부 기본값 지원은 확인하지 못했다.
+
+2번에서는 공식 4H5YC와 5E9의 3AA/ISP 표를 4바이트씩 두 선택 번호로 비교했다. 한 번호에서 알아낸 차이를 다른 번호에 적용해 복구하는 검사를 양방향으로 수행했다. 원본과 1837~2985개 워드가 달랐다. 단순 치환을 제외한다. 이 실험은 모든 변환이 불가능하다는 증거가 아니다. 제한 파일을 배포하거나 장치에 요청하지 않았다.
+
+09:45 KST 3번. [실험 조건·명령·입출력 해시](archive/20261217-isp-defaults_KO.md). OV5647 밝기 곡선에서 동일 직선 위 점 1개만 제거해 N23 32쌍 구성. 65536개 밝기 입력 대조, 커널과 HAL 9개 값 일치, WSL·QEMU 합계 색온도 조합 6개와 조합당 오류 72건 통과. 4개 초기 블록의 대응 형식 미발견. 기존 V3 예제 조립기에서 불완전 입력 3개 거부. WSL e850-inactive-tonemap-9f4aov24에 프레임 제어·MCSC 계수와 ARM64 라이브러리만 보존. e850-isp-frame.c b777a248f70d0acccf7b5ad40f4a434f37037e5162d36f6a8bd0a7ba3959d044, 헤더 668a43ef4f084db27eb75f93194f4f2fba42211e2c79dc12e41224679d65b813, e850_ov5647_color.py 2f3fa187802575a065a6af1e6a812c59d957697ebdf469bb3a939721251b640d. 보드 파일·설정·스트림 미변경. 실물 ISP 미검증.

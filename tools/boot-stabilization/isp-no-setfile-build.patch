@@ -1,0 +1,15 @@
+--- a/drivers/media/platform/exynos/camera/is-device-ischain.c
++++ b/drivers/media/platform/exynos/camera/is-device-ischain.c
+@@ -2884,0 +2885 @@
++#ifndef DISABLE_SETFILE
+@@ -2899,0 +2901 @@
++#endif
+@@ -2907,0 +2910,6 @@
++#ifdef DISABLE_SETFILE
++	/* No load/apply means no MCSC coefficients or clamp selection. */
++	merr("OV5647 ISP requires an MCSC tuning selection", device);
++	return -EOPNOTSUPP;
++#else
++
+@@ -2924,0 +2933 @@
++#endif

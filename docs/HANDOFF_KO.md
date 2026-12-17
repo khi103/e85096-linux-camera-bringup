@@ -1,7 +1,8 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 08:51 KST)
+## 현재 재개 지점 (2026-12-17 09:45 KST)
 
+- e8bffde 이후 [ISP 기본값 시험](archive/20261217-isp-defaults_KO.md). 파일 생략은 MCSC 미선택으로 -EINVAL. MCSC만으로는 3AA 보정 호출이 없다. 공식 센서 간 단순 변환 4건 모두 원본과 불일치. N23 밝기 곡선 784 B는 프레임 제어용. e850-inactive-tonemap-9f4aov24 보존. 3AA·ISP 초기 입력 미확보, 보드 미적용.
 - 98764bd 이후 [Xfce ISP 시험 아이콘](archive/20261217-isp-icon_KO.md)을 현재 /run에만 추가했다. 실창 캡처와 종료 완료. Missing 3개, 서비스 Offline, ISP 촬영 0장. 기존 소프트웨어 아이콘 유지. 전용 생산자와 단독 점유·감시·종료를 연결하고 3AA·ISP 초기 보정을 검증하기 전 실물 기동 금지.
 
 - b114545 이후 [ISP 한 프레임 자동 종료·저장](archive/20261217-isp-observation_KO.md). WSL·QEMU에서 각각 2개 합성 입력과 15개 오류 통과. 실물 버퍼 한 개의 합성 NV12 460800 B 저장·회수 통과. e850-isp-save-vlkp8rdo.json 보존. WSL 화면 분석·기록 결합 완료. 실물 ISP 촬영·표시 미실시.
