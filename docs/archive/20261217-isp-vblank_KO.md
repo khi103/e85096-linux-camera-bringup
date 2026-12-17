@@ -2696,3 +2696,117 @@ PY
 ### 18:35 KST 결과
 
 기본 부팅 실물 통과. 1517cafd 기본, b6609ba6 복구본으로 교환됐으며 77개 적재, 실패 유닛 0, Wi-Fi 자동 인증과 PC SSH·터널·VNC 각 1개, 아이콘 3개 확인. 사용자가 현장에 있어 GUI로 정상 종료 후 독립 DC 절차를 진행한다. a91639b. FTDI e850-isp-default-jhyaq6cy/session.log 249578 B 9745b4d0d2c707660aa1487f6190ada0f604756eaa6aaa2ca11225b79f0520b7, 자동 선택 ISP 한 번, U-Boot 프롬프트 0. COM12 e850-platform-obs-cc6e11014e53.json 7762189115cc24228931b94636cb06150e352498aab91e76f16cb8680a740bb6. 새 부팅 b77a1d35, 7개 지문 일치, ext4 0, PM suspended 0, DVFS 1, 41/40/40°C, poweroff.socket listening. networkd manual, 준비 3회 완료 후 37.044초에 UP, 38.430초에 carrier, 동적 IPv4 1, 시각 동기화 완료. 후속 수신기는 기존 FTDI 열기와 정상 종료 4개 원문 조건을 사용하며 보드 송신이 없다.
+
+### Windows 자동 뷰어 관측 구문 검사
+
+WSL Ubuntu · SHA256 `f2407548bfd045b71bdf50e2a1685663ac642f63a102b8aa1fc52149db926560`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$e=$null;$t=$null;[void][System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(),[ref]$t,[ref]$e);if($e.Count){$e.Count;exit 1};"PS_PARSE_OK"' <<'POWERSHELL'
+$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$log=Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1
+if(!$log){throw "Missing log"}
+$clock=[Diagnostics.Stopwatch]::StartNew()
+while($clock.Elapsed.TotalSeconds -lt 165){
+ $tail=Get-Content -LiteralPath $log.FullName -Tail 1
+ if(@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue).Count -eq 1 -and @([IO.Ports.SerialPort]::GetPortNames()|Where-Object {$_ -eq "COM12"}).Count -eq 0){break}
+ Start-Sleep -Seconds 3
+}
+"EndUTC="+[DateTime]::UtcNow.ToString("o")
+"Elapsed="+[int]$clock.Elapsed.TotalSeconds
+$stream=[IO.File]::Open($log.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+try{
+ $mem=New-Object IO.MemoryStream
+ $stream.CopyTo($mem)
+ $mem.Position=0
+ "PrefixBytes="+$mem.Length
+ "PrefixSHA="+(Get-FileHash -InputStream $mem).Hash
+}finally{$stream.Dispose();$mem.Dispose()}
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+POWERSHELL
+```
+
+### 보드 독립 POWER 시 PC 원격 세션과 자동 접속 부모 프로세스 확인
+
+WSL Ubuntu · SHA256 `32c5ce5ed038f4afac4b452d3687e454437ab4b6f4c97784aa016f76177ccff9`
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$log=Get-ChildItem -LiteralPath $d -Filter "*.log"|Sort-Object LastWriteTime -Descending|Select-Object -First 1
+if(!$log){throw "Missing log"}
+$clock=[Diagnostics.Stopwatch]::StartNew()
+while($clock.Elapsed.TotalSeconds -lt 165){
+ $tail=Get-Content -LiteralPath $log.FullName -Tail 1
+ if(@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue).Count -eq 1 -and @([IO.Ports.SerialPort]::GetPortNames()|Where-Object {$_ -eq "COM12"}).Count -eq 0){break}
+ Start-Sleep -Seconds 3
+}
+"EndUTC="+[DateTime]::UtcNow.ToString("o")
+"Elapsed="+[int]$clock.Elapsed.TotalSeconds
+$stream=[IO.File]::Open($log.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+try{
+ $mem=New-Object IO.MemoryStream
+ $stream.CopyTo($mem)
+ $mem.Position=0
+ "PrefixBytes="+$mem.Length
+ "PrefixSHA="+(Get-FileHash -InputStream $mem).Hash
+}finally{$stream.Dispose();$mem.Dispose()}
+$ws=@(Get-Process -Name vncviewer -ErrorAction SilentlyContinue)
+foreach($w in $ws){
+ $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$w.Id)
+ $parent=Get-CimInstance Win32_Process -Filter ("ProcessId="+$p.ParentProcessId)
+ $auto=($parent.CommandLine -match "Open-E850-Auto\.ps1.+AutoConnect")
+ $manual=($parent.CommandLine -match "Open-E850\.ps1")
+ $links=@(Get-NetTCPConnection -OwningProcess $w.Id -State Established -RemoteAddress 127.0.0.1 -RemotePort 15990 -ErrorAction SilentlyContinue).Count
+ "VNC auto=$auto manual=$manual connected=$links responsive="+$w.Responding
+}
+$d=Join-Path $env:LOCALAPPDATA E850Remote
+$autoPath=Join-Path $d "Open-E850-Auto.ps1"
+$startup=Join-Path ([Environment]::GetFolderPath("Startup")) "E850 Remote.lnk"
+if(!(Test-Path $startup)){throw "Missing shortcut"}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+"Match="+($lnk.TargetPath -eq (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -and $lnk.Arguments -ceq ("-NoLogo -NoProfile -NonInteractive -File "+[char]34+$autoPath+[char]34+" -AutoConnect"))
+"SHA="+(Get-FileHash $autoPath).Hash
+"VPN="+(Get-Service Tailscale).Status
+$k="HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+if(Test-Path $k){
+ $v=(Get-Item $k).GetValue("E850 Remote.lnk")
+ if($null -eq $v){"Override=absent"}else{"OverrideByte="+[int]$v[0]}
+}else{"OverrideKey=absent"}
+"PowerShell="+$PSVersionTable.PSVersion.Major
+"Policy="+(Get-ExecutionPolicy)
+"AutoPrograms="+@(Get-CimInstance Win32_Process -Filter ("Name="+[char]39+"powershell.exe"+[char]39)|Where-Object{$_.CommandLine -match "(?i)-File\s+`"[^`"]+\\Open-E850-Auto\.ps1`"\s+-AutoConnect\s*$"}).Count
+"Serial="+([IO.Ports.SerialPort]::GetPortNames() -contains "COM12")
+
+'
+```
+
+### 18:37 KST 결과
+
+사용자 GUI 정상 종료를 FTDI로 확인했다. DC·센서만 남긴 독립 POWER 부팅과 수동 두 아이콘 확인으로 넘어간다. 29d7031. e850-isp-shutdown-a2q3r0bl.log 5421 B 16a6547bd120fad02ba73dcc94afc7a6036c912fb158b68f93cd530c6ce8560a. 읽기 전용 전환, 전체 해제, Powering off, Power down 오프셋 1437/1631/2629/5206. 오류 표지 0. 사용자가 직접 분리·전원을 조작한다. PC는 자동 접속기의 기존 프로세스만 관측하며 뷰어 수동 연결과 보드 제어는 없다.

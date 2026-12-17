@@ -5807,3 +5807,7 @@ raw.json 840 f855a197c32ee269bda28fd8c936b4c57c120fa19d1dcdf3757dbc4228d309d9
 ## 2026-12-17 18:35 KST · [기본 부팅과 원격 자동 연결 통과](archive/20261217-isp-vblank_KO.md)
 
 기본 부팅 실물 통과. 1517cafd 기본, b6609ba6 복구본으로 교환됐으며 77개 적재, 실패 유닛 0, Wi-Fi 자동 인증과 PC SSH·터널·VNC 각 1개, 아이콘 3개 확인. 사용자가 현장에 있어 GUI로 정상 종료 후 독립 DC 절차를 진행한다. a91639b. FTDI e850-isp-default-jhyaq6cy/session.log 249578 B 9745b4d0d2c707660aa1487f6190ada0f604756eaa6aaa2ca11225b79f0520b7, 자동 선택 ISP 한 번, U-Boot 프롬프트 0. COM12 e850-platform-obs-cc6e11014e53.json 7762189115cc24228931b94636cb06150e352498aab91e76f16cb8680a740bb6. 새 부팅 b77a1d35, 7개 지문 일치, ext4 0, PM suspended 0, DVFS 1, 41/40/40°C, poweroff.socket listening. networkd manual, 준비 3회 완료 후 37.044초에 UP, 38.430초에 carrier, 동적 IPv4 1, 시각 동기화 완료. 후속 수신기는 기존 FTDI 열기와 정상 종료 4개 원문 조건을 사용하며 보드 송신이 없다.
+
+## 2026-12-17 18:37 KST · [GUI 정상 종료와 독립 구동 준비](archive/20261217-isp-vblank_KO.md)
+
+사용자 GUI 정상 종료를 FTDI로 확인했다. DC·센서만 남긴 독립 POWER 부팅과 수동 두 아이콘 확인으로 넘어간다. 29d7031. e850-isp-shutdown-a2q3r0bl.log 5421 B 16a6547bd120fad02ba73dcc94afc7a6036c912fb158b68f93cd530c6ce8560a. 읽기 전용 전환, 전체 해제, Powering off, Power down 오프셋 1437/1631/2629/5206. 오류 표지 0. 사용자가 직접 분리·전원을 조작한다. PC는 자동 접속기의 기존 프로세스만 관측하며 뷰어 수동 연결과 보드 제어는 없다.
