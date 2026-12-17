@@ -2810,3 +2810,257 @@ if(Test-Path $k){
 ### 18:37 KST 결과
 
 사용자 GUI 정상 종료를 FTDI로 확인했다. DC·센서만 남긴 독립 POWER 부팅과 수동 두 아이콘 확인으로 넘어간다. 29d7031. e850-isp-shutdown-a2q3r0bl.log 5421 B 16a6547bd120fad02ba73dcc94afc7a6036c912fb158b68f93cd530c6ce8560a. 읽기 전용 전환, 전체 해제, Powering off, Power down 오프셋 1437/1631/2629/5206. 오류 표지 0. 사용자가 직접 분리·전원을 조작한다. PC는 자동 접속기의 기존 프로세스만 관측하며 뷰어 수동 연결과 보드 제어는 없다.
+
+### 기존 두 부팅 거부, 독립 운용 서비스·센서 지문·시계 관측
+
+WSL Ubuntu · SHA256 `c366a8eec29bd6eda0bcb94c356776dd285c30142e2176d5dfe5be153cc71410`
+
+```bash
+python3 -I - read <<'PY'
+import sys
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','ConnectTimeout=5','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-retrieve-err-',delete=False) as f:
+   f.write(r.stderr);print(P(f.name).name)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr),[x for x in ("timed out","refused","closed","unreachable","reset","Permission denied","host key") if x.lower() in r.stderr.decode(errors="replace").lower()]))
+ return r.stdout
+import re
+boot=ssh('head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64').decode().strip()
+import re
+assert re.fullmatch('[a-f0-9]{64}',boot) and boot not in ('b77a1d35fbd01a55a82d020fbec91f8d3986cf16823cd659b80a561170a8f78c','7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a')
+print('BOOT',boot,flush=True)
+assert re.fullmatch('[0-9a-f]{64}',boot) and boot not in ('31208d0808a8752e607ac82f28ca04b05c71a018f7e3b1e55e18d6c6ea51c819','1798db48b7c25bb7bd5ac734b7e2aa1c57225903a66deb76843c2ac0494a182a')
+assert boot not in ('b9131a0ae7833f630d5a0169eddd3069f0927f69f5cec740ce9ae74173ae394f','76283b105d376ebe7dd3d719a1210f40d0922892a132c4bd2644cd36f1bda7fb')
+print('BOOT',boot,flush=True)
+code=r'''import json,subprocess as s,os,pwd,hashlib,sys
+from pathlib import Path as p
+v=lambda q:p(q).read_text().strip()
+boot=hashlib.sha256(v('/proc/sys/kernel/random/boot_id').encode()).hexdigest()
+assert boot==sys.argv[1] and os.getuid()==1000
+def run(*a):
+ return s.check_output(a,text=True,timeout=6).strip()
+state={}
+for unit in ['fake-hwclock','systemd-timesyncd','e850-poweroff.socket','e850-power-icon@e850','e850-platform','e850-wifi','wpa_supplicant@wlan0','e850-remote-dns','e850-tailscaled','e850-access','e850-desktop@e850','e850-xfce@e850','e850-isp@e850','e850-isp-icon@e850']:
+ row=dict(x.split('=',1) for x in run('systemctl','show',unit,'-p','ActiveState','-p','NRestarts','-p','ActiveEnterTimestampMonotonic').splitlines())
+ state[unit]=[row['ActiveState'],int(row.get('NRestarts','0')),round(float(row['ActiveEnterTimestampMonotonic'])/1e6,3)]
+d={'boot':boot,'units':state,'uptime':int(float(v('/proc/uptime').split()[0])),'sys':s.run(['systemctl','is-system-running'],text=True,capture_output=True,timeout=7).stdout.strip(),'net':v('/sys/class/net/wlan0/carrier'),'cpu':v('/sys/devices/system/cpu/online'),'root':run('findmnt','-rn','-o','SOURCE,FSTYPE','/'),'storage':int(v('/sys/fs/ext4/mmcblk0p24/errors_count')),'cam_freq':int(v('/sys/class/devfreq/17000040.devfreq_cam/cur_freq')),'runtime':[v('/sys/bus/platform/devices/'+dev+'/power/runtime_status') for dev in ('14410000.is_sensor1','14430000.exynos_is')]}
+for path in ('/sys/class/udc/13600000.dwc3/state','/sys/class/drm/card0-HDMI-A-1/status'):
+ try:d[p(path).parent.name]=v(path)
+ except OSError:d[p(path).parent.name]='unavailable'
+d['idle']=p('/run/e850-camera/preview.sock').is_socket() and not p('/run/e850-camera/latest').exists()
+d['isp_icon']=hashlib.sha256(p('/run/e850-desktop-e850/workspace/Desktop/OV5647-ISP.desktop').read_bytes()).hexdigest()
+d['isp_module']=hashlib.sha256(p('/sys/module/fimc_is/notes/.note.gnu.build-id').read_bytes()).hexdigest()
+d['sensor_module']=hashlib.sha256(p('/sys/module/is_cis_ov5647/notes/.note.gnu.build-id').read_bytes()).hexdigest()
+d['icon']=hashlib.sha256(p('/run/e850-desktop-e850/workspace/Desktop/OV5647.desktop').read_bytes()).hexdigest()
+d['dns']=hashlib.sha256(p('/etc/systemd/system/e850-remote-dns.service').read_bytes()).hexdigest()
+d['netdev']=sorted(i for i in os.listdir('/sys/class/net') if i in ('wlan0','tailscale0','eth0','usb0') and v('/sys/class/net/'+i+'/operstate') in ('up','unknown'))
+import time
+d['floor']=int(p('/etc/fake-hwclock.data').stat().st_mtime)
+d['rtc']=v('/sys/class/rtc/rtc0/since_epoch')
+d['tz']=run('date','+%Z%z')
+d['timezone']=v('/etc/timezone')
+d['power']=hashlib.sha256(p('/run/e850-desktop-e850/workspace/Desktop/PowerOff.desktop').read_bytes()).hexdigest() if p('/run/e850-desktop-e850/workspace/Desktop/PowerOff.desktop').is_file() else 'missing'
+d['power_socket']=p('/run/e850-poweroff.sock').is_socket()
+d['helper']=p('/usr/bin/xfce4-mime-helper').is_file() and 'FileManager=thunar' in v('/etc/xdg/xfce4/helpers.rc').splitlines()
+d['tmu']={v(z/'type'):[int(v(z/'temp')),v(z/'mode')] for z in p('/sys/class/thermal').glob('thermal_zone*')}
+d['clock']=run('timedatectl','show','-p','NTPSynchronized','--value')
+d['boot_sync']=p('/run/systemd/timesync/synchronized').exists()
+d['failed']=len(run('systemctl','--failed','--no-pager','--no-legend','--plain').splitlines())
+d['issues']=[q.split()[0] for q in run('systemctl','--failed','--no-pager','--no-legend','--plain').splitlines() if q.split() and q.split()[0].startswith(('e850-','systemd-','wpa','fake-'))]
+d['jobs']=[q.split()[1] for q in run('systemctl','list-jobs','--no-legend','--no-pager').splitlines() if len(q.split())>=2 and q.split()[1].startswith(('e850-','systemd-','wpa','fake-'))][:8]
+d['time']=time.time()
+print(json.dumps(d))
+'''
+compile(code,'effective','exec')
+import time
+begin=time.time()
+z=json.loads(ssh('python3 -I - '+boot,code.encode()))
+end=time.time()
+w=int(s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()']).strip())
+z.update(host_window=[begin,end],estimated_lag=[round(begin-z['time'],3),round(end-z['time'],3)],pc_time=w)
+with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-clock-',suffix='.json',delete=False) as f:
+ b=json.dumps(z,sort_keys=True,indent=2).encode()
+ f.write(b)
+ print(P(f.name).name,len(b),hashlib.sha256(b).hexdigest())
+print(z)
+assert z['isp_icon']=='c17bb78f8d0b3cb8952458429e835b1551d4b3a4a55004617b6a95178c3d44b3' and z['sensor_module']=='55b852f77a83aaa42b4bc05e88a614954f3e69c30aa5b8d384855449eaaa958f' and z['isp_module']=='16896cd5de26e144c2b797e66f42b61f91b0069d94e86d3489f0f718ad2238e5'
+assert z['sys']=='running' and z['net']=='1' and z['cpu']=='0-7' and z['storage']==0 and z['root']=='/dev/mmcblk0p24 ext4'
+assert all(u[0]=='active' and u[1]==0 and u[2]>0 for u in z['units'].values())
+assert z['13600000.dwc3']=='not attached' and len(z['tmu'])==3 and all(5000<=v[0]<76000 and v[0]!=10000 and v[1]=='enabled' for v in z['tmu'].values())
+assert z['failed']==0 and z['timezone']=='Asia/Seoul' and z['tz']=='KST+0900'
+assert z['helper'] and z['power_socket'] and z['power']=='278fcdba27a949d9ea6f3ba2e8da6feba973b99f0032502eaea1bce78cb678d8'
+assert z['icon']=='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+assert z['clock']=='yes' and z['boot_sync'] and abs(end-w/1000)<4 and begin-1<z['time']<end+1
+PY
+```
+
+### 사용자가 직접 연 ISP 640×480 창만 두 장 받아 개인 증거로 기록
+
+WSL Ubuntu · SHA256 `13051671b16a1fc37b0c1f012b882d89825f20180d871a982d67b9d1e9c9744f`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=285)
+ if r.returncode or r.stderr:
+  with tempfile.NamedTemporaryFile(dir=P.home()/'.local/share/e850-evidence',prefix='e850-cold-obs-err-',delete=False) as f:f.write(r.stderr);print(P(f.name).name)
+  raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+import base64,zlib,struct,array,time
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,runpy,shlex,base64,zlib,io,contextlib
+uid=os.getuid()
+rt=P('/run/e850-desktop-'+pwd.getpwuid(uid).pw_name)
+home=rt/'workspace'
+desk=home/'Desktop'
+os.environ.update(HOME=str(home),XDG_RUNTIME_DIR=str(rt),DISPLAY=':90',XAUTHORITY=str(rt/'Xauthority'),LANG='C.UTF-8')
+import re,time
+import ctypes as c,os,time,sys,subprocess as sp
+from pathlib import Path
+x=c.CDLL('libX11.so.6')
+L=c.c_ulong;D=c.c_void_p;S=c.c_char_p;U=c.c_uint;I=c.c_int;PTR=c.POINTER
+def api(name,ret,*args):
+ f=getattr(x,name);f.argtypes=args;f.restype=ret;return f
+display=api('XOpenDisplay',D,S)(None)
+assert display
+root=api('XDefaultRootWindow',L,D)(display)
+atom=api('XInternAtom',L,D,S,I)
+get=api('XGetWindowProperty',I,D,L,L,c.c_long,c.c_long,I,L,PTR(L),PTR(I),PTR(L),PTR(L),PTR(D))
+free=api('XFree',I,D)
+def prop(w,key):
+ kind,fmt,n,after,p=L(),I(),L(),L(),D()
+ assert get(display,w,atom(display,key,0),0,512,0,0,c.byref(kind),c.byref(fmt),c.byref(n),c.byref(after),c.byref(p))==0
+ if not p:return []
+ try:
+  if fmt.value==32:return c.cast(p,PTR(L))[:n.value]
+  if fmt.value==8:return c.string_at(p,n.value)
+  return []
+ finally:free(p)
+def windows():return set(prop(root,b'_NET_CLIENT_LIST'))
+def live(ids):
+ matches=[]
+ for w in ids:
+  s=prop(w,b'_NET_WM_NAME') or prop(w,b'WM_NAME')
+  if s and s==b'OV5647 ISP':matches.append((w,s))
+ return matches
+lib=c.CDLL('libX11.so.6')
+ptr=c.c_void_p
+def fn(name,restype,*args):
+ f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
+op=fn('XOpenDisplay',ptr,c.c_char_p)
+grab=fn('XGetImage',ptr,ptr,c.c_ulong,c.c_int,c.c_int,c.c_uint,c.c_uint,c.c_ulong,c.c_int)
+pixel=fn('XGetPixel',c.c_ulong,ptr,c.c_int,c.c_int)
+dispose=fn('XDestroyImage',c.c_int,ptr)
+close=fn('XCloseDisplay',c.c_int,ptr)
+def chunk(t,b):return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b))
+def snapshot(window):
+ rootid=L();xx=I();yy=I();ww=U();hh=U();border=U();depth=U()
+ geom=fn('XGetGeometry',I,D,L,PTR(L),PTR(I),PTR(I),PTR(U),PTR(U),PTR(U),PTR(U))
+ assert geom(display,window,*[c.byref(x) for x in (rootid,xx,yy,ww,hh,border,depth)])
+ w,h=ww.value,hh.value
+ assert (w,h,depth.value)==(640,480,24)
+ assert live({window})
+ d=op(None)
+ assert d
+ try:
+  img=grab(d,window,0,0,w,h,0xffffff,2)
+  assert img
+  try:
+   raw=b''.join(b'\0'+b''.join((pixel(img,x,y)&0xffffff).to_bytes(3,'big') for x in range(w)) for y in range(h))
+  finally:dispose(img)
+ finally:close(d)
+ assert len(set(raw))>12
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+
+assert hashlib.sha256((desk/'OV5647.desktop').read_bytes()).hexdigest()=='2c664f24c60960acb5c6bf6f40cb85847ba98aa9f6206a74a73b83610d1124e8'
+assert hashlib.sha256((desk/'OV5647-ISP.desktop').read_bytes()).hexdigest()=='c17bb78f8d0b3cb8952458429e835b1551d4b3a4a55004617b6a95178c3d44b3'
+def cam():
+ return int(P('/sys/class/devfreq/17000040.devfreq_cam/cur_freq').read_text())
+def running():
+ return all((P('/sys/bus/platform/devices')/x/'power/runtime_status').read_text().strip()=='active' for x in ('14410000.is_sensor1','14430000.exynos_is'))
+for k in range(240):
+ if k%5==0:thermal()
+ present=live(windows())
+ if len(present)==1 and running() and not P('/run/e850-isp/preview.sock').exists():break
+ time.sleep(.35)
+else:raise RuntimeError('no active ISP preview')
+win=present[0][0]
+q=[]
+for _ in range(5):
+ assert live(windows())==present and running()
+ q.append([time.monotonic_ns(),cam(),thermal()])
+ time.sleep(.2)
+first=snapshot(win)
+time.sleep(.45)
+final=snapshot(win)
+q.append([time.monotonic_ns(),cam(),thermal()])
+meta=dict(first_temp=start,final_temp=thermal(),rows=q,boot=sys.argv[1],name='OV5647 ISP',runtime=running())
+for k,pic in (('first',first),('final',final)):
+ meta[k]=base64.b64encode(pic).decode()
+print(json.dumps(meta))
+'''
+compile(code,'observe','exec')
+boot=ssh('head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64').decode().strip()
+import re
+assert re.fullmatch('[a-f0-9]{64}',boot) and boot not in ('b77a1d35fbd01a55a82d020fbec91f8d3986cf16823cd659b80a561170a8f78c','7bbac8783c1c58abcced7adfdcd0e276a5151e2b90dee791696258bd8caf200a')
+print('BOOT',boot,flush=True)
+result=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-dc-isp-'))
+print('EVIDENCE',result.name,flush=True)
+meta=json.loads(ssh('python3 -I - '+boot,code.encode()))
+def save(name,b):
+ with (result/name).open('xb') as f:f.write(b)
+ print(name,len(b),hashlib.sha256(b).hexdigest())
+def unpack(b):
+ assert b[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',b[16:24])==(640,480)
+ data=zlib.decompress(b[41:41+int.from_bytes(b[33:37],'big')])
+ assert len(data)==480*1921 and not any(data[::1921])
+ return b''.join(data[i+1:i+1921] for i in range(0,len(data),1921))
+imgs=[]
+for key in ('first','final'):
+ b=base64.b64decode(meta.pop(key),validate=True)
+ save('xfce-'+key+'.png',b)
+ imgs.append(unpack(b))
+q=meta['rows']
+meta['changed_bytes']=sum(a!=b for a,b in zip(*imgs))
+meta['chroma_bytes']=sum(a!=b for a,b in zip(imgs[0][0::3],imgs[0][2::3]))
+save('metrics.json',json.dumps(meta,indent=2).encode())
+print('ISP_CAM',sorted(set(x[1] for x in q)),'MAX',max(x[2] for x in q),'DIFF',meta['changed_bytes'],'CHROMA',meta['chroma_bytes'],flush=True)
+assert meta['runtime'] and min(x[1] for x in q)>0 and meta['boot']==boot
+assert meta['changed_bytes'] and meta['chroma_bytes'] and max(v[-1] for v in q)<76000
+PY
+```
+
+### 18:39 KST 결과
+
+사용자가 USB·UART 없이 DC만 연결하고 POWER를 한 번 눌러 동작등이 켜졌다고 확인했다. 로그인된 유선 Windows PC의 기존 자동 접속기와 두 아이콘을 확인 중이다. a121127. 최초 관측 시점의 PC SSH·뷰어는 0개였다. 새 부팅 ID를 확인하며 관측기는 앱을 직접 열지 않는다. 이전 실제 X11 촬영·상태 관측 코드에서 ISP 창 이름과 모듈 식별을 분리하고 자식 3765/4585 B를 컴파일했다. 센서와 IS 활성, 점유 소켓, 화면 크기, 표본 차이 및 CAM 보고값을 검증한다. 화면 원본은 WSL 사용자 전용이다.
