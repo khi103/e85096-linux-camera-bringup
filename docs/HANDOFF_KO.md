@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 13:08 KST)
-- [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 중립 후보로 실제 삼성 ARM64 보정 함수가 기본 렌즈 표 경로를 완료했다. 다음은 파일에서의 직접 해석과 호출자 반환 확인이다.
+## 현재 재개 지점 (2026-12-17 13:11 KST)
+- [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 삼성 내부 읽기 327429/327429 중 3구역 실제 적용과 62구역 건너뛰기를 확인했다. 내부 길이 오류도 같은 반환 1이다. 전원 요청 전·재취득 검사에 반영한다.
 - [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) OV5647 ID 219의 커널 → DDK·RTA 등록 슬롯과 초기 보정 분기 모형 11건 일치. 다음은 초기 표 적용과 센서 제어 콜백 대조다. 실물 ISP 미기동.
 - [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
