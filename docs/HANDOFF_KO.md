@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 13:21 KST)
-- [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) WSL 모의 스트림의 주소 중첩을 수정해 삼성 보정 함수 진입에서 ID 219, 스트림 0을 직접 확인했다. 다음은 상위 생성·적용·삭제다.
+## 현재 재개 지점 (2026-12-17 13:35 KST)
+- [ISP ARM64 함수 시험](archive/20261217-isp-arm64_KO.md) 삼성 ARM64 코드와 커널 초기화를 연결해 OV5647 모듈 219·전면 1, 스트림별 보정 인자 (0,0)·(1,1), 설정 생성·적용·삭제를 확인했다. 다음은 CIS 조회 6개의 연결이다. 보드 ISP 미기동.
 - [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) OV5647 ID 219의 커널 → DDK·RTA 등록 슬롯과 초기 보정 분기 모형 11건 일치. 다음은 초기 표 적용과 센서 제어 콜백 대조다. 실물 ISP 미기동.
 - [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
