@@ -1495,3 +1495,77 @@ $tcp = @(Get-NetTCPConnection -ErrorAction Stop)
 ### 17:16 KST 결과
 
 a7e0965의 직전 journal은 7253.709772초에서 끝난다. 광역 일치 106개는 debug: 105개 및 el1_serror 설정 1개다. 최초 예외는 미확보. 부팅 환경과 원본을 보존하고 용량 및 복구 후 PC 접속을 확인한다. e850-platform-obs-2f751996f379.json SHA256 2059942ab53104231e9d08fcc308da231405c8a8ee13d30528fb36379f54bc6d. 4/4, 42/41/40°C. 부팅 ID 73786bdf… 일치. e850-kernel-pair-v1lib455/previous 1222565 B SHA256 34a9cbe036157f0709ffc664c2c455782dd68f59eb13765f0a9973917567e02e, current 205975 B SHA256 27a2ce779d7054293695c9a8e7f949646ded84cf25d699319850c401983eb4b8. SSH 회수값과 COM12 일치. 직전 저널의 마지막은 WLBT 정보다. 원인으로 볼 근거는 없다. debug:의 끝이 bug:와 겹쳤고 dpm 기본 설정이 SError와 겹쳤다. 감시기에서 실제 커널 결함 검출은 유지한다. 대규모 순회 없이 부팅 및 도구 폴더 두 단계만 확인하고 ext4 범위와 실제 GUI 소켓을 확인한다. 5개 최대 830자.
+
+### WSL 복구 원본과 DVS 압축 사본의 바이트 및 EMS 소스 대조
+
+WSL Ubuntu · SHA256 `c6c4980f2823d0aa647f690c2d83a32c40b2247b66f7f5d7f04c2a1c5982d383`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,lzma,os,stat
+base=P.home()/'soc-project/linux510-out-base/r3-core-repair-8ijpejep'
+old=base/'files/dvs/fimc-is.ko'
+new=P.home()/'.local/share/e850-evidence/e850-early-pair-ct54k0_e/candidate/dvs/fimc-is.ko.xz'
+sha=lambda b:hashlib.sha256(b).hexdigest()
+assert sha(new.read_bytes())=='57407b4985114fa5b3a053855807369994e1f834f01b77a3d8b79b4ddd0ad8fe'
+assert lzma.decompress(new.read_bytes())==old.read_bytes() and sha(old.read_bytes())=='39381890e63fbc5419efa3b49ed8d328496f2a8c9ab384cd525766a9be11ce33'
+print('DVS_ORIGINAL',len(old.read_bytes()),sha(old.read_bytes()),'XZ',new.stat().st_size,sha(new.read_bytes()))
+assert sha((base/'vendor-src/kernel/sched/ems/ems.ko').read_bytes())=='c1195544c6426d5e773b40bff340b330845942b656f1a8f1ddbdd19c27a4fef6'
+assert sha((base/'files/core/ems.ko').read_bytes())=='5bea974116876c48b8634500eb447ae0f5a185f4d2d81bf1f3eac0894cab44c5'
+print('EMS_MATCH',sha((base/'vendor-src/kernel/sched/ems/main.c').read_bytes()))
+PY
+```
+
+### 기본·복구용을 제외한 과거 DVS 파일의 읽기 전용 식별
+
+WSL Ubuntu · SHA256 `d83d3ddca9f9e5fae1886486a8829f16d318b58523c5649306325f6489e175c2`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","cd /boot;for d in e850-friday-trial e850-r3-trial e850-opp-test e850-ports-test;do f=\"$d/dvs/fimc-is.ko\";if test -f \"$f\" && test ! -L \"$f\";then echo OBS=FILE:$d:$(stat -c %u.%g.%a.%s.%h.%b.%i.%Y \"$f\"):$(sha256sum \"$f\"|cut -c1-64);else echo OBS=NO:$d;fi;done","echo OBS=DVS:$(grep -c -E 's5krc1s|is_cis_rc1' /proc/modules||true);echo OBS=ROOTDISK:$(stat -f -c %a /boot);echo OBS=IMAGES:$(sha256sum /boot/e850-r3-tmu-trial/dvs/fimc-is.ko.xz|cut -c1-64);echo OBS=ENV:$(head -c 131072 /dev/mmcblk0boot1 |sha256sum|cut -c1-64);echo OBS=MNT:$(awk '$5==\"/boot\" || $5 ~ \"^/boot/\"{n++}END{print n+0}' /proc/self/mountinfo);echo OBS=PROC:$(grep -c 'e850-' /proc/cmdline||true)","cd /boot;for d in e850-friday-trial e850-r3-trial e850-opp-test e850-ports-test;do test -d \"$d\" ||continue; echo OBS=DIR:$d:$(stat -c %a.%u.%g.%d \"$d\"):$(stat -c %a.%u.%g.%d \"$d\"/dvs);done; echo OBS=FS:$(stat -c %d /boot);echo OBS=STATE:$(systemctl is-system-running); echo OBS=PROTECT:$(cat /sys/block/mmcblk0boot1/force_ro)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 17:19 KST 결과
+
+d5d865a의 실물 확인. 유선 PC SSH와 127.0.0.1 터널, VNC 연결 각각 1개다. 파티션을 건드리지 않고 과거 비활성 DVS 모듈 중복을 대조한다. e850-platform-obs-b04a6fd53728.json SHA256 e2528a285d09fde48644926e10ea47c862532d3a19f0be39b3aabd254b2240e6. 5/5, 41/41/40°C, RAM 로그 폴더 0700 복원. p24 시작 8957968 길이 113184672 sectors, 마운트 ext4 블록 786432×4096 B, 예비 블록 39321, 오류 0. 가용 61263×4096 B. /boot의 프로젝트 폴더 두 단계 490452 KiB. 과거 각 61520~61684 KiB, 현행 11364 KiB. WSL r3-core-repair-8ijpejep/files/dvs/fimc-is.ko 56979552 B SHA256 39381890e63fbc5419efa3b49ed8d328496f2a8c9ab384cd525766a9be11ce33는 기존 5981876 B xz의 복원값과 일치. 현재 부팅 디렉터리·두 복구 경로는 공유 대상으로 사용하지 않는다. 별도 4개 과거 경로 해시 확인은 건식 4개 최대 805자. 실제 카메라 증거와 별개다.
