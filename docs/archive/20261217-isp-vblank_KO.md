@@ -3410,3 +3410,96 @@ PY
 ### 18:43 KST 결과
 
 RAW 실측을 기다리는 동안 같은 독립 기동에서 eMMC 파티션 구조, 적재 모듈과 의존 관계, 패키지 버전, 서비스 해시를 기존 SSH로 수집한다. 현재 부팅에서 1517cafd…의 실제 구성과 이전 문서에 남은 60 fps·RAW 전용 구성을 구별한다. 부팅 이력으로 적재 순서를 확인하고 sysfs holders와 구분한다. 계정·IP·MAC·카드 고유값·장치 원본·설정 내용은 수집 목록에서 제외했다. dpkg-query 3열 형식 WSL 확인과 SSH 자식 코드 컴파일 통과.
+
+### 현재 카메라 창 종류·전력 상태·공유 서비스의 읽기 전용 확인
+
+WSL Ubuntu · SHA256 `1033d876b42cf2f4f85a755756bdb26a1dfe4ffacdf26983b859246c0ff75b5b`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+code=r'''import os,sys,hashlib,ctypes as c,struct,mmap,fcntl,tempfile,stat,json
+from pathlib import Path as P
+from contextlib import ExitStack
+os.umask(0o077)
+assert os.uname().machine=='aarch64' and 1000<=os.getuid()<60000
+assert hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_bytes().strip()).hexdigest()==sys.argv[1]
+def thermal():
+ zones={}
+ for z in P('/sys/class/thermal').glob('thermal_zone*'):
+  name=(z/'type').read_text().strip().removesuffix('_THERMAL')
+  t=int((z/'temp').read_text())
+  assert name not in zones and 5000<=t<76000 and t!=10000 and (z/'mode').read_text().strip()=='enabled'
+  zones[name]=t
+ assert zones.keys()=={'LITTLE0','LITTLE1','G3D'}
+ return max(zones.values())
+start=thermal()
+assert int(P('/sys/fs/ext4/mmcblk0p24/errors_count').read_text())==0
+import pwd,runpy,shlex,base64,zlib,io,contextlib
+uid=os.getuid()
+rt=P('/run/e850-desktop-'+pwd.getpwuid(uid).pw_name)
+home=rt/'workspace'
+desk=home/'Desktop'
+os.environ.update(HOME=str(home),XDG_RUNTIME_DIR=str(rt),DISPLAY=':90',XAUTHORITY=str(rt/'Xauthority'),LANG='C.UTF-8')
+import re,time
+import ctypes as c,os,time,sys,subprocess as sp
+from pathlib import Path
+x=c.CDLL('libX11.so.6')
+L=c.c_ulong;D=c.c_void_p;S=c.c_char_p;U=c.c_uint;I=c.c_int;PTR=c.POINTER
+def api(name,ret,*args):
+ f=getattr(x,name);f.argtypes=args;f.restype=ret;return f
+display=api('XOpenDisplay',D,S)(None)
+assert display
+root=api('XDefaultRootWindow',L,D)(display)
+atom=api('XInternAtom',L,D,S,I)
+get=api('XGetWindowProperty',I,D,L,L,c.c_long,c.c_long,I,L,PTR(L),PTR(I),PTR(L),PTR(L),PTR(D))
+free=api('XFree',I,D)
+def prop(w,key):
+ kind,fmt,n,after,p=L(),I(),L(),L(),D()
+ assert get(display,w,atom(display,key,0),0,512,0,0,c.byref(kind),c.byref(fmt),c.byref(n),c.byref(after),c.byref(p))==0
+ if not p:return []
+ try:
+  if fmt.value==32:return c.cast(p,PTR(L))[:n.value]
+  if fmt.value==8:return c.string_at(p,n.value)
+  return []
+ finally:free(p)
+def windows():return set(prop(root,b'_NET_CLIENT_LIST'))
+def live(ids):
+ matches=[]
+ for w in ids:
+  s=prop(w,b'_NET_WM_NAME') or prop(w,b'WM_NAME')
+  if s and (s.startswith(b'OV5647  |  LIVE #') or s==b'OV5647 ISP'):matches.append((w,s))
+ return matches
+def v(path):return P(path).read_text().strip()
+def devices():return [v('/sys/bus/platform/devices/'+i+'/power/runtime_status') for i in ('14410000.is_sensor1','14430000.exynos_is')]
+def read():
+ return {'active':len(live(windows())),'latest':P('/run/e850-camera/latest').exists(),'ready':all(P('/run/e850-'+t+'/preview.sock').is_socket() for t in ('camera','isp')),'freq':int(v('/sys/class/devfreq/17000040.devfreq_cam/cur_freq')),'devices':devices(),'max':thermal()}
+def released(x):
+ return x['active']==0 and not x['latest'] and x['ready'] and x['freq']==650000 and x['devices']==['suspended','suspended']
+def run(*a):
+ return sp.check_output(a,text=True,timeout=6).strip()
+for w in windows():
+ t=prop(w,b'_NET_WM_NAME') or prop(w,b'WM_NAME')
+ if not t or not isinstance(t,bytes) or b'OV5647' not in t:continue
+ print('WINDOW',next((x for x in ('Waiting for camera','Camera unavailable','LIVE #','Last frame','OV5647 ISP','OV5647') if x.encode() in t),'other'))
+print('DEVICE',read())
+print('BROKER',run('systemctl','show','e850-isp@e850','-p','ActiveState','-p','Result','-p','NRestarts','--value').split())
+'''
+compile(code,'live state','exec')
+print(ssh('python3 -I - bca40651710653f960179bbf818433aeee3195096f15bf27f453b4bc0c264bfd',code.encode()).decode())
+PY
+```
+
+### 18:43 KST 결과
+
+독립 부팅에서 77개 모듈·17개 서비스 파일·375개 패키지·14개 열거 파티션을 저장했다. RAW 창과 슬롯이 감지된 뒤 LIVE 창이 표본 도중 사라졌다. 자동 재실행 없이 장치와 창 상태를 확인한다. 46a1d2e. e850-dc-inventory-3ht6c7l_.json 27107 B 860490be3b17296d7e2addf567fb1ab2f33b259a5204a8e2756bd7e79fa90291. e850-cold-obs-err-jo5lvr3j 125 B 9ce204833a82bfe9f99025b7a2a3bdb5919dd0b2586abdfa2d95fe4e958564ea, info 96번 줄 LIVE 창 개수 불일치. 기동 자체가 실패했는지 사용자 닫기 또는 상태 전환인지 구분해야 한다.
