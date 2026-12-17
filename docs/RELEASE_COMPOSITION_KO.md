@@ -1,6 +1,6 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
-[하드웨어 ISP와 RAW의 공용 서비스](archive/20261217-isp-service_KO.md) `866c07a`는 두 개의 사용자 소켓 중 하나를 받아 두 접속 대기를 모두 닫고 센서를 사용한다. ISP는 SS1·31P·M0P 각 4슬롯과 한 번에 한 I0S 요청을 사용한다. 3AA1/ISP/MCS0/CSI를 CPU 5/2/3/4에 일시 분산하고 작업을 6~7에 배치한다. 최신 NV12 → 로컬 소켓 → 일반 계정에서 RGB 표시 변환 → Xfce 창 순서로 최대 목표 20회/s를 전달한다. R/B 1.06/1.15는 해당 조명 기준 고정값이다. 창을 닫으면 센서와 IRQ·펌웨어 경로·콘솔을 복구하고 다른 아이콘을 받을 수 있다. `a44334c` 시험은 서비스 본체와 .desktop의 실행 대상을 직접 연결했다. 기본 부팅 기동 전이다.
+[기본 부팅 통합 후보](archive/20261217-isp-default_KO.md)의 initramfs는 `f0f430e3…`이며 EMS `15a52fb7…`, 기존 OV5647 ISP 드라이버 쌍 `32dcebb7…`·`dc79716a…`, 카메라 서비스 `ac358ea4…`를 사용한다. 구형 비활성 시험본 4개의 동일 DVS 파일은 공간 절약용으로만 공유한다. 두 복구본과 기본 부팅에는 별개 파일이 있다. 공유 경로에 덮어쓰지 않는다.
 
 [별도 ISP 시험 부팅](archive/20261217-isp-eof_KO.md)은 Image-r3 및 DTB 30f86673…를 유지한다. b6609ba6… 기반 시험 initramfs f2083f3a…의 1회 바인드로 fimc-is 32dcebb7…와 CIS dc79716a…를 조합한다. 직접 작성한 [종료 동기화](../tools/boot-stabilization/ov5647-isp-frame-end.patch)는 이 CIS에만 적용했다. [제어 라이브러리](../tools/desktop/e850-isp-frame.c) da588f06…는 이전과 같은 d8ac4d82…에 4700 K 컬러 제어 52 B f433a78d…와 TONEMAP_MODE_FAST를 사용한다. 아래 수동 곡선 입력은 이전 시험에 해당한다. 실물 출력의 화질 불량으로 배포 대상에서 보류했다.
 

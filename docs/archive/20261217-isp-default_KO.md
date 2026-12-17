@@ -2057,3 +2057,234 @@ PY
 ### 17:24 KST 결과
 
 EMS 패치의 적용 후 파일이 앞서 빌드한 소스와 바이트 단위 일치한다. 과거 모듈 네 경로의 통합은 이력 확인 후 진행한다. R223. 패치 문맥 행에 대한 git diff --check에서 커밋 전에 중단됐다. 실물 명령은 발행하지 않았다. 최종 패치 a9a847361bcb7e426d2e3d008958fcdf79e4c09c2c871fdb788b125c2599408c, git apply --unidiff-zero --check 및 patch --fuzz=0으로 b05261f6… 일치. 같은 소스의 중복 빌드는 생략했다.
+
+### 현재 부팅 압축 원문에서 EMS와 모듈 검사 파일 확인
+
+WSL Ubuntu · SHA256 `9d29cb03c3ffecd48a447ffdb17e6987f441d910ae30b096fceb684235d0f56f`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import runpy,gzip,hashlib
+root=P.home()/'.local/share/e850-evidence'
+codec=runpy.run_path('tools/debian-rootfs/e850-fix-storage-initramfs.py')
+data=(root/'e850-isp-fit-urmw0art/trial-initramfs.cpio.gz').read_bytes()
+assert hashlib.sha256(data).hexdigest()=='5b10bf2e3b08cc76ad36d19f49605c255d723b3110be4b7f8653ef53e4939a2d'
+entries=codec['parse'](gzip.decompress(data))
+for z in entries:
+ k,meta,kind,b=z
+ if 'ems.ko' in k or 'sha256' in k or b'5bea9741' in b or b'core/ems.ko' in b:
+  print(k,len(b),hashlib.sha256(b).hexdigest(),b.count(b'5bea9741'))
+ if k=='bin/stage1-storage':
+  for line in b.decode().splitlines():
+   if any(x in line for x in ('sha256','e850-isp-','mount -o bind','efi','e850-platform.service','ems.ko','core/','archive','kmsg','mmcblk0p24')):print(line[:135])
+print('API',[q for q in codec if callable(codec[q])][:19])
+PY
+```
+
+### 고정 크기의 ISP와 EMS 후보 조립
+
+WSL Ubuntu · SHA256 `4ae30f29a3468292850c78f1d42f1b11d3614baf26662ca749f03072b351a753`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import os,hashlib,runpy,json,tempfile,gzip,subprocess as sp,zlib,shutil
+os.umask(0o077)
+from pathlib import Path as P
+import gzip,hashlib,json,zlib
+sha=lambda b:hashlib.sha256(b).hexdigest()
+root=P.home()/'.local/share/e850-evidence'
+old=root/'e850-early-pair-ct54k0_e'
+orig=(old/'target.json').read_bytes()
+assert sha(orig)=='63c600989a01f63a55a4215311fc8b596060aa33ea9b2116e951f077dbbf31c9'
+bootmap=json.loads(orig)
+assert len(bootmap)==20 and all(sha((old/'candidate'/name).read_bytes())==h for name,h in bootmap.items())
+name='trial-initramfs.cpio.gz'
+oldsha='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643'
+assert bootmap[name]==oldsha
+image=P.home()/'soc-project/linux510-out-base/r3-regdb-6eyv3jp4/build/arch/arm64/boot/Image'
+meta=json.loads((old/'candidate'/'boot-identity.json').read_bytes())
+for k in ('Image-r3','ov5647.dtb',name):
+ b=(image if k=='Image-r3' else (old/'candidate'/k)).read_bytes()
+ assert (len(b),sha(b),'%08x'%zlib.crc32(b))==(meta[k]['bytes'],meta[k]['sha256'],meta[k]['crc32'])
+assert meta[name]['crc32']=='8a763079' and meta['ov5647.dtb']['crc32']=='a9438ca7' and meta['Image-r3']['crc32']=='7ab0f2cf'
+print('BACKUP_OK',len(bootmap),flush=True)
+candidate=root/'e850-isp-fit-urmw0art'/name
+assert sha(candidate.read_bytes())=='5b10bf2e3b08cc76ad36d19f49605c255d723b3110be4b7f8653ef53e4939a2d'
+codec=runpy.run_path('tools/debian-rootfs/e850-fix-storage-initramfs.py')
+decode=codec['parse']
+entries=decode(gzip.decompress(candidate.read_bytes()))
+old_dir=old/'candidate'
+path='e850-r3-core/modules/'
+oldmod=(old_dir/'core/ems.ko').read_bytes()
+oldtxt=(old_dir/'core/sha256.txt').read_bytes()
+newmod=P('/tmp/e850-ems-panic-ikafnu_0/ems.ko').read_bytes()
+assert len(newmod)==1058344 and sha(newmod)=='15a52fb7ac536cf4463e4a7a69089592b0939dab90538c2467be0196120e19ae'
+assert len(oldmod)==1058280 and sha(oldmod)=='5bea974116876c48b8634500eb447ae0f5a185f4d2d81bf1f3eac0894cab44c5'
+assert oldtxt.count((sha(oldmod)+'  ems.ko').encode())==1
+newtxt=oldtxt.replace(sha(oldmod).encode(),sha(newmod).encode())
+table={e[0]:e[3] for e in entries}
+assert table[path+'ems.ko']==oldmod and table[path+'sha256.txt']==oldtxt
+updates={path+'ems.ko':newmod,path+'sha256.txt':newtxt}
+records=[(n,r,h,updates.get(n,b)) for n,r,h,b in entries]
+raw=codec['encode'](records)
+dec=decode(raw)
+assert len(entries)==len(records)==len(dec)==131
+assert [e[0] for e,k in zip(entries,dec) if e!=k]==list(updates)
+for e,k in zip(records,dec):
+ assert e[:2]==k[:2] and e[3]==k[3] and e[2][:6]+e[2][7:]==k[2][:6]+k[2][7:]
+for row in newtxt.decode().splitlines():
+ h,n=row.split()
+ assert sha(dict((e[0],e[3]) for e in dec)[path+n])==h
+assert len(newtxt.splitlines())==5
+sp.run(['sh','-n'],input=table['bin/stage1-storage'],check=True)
+print('INPUT',len(raw),sha(raw),sha(newtxt),flush=True)
+assert 'pigz 2.8' in sp.check_output(['pigz','-V'],text=True)
+c=sp.run(['/usr/bin/pigz','-n','-11','-I','1','-p','2','-c'],input=raw,capture_output=True,check=True,timeout=300,env={'PATH':'/usr/bin:/bin'})
+assert not c.stderr and 0<len(c.stdout)<=0x2a2f38
+data=c.stdout.ljust(0x2a2f38,b'\0')
+assert gzip.decompress(data)==raw==sp.check_output(['gzip','-dc'],input=data)
+crc='%08x'%zlib.crc32(data)
+changes={name:data,'core/ems.ko':newmod,'core/sha256.txt':newtxt}
+for doc in ('boot-identity.json','trial-boot-plan.json'):
+ b=(old_dir/doc).read_bytes()
+ assert b.count(oldsha.encode())==b.count(b'8a763079')==1
+ changes[doc]=b.replace(oldsha.encode(),sha(data).encode()).replace(b'8a763079',crc.encode())
+ j=json.loads(changes[doc])
+ row=j[name] if name in j else j['load'][-1]
+ assert (row['bytes'],row['sha256'],row['crc32'])==(len(data),sha(data),crc)
+after={**bootmap,**{k:sha(v) for k,v in changes.items()}}
+assert sum(bootmap[k]!=v for k,v in after.items())==5
+out=P(tempfile.mkdtemp(prefix='e850-isp-ems-',dir=root))
+shutil.copytree(old_dir,out/'candidate')
+for n,b in changes.items():
+ p=out/'candidate'/n
+ assert p.lstat().st_nlink==1 and p.resolve()==p
+ p.write_bytes(b)
+assert all(sha((out/'candidate'/n).read_bytes())==h for n,h in after.items())
+assert all(sha((old_dir/n).read_bytes())==h for n,h in bootmap.items())
+manifest=json.dumps(after,sort_keys=True,separators=(',',':')).encode()
+with (out/'target.json').open('xb') as f:
+ assert f.write(manifest)==len(manifest)
+ f.flush();os.fsync(f.fileno())
+print('FIT',out.name,len(c.stdout),len(data),sha(data),crc,sha(manifest))
+print(json.dumps({k:[len(v),sha(v)] for k,v in changes.items()}))
+PY
+```
+
+### 현재와 새 EMS 빌드 노트 구분
+
+WSL Ubuntu · SHA256 `2035d7e80cc7b29923551abcbd36833c4ce96a6d124bc51bd10996b4914fdb31`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import hashlib,tempfile,subprocess as sp
+old=P.home()/'.local/share/e850-evidence/e850-early-pair-ct54k0_e/candidate/core/ems.ko'
+new=P.home()/'.local/share/e850-evidence/e850-isp-ems-frhc5yel/candidate/core/ems.ko'
+with tempfile.TemporaryDirectory() as td:
+ for p in [old,new]:
+  dst=P(td)/'note'
+  sp.run([P.home()/'soc-project/toolchains/clang-r450784e/bin/llvm-objcopy','--dump-section','.note.gnu.build-id='+str(dst),p,P(td)/'copy'],check=True)
+  print(hashlib.sha256(dst.read_bytes()).hexdigest(),len(dst.read_bytes()))
+PY
+```
+
+### 보드 tmpfs에만 바뀐 다섯 파일과 서비스 수정본 전송
+
+WSL Ubuntu · SHA256 `843d947b38a026f7a7c28a24bc1b2414e8db5f5a7355e29b9eaefc7ddcd85af4`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+from pathlib import Path as P
+import hashlib,json,os
+d=P.home()/'.local/share/e850-evidence/e850-isp-ems-frhc5yel'
+h=lambda b:hashlib.sha256(b).hexdigest()
+manifest=(d/'target.json').read_bytes()
+assert h(manifest)=='33b8027a45e0000de9ab6d44aa3feeacbe9856bf26f9eeb20d561bb4c215a596'
+after=json.loads(manifest)
+assert len(after)==20 and all(h((d/'candidate'/k).read_bytes())==v for k,v in after.items())
+inputs={"trial-initramfs.cpio.gz":[2764600,"f0f430e39623ec1d4eb763406d20939634a3e8ca74d2b0fd025095af298afaf3"],"core/ems.ko":[1058344,"15a52fb7ac536cf4463e4a7a69089592b0939dab90538c2467be0196120e19ae"],"core/sha256.txt":[402,"12abeb13319ec6669831e1b7b67e4c64b0b828964d4f596a6ae6886f7e47a06c"],"boot-identity.json":[613,"ef3ede8b65dfa1b2148affec267733451cdc5a012fce52bf924ab9d41c552826"],"trial-boot-plan.json":[1039,"09680da9057c945dc47c34624a20fcb4aea50506853046835333f7f0674f02f7"],"e850-isp.py":[17538,"ac358ea43b8b6946459f8adf23021fb5e76077d185945aed738ec7014e85f992"]}
+data=b''
+for k,(n,digest) in inputs.items():
+ b=(P('tools/desktop/e850-isp.py') if k=='e850-isp.py' else d/'candidate'/k).read_bytes()
+ assert len(b)==n and h(b)==digest
+ if k.endswith('.py'):compile(b,k,'exec')
+ data+=b
+digest=h(data)
+print('DATA',len(data),digest,flush=True)
+import shlex
+assert digest=='41bc629146759d19b758e04c918e52fc5757375018b66c950a1391c96963758d'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = 07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30; test "$(stat -f -c %T /dev/shm)" = tmpfs; test "$(df -k --output=avail /dev/shm|tail -1)" -gt 65536; test "$(cat /sys/fs/ext4/mmcblk0p24/errors_count)" = 0; set -- /sys/class/thermal/thermal_zone[0-9]*; test "$#" = 3;for z;do t=$(cat "$z/temp");test "$t" -ge 5000;test "$t" -ne 10000;test "$t" -lt 76000;test "$(cat "$z/mode")" = enabled;done; umask 077; mkdir /dev/shm/e850-boot-'+digest[:16]+'; cd /dev/shm/e850-boot-'+digest[:16]+'; set -C; cat > payload; test "$(stat -c %u.%a.%h.%s payload)" = 1000.600.1.'+str(len(data))+'; sha256sum payload'
+s.run(['sh','-n','-c',cmd],check=True)
+if os.sys.argv[1]=='read':
+ assert ssh(cmd,data)==(digest+'  payload\n').encode()
+ print('TX_VERIFIED')
+else:assert os.sys.argv[1]=='dry'
+PY
+```
+
+### 기존 기동본과 세션·카메라 사용 여부 확인
+
+WSL Ubuntu · SHA256 `fceef8095ea9eb0aaa64695662315943b74c566fe70d313be09cd71fc7b1e8f6`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='07d9c623aa2b15e375be5b94f7ae2c04b3ab0ceeb0a8327cbd5dda4f62db3d30'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for p in /etc/systemd/system/e850-platform.service /opt/e850-hdmi-init/startup.py /opt/e850-camera/e850-camera.py /opt/e850-isp/e850-isp.py /sys/module/ems/notes/.note.gnu.build-id /sys/module/fimc_is/notes/.note.gnu.build-id /sys/module/is_cis_ov5647/notes/.note.gnu.build-id;do echo OBS=LIVE:$p:$(sha256sum \"$p\"|cut -c1-64);done;echo OBS=UID:$(id -u e850); echo OBS=HEAD:$(sha256sum /run/e850-platform-startup.kmsg |cut -c1-64)","for p in e850-camera@e850 e850-camera-icon@e850 e850-isp@e850 e850-isp-icon@e850 e850-xfce@e850; do echo OBS=UNIT:$p:$(systemctl show \"$p\" -p ActiveState --value):$(systemctl show \"$p\" -p UnitFileState --value);done;echo OBS=JOB:$(systemctl list-jobs --no-legend |wc -l):$(systemd-inhibit --list --no-legend --no-pager|wc -l);echo OBS=SESSIONS:$(loginctl list-sessions --no-legend --no-pager|wc -l);echo OBS=WHO:$(who|awk '$2!=\"ttyGS0\"{n++}END{print n+0}')","echo OBS=KMSG:$(dmesg --raw|wc -l);echo OBS=CLK:$(cat /sys/bus/platform/devices/14430000.exynos_is/power/runtime_usage);echo OBS=ST:$(systemctl is-system-running):$(wc -l </proc/modules):$(cat /sys/block/mmcblk0boot1/force_ro)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 17:28 KST 결과
+
+7a8b85b 이후 DVS 중복 3개 170950656 B 회수, 가용 411992 KiB. 부팅 환경과 기본 세 파일·별도 DVS 보존. EMS와 ISP 조합 f0f430e3…를 별도 시험한다. 실물 COM12 14/14, rc 0, 42/40/40°C. e850-platform-obs-c38e1969810a.json SHA256 2e68729090b4d642217ad533531771ffe57b583a532208e3417a6688ca986a73. 비활성 e850-ports-test·e850-opp-test·e850-r3-trial·e850-friday-trial의 dvs/fimc-is.ko 4개는 inode 하나와 SHA256 39381890…을 공유한다. 기존 mtime_ns 순서대로 1797353764611994340, 1797344442771995642, 1796821505439999932, 1796815661431999914. 직접 덮어쓰기 금지. 독립 편집 전 하나씩 다른 임시 경로로 원본을 복사하고 해시·속성 확인 후 경로 교환과 디렉터리 fsync를 한다. 기존 WSL 원본도 별개다. e850-isp-ems-frhc5yel/target.json SHA256 33b8027a45e0000de9ab6d44aa3feeacbe9856bf26f9eeb20d561bb4c215a596. 기존 20개 중 initramfs·EMS 및 검사표·부팅 JSON 두 개만 변경. 원문 9845760 B e06e219f722778d884cb47281888ae4a5b820a3940f143c4716c856a92ad5752. pigz 2.8 2597002 B → 2764600 B f0f430e39623ec1d4eb763406d20939634a3e8ca74d2b0fd025095af298afaf3 CRC32 a806498d. EMS 노트 3f9fce80… → da0f0b52…. 전송 대역 3842536 B 41bc629146759d19b758e04c918e52fc5757375018b66c950a1391c96963758d, COM12 건식 4개 최대 809자. 하드웨어 기동 전이다.
