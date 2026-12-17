@@ -1,6 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 12:50 KST)
+## 현재 재개 지점 (2026-12-17 12:56 KST)
+- [ISP 초기 보정 입력](archive/20261217-isp-from_KO.md) 삼성 DDK에서 외부 보정 데이터가 없을 때 기본 렌즈 표를 선택하는 분기를 확인했다. 다음은 실제 런타임 표와 OV5647 식별 경로 대조다. 하드웨어 촬영 전이다.
 - [ISP 입력과 제어 준비](archive/20261217-isp-prepare_KO.md) [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다.
 - [독립 POWER 시험](archive/20261217-independent-power_KO.md) **독립 POWER → 유선 PC 자동 Xfce → 수동 OV5647 컬러 실시간 영상 및 GUI 정상 종료 실측 통과.** 사용자가 보드를 옮긴 뒤에도 움직이는 컬러 영상과 사진 촬영을 확인했다. 당시 a8de9c23…은 USB·UART 없이 DC와 센서로 운용했다. 두 아이콘 설치기 영구 적용 후 running, 실패 0, 41°C, NTP yes. 현행 GUI와 RAW를 보존하며 미검증 하드웨어 ISP 준비를 이어간다.
 - 첫 DC 차단 때 RTC가 2022년으로 돌아가 Wi-Fi 인증서의 유효 기간 오류가 발생했다. 955086c에서 정상 종료 시각을 복원해 첫 독립 기동을 확인했다. 이후 systemd-timesyncd와 Asia/Seoul을 설정하고 다시 DC를 차단한 뒤 정상 인증과 시각 동기화를 확인했다.

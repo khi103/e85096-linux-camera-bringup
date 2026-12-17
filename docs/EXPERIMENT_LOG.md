@@ -5370,3 +5370,7 @@ FTDI 수신 950 B, 송신 없음. WSL의 합성 M0P 460800 B, 동기화 호출 2
 ## 2026-12-17 12:50 KST · [실물 DMA와 오류 프레임 회수](archive/20261217-isp-prepare_KO.md)
 
 [보드 DMA 회수](archive/20261217-isp-dma_KO.md) 통과. 6e17c2ff…에서 COM12 root·FTDI 수신·Wi-Fi SSH·Xfce가 확인됐다. 다음은 4H5YC의 전면 보정 경로와 OV5647 식별값 대조다. 하드웨어 ISP 촬영 전이다. 오류 주입 결과 43→40→42°C, 실물 동기화 20회, M0P 불일치 EBADMSG, 저장 없음, DMA·매핑 잔류 0, 삼성 추적용 1·콜백용 1·임시 디렉터리 제거·rc 0. 실험용 Python f8873d2a…. e850-acm-dma-link-8_uxryiq.json 373 B `0e2fc657e6798134953746bdb00c5f212eeea51135fd21c58e2ca2ad169aa4fb`, e850-platform-obs-ca1580ac06ee.json ab9158c2…. 앞선 e850-acm-dma-link-4jwx8uhi의 원본 종료 실패를 보존한다. 배포 변경 없음.
+
+## 2026-12-17 12:56 KST · [ISP 초기 보정 분기](archive/20261217-isp-from_KO.md)
+
+삼성 DDK에서 외부 보정 데이터가 없을 때 기본 렌즈 표를 선택하는 분기를 확인했다. 다음은 실제 런타임 표와 OV5647 식별 경로 대조다. 하드웨어 촬영 전이다. 4개 원본은 AF/AWB/AS=1/1/1, 기존 고정광·중립 후보는 0/0/0이다. 실제 보드에서 이 값이 사용되는지와 CRC·초기 보정 결과는 미확인이다. 표준 RAW 구동과 복구 파일은 그대로다.
