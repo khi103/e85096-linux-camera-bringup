@@ -1,5 +1,7 @@
 # 최종 실습 가이드의 기능 검증 증거
 
+[첫 실물 ISP 두 요청](archive/20261217-isp-active_KO.md) 14:24~14:31 KST. 4446e7c의 e850-isp-observation-7al_ax1u는 초기 연결 순서 결함의 증거다. 1b976fe의 e850-isp-observation-4hcsm008은 센서 → 3AA1 → ISP0 → MCS0까지 프레임 1 반환과 종료 결함을 함께 보인다. 영상 파일이 없으므로 보고서에는 순서와 장애 근거로만 인용한다. 감마·종료를 수정한 뒤 NV12 원본·화면·연속 프레임 번호·프레임률·무오류 종료 근거를 별도로 확보한다.
+
 [실제 1회 부팅](archive/20261217-isp-integration_KO.md)의 UART와 COM12, SSH 증거는 모듈 2개 적재와 원격 복귀를 입증한다. [삼성 ARM64 명령 시험](archive/20261217-isp-arm64_KO.md)은 WSL에서 실행했다. 두 결과 모두 센서 실영상의 증거로 쓰지 않는다.
 
 [유선 복구 부팅과 실제 DMA](archive/20261217-isp-dma_KO.md) 2a066e9 이후 12:42~12:50 KST. e850-isp-wired-4dfzzycb.json은 두 아이콘 서비스와 원격 접속, e850-uart-move-tl2zarf4.log는 부팅 뒤의 별도 UART 수신, e850-acm-dma-link-4jwx8uhi.json과 e850-acm-dma-link-8_uxryiq.json은 합성 대조·실물 DMA와 오류 경로의 증거다. 사용자 사진 및 실제 센서 영상과 구분한다.

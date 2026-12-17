@@ -1502,3 +1502,79 @@ OUTER
 ### 14:31 KST 결과
 
 센서 크기를 지정한 직후 SS1 S_FMT를 호출하도록 수정했다. 다음은 기존 DDK·RTA와 중립 후보를 유지한 채 f6510cec… 촬영기를 RAM에서 실측하는 단계다. 25f4560의 #2585–2596 오류. is-video-sensor.c:762의 크기를 is-device-sensor_v2.c:2925–2964가 모드 선택에 사용하고 is-interface-sensor.c:1025·3379가 ex_mode를 조회한다. FIMC_BUG는 이 버전에서 오류를 기록하고 -EINVAL을 반환한다. is-device-ischain.c:3293 이후 마지막 그룹 입력에서 객체를 만들기 전 cfg가 있어야 한다. 사용자 영역 변경만으로 기존 버퍼 수·큐 순서·열 보호를 유지한다. e850-isp-session.c f40f9c5485640034903e65989766f313a9f3eb36cd8dc06fb75544b4963b47fd. ARM64 72080 B f6510cecad68e51d4e79da7b2988a542fda922d1b9bfd8c1b9637212d8217a10. WSL 성공·오류 7개, 잘못된 SS1 형식과 ioctl 오류 모두 5번째 호출 중단, 뒤 S_INPUT·할당·기동 0. 첫 실측의 #2525–2679 전체 SHA256 고정, 과거 세 오류 보존 및 전체 해제까지의 기록 일치 요구. 삭제·변조·다른 오류·같은 오류 재발 모두 차단. #2525 전 EPIPE와 도중 EPIPE를 구분하고 별도 수집기로 종료 기록 원문 대조. 복원 대역 4개. FTDI 수신과 COM12 21개 최대 911자 건식 확인. 신규 입력이 없는 자동 재시도는 없다.
+
+### 수정 후 프레임 세션 원문 회수
+
+WSL Ubuntu · SHA256 `4c8194368c1ee8994fde723dfb2022613dcdc7424c69d2172c9bfa1e1ccc7d1a`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+
+import re,tarfile,io
+token,extent,expected='1a1cdc6590ca',81920,'5ecb791a68712d38aea826d834f01525045064d9dc346c2e555ffd1a611424f2'
+boot='c58a9e26cc89a0b4c3a562388c721afc48b56d8f2e20d252a00e21560d51265d'
+assert re.fullmatch('[a-f0-9]{12}',token) and re.fullmatch('[a-f0-9]{64}',expected)
+path='/dev/shm/e850-private-'+token+'/capture.tar'
+cmd='set -eu; test "$(id -u)" = 1000; test "$(head -c36 /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64)" = '+boot+'; test "$(stat -c %a.%u.%h.%s '+path+')" = 600.1000.1.'+str(extent)+';test "$(sha256sum '+path+'|cut -c1-64)" = '+expected+'; cat '+path
+s.run(['sh','-n','-c',cmd],check=True)
+data=ssh(cmd)
+assert len(data)==extent<=16777216 and hashlib.sha256(data).hexdigest()==expected
+p=P(tempfile.mkdtemp(dir=P.home()/'.local/share/e850-evidence',prefix='e850-isp-observation-'))
+(p/'capture.tar').write_bytes(data)
+assert (p/'capture.tar').read_bytes()==data
+print('EVIDENCE',p.name,len(data),expected)
+allowed={'tail.kmsg','camera.kmsg','exception.txt','session.json','health.json','frame/m0p.nv12','frame/m0p.ppm','frame/review.json','frame/.m0p.part'}
+with tarfile.open(fileobj=io.BytesIO(data),mode='r:') as archive:
+ members=archive.getmembers()
+ assert set(a.name for a in members)<=allowed and len({a.name for a in members})==len(members)
+ for a in members:
+  assert a.isfile() and 0<=a.size<=8388608
+  b=archive.extractfile(a).read()
+  assert len(b)==a.size
+  f=p/a.name
+  if f.parent!=p:f.parent.mkdir(mode=0o700,exist_ok=True)
+  with f.open('xb') as of:of.write(b)
+  print(a.name,a.size,hashlib.sha256(b).hexdigest())
+  if a.name.endswith('.json'):print(json.loads(b))
+PY
+```
+
+### 프레임·감마·정지의 시점 연결 및 누락 검사
+
+WSL Ubuntu · SHA256 `81cd5acfeabb8cc67e3a757d1735ca2e69d9fec429eb308a93aa70051286650a`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path as P
+import hashlib,json,re
+d=P.home()/'.local/share/e850-evidence/e850-isp-observation-4hcsm008'
+def get(n,h):
+ b=(d/n).read_bytes();assert hashlib.sha256(b).hexdigest()==h
+ return b
+raw=get('tail.kmsg','478cb22d8654ce7f96d56be93a621e89cef7c9ed3b4e1eea87d89d8a56e0a5fc')
+rows=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',raw)[1:]
+assert b''.join(rows[1:])==get('camera.kmsg','39277707b3885efe96abfbac6bd16f36f50861fdd5b175c61bed44c3a34f7d19')
+assert [int(l.split(b',')[1]) for l in rows]==list(range(2719,3226))
+for seq,marker in [(2769,'sensor mode(640x480@60)'),(2806,'version(3)(PF01)'),(2846,'apply_setfile'),(2872,'stream on'),(2879,'[3XP][F1] DONE(0)'),(2890,'RgbGamma'),(2891,'RgbGamma'),(2894,'[M0P][F1] DONE(0)'),(2895,'Stream Off'),(2897,'stream off'),(3099,'fs(3), cl(3), fe(2)'),(3107,'fs(1), cl(0), fe(1), dma(1)'),(3114,'CINFIFO_LINES_ERROR'),(3126,'CINFIFO_TOTAL_SIZE_ERROR'),(3145,'wait FRAME_END timeout'),(3151,'disable fail')]:
+ assert marker.encode() in rows[seq-2719],seq
+assert b'!device->cfg' not in raw
+for n in (2872,2879,2894,2895,2897,3145):print(n,int(rows[n-2719].split(b',')[2])-int(rows[2842-2719].split(b',')[2]))
+for k in ('session','health'):print(k,json.loads((d/(k+'.json')).read_text()))
+print('accepted', (d/'frame/review.json').exists())
+PY
+```
+
+### 14:35 KST 결과
+
+실물 SS1 모드 선행 성공. M0P 프레임 1 반환, 내부 F3가 끝나기 전 중단돼 3AA1 FRAME_END 시간 초과. RgbGamma 규격 오류도 확인. 두 문제 수정 전 실측 재시도 금지. 현재 두 장치 suspended/0. 1b976fe. COM12 21/21 e850-platform-obs-1a1cdc6590ca.json 34d379bf6140ec8e3f3248996fe7346b5dfa550eaef184a18569030f18bb1447. FTDI e850-isp-ftdi-vxxmwnxk.log 10497 B 8a434a2c41f96e259b3517d332a046d06410c8a1bd22e0f9f37e4a04c71ada1d. e850-isp-observation-4hcsm008/capture.tar 81920 B 5ecb791a68712d38aea826d834f01525045064d9dc346c2e555ffd1a611424f2. tail.kmsg 37416 B 478cb22d8654ce7f96d56be93a621e89cef7c9ed3b4e1eea87d89d8a56e0a5fc #2719–3225 전 구간 대조. #2769 640×480@60 모드 확정 후 !device->cfg 0회. #2846 apply_setfile. #2842 기준 5818 µs 센서 시작, 23422 µs 3XP·40706 µs M0P F1 DONE(0), 49631 µs 종료 요청, 51079 µs 센서 송신 정지. #2890·2891 RgbGamma Y 10160→10503, X 4096→4352. #3099 3AA1 FS3 FE2, #3107 MCS0 FS1 FE1 DMA1. #3114·3126 입력 줄·총량 오류, #3145 FRAME_END 시간 초과, #3151 disable 실패. 큐와 센서 정지 반환은 0이나 감시가 EIO, 자식 rc 1, NV12 저장 0. #3225 최고 54°C, CAM 650000→690000→650000, DVFS 1, 양쪽 suspended/0, taint 12288, ext4 오류 0, 기본 펌웨어 경로 복구 및 SSH 성공. R207 반영. 적용·색·연속 영상 검증 미완료.

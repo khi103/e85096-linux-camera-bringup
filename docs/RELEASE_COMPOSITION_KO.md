@@ -1,14 +1,16 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[실물 ISP 입력과 로그](archive/20261217-isp-active_KO.md)에서 DDK·RTA 85a9df0, 중립 후보 d8ac4d82…, 4700 K 입력 c0434685…, 촬영기 f6510cec…를 시험했다. 640×480 RAW10 → SS1·VC0 → 31S·31P(BA81) → I0S → M0S·M0P(NV12) 구성이다. 센서 크기 직후 SS1 형식을 먼저 확정해야 한다. 펌웨어 검색 경로는 한 요청 동안만 RAM 경로를 우선하고 기본값으로 복귀한다. 정식 패키지에는 실험용 튜닝과 제어기를 넣지 않는다.
+
 [시험 부팅](archive/20261217-isp-integration_KO.md)은 b6609ba6…를 [조립기](../tools/boot-stabilization/e850-isp-boot-package.py)로 바꾼 별도 8f58b2a1…와 기본 DTB 30f86673…를 사용한다. fimc-is.ko 32dcebb7…와 is-cis-ov5647.ko c46d27f2…의 적재를 확인했다. 기본 부팅·설치 목록은 그대로다. [후보 빌드와 검증](archive/20261217-isp-arm64_KO.md)에 제어 패치와 SIRC 입력 확인을 기록했다.
 
 [ISP 버퍼 준비](archive/20261217-isp-prepare_KO.md)의 e850-isp-frame.c·h와 e850-isp-session.c·h는 하나의 ABI로 다시 빌드하는 실험 코드다. 기존 배포본과 섞지 않는다.
 
 [독립 DC 시험](archive/20261217-independent-power_KO.md)에서 기본 부팅 경로는 /boot/e850-r3-tmu-trial, DTB 30f86673…, initramfs b6609ba6…다. 검증한 3센서 초기 검사와 Debian에서 각 76°C 이상을 중단 조건으로 사용한다. 무선 설정은 [실습 설정](#독립-전원과-자동-접속)을 참고한다.
 
-[단독 점유·종료 감시](archive/20261217-isp-owner_KO.md)는 WSL 대역에서만 확인했다. 설치된 RAW 앱 287b3bef…를 유지하고 전용 ISP 서비스가 실측되기 전 두 아이콘을 함께 실행하지 않는다.
+[전용 실험 경로](archive/20261217-isp-active_KO.md)는 실물에서 단독 점유, 커널 기록 감시와 프레임 반환까지 확인했다. 종료 결함이 남아 있다. 기본 구성은 검증된 RAW 앱 287b3bef…를 사용한다.
 
-[고정 광원과 중립 비교](archive/20261217-isp-fixed_KO.md)에서 기존 RAW 4장으로 밝기 상한 초과를 확인했다. 두 파일은 WSL 실험용이다. 실제 Xfce 앱의 RAW 색 변환은 CPU의 NumPy와 LUT를 사용한다. Mali-G52 OpenCL의 기존 연산 검증과 하드웨어 ISP 촬영은 별개다.
+[고정 광원과 중립 비교](archive/20261217-isp-fixed_KO.md)의 중립 후보만 격리 시험에 사용했다. 어느 쪽도 설치 대상으로 확정하지 않았다. 검증된 Xfce 앱은 CPU의 NumPy와 LUT로 RAW를 변환한다. Mali-G52 OpenCL 검증은 이와 별개의 결과다.
 
 [OV5647 초기 색 보정 후보](archive/20261217-isp-sirc_KO.md)는 5E9 기반의 WSL 실험 파일이다. 65개 구역 중 색 행렬·감마 일부와 별도 MCSC를 변경했다. 다른 센서의 자동 노출·화이트 밸런스·렌즈 자료가 남아 있어 설치 목록에서 제외한다.
 
