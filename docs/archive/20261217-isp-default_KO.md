@@ -2942,3 +2942,56 @@ OUTER
 ### 17:43 KST 결과
 
 d00ef76의 시험 부팅 96c3959e에서 EMS·ISP·CIS 식별자와 플랫폼 7개 경로가 일치했다. PC의 SSH·터널·VNC 각 1개와 세 아이콘, 새 서비스 기동을 확인했다. 다음은 부팅으로 시작한 서비스의 실제 창 표시와 종료 검증이다. e850-platform-obs-da51eeeb3877.json SHA256 54db4debec6b15d2e95b2c42dbba0de2a99a4c401a9f60fbd818db2ade6dd3e8. 부팅 후 78초 systemd running, 모듈 77개, 지연 0, ext4 오류 및 저널 재생 0, TMU 42/41/40°C, CAM DVFS 1, 센서·ISP suspended/0, 펌웨어 요청 없음. 기존 RAW 전용 서비스는 ExecCondition에서 빠지고 통합 서비스와 아이콘 서비스가 활성이다. 기동 kmsg 159930 B SHA256 b1be712091e7a6ff8237f91dda5ed87c7408bab057375ea88f71f818dc2d3a7c. 설치 후 처음으로 두 아이콘의 실제 바이트와 명령을 사용한다. #46의 client.txt로 WSL 분기 정상 1개와 부팅·입력·사용 중·재시작·소유자 변경·자식·픽셀·저널·온도·시간 오류 10개 확인, 중첩 창 구문과 수신 전용 FTDI 결합, ACM 43개 최대 912 B 확인. 사용자 액션을 모사해 창 닫기를 요청하고 정상 반환과 IRQ 복귀를 검사한다. 기본 부팅 교체는 이 검사에 없다.
+
+### 동작 전 IRQ 등록 위치 및 커널 소유자 대조
+
+WSL Ubuntu · SHA256 `466459908ee53d30a4b5c33f2cf96a3ec437342065b8ec173198345c0b1f5eb6`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='96c3959ef61897685c0e9a535ae72652be8988dd2680f08d2995e7a82e63fd8d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","for n in 131 133 135 139; do p=/sys/kernel/irq/$n; q=/proc/irq/$n;echo OBS=IRQ:$n:$(cat $p/hwirq):$(cat $p/chip_name):$(cat $p/actions|tr ' ' '_'):$(test -d \"$q\" && echo dir || echo absent);for a in smp_affinity_list affinity_hint effective_affinity_list;do echo OBS=AFF:$n:$a:$(if test -f \"$q/$a\";then cat \"$q/$a\";else echo absent;fi);done;done;echo OBS=DFLT:$(cat /proc/irq/default_smp_affinity)","echo OBS=FILE:$(journalctl -b -u e850-isp-check-c9bb19eb1281 -o cat --no-pager|grep '^FileNotFoundError:'|grep -oE '/proc/irq/[0-9]+/[a-z_]+'|tail -1);echo OBS=READY:$(journalctl -b -u e850-isp@e850 -o cat --no-pager|grep -c '^CAMERA_READY '||true):$(systemctl is-active e850-isp@e850);echo OBS=FW:$(cat /sys/module/firmware_class/parameters/path);echo OBS=STREAM:$(journalctl -b -u e850-isp@e850 -o cat --no-pager|grep -c RELEASED||true)","for p in 14410000.is_sensor1 14430000.exynos_is;do d=/sys/bus/platform/devices/$p;echo OBS=CAM:$p:$(cat $d/power/runtime_status):$(cat $d/power/runtime_usage);done;echo OBS=DVFS:$(cat /sys/bus/platform/devices/14430000.exynos_is/debug/en_dvfs);echo OBS=CAMERA:$(sha256sum /opt/e850-camera/e850-camera.py|cut -c1-64);echo OBS=HEAP:$(stat -c %a.%u.%g /dev/dma_heap/system-uncached);echo OBS=START:$(wc -c </run/e850-platform-startup.kmsg);echo OBS=TAINT:$(cat /proc/sys/kernel/tainted)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 17:44 KST 결과
+
+449537a에서 카메라를 열기 전 검사가 idle_routes → irq_state에서 FileNotFoundError로 멈췄다. 미촬영이다. 새 부팅의 IRQ 노출 시점과 기존 시험의 차이를 확인한 뒤 필요한 부분만 고친다. e850-platform-obs-c9bb19eb1281.json SHA256 f6e999feaa8ebb89e98d59304df1694d7662f93c3a9831c5f4bd76a0541c270a, COM12 명령 43개는 전송됐고 대상의 RC 1과 TRIAL_STOP 266.219.195.189.160.59.1059.1045가 남았다. 진입 코드가 실행한 검사는 실제 서비스에도 있어 두 경로를 함께 수정해야 한다. 부팅 경로에 변동 없음. 후속 읽기 명령은 4개 최대 836 B이며 실제 열기와 IRQ 쓰기는 포함하지 않는다.

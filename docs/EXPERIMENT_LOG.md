@@ -5702,3 +5702,7 @@ af513c1의 FTDI 단발 부팅에서 원본 확인, 정상 재부팅, 새 프롬�
 ## 2026-12-17 17:43 KST · [자동 시작한 ISP 서비스와 PC 재접속](archive/20261217-isp-default_KO.md)
 
 d00ef76의 시험 부팅 96c3959e에서 EMS·ISP·CIS 식별자와 플랫폼 7개 경로가 일치했다. PC의 SSH·터널·VNC 각 1개와 세 아이콘, 새 서비스 기동을 확인했다. 다음은 부팅으로 시작한 서비스의 실제 창 표시와 종료 검증이다. e850-platform-obs-da51eeeb3877.json SHA256 54db4debec6b15d2e95b2c42dbba0de2a99a4c401a9f60fbd818db2ade6dd3e8. 부팅 후 78초 systemd running, 모듈 77개, 지연 0, ext4 오류 및 저널 재생 0, TMU 42/41/40°C, CAM DVFS 1, 센서·ISP suspended/0, 펌웨어 요청 없음. 기존 RAW 전용 서비스는 ExecCondition에서 빠지고 통합 서비스와 아이콘 서비스가 활성이다. 기동 kmsg 159930 B SHA256 b1be712091e7a6ff8237f91dda5ed87c7408bab057375ea88f71f818dc2d3a7c. 설치 후 처음으로 두 아이콘의 실제 바이트와 명령을 사용한다. #46의 client.txt로 WSL 분기 정상 1개와 부팅·입력·사용 중·재시작·소유자 변경·자식·픽셀·저널·온도·시간 오류 10개 확인, 중첩 창 구문과 수신 전용 FTDI 결합, ACM 43개 최대 912 B 확인. 사용자 액션을 모사해 창 닫기를 요청하고 정상 반환과 IRQ 복귀를 검사한다. 기본 부팅 교체는 이 검사에 없다.
+
+## 2026-12-17 17:44 KST · [첫 IRQ 준비 조건 불일치](archive/20261217-isp-default_KO.md)
+
+449537a에서 카메라를 열기 전 검사가 idle_routes → irq_state에서 FileNotFoundError로 멈췄다. 미촬영이다. 새 부팅의 IRQ 노출 시점과 기존 시험의 차이를 확인한 뒤 필요한 부분만 고친다. e850-platform-obs-c9bb19eb1281.json SHA256 f6e999feaa8ebb89e98d59304df1694d7662f93c3a9831c5f4bd76a0541c270a, COM12 명령 43개는 전송됐고 대상의 RC 1과 TRIAL_STOP 266.219.195.189.160.59.1059.1045가 남았다. 진입 코드가 실행한 검사는 실제 서비스에도 있어 두 경로를 함께 수정해야 한다. 부팅 경로에 변동 없음. 후속 읽기 명령은 4개 최대 836 B이며 실제 열기와 IRQ 쓰기는 포함하지 않는다.
