@@ -845,3 +845,278 @@ replay10b → replay10 · SHA256 `3d55596355b13424ac06c9c56ea35b68da802026b9e55e
 ### 13:56 KST 결과
 
 UART 명령 65개 기록 재생과 잘못된 입력 6개 거부 통과. 다음은 실제 사용 중인 세션과 기동 로그의 연속성을 대조한다. 아직 재부팅하지 않았다. 6e7be5d 이후 WSL FTDI 0403:6001이 Attached, /dev/ttyUSB0 확인. COM12와 독립이다. 재생 대역에서 CRC 치환 오류가 났으며 R203으로 구분했다. 저장 환경 01b99e84…, Image-r3 CRC 7ab0f2cf와 DTB a9438ca7 유지. 시험 initramfs는 /opt/e850-isp-32dcebb7-c46d27f2/trial-initramfs.cpio.gz, 0x8c300000~0x8c5a429b, 2769564 B, CRC 2e34bb99. 저장 환경을 수정하지 않는 명령을 재생했다. 원본 973b5119…의 저장 파일 응답만 대역으로 치환했다. 실물 UART 송신은 없었다. COM12 읽기 전용 dry 4줄 최대 927 B.
+
+### 실제 감시기와 부팅 기록을 사용한 오류·연속성 검사
+
+WSL Ubuntu · SHA256 `928bcd016e335d835cf5b47ac0a2c100edcd08e25939eaeb86aedb4c81992012`
+
+```bash
+python3 -I - <<'PY'
+from pathlib import Path as P
+import hashlib,re
+def digest(b):return hashlib.sha256(b).hexdigest()
+src=P('tools/boot-stabilization/e850-isp-trial-reboot.py')
+assert digest(src.read_bytes())=='3d2292b9aa8fcff3e2fd88d68d245053762008310a272f796b06191f3f96c913'
+pr=src.read_text()
+def change(a,b):
+ global pr
+ assert pr.count(a)==1,a
+ pr=pr.replace(a,b)
+def apart(a,b,part):
+ global pr
+ assert pr.count(a)==pr.count(b)==1
+ i=pr.index(a);j=pr.index(b,i)
+ pr=pr[:i]+part+pr[j:]
+apart('def session_check(', 'def main(limit):','')
+apart(' need(os.isatty(0)', ' for name,n,h in [',r""" need(os.getppid()==1 and os.geteuid()==0,'systemd')
+ need(len(sys.argv)==4 and sys.argv[1] in ('check','restart') and sys.argv[2]=='@BOOT@','args')
+ need(sha(read('/proc/sys/kernel/random/boot_id').encode())==sys.argv[2],'stale')
+ import runpy,shutil
+ path=P('/run/e850-pair-3f17cc10b54c/stage.py')
+ need(path.resolve(strict=True)==path and path.stat().st_uid==0 and path.stat().st_mode&0o777==0o600,'stage source')
+ code=path.read_bytes()
+ need(sha(code)=='1a40497745fdc2194af3767f557784c16d717ab5381a11277fd965223a6f984f','stage content')
+ g={'__name__':'preboot'}
+ exec(compile(code,'verified_stage','exec'),g)
+ ops=g['verify']()
+ dst=g['dst']
+ g['owned'](dst);g['owned'](dst/'platform')
+ need({str(p.relative_to(dst)) for p in dst.rglob('*')}==set(g['files'])|{'platform','platform/authorized'},'profile inventory')
+ for k,(n,h) in g['files'].items():
+  g['owned'](dst/k);g['checked'](dst/k,h,n)
+ g['owned'](dst/'platform/authorized')
+ g['checked'](dst/'platform/authorized',g['previous']['authorized'][1],25)
+ need((dst/'platform/authorized').read_bytes()==(g['orig']/'authorized').read_bytes()==b'E850-APPROVED-COLD-TRIAL\n','auth')
+ need(shutil.disk_usage('/boot').free>256*1024**2 and read('/sys/block/mmcblk0boot1/force_ro')=='1','reserve')
+ camera=P('/opt/e850-camera/e850-camera.py')
+ g['owned'](camera)
+ data=g['checked'](camera,'287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9',18384)
+ g={'__name__':'monitor','__file__':str(camera)}
+ exec(compile(data,str(camera),'exec'),g)
+ g['idle']()
+ report('STAGE_AUTHENTICATED')
+""".replace('@BOOT@','6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'))
+change('e850-r3-tmu-trial/ov5647.dtb','e850-ov-ready-30f86673/ov5647.dtb')
+change('e850-r3-tmu-trial/trial-initramfs.cpio.gz','e850-ov-ready-30f86673/trial-initramfs.cpio.gz')
+change("report(session_check(sys.argv[4],os.ttyname(0),sudo_terminals(),cmd('who')))",r"""need(all(row.split()[1]=='ttyGS0' for row in cmd('who').splitlines()),'other session')
+  need(not cmd('loginctl','list-sessions','--no-legend','--no-pager'),'login')
+  g['idle']()
+  need(not os.path.lexists('/run/e850-camera/latest'),'active capture')
+  need(read('/sys/class/net/wlan0/carrier')=='1' and read('/sys/kernel/debug/exynos-thermal/emul_call')=='0','links')
+  for unit in ['e850-platform','e850-wifi','e850-access','e850-xfce@e850','e850-camera@e850','e850-camera-icon@e850','e850-poweroff.socket']:
+   need(cmd('systemctl','is-active',unit)=='active','unit '+unit)""")
+apart(" need(sha(prefix)==", " for _ in range(3):",r""" need(sha(prefix)=='ce2f6275d8345a28e8afa3136f928b83e66eeeead0731442359f28bd699883a9','startup')
+ need(not P('/run/e850-camera-startup.kmsg').exists(),'secondary prefix')
+ fd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)
+ os.lseek(fd,0,0)
+ class Watch(g['Monitor']):
+  def inspect(self,record,collect):
+   super().inspect(record,collect)
+   if self.last>2026:
+    txt=record.split(b';',1)[1].split(b'\n',1)[0].decode(errors='replace')
+    need(not (ops['FAULT'].search(txt) and not ops['BENIGN'].search(txt)),'kernel '+str(self.last))
+    need(not re.search(r'itmon.*(?:error|timeout)|power supply.*fail|mmc.*timeout|Out of memory',txt,re.I),'fault '+str(self.last))
+ mon=Watch(fd)
+ mon.attach()
+ need(mon.last>=2026,'short kmsg')
+ def drain():mon.drain(False)
+ drain()
+""")
+change(" report('ORDERLY_REBOOT_REQUEST '+str(last))",""" idle()
+ drain()
+ need(time.monotonic()<limit,'deadline')
+ if sys.argv[1]=='check':
+  report('PREBOOT_CHECK_OK '+str(mon.last)+' '+str(mon.peak));return
+ report('ORDERLY_REBOOT_REQUEST '+str(mon.last))""")
+pr=pr.split("if __name__=='__main__':")[0]+"""if __name__=='__main__':
+ try:main(float(sys.argv[3]))
+ except Exception as exc:
+  why=str(exc) if type(exc)==RuntimeError and re.fullmatch('[a-zA-Z0-9_.: -]+',str(exc)) else type(exc).__name__
+  report('TRIAL_STOP '+why[:100])
+  raise
+"""
+change("syslog.openlog('e850-isp-trial')","syslog.openlog('e850-isp-pair')")
+assert pr.count("s.run(['systemctl','reboot']")==1 and pr.index("if sys.argv[1]=='check'")<pr.index("s.run(['systemctl','reboot']")
+assert not any(x in pr for x in ("'systemctl','poweroff'",'--activate','saveenv','rmmod','insmod'))
+compile(pr,'pair-boot','exec')
+print('TARGET',len(pr),digest(pr.encode()))
+import json,os,types,subprocess as sp
+from unittest.mock import patch
+d=P.home()/'.local/share/e850-evidence'
+raw=(d/'e850-current-kmsg-w4fv9gun').read_bytes()
+assert len(re.findall(rb'(?m)^\d+,\d+,\d+,[^;\n]+;',raw))==1999
+raw+=b''.join(f'6,{n},33,-;fixture-change\n'.encode() for n in range(1999,2027))
+cam={'__name__':'test'}
+data=sp.check_output(['git','show','14f5cc0:tools/desktop/e850-camera.py'])
+assert digest(data)=='287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9'
+exec(compile(data,'camera','exec'),cam)
+cam['thermal']=lambda:44000
+plan=json.loads((d/'e850-vga-txg9pzwh/startup-plan.json').read_text())
+ns={'__name__':'test'}
+exec(pr,ns)
+ns.update(g=cam,ops={'FAULT':re.compile(plan['fault'],re.I),'BENIGN':re.compile(plan['benign'])})
+exec("def trial():\n fd=1\n"+pr[pr.index(' class Watch'):pr.index(" for _ in range(3):")]+" return mon.last",ns)
+for msg in (b'wlbt: slsi_rx_debug: WF_FW_INFO',b'itmon timeout',b'Kernel panic',b'Internal error: Oops:',b'EXT4-fs error',b'CSIS overlapped',b'gap',b'no_overlap'):
+ rows=re.split(rb'(?m)(?=^\d+,\d+,\d+,[^;\n]+;)',raw)[1:]
+ it=iter((rows[-3:] if msg!=b'no_overlap' else [])+[b'6,'+(b'2028' if msg==b'gap' else b'2027')+b',34,-;'+msg+b'\n'])
+ def read(*_):
+  b=next(it,None)
+  if b is None:raise BlockingIOError()
+  return b
+ with patch.object(P,'exists',return_value=False),patch.object(P,'resolve',lambda self,strict:self),patch.object(P,'stat',return_value=types.SimpleNamespace(st_uid=0,st_mode=0o600,st_size=len(raw))),patch.object(P,'read_bytes',return_value=raw),patch.object(os,'read',read):
+  try:assert ns['trial']()==2027
+  except RuntimeError as e:print(str(e)[:48]);assert not msg.startswith(b'wlbt')
+  else:assert msg.startswith(b'wlbt')
+print('cold log tests 8')
+PY
+```
+
+### COM12에서 check 분기만 실행
+
+WSL Ubuntu · SHA256 `f7a4c36d6a856814c9eae5523ecc00fb4f3dc981448d543b626da91a70203237`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+from pathlib import Path as P
+import hashlib,re
+def digest(b):return hashlib.sha256(b).hexdigest()
+src=P('tools/boot-stabilization/e850-isp-trial-reboot.py')
+assert digest(src.read_bytes())=='3d2292b9aa8fcff3e2fd88d68d245053762008310a272f796b06191f3f96c913'
+pr=src.read_text()
+def change(a,b):
+ global pr
+ assert pr.count(a)==1,a
+ pr=pr.replace(a,b)
+def apart(a,b,part):
+ global pr
+ assert pr.count(a)==pr.count(b)==1
+ i=pr.index(a);j=pr.index(b,i)
+ pr=pr[:i]+part+pr[j:]
+apart('def session_check(', 'def main(limit):','')
+apart(' need(os.isatty(0)', ' for name,n,h in [',r""" need(os.getppid()==1 and os.geteuid()==0,'systemd')
+ need(len(sys.argv)==4 and sys.argv[1] in ('check','restart') and sys.argv[2]=='@BOOT@','args')
+ need(sha(read('/proc/sys/kernel/random/boot_id').encode())==sys.argv[2],'stale')
+ import runpy,shutil
+ path=P('/run/e850-pair-3f17cc10b54c/stage.py')
+ need(path.resolve(strict=True)==path and path.stat().st_uid==0 and path.stat().st_mode&0o777==0o600,'stage source')
+ code=path.read_bytes()
+ need(sha(code)=='1a40497745fdc2194af3767f557784c16d717ab5381a11277fd965223a6f984f','stage content')
+ g={'__name__':'preboot'}
+ exec(compile(code,'verified_stage','exec'),g)
+ ops=g['verify']()
+ dst=g['dst']
+ g['owned'](dst);g['owned'](dst/'platform')
+ need({str(p.relative_to(dst)) for p in dst.rglob('*')}==set(g['files'])|{'platform','platform/authorized'},'profile inventory')
+ for k,(n,h) in g['files'].items():
+  g['owned'](dst/k);g['checked'](dst/k,h,n)
+ g['owned'](dst/'platform/authorized')
+ g['checked'](dst/'platform/authorized',g['previous']['authorized'][1],25)
+ need((dst/'platform/authorized').read_bytes()==(g['orig']/'authorized').read_bytes()==b'E850-APPROVED-COLD-TRIAL\n','auth')
+ need(shutil.disk_usage('/boot').free>256*1024**2 and read('/sys/block/mmcblk0boot1/force_ro')=='1','reserve')
+ camera=P('/opt/e850-camera/e850-camera.py')
+ g['owned'](camera)
+ data=g['checked'](camera,'287b3bef98a6e083f7ad1772cc8c2143b07c319e6b7c209dae8271f4bd6b71b9',18384)
+ g={'__name__':'monitor','__file__':str(camera)}
+ exec(compile(data,str(camera),'exec'),g)
+ g['idle']()
+ report('STAGE_AUTHENTICATED')
+""".replace('@BOOT@','6e17c2ff2d76c9b6f25a52fd1a43eeb8be0b5846141ccf7f7ed8e0e512706756'))
+change('e850-r3-tmu-trial/ov5647.dtb','e850-ov-ready-30f86673/ov5647.dtb')
+change('e850-r3-tmu-trial/trial-initramfs.cpio.gz','e850-ov-ready-30f86673/trial-initramfs.cpio.gz')
+change("report(session_check(sys.argv[4],os.ttyname(0),sudo_terminals(),cmd('who')))",r"""need(all(row.split()[1]=='ttyGS0' for row in cmd('who').splitlines()),'other session')
+  need(not cmd('loginctl','list-sessions','--no-legend','--no-pager'),'login')
+  g['idle']()
+  need(not os.path.lexists('/run/e850-camera/latest'),'active capture')
+  need(read('/sys/class/net/wlan0/carrier')=='1' and read('/sys/kernel/debug/exynos-thermal/emul_call')=='0','links')
+  for unit in ['e850-platform','e850-wifi','e850-access','e850-xfce@e850','e850-camera@e850','e850-camera-icon@e850','e850-poweroff.socket']:
+   need(cmd('systemctl','is-active',unit)=='active','unit '+unit)""")
+apart(" need(sha(prefix)==", " for _ in range(3):",r""" need(sha(prefix)=='ce2f6275d8345a28e8afa3136f928b83e66eeeead0731442359f28bd699883a9','startup')
+ need(not P('/run/e850-camera-startup.kmsg').exists(),'secondary prefix')
+ fd=os.open('/dev/kmsg',os.O_RDONLY|os.O_NONBLOCK)
+ os.lseek(fd,0,0)
+ class Watch(g['Monitor']):
+  def inspect(self,record,collect):
+   super().inspect(record,collect)
+   if self.last>2026:
+    txt=record.split(b';',1)[1].split(b'\n',1)[0].decode(errors='replace')
+    need(not (ops['FAULT'].search(txt) and not ops['BENIGN'].search(txt)),'kernel '+str(self.last))
+    need(not re.search(r'itmon.*(?:error|timeout)|power supply.*fail|mmc.*timeout|Out of memory',txt,re.I),'fault '+str(self.last))
+ mon=Watch(fd)
+ mon.attach()
+ need(mon.last>=2026,'short kmsg')
+ def drain():mon.drain(False)
+ drain()
+""")
+change(" report('ORDERLY_REBOOT_REQUEST '+str(last))",""" idle()
+ drain()
+ need(time.monotonic()<limit,'deadline')
+ if sys.argv[1]=='check':
+  report('PREBOOT_CHECK_OK '+str(mon.last)+' '+str(mon.peak));return
+ report('ORDERLY_REBOOT_REQUEST '+str(mon.last))""")
+pr=pr.split("if __name__=='__main__':")[0]+"""if __name__=='__main__':
+ try:main(float(sys.argv[3]))
+ except Exception as exc:
+  why=str(exc) if type(exc)==RuntimeError and re.fullmatch('[a-zA-Z0-9_.: -]+',str(exc)) else type(exc).__name__
+  report('TRIAL_STOP '+why[:100])
+  raise
+"""
+change("syslog.openlog('e850-isp-trial')","syslog.openlog('e850-isp-pair')")
+assert pr.count("s.run(['systemctl','reboot']")==1 and pr.index("if sys.argv[1]=='check'")<pr.index("s.run(['systemctl','reboot']")
+assert not any(x in pr for x in ("'systemctl','poweroff'",'--activate','saveenv','rmmod','insmod'))
+compile(pr,'pair-boot','exec')
+print('TARGET',len(pr),digest(pr.encode()))
+import gzip,base64
+raw=pr.encode()
+assert digest(raw)=='ad30fa1e0bf4ca37b45a5c00640b831065cdb78ce5fb36d57396655691d6f5d5'
+packed=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+assert gzip.decompress(base64.b64decode(packed))==raw
+src='/run/e850-check-'+token+'/check.py'
+job='e850-isp-check-'+token
+extra=['umask 077; mkdir -m 700 '+str(P(src).parent)]
+extra.extend(f"umask 077; printf %s '{packed[i:i+490]}' >> {src}.b64" for i in range(0,len(packed),490))
+extra.append(f'umask 077; base64 -d {src}.b64 | gzip -d > {src};test "$(sha256sum {src}|cut -c1-64)" = {digest(raw)} && systemd-run --unit={job} --property=RuntimeMaxSec=120 --property=SendSIGKILL=no /usr/bin/python3 -I -B {src} check {boot} $(($(cut -d. -f1 /proc/uptime)+100))')
+extra.extend(['for i in 1 2 3 4;do if ! systemctl is-active --quiet '+job+'; then break;fi;sleep 1;done']*4)
+extra.append("journalctl -b -u "+job+" -o cat --no-pager|grep -E '^STAGE_|^TRIAL_STOP|^Temperature|^PREBOOT_CHECK|^RuntimeError|^AssertionError'|tail -10|cut -c1-108|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=JOB:/';echo OBS=RC:$(systemctl show "+job+" -p ExecMainStatus --value);echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ')")
+print('CHECK_ONLY',token)
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+assert any(t.startswith('JOB:PREBOOT_CHECK_OK_') for t in res['details'])
+PY
+```
+
+### 13:59 KST 결과
+
+6e17c2ff…에서 종료 차단 작업과 다른 로그인 0, 환경 및 77개 모듈을 확인했다. 다음 명령은 재부팅 없는 check 분기다. 82dddd6 이후 COM12 4/4 RC0. e850-platform-obs-6ef1a86c47e7.json 394ba882874cd4385077f9eecbcb4054cd9639a11ca80e0d98d02916477309a3. 45/45/43°C, 7개 서비스 active, ttyGS0 외 로그인 0, 작업·억제·지연 장치 0, 카메라 유휴, 환경 01b99e84… 유지. 시작 기록 160702 B ce2f6275…, 마지막 순번 2026. e850-isp-trial-reboot와 보드의 카메라 감시기 287b3bef…를 사용한다. 14f5cc0의 코드와 이전 1999개 기록에 28개 대역을 붙여 정상·결함·누락 8조건 통과. check 전용 dry 16줄 최대 911 B, 보드 검사 코드 ad30fa1e0bf4ca37b45a5c00640b831065cdb78ce5fb36d57396655691d6f5d5.

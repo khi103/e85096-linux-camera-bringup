@@ -5442,3 +5442,7 @@ WSL 모의 스트림의 주소 중첩을 수정해 삼성 보정 함수 진입�
 ## 2026-12-17 13:56 KST · [시험 부팅 명령의 길이와 CRC·경로 확인](archive/20261217-isp-integration_KO.md)
 
 UART 명령 65개 기록 재생과 잘못된 입력 6개 거부 통과. 다음은 실제 사용 중인 세션과 기동 로그의 연속성을 대조한다. 아직 재부팅하지 않았다. 6e7be5d 이후 WSL FTDI 0403:6001이 Attached, /dev/ttyUSB0 확인. COM12와 독립이다. 재생 대역에서 CRC 치환 오류가 났으며 R203으로 구분했다. 저장 환경 01b99e84…, Image-r3 CRC 7ab0f2cf와 DTB a9438ca7 유지. 시험 initramfs는 /opt/e850-isp-32dcebb7-c46d27f2/trial-initramfs.cpio.gz, 0x8c300000~0x8c5a429b, 2769564 B, CRC 2e34bb99. 저장 환경을 수정하지 않는 명령을 재생했다. 원본 973b5119…의 저장 파일 응답만 대역으로 치환했다. 실물 UART 송신은 없었다. COM12 읽기 전용 dry 4줄 최대 927 B.
+
+## 2026-12-17 13:59 KST · [부팅 전 환경과 실제 사용 세션 확인](archive/20261217-isp-integration_KO.md)
+
+6e17c2ff…에서 종료 차단 작업과 다른 로그인 0, 환경 및 77개 모듈을 확인했다. 다음 명령은 재부팅 없는 check 분기다. 82dddd6 이후 COM12 4/4 RC0. e850-platform-obs-6ef1a86c47e7.json 394ba882874cd4385077f9eecbcb4054cd9639a11ca80e0d98d02916477309a3. 45/45/43°C, 7개 서비스 active, ttyGS0 외 로그인 0, 작업·억제·지연 장치 0, 카메라 유휴, 환경 01b99e84… 유지. 시작 기록 160702 B ce2f6275…, 마지막 순번 2026. e850-isp-trial-reboot와 보드의 카메라 감시기 287b3bef…를 사용한다. 14f5cc0의 코드와 이전 1999개 기록에 28개 대역을 붙여 정상·결함·누락 8조건 통과. check 전용 dry 16줄 최대 911 B, 보드 검사 코드 ad30fa1e0bf4ca37b45a5c00640b831065cdb78ce5fb36d57396655691d6f5d5.
