@@ -985,3 +985,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R210 · vb2 완료와 실제 CSI 오류를 분리
 
 [ISP 실물 경로](archive/20261217-isp-stream_KO.md) is-video.c에서 비어 있는 비차단 DQBUF의 -EAGAIN도 오류 로그를 낸다. is-video-3aap.c와 is-video-isp.c의 poll은 정상 준비 비트도 오류로 출력한다. 신호를 직접 반환하는 is-video-sensor.c의 SS1과 is-video-mcsp.c의 M0P에 대해서만 POLLOUT과 POLLIN을 기다린다. vb2_core_poll은 완료 큐의 DONE 또는 ERROR에서 신호를 반환한다. DQBUF의 오류 플래그, 프레임 식별자 검사, 커널 로그·온도 감시를 모두 유지한다. 상위 모형의 첫 조립은 with 본문 누락으로 구문 오류가 나서 실행 전 차단했다. 중첩 exec 본문까지 포함해 실제 과거 오류와 변조·누락 및 인접 장애를 재생한다.
+
+### R211 · 버퍼 상태와 취소 시 DMA 동기화
+
+[ISP 실물 경로](archive/20261217-isp-stream_KO.md) SS1·M0P 준비가 P31·I0S 반환까지 보증하지 않는다. is-video.c의 QUERYBUF → vb2_querybuf에서 해당 슬롯의 QUEUED만 대기하고 DONE만 DQBUF로 보낸다. EIO·ERROR·모순·빈 상태는 중단한다. 모의 I0S 조회 오류에서 정상 완료의 8번째 DMA 동작을 강제한 검사가 실패했다. 이때 실제 필요한 동작은 아직 잠긴 M0P 메타데이터 fd 25의 READ END다. 이를 명시적으로 검사한다. 모의 프로그램의 placement는 내부 로드 공간과 구분하여 호출한다. 45건과 로그 24건, 배치 3건 통과. 실제 CSI 중첩 검출은 그대로 둔다.

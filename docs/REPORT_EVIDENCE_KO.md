@@ -1,5 +1,7 @@
 # 최종 실습 가이드의 기능 검증 증거
 
+**하드웨어 ISP 컬러 장면**. `175598f`의 네 번째 요청 F10에서 31P BA81과 M0P NV12를 동시에 보존했다. 첫 장의 하단 검정이 사라졌고 분홍 기운이 관찰됐다. [개인 원본 식별 및 수치](archive/20261217-isp-stream_KO.md)를 참조한다. 이 표본은 연속 영상이나 색 정확도 통과 근거로 쓰지 않는다.
+
 [15:00 KST 단일 ISP 실측](archive/20261217-isp-eof_KO.md) cae1eba. e850-isp-observation-zq0rfc8q/frame/m0p.nv12, m0p.ppm, review.json은 M0P 1번 프레임의 전달 성공과 화질 실패를 함께 보여준다. tail.kmsg #2592~2631과 health.json에서 수직 소거 구간 설정과 FS/FE 정합, CAM 복귀를 확인한다. 보고서의 오류 분석에 사용하며 정상 컬러 예시로 쓰지 않는다. 원본은 비공개로 보존한다.
 
 [첫 실물 ISP 두 요청](archive/20261217-isp-active_KO.md) 14:24~14:31 KST. 4446e7c의 e850-isp-observation-7al_ax1u는 초기 연결 순서 결함의 증거다. 1b976fe의 e850-isp-observation-4hcsm008은 센서 → 3AA1 → ISP0 → MCS0까지 프레임 1 반환과 종료 결함을 함께 보인다. 영상 파일이 없으므로 보고서에는 순서와 장애 근거로만 인용한다. 감마·종료를 수정한 뒤 NV12 원본·화면·연속 프레임 번호·프레임률·무오류 종료 근거를 별도로 확보한다.

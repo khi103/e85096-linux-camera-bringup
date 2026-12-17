@@ -60,6 +60,36 @@ static int configure_format(int fd, unsigned id)
     return 0;
 }
 
+/* 31P and I0S have separate done queues. Their vendor poll wrappers log
+ * a successful nonzero poll mask as an error. QUERYBUF inspects vb2 state
+ * without taking a buffer from either queue. */
+static int query_slot(struct e850_session *s, unsigned id, unsigned index, int pending)
+{
+    struct v4l2_plane planes[VIDEO_MAX_PLANES] = {0};
+    struct v4l2_buffer b = {
+        .type = kind(id), .memory = V4L2_MEMORY_DMABUF, .index = index,
+        .m.planes = planes, .length = VIDEO_MAX_PLANES
+    };
+    s->failed_node = id;
+    s->failed_op = VIDIOC_QUERYBUF;
+    if (ioctl(s->fd[id], VIDIOC_QUERYBUF, &b) < 0)
+        return -errno;
+    if (b.index != index || b.type != kind(id) || b.memory != V4L2_MEMORY_DMABUF ||
+        b.length != 2 || planes[0].length != sizes[id] ||
+        planes[1].length != E850_META || (b.flags & V4L2_BUF_FLAG_ERROR))
+        return -EPROTO;
+    if (!pending)
+        return 0;
+    switch (b.flags & (V4L2_BUF_FLAG_DONE | V4L2_BUF_FLAG_QUEUED)) {
+    case V4L2_BUF_FLAG_DONE:
+        return 0;
+    case V4L2_BUF_FLAG_QUEUED:
+        return -EAGAIN;
+    default:
+        return -EPROTO;
+    }
+}
+
 static int configure_buffers(struct e850_session *s, unsigned id)
 {
     int fd = s->fd[id];
@@ -72,19 +102,10 @@ static int configure_buffers(struct e850_session *s, unsigned id)
     s->allocated |= 1u << id;
     if (r.count != E850_SLOTS || r.memory != V4L2_MEMORY_DMABUF || r.type != kind(id))
         return -EPROTO;
-    s->failed_op = VIDIOC_QUERYBUF;
     for (unsigned i = 0; i < E850_SLOTS; ++i) {
-        struct v4l2_plane planes[VIDEO_MAX_PLANES] = {0};
-        struct v4l2_buffer b = {
-            .type = kind(id), .memory = V4L2_MEMORY_DMABUF, .index = i,
-            .m.planes = planes, .length = VIDEO_MAX_PLANES
-        };
-        if (ioctl(fd, VIDIOC_QUERYBUF, &b) < 0)
-            return -errno;
-        if (b.index != i || b.type != kind(id) || b.memory != V4L2_MEMORY_DMABUF ||
-            b.length != 2 || planes[0].length != sizes[id] ||
-            planes[1].length != E850_META || (b.flags & V4L2_BUF_FLAG_ERROR))
-            return -EPROTO;
+        int rc = query_slot(s, id, i, 0);
+        if (rc)
+            return rc;
     }
     return 0;
 }
@@ -401,6 +422,11 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
             continue;
         if (id == M0P && !t->slot.request)
             break;
+        if (id == P31) {
+            int ready = query_slot(s, id, 0, 1);
+            if (ready)
+                return ready == -EAGAIN ? ready : abort_trial(s, ready);
+        }
         s->failed_node = id;
         s->failed_op = VIDIOC_DQBUF;
         int rc = transfer(s, id, pairs[i], VIDIOC_DQBUF,
@@ -425,6 +451,9 @@ int e850_advance(struct e850_session *s, struct e850_trial *t)
         int end = release_meta(s, P31);
         return rc || end ? abort_trial(s, rc ? rc : end) : -EAGAIN;
     }
+    int ready = query_slot(s, I0S, 0, 1);
+    if (ready)
+        return ready == -EAGAIN ? ready : abort_trial(s, ready);
     s->failed_node = I0S;
     s->failed_op = VIDIOC_DQBUF;
     uint32_t frame = t->slot.frame; /* finish clears the matched slot */
