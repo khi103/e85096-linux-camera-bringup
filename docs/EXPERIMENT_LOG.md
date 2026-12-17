@@ -5748,3 +5748,7 @@ f14dda0 관측에서 실제 CSI CPU 4 설정 1회, IRQ 네 개 복원, 두 장�
 ## 2026-12-17 18:14 KST · [30 fps 시험 경로 실물 배치 확인](archive/20261217-isp-vblank_KO.md)
 
 9ee2ba5 배치가 실물에서 끝났다. 17개 이전 오류를 원문으로 확인하고 이후 3315번까지 연속 감시했다. 새 부팅과 원본 폴더를 확인해 시험 구성으로 한 번 재시작한다. e850-platform-obs-b58dd6793558.json SHA256 8e62f094ea2f97ddd1c5db78408cb0010ee52dedb67f3699693e392bfa8540ed. PREBOOT_CHECK_OK 3315 49000. 381408 KiB 여유. 단위·센서 대기·복구본·모듈 21개의 새 선택 확인. WSL에서 실제 U-Boot 입력 65건 재생과 크기·주소·경로 또는 CRC 불일치 6건 거부, 실물 RAM 검사기 해시 대조와 제어 명령 길이·구문 확인. U-Boot 저장 환경과 기존 부팅 폴더 유지. 전환은 실제 FTDI 수신·카메라 정지·저장장치·온도 재확인 후에만 허용한다.
+
+## 2026-12-17 18:18 KST · [ISP 30 fps 시험 부팅](archive/20261217-isp-vblank_KO.md)
+
+759f010의 ISP 전용 30 fps 후보로 단발 부팅했다. 실제 모듈·서비스와 PC 원격 상태를 확인하고 ISP → RAW 전환을 검증한다. FTDI e850-isp-once-1x8xl06r, 제어 e850-platform-obs-7bc8b2ef7fc5.json SHA256 2be539eef73276a2910d32144f9333ac4afa0a6735fd6c6ab30d425592d9ffb2. FTDI_READY 2288, CONTROL 0, FRESH_PROMPT, THREE_CRC_FDT_OK, KERNEL_ACM_ORDER_OK. 영구 부팅 구성 변경이나 촬영 판정은 아직 없다. 다음 확인은 이전 부팅과 다른 boot ID 및 대상 파일로 한정한다.
