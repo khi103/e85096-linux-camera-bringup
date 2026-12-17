@@ -1021,3 +1021,7 @@ Windows PowerShell 스크립트와 인수가 파서를 통과해도 자식 프�
 ### R219 · 실행 이력의 원문과 차분 입력 구별
 
 [ISP 실물 경로](archive/20261217-isp-default_KO.md) 원문 이름과 제목의 쌍을 차분 함수에 전달해 bb280dd에서 비어 있는 diff가 생겼다. 실물 실행 전에 원문을 복구했다. 이력 묶음은 두 항목의 배열과 실제 원문을 확인한 뒤 작성한다. 빈 diff와 undefined를 거부하고 전체 bash 개수, 개별 SHA256과 구문을 확인한다. CPIO 검사 시 경로 끝 문자를 추정하지 말고 실제 대입문과 bind 개수를 검사한다.
+
+### R220 · COM12 외부 프로세스 시간 초과와 보드 실행 결과를 분리
+
+[ISP 실물 경로](archive/20261217-isp-default_KO.md) 현재 실험 호출부에서 TimeoutExpired가 발생하면 완결된 stdout 줄만 보존하고 rc 124 및 WINDOWS_TRANSPORT:TimeoutExpired로 표시한다. 실행 인수와 잘린 마지막 STEP, 자격증명을 출력하지 않는다. 종전 고정 해시 체인과 제한 시간은 유지한다. 직전 작업 ID의 systemd 상태와 로그를 독립 조회한다. 재실행하거나 성공을 가정하지 않는다. 정상 전송과 시간 초과 대역에서 실제 preflight.parse 및 helper 복원, 비밀 인수 제외를 확인한다.

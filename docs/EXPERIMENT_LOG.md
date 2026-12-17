@@ -5638,3 +5638,7 @@ a757b25 후 기존 U-Boot 크기에 맞춘 ISP 후보 5b10bf2e… 검증. 실제
 ## 2026-12-17 16:58 KST · [회전 로그 조사 명령 보존](archive/20261217-isp-default_KO.md)
 
 bb280dd의 이력 생성 오류를 실제 실행 전에 발견해 원문 두 개를 보완했다. 부팅 경로와 로그는 변경하지 않았다. R219. 빈 차분을 제거하고 SHA256과 bash 구문 검사를 7개 원문에 적용했다. 다음 작업은 직전 예정된 읽기만 수행한다.
+
+## 2026-12-17 17:00 KST · [보드 실행과 Windows 전송 분리](archive/20261217-isp-default_KO.md)
+
+177b226 읽기 전송에서 Windows가 75초를 넘겼다. 이전 작업 4be3dd49e9f4를 재실행하지 않고 상태와 종료 로그를 회수한다. COM12 시작 확인 후 e850-wifi-recovery-reboot.py invoke(post=True)에서 TimeoutExpired. 보드 실패로 판정할 근거는 없으며 응답 JSON은 생성되지 않았다. R220 대역에서 불완전 STEP, 인수 비노출, 복원 확인. 사후 조회 건식 2개 최대 805자. WSL에서 e850-early-pair-ct54k0_e 20개 원본 대조, initramfs와 두 JSON만 변경. 새 목록 정렬·압축 JSON SHA256 28060cd346ad31e254f5eedf9fefb035a3e1988271698bbc613a35f22a2b183c. 실제 적용 전이다.

@@ -406,3 +406,164 @@ PY
 ### 16:58 KST 결과
 
 bb280dd의 이력 생성 오류를 실제 실행 전에 발견해 원문 두 개를 보완했다. 부팅 경로와 로그는 변경하지 않았다. R219. 빈 차분을 제거하고 SHA256과 bash 구문 검사를 7개 원문에 적용했다. 다음 작업은 직전 예정된 읽기만 수행한다.
+
+### 기존 20개 파일 목록과 새 3개 입력 검증
+
+WSL Ubuntu · SHA256 `0626b00646a2418d6e392cd50f8d9377ff48710d9338b429f9f70f45d2c6e733`
+
+```bash
+python3 -IB - <<'PY'
+from pathlib import Path as P
+import gzip,hashlib,json,zlib
+sha=lambda b:hashlib.sha256(b).hexdigest()
+root=P.home()/'.local/share/e850-evidence'
+old=root/'e850-early-pair-ct54k0_e'
+orig=(old/'target.json').read_bytes()
+assert sha(orig)=='63c600989a01f63a55a4215311fc8b596060aa33ea9b2116e951f077dbbf31c9'
+bootmap=json.loads(orig)
+assert len(bootmap)==20 and all(sha((old/'candidate'/name).read_bytes())==h for name,h in bootmap.items())
+name='trial-initramfs.cpio.gz'
+oldsha='b6609ba6744597ae3282eb03e1a06e6a01a3ba8a73ae2a49b09faf2023cd8643'
+assert bootmap[name]==oldsha
+data=(root/'e850-isp-fit-urmw0art'/name).read_bytes()
+assert len(data)==0x2a2f38 and sha(data)=='5b10bf2e3b08cc76ad36d19f49605c255d723b3110be4b7f8653ef53e4939a2d' and zlib.crc32(data)==0x376c5f52
+assert gzip.decompress(data)==gzip.decompress((root/'e850-isp-package-5asrm8e3'/name).read_bytes())
+changes={name:data}
+for doc in ('boot-identity.json','trial-boot-plan.json'):
+ b=(old/'candidate'/doc).read_bytes()
+ assert b.count(oldsha.encode())==b.count(b'8a763079')==1
+ changes[doc]=b.replace(oldsha.encode(),sha(data).encode()).replace(b'8a763079',b'376c5f52')
+ j=json.loads(changes[doc])
+ row=j[name] if name in j else j['load'][-1]
+ assert (row['bytes'],row['sha256'],row['crc32'])==(len(data),sha(data),'376c5f52')
+after={**bootmap,**{k:sha(v) for k,v in changes.items()}}
+assert sum(bootmap[k]!=v for k,v in after.items())==3
+print('MANIFEST',sha(json.dumps(after,sort_keys=True,separators=(',',':')).encode()),flush=True)
+print(json.dumps(bootmap,sort_keys=True))
+print(json.dumps({k:[len(b),sha(b)] for k,b in changes.items()}))
+PY
+```
+
+### 전송 중단 시 완전한 표지만 보존하는 시험
+
+WSL Ubuntu · SHA256 `0b34cb65ec16bc3236d8cafe95f1b98f61b346d6c6bc483abd1334a6f0854bf4`
+
+```bash
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","p=e850-isp-sparse-4be3dd49e9f4; journalctl -b -u \"$p\" -o cat --no-pager|grep -E '^(CHECK |RuntimeError|AssertionError|OSError)'|tail -4|cut -c1-170|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=END:/'; echo OBS=STATE:$(systemctl show \"$p\" -p ActiveState --value);echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ');echo OBS=FS:$(stat -f -c %S.%f.%a /boot); echo OBS=DU:$(pgrep -cx du||true)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+orig=helper.commands;query=preflight.QUERY
+def partial(*a,**kw):raise subprocess.TimeoutExpired(['powershell.exe','-EncodedCommand','private'],75,output=b'STEP=0:0\r\nOBS=SUM:32\r\nSTEP=1:0')
+helper.invoke=partial
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+assert res['rc']==124 and res['steps']==[(0,0)] and res['details']==['SUM:32'] and res['stop']=='WINDOWS_TRANSPORT:TimeoutExpired' and b'private' not in stdout
+assert helper.commands is orig and query==preflight.QUERY
+print('TIMEOUT_BOUNDARY_OK')
+PY
+```
+
+### 일반 SSH로 이전 작업 상태와 부팅 경로 확인
+
+WSL Ubuntu · SHA256 `4de944a309d52271f5aa0246b8f0ca8f7e7188baa7d344dba8dc29545fa2e4bc`
+
+```bash
+python3 -I - read <<'PY'
+from pathlib import Path as P
+import subprocess as s,hashlib,json,os,tempfile
+os.umask(0o077)
+ps=P('docs/archive/20261216-isp-tuning_KO.md').read_text().split('### Windows PowerShell 전송 3\n\n')[1].split('\n')[1:7]
+assert '0198dab5' in ps[-1]
+cfg=s.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command','\n'.join(ps+['Join-Path $d ssh_config'])],timeout=10,text=True).strip()
+assert cfg.endswith(r'\E850Remote\ssh_config') and '\n' not in cfg
+def ssh(script,data=None):
+ r=s.run(['ssh.exe','-F',cfg,'-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ClearAllForwardings=yes','e850',script],input=data,capture_output=True,timeout=130)
+ if r.returncode or r.stderr:raise RuntimeError((r.returncode,len(r.stderr)))
+ return r.stdout
+cmd="from pathlib import Path as P\nimport hashlib,os,subprocess as sp,re,shutil\nassert os.geteuid()==1000 and hashlib.sha256(P('/proc/sys/kernel/random/boot_id').read_text().strip().encode()).hexdigest()=='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'\nprint('SYSTEM',sp.check_output(['systemctl','is-system-running'],text=True).strip(),shutil.disk_usage('/boot').free)\np=sp.run(['systemctl','show','e850-isp-sparse-4be3dd49e9f4','-p','ActiveState','-p','ExecMainStatus','-p','Result','-p','LoadState'],capture_output=True,text=True,timeout=5)\nprint('JOB',p.returncode,*[v for v in p.stdout.splitlines() if re.fullmatch('[A-Za-z]+=[A-Za-z0-9-]+',v)])\nfor root in ['/boot','/opt']:\n for q in sorted(P(root).glob('e850-*')):\n  if not re.fullmatch('e850-[a-zA-Z0-9._-]+',q.name) or q.is_symlink() or not q.is_dir(): continue\n  try: n=sum(v.lstat().st_blocks*512 for v in q.rglob('*'))\n  except PermissionError: continue\n  if n>1024**2:print('ALLOC',q.name,n)\nprint('DU',sp.run(['pgrep','-xc','du'],capture_output=True).stdout.strip().decode())"
+compile(cmd,'GUI','exec')
+print(ssh('/usr/bin/python3 -IB -',cmd.encode()).decode('ascii'))
+PY
+```
+
+### COM12로 직전 작업 번호의 종료 기록만 회수
+
+WSL Ubuntu · SHA256 `4f94579346fbf938a53a6169a529ff19301837b6139da94f6a397b0290bddb5f`
+
+```bash
+set -e
+powershell.exe -NoProfile -NonInteractive -Command '$x=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {$_.InstanceId -match "VID_1D6B&PID_0104" -and $_.FriendlyName -match "\(COM12\)" -and $_.Status -eq "OK"});if($x.Count -ne 1 -or [IO.Ports.SerialPort]::GetPortNames() -notcontains "COM12"){ "ACM_NOT_READY";exit 4 };"ACM_READY"'
+python3 -I - pair live <<'PY'
+import runpy,hashlib,json,secrets,sys,re,subprocess,os
+from pathlib import Path
+os.umask(0o077)
+m=runpy.run_path('tools/functional-acceptance/e850-wifi-cold-observe.py')
+helper,preflight,port=m['load']()
+token=secrets.token_hex(6)
+boot='73786bdf1a0a4743a9b5a8adc8881256f3c23d5f70ca4a56f62156407eda262d'
+assert re.fullmatch('[0-9a-f]{64}',boot)
+guard='set -eu; test "$(id -u)" = 0 && test "$(cat /proc/1/comm)" = systemd && test "$(tr -d "\\n" </proc/sys/kernel/random/boot_id | sha256sum | cut -d" " -f1)" = '+boot+' && test "$(cat /sys/class/udc/13600000.dwc3/state)" = configured || exit 23; '
+extra=["test \"$(cat /sys/fs/ext4/mmcblk0p24/errors_count)\" = 0 && test \"$(cat /sys/kernel/debug/exynos-thermal/emul_call)\" = 0 || exit 32;set -- /sys/class/thermal/thermal_zone[0-9]*;test \"$#\" = 3 || exit 33;for p in \"$@\"; do t=$(cat \"$p/temp\");test \"$t\" -ge 5000 && test \"$t\" -lt 76000 && test \"$t\" -ne 10000 && test \"$(cat \"$p/mode\")\" = enabled || exit 34;echo OBS=TMU:$(cat \"$p/type\"):$t;done;echo OBS=ROOT:$(id -u):$(cat /sys/class/udc/13600000.dwc3/state)","p=e850-isp-sparse-4be3dd49e9f4; journalctl -b -u \"$p\" -o cat --no-pager|grep -E '^(CHECK |RuntimeError|AssertionError|OSError)'|tail -4|cut -c1-170|tr -c 'a-zA-Z0-9_./:\\n' '_'|sed 's/^/OBS=END:/'; echo OBS=STATE:$(systemctl show \"$p\" -p ActiveState --value);echo OBS=SPACE:$(df -k --output=avail /boot|tail -1|tr -d ' ');echo OBS=FS:$(stat -f -c %S.%f.%a /boot); echo OBS=DU:$(pgrep -cx du||true)"]
+lines=[];marks=[]
+for s in extra:
+ mark='WIFI_CHECK_'+token+'_'+str(len(marks))
+ marks.append(mark)
+ lines.append("( "+guard+s+" ); printf '\\n%s %s\\n' "+mark+' "$?"')
+for line in lines:
+ assert len(line.encode())<=1000
+ subprocess.run(['bash','-n','-c',line],check=True)
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+assert all(re.fullmatch(labels,s) for s in ['OBS=PIN:pin_0__gpa0-0__DAT_0x0_', 'OBS=state:b_peripheral','OBS=DONE0'])
+assert not any(re.fullmatch(labels,s) for s in ['OBS=', 'OBS=a\nx','bad=0'])
+assert len(marks)==len(extra) and len(set(marks))==len(marks)
+print('COUNT',len(marks),'MAX',max(map(len,lines)))
+if sys.argv[2]=='dry':sys.exit()
+labels=r'OBS=[A-Za-z0-9_.,:+/@=-]{1,320}'
+try:
+ rc,stdout,count=m['exchange'](helper,preflight,port,token,lines,marks,labels)
+except subprocess.TimeoutExpired as exc:
+ rc,count=124,len(lines)
+ stdout=(exc.stdout or b'').rpartition(b'\n')[0]+b'\nSTOP=WINDOWS_TRANSPORT:TimeoutExpired\n'
+res=preflight.parse(rc,stdout,count)
+res['details']=[s[4:] for s in stdout.decode('ascii','replace').splitlines() if re.fullmatch(labels,s)]
+res['rc']=rc
+p=Path.home()/'.local/share/e850-evidence'/('e850-platform-obs-'+token+'.json')
+with p.open('x') as f:json.dump(res,f,sort_keys=True,indent=2)
+print(p.name,hashlib.sha256(p.read_bytes()).hexdigest())
+print(rc,res['steps'],*res['details'],sep='\n')
+if rc or res['steps']!=[(i,0) for i in range(count)]:sys.exit(1)
+PY
+```
+
+### 17:00 KST 결과
+
+177b226 읽기 전송에서 Windows가 75초를 넘겼다. 이전 작업 4be3dd49e9f4를 재실행하지 않고 상태와 종료 로그를 회수한다. COM12 시작 확인 후 e850-wifi-recovery-reboot.py invoke(post=True)에서 TimeoutExpired. 보드 실패로 판정할 근거는 없으며 응답 JSON은 생성되지 않았다. R220 대역에서 불완전 STEP, 인수 비노출, 복원 확인. 사후 조회 건식 2개 최대 805자. WSL에서 e850-early-pair-ct54k0_e 20개 원본 대조, initramfs와 두 JSON만 변경. 새 목록 정렬·압축 JSON SHA256 28060cd346ad31e254f5eedf9fefb035a3e1988271698bbc613a35f22a2b183c. 실제 적용 전이다.
