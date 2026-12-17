@@ -1,5 +1,7 @@
 # E850-96 재현 빌드 구성 및 남은 합격 조건
 
+[독립 DC 시험](archive/20261217-independent-power_KO.md)은 Windows 로그인·유선망·Tailscale과 등록된 보드 Wi-Fi를 이용한다. 자동 Xfce 접속 뒤 사용자가 카메라 아이콘을 실행한다. 초기 3센서 후보 b6609ba6…는 시험 전이며 현재 기본 부팅본은 bf3c887b…다.
+
 [단독 점유·종료 감시](archive/20261217-isp-owner_KO.md)는 WSL 대역에서만 확인했다. 설치된 RAW 앱 287b3bef…를 유지하고 전용 ISP 서비스가 실측되기 전 두 아이콘을 함께 실행하지 않는다.
 
 [고정 광원과 중립 비교](archive/20261217-isp-fixed_KO.md)에서 기존 RAW 4장으로 밝기 상한 초과를 확인했다. 두 파일은 WSL 실험용이다. 실제 Xfce 앱의 RAW 색 변환은 CPU의 NumPy와 LUT를 사용한다. Mali-G52 OpenCL의 기존 연산 검증과 하드웨어 ISP 촬영은 별개다.
