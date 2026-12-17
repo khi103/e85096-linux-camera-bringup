@@ -1,6 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 10:11 KST)
+## 현재 재개 지점 (2026-12-17 10:19 KST)
+- 86b26e8 이후 [고정 광원과 중립 비교](archive/20261217-isp-fixed_KO.md)에서 기존 RAW 4장으로 밝기 상한 초과를 확인했다. 두 파일은 WSL 실험용이다. 실제 Xfce 앱의 RAW 색 변환은 CPU의 NumPy와 LUT를 사용한다. Mali-G52 OpenCL의 기존 연산 검증과 하드웨어 ISP 촬영은 별개다. 09cc3e40…와 d8ac4d82…의 WSL·QEMU 파서 통과. 실물 모듈의 보정 입력과 실측 광원, 복구가 가능한 시험 부팅 및 단독 감시를 확보하기 전에는 설치하지 않는다.
 
 - a57afe9 이후 [OV5647 초기 색 보정 후보](archive/20261217-isp-sirc_KO.md)는 5E9 기반의 WSL 실험 파일이다. 65개 구역 중 색 행렬·감마 일부와 별도 MCSC를 변경했다. 다른 센서의 자동 노출·화이트 밸런스·렌즈 자료가 남아 있어 설치 목록에서 제외한다. 656956 B d63e2df1… WSL·ARM64 QEMU 파서 통과, ISP 미가동. [정적 행렬 검색](archive/20261217-isp-mapping_KO.md) 대신 DDK의 직렬화 경로를 추적했다. 다음은 AE·AWB 및 렌즈 적용 경로 검토다.
 - e8bffde 이후 [ISP 기본값 시험](archive/20261217-isp-defaults_KO.md). 파일 생략은 MCSC 미선택으로 -EINVAL. MCSC만으로는 3AA 보정 호출이 없다. 공식 센서 간 단순 변환 4건 모두 원본과 불일치. N23 밝기 곡선 784 B는 프레임 제어용. e850-inactive-tonemap-9f4aov24 보존. 3AA·ISP 초기 입력 미확보, 보드 미적용.

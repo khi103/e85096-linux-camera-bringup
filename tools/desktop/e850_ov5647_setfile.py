@@ -99,3 +99,78 @@ def compose(donor, mcsc, source, kelvin):
         raise ValueError('MCSC entry')
     out[920+offset:920+offset+length] = mcsc
     return bytes(out)
+
+
+def _reference_grid(source):
+    """Achromatic sensitivity experiment only, full field with no crop.
+
+    Input cell centers are the 16 x 12 VC4 metering grid. Assume uniformly
+    spaced output nodes including the edges. Clamp to the nearest cell at
+    the boundary. The four planes deliberately share the luminance term.
+    """
+    import json
+    from pathlib import Path
+    from e850_ov5647_color import SOURCE_SHA256
+
+    raw = Path(source).read_bytes()
+    if sha256(raw).hexdigest() != SOURCE_SHA256:
+        raise ValueError('unexpected reference lens')
+    alsc = next(a['rpi.alsc'] for a in json.loads(raw)['algorithms'] if 'rpi.alsc' in a)
+    table, weight = alsc['luminance_lut'], alsc['luminance_strength']
+    if len(table) != 16*12 or not 0 <= weight <= 1:
+        raise ValueError('reference dimensions')
+
+    def sample(x, y):
+        x, y = min(15, max(0, x)), min(11, max(0, y))
+        a, b = min(14, int(x)), min(10, int(y))
+        dx, dy = x-a, y-b
+        i = 16*b+a
+        top = table[i]*(1-dx) + table[i+1]*dx
+        bottom = table[i+16]*(1-dx) + table[i+17]*dx
+        return 1 + weight*(top*(1-dy)+bottom*dy-1)
+
+    grid = [sample(x/2-0.5, y/2-0.5) for y in range(25) for x in range(33)]
+    base = min(grid)
+    codes = [round(v*128/base) for v in grid]
+    if min(codes) != 128 or max(codes) > 889:
+        raise ValueError('outside reference grid comparison')
+    return pack('<825H', *codes)
+
+
+def compose_fixed_light(donor, mcsc, source, *, neutral_control=False):
+    """Private, non-installable study of the DDK's setfile calibration path.
+
+    Assume a fixed-focus module without accessible FROM, at 4700 K. Do not
+    change the sensor AEC, DDK, runtime error handling or GRAS enable flags.
+    Absolute grid gains and signed residuals are different data types.
+    """
+    result = bytearray(compose(donor, mcsc, source, 4700))
+    color = reference_color(source, 4700)
+    r, g1, g2, b = color.gains
+    if g1 != g2 or g1 != 1 or not (1 <= r <= 2 and 1 <= b <= 2):
+        raise ValueError('unsupported fixed gains')
+    # Isolate PreCCM and gamma from the unmeasured lens and illuminant.
+    # Do not infer a white point from a non-calibration scene.
+    if type(neutral_control) is not bool:
+        raise ValueError('explicit boolean required')
+    if neutral_control:
+        gains = pack('<3H', 1024, 1024, 1024)
+        plane = pack('<H', 128)*825
+    else:
+        gains = pack('<3H', round(1024*r), 1024, round(1024*b))
+        plane = _reference_grid(source)
+    for i in range(2):
+        profile = 920 + i*SIZE
+        awb = profile+145016
+        source_flags = profile+179872+348
+        gras = profile+188700
+        if (result[source_flags:source_flags+3] != bytes((1, 1, 1)) or
+                result[awb+12] or unpack_from('<3H', result, awb+14) != (1024,)*3):
+            raise ValueError('unexpected donor calibration')
+        result[source_flags:source_flags+3] = bytes(3)
+        result[awb+8:awb+12] = pack('<2H', 1024, 1024)
+        result[awb+12] = 1
+        result[awb+14:awb+20] = gains
+        start = gras+2352
+        result[start:start+39600] = plane*24
+    return bytes(result)
