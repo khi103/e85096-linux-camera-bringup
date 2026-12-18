@@ -31,7 +31,7 @@ WSL Ubuntu에서 본인 전용 사본을 `less ~/.local/share/e850-evidence/e850
 
 ## U-Boot부터 전원 종료까지의 통합 기록
 
-**[03 통합 로그 전체 열기](evidence/03-OV5647-U-Boot-to-Power-down.txt)** · [카메라 준비](evidence/03-OV5647-U-Boot-to-Power-down.txt#L2286-L2287) · [시스템 기동 완료](evidence/03-OV5647-U-Boot-to-Power-down.txt#L2765) · [종료](evidence/03-OV5647-U-Boot-to-Power-down.txt#L3111)
+**[통합 로그 전체 열기](evidence/OV5647-U-Boot-to-Power-down.txt)** · [카메라 준비](evidence/OV5647-U-Boot-to-Power-down.txt#L2286-L2287) · [시스템 기동 완료](evidence/OV5647-U-Boot-to-Power-down.txt#L2765) · [종료](evidence/OV5647-U-Boot-to-Power-down.txt#L3111)
 
 12월 17일 기본 설정으로 재부팅했을 때 **RAW와 ISP를 모두 사용할 수 있는 상태까지** 확인했다. 실제 영상은 아래의 별도 촬영 기록에서 확인한다.
 
@@ -41,7 +41,7 @@ WSL Ubuntu에서 본인 전용 사본을 `less ~/.local/share/e850-evidence/e850
 | 최종 기본 설정의 기동과 종료 | [부팅 UART](evidence/ov5647-default-uart-20261217.log#L232) 및 아래 통합본 발췌. 공용 서비스와 두 아이콘이 준비되었다. [COM12와 PC 확인](archive/20261217-isp-vblank_KO.md#L2698)에서 모듈 77개, 실패 유닛 0개, 무선망과 원격 접속을 확인했다. |
 | DC 단독 부팅 뒤 두 아이콘 실행 | [ISP 영상 두 장과 절전 복귀](archive/20261217-isp-vblank_KO.md#L3350-L3363), [RAW 움직임과 X로 닫은 뒤의 상태](archive/20261217-isp-vblank_KO.md#L3542-L3544). 이때 UART는 분리되어 있었다. 이 부팅에서 RAW의 추가 fps 표본은 얻지 못했다. |
 
-### 03 통합본에서 발췌한 실제 메시지
+### 통합본에서 발췌한 실제 메시지
 
 다음은 통합본의 1300, 2216, 2286, 2287, 2765, 3058, 3111행이다. 표시가 없는 행은 UART, `[J]`는 systemd 저널이다. [공용 서비스](../tools/desktop/e850-isp.py#L450)가 요청을 기다릴 때 `CAMERA_READY`가 출력된다. [아이콘 설치 유닛](../tools/desktop/e850-isp-icon@.service#L12-L13)이 RAW와 ISP 아이콘을 함께 설치한다. 이 구성에서는 이전 전용 서비스의 `Skipped due to 'exec-condition'`이 함께 나타난다.
 
@@ -57,7 +57,7 @@ WSL Ubuntu에서 본인 전용 사본을 `less ~/.local/share/e850-evidence/e850
 
 ### 기록 범위와 원본 보관
 
-[통합본](evidence/03-OV5647-U-Boot-to-Power-down.txt)은 3,114행의 일반 텍스트다. 편집자가 추가했던 종료 설명 한 행을 삭제했다. 2961행에서 로그 쓰기용 비밀값 한 곳만 제외했다. 개인 계정과 기기 식별 정보가 포함되어 있다. 비공개 저장소에서만 열람하고 외부 공유에는 위 발췌와 비식별 UART 기록을 사용한다.
+[통합본](evidence/OV5647-U-Boot-to-Power-down.txt)은 3,114행의 일반 텍스트다. 편집자가 추가했던 종료 설명 한 행을 삭제했다. 2961행에서 로그 쓰기용 비밀값 한 곳만 제외했다. 개인 계정과 기기 식별 정보가 포함되어 있다. 비공개 저장소에서만 열람하고 외부 공유에는 위 발췌와 비식별 UART 기록을 사용한다.
 
 - [수집기](archive/20261217-isp-vblank_KO.md#L2528-L2537)가 초기 부팅 조건을 확인하고 10초와 45초를 추가 수신했다. 53.655414초는 이 파일의 마지막 부팅 UART 메시지 시각이다. 기동 완료 시각은 systemd의 44.653초다.
 - 보관한 eMMC 사본에서 같은 부팅 ID의 저널 2개를 찾아 2,990건을 읽었다. UART와 중복되는 2,398건을 한 번만 표시하고 592건에 `[J]`를 붙였다. 첫 번째 시각은 저널의 단조 시각이고, 두 번째는 기록된 경우에 한해 커널 원본 시각이다. 서로 다른 시계의 인접 행 순서는 근사다.

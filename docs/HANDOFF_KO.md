@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
 ## 현재 재개 지점 (2026-12-18 16:19 KST)
-- [03 통합 로그 TXT](evidence/03-OV5647-U-Boot-to-Power-down.txt)에서 종료 설명 행을 삭제했다. 3111행에 `Power down`, 3114행에 UART 마지막 조각이 있다. 2961행에서 로그 쓰기용 비밀값 한 곳만 제외했다. 개인 계정과 기기 식별 정보가 포함되어 있다. 외부에 게시하지 않는다. [RAW·ISP 실측](REPORT_EVIDENCE_KO.md#u-boot부터-전원-종료까지의-통합-기록)과 `v1.0.0`은 그대로다.
+- [통합 로그 TXT](evidence/OV5647-U-Boot-to-Power-down.txt)에서 종료 설명 행을 삭제했다. 3111행에 `Power down`, 3114행에 UART 마지막 조각이 있다. 2961행에서 로그 쓰기용 비밀값 한 곳만 제외했다. 개인 계정과 기기 식별 정보가 포함되어 있다. 외부에 게시하지 않는다. [RAW·ISP 실측](REPORT_EVIDENCE_KO.md#u-boot부터-전원-종료까지의-통합-기록)과 `v1.0.0`은 그대로다.
 - [d194a8a](https://github.com/khi103/e85096-linux-camera-bringup/commit/d194a8a86d9a62dfd6286d60b7d41b20926e828c)에서 Xfce용 e850-nv12.so만 0644로 고치고 PC 이미지를 재생성했다. 일반 계정의 ARM64 시험에서 구본의 Permission denied를 재현하고 수정본의 실제 로드와 NV12 세 색 변환을 확인했다. 데스크톱 12개와 관리자 전용 4개를 검사했다. 기존 정상 보드에 권한 변경이나 재설치를 하지 않는다.
 - [실측 구성과 설치 준비](../release/ov5647/README.md) PC 설치본 조립과 확인을 마쳤다. [실습 절차](START_HERE_KO.md), [전체 구성](RELEASE_COMPOSITION_KO.md), [설치](../release/ov5647/INSTALL_KO.md), [첫 등록](../release/ov5647/REMOTE_KO.md)을 연결했다. 기존 실기 결과를 유지하고 새 보드에 쓰지 않았다.
 - [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 원본 보존 직후의 RAM 검증 부팅을 종료하고 74bba0b에서 사용자가 다시 POWER로 기존 Debian 및 원격 GUI 복귀를 확인했다. 실제 전원과 케이블은 다음 동작 전에 확인한다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
