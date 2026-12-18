@@ -2,7 +2,7 @@
 
 U-Boot가 설치된 WinLink E850-96에 Debian 12 ARM64를 구축하고 유선 Windows PC에서 OV5647 실시간 컬러 영상을 보는 프로젝트입니다.
 
-**[실습 가이드 시작](docs/START_HERE_KO.md)** · [전체 구성과 원본 출처](docs/RELEASE_COMPOSITION_KO.md) · [부팅 UART 로그](docs/evidence/ov5647-default-uart-20261217.log#L232)
+**[실습 가이드 시작](docs/START_HERE_KO.md)** · [전체 구성과 원본 출처](docs/RELEASE_COMPOSITION_KO.md) · [부팅 UART 로그](docs/evidence/ov5647-default-uart-20261217.log#L232) · [U-Boot부터 종료까지의 기록과 RAW·ISP 실측](docs/REPORT_EVIDENCE_KO.md#u-boot부터-전원-종료까지의-통합-기록)
 
 ## 처음 설치하는 경우
 

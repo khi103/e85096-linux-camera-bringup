@@ -29,6 +29,39 @@ WSL Ubuntu에서 본인 전용 사본을 `less ~/.local/share/e850-evidence/e850
 | 134191 | `OV5647 ISP modules selected for this boot` |
 | 134292 | `Handing PID1 to /sbin/init` |
 
+## U-Boot부터 전원 종료까지의 통합 기록
+
+12월 17일 기본 설정으로 재부팅했을 때 **RAW와 ISP를 모두 사용할 수 있는 상태까지** 확인했다. 실제 영상은 아래의 별도 촬영 기록에서 확인한다.
+
+| 확인한 내용 | 증거 |
+| --- | --- |
+| ISP와 RAW의 프레임 수 및 표시 성능 | [18:26 실측](archive/20261217-isp-vblank_KO.md#L2131-L2133). 기본 부팅 전환 직전 ISP 643쌍과 Xfce 418회 표시, 종료 후 RAW 62쌍과 Xfce 60회 표시를 측정했다. 각각 19.83 fps와 19.60 fps다. |
+| 최종 기본 설정의 기동과 종료 | [부팅 UART](evidence/ov5647-default-uart-20261217.log#L232) 및 아래 통합본 발췌. 공용 서비스와 두 아이콘이 준비되었다. [COM12와 PC 확인](archive/20261217-isp-vblank_KO.md#L2698)에서 모듈 77개, 실패 유닛 0개, 무선망과 원격 접속을 확인했다. |
+| DC 단독 부팅 뒤 두 아이콘 실행 | [ISP 영상 두 장과 절전 복귀](archive/20261217-isp-vblank_KO.md#L3350-L3363), [RAW 움직임과 X로 닫은 뒤의 상태](archive/20261217-isp-vblank_KO.md#L3542-L3544). 이때 UART는 분리되어 있었다. 이 부팅에서 RAW의 추가 fps 표본은 얻지 못했다. |
+
+### 03 통합본에서 발췌한 실제 메시지
+
+다음은 통합본의 1300, 2216, 2286, 2287, 2765, 3058, 3111행이다. 표시가 없는 행은 UART, `[J]`는 systemd 저널이다. [공용 서비스](../tools/desktop/e850-isp.py#L450)가 요청을 기다릴 때 `CAMERA_READY`가 출력된다. [아이콘 설치 유닛](../tools/desktop/e850-isp-icon@.service#L12-L13)이 RAW와 ISP 아이콘을 함께 설치한다. 이 구성에서는 이전 전용 서비스의 `Skipped due to 'exec-condition'`이 함께 나타난다.
+
+```text
+[   13.312017] [3:        busybox:    1] [stage1-storage] OV5647 ISP modules selected for this boot
+[J] [  32.029303] [           ] journal systemd | Started e850-isp@e850.service - E850 local OV5647 RAW and ISP capture for e850.
+[J] [  33.097181] [           ] journal systemd | Finished e850-isp-icon@e850.service - Install local OV5647 RAW and ISP launchers for e850.
+[J] [  33.152417] [           ] stdout python3 | CAMERA_READY 2077
+[J] [  44.653169] [           ] journal systemd | Startup finished in 13.156s (kernel) + 31.496s (userspace) = 44.653s.
+[J] [ 214.056937] [           ] driver systemd-journald | Journal stopped
+[  214.749423] [0:systemd-shutdow:    1] reboot: Power down
+```
+
+### 기록 범위와 원본 보관
+
+[03 통합본의 암호화 사본](evidence/03-OV5647-U-Boot-to-Power-down.txt.gpg)은 3,115행이다. 식별 정보와 로그 쓰기용 비밀값이 포함되어 파일 전체를 암호화했다. 복호화한 내용은 WSL의 `03-OV5647-U-Boot-to-Power-down.txt`와 바이트 단위로 같다. 개인 키 파일은 저장소에 포함하지 않는다.
+
+- [수집기](archive/20261217-isp-vblank_KO.md#L2528-L2537)가 초기 부팅 조건을 확인하고 10초와 45초를 추가 수신했다. 53.655414초는 이 파일의 마지막 부팅 UART 메시지 시각이다. 기동 완료 시각은 systemd의 44.653초다.
+- 보관한 eMMC 사본에서 같은 부팅 ID의 저널 2개를 찾아 2,990건을 읽었다. UART와 중복되는 2,398건을 한 번만 표시하고 592건에 `[J]`를 붙였다. 첫 번째 시각은 저널의 단조 시각이고, 두 번째는 기록된 경우에 한해 커널 원본 시각이다. 서로 다른 시계의 인접 행 순서는 근사다.
+- 종료 UART는 212.573938초에 시작했다. 두 UART 구간 사이에는 저널에 남은 기록만 있다. 원본 UART의 2,452행과 종료 파일의 63행을 보존했다. 종료 파일의 마지막 줄은 `Power down` 이후 수신 중간에 끝난 조각이다. 이 통합본은 전체 시간의 연속 UART 수신을 증명하지 않는다.
+- [실험 이력](EXPERIMENT_LOG.md)에 대조 방법과 SHA-256을 기록했다. 보고서에는 위 발췌와 비식별 UART 기록을 사용한다.
+
 ## 영상과 기능별 측정 이력
 
 [최종 OV5647 독립 실측](archive/20261217-isp-vblank_KO.md)에서 사용자 POWER 한 번, USB 미연결, PC 자동 VNC, 14개 활성 유닛, ISP 컬러 화면 2장, RAW 움직임과 직접 닫기, 양쪽 절전 복귀를 확인했다. 18:40 KST WSL e850-dc-isp-ghyc76qf/xfce-first.png 및 xfce-final.png, metrics.json을 보존했다. 새 RAW 스크린샷·fps는 사용자가 관측 중 창을 닫아 없다. 동일 코드의 21초 통합 시험에서 ISP 19.830 fps, RAW 19.597 fps였다. 독립 POWER와 케이블 연결 시험 수치를 섞지 않는다.
