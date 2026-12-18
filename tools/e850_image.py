@@ -626,7 +626,7 @@ def inspect_ext4(tmp, ident, image):
                image, cwd=temp, err=subprocess.PIPE)
         need(regular(cap) and cap.read_bytes() == api["PING_CAP"], "ping 권한 재검사")
     expected = json.loads((tmp / "out/installed-files.json").read_text())
-    extra = {"etc/fstab": ("file", 0o644), "etc/shadow": ("file", None),
+    extra = {"": ("dir", 0o755), "etc/fstab": ("file", 0o644), "etc/shadow": ("file", None),
              "etc/machine-id": ("file", 0o644), "etc/passwd": ("file", 0o644),
              "usr/bin/sudo": ("file", 0o4755), "usr/bin/ping": ("file", 0o755),
              "usr/lib/systemd/systemd": ("file", 0o755),
@@ -646,7 +646,7 @@ def inspect_ext4(tmp, ident, image):
     need(all(type(v[1]) is int or k == "etc/shadow" for k, v in expected.items()),
          "검사 권한 누락")
     paths = sorted(expected)
-    commands = ["stat /" + inside(path) for path in paths]
+    commands = ["stat /" + inside(path) if path else "stat /" for path in paths]
     copied = {name: "item-%04d" % n for n, name in enumerate(paths) if expected[name][0] == "file"}
     commands += ["dump /" + name + " " + dest for name, dest in copied.items()]
     # Never put credential content or raw board data in a log.
@@ -659,6 +659,7 @@ def inspect_ext4(tmp, ident, image):
         parts = run.stdout.decode().split("debugfs: ")[1:]
         need(len(parts) == len(commands), "debugfs 응답 개수")
         issues = []
+        modes, acls = {}, set()
         for path, part in zip(paths, parts):
             kind, mode, pin = expected[path]
             need(part.startswith("stat /" + path + "\n"), "이미지 응답 " + path)
@@ -668,6 +669,9 @@ def inspect_ext4(tmp, ident, image):
                  "link": "symlink"}[kind], "항목 종류 " + path)
             actual_mode = int(fields[2], 8)
             owner, group = int(uid[1]), int(uid[2])
+            modes[path] = (kind, actual_mode)
+            if "File ACL: 0\n" not in part or "system.posix_acl_" in part:
+                acls.add(path)
             if path == "etc/shadow":
                 need(owner == 0 and group == int((tree / "etc/group").read_text().split(
                      "\nshadow:x:")[1].split(":")[0]) and actual_mode in (0o600, 0o640),
@@ -683,7 +687,11 @@ def inspect_ext4(tmp, ident, image):
             elif kind == "link":
                 if 'Fast link dest: "' + pin + '"' not in part:
                     issues.append("링크 불일치 " + path)
+        protected = api["check_desktop_access"](modes)
+        need(acls.isdisjoint(protected) and "" not in acls, "Xfce/ISP 경로의 ACL 확인 필요")
         need(not issues, "이미지 대조 %d건 오류 " % len(issues) + " | ".join(issues[:20]))
+    print("DESKTOP_ACCESS_OK", len(api["DESKTOP_FILES"]), "CAPTURE_PRIVATE",
+          len(api["CAPTURE_FILES"]), flush=True)
     print("EXT4_READBACK_OK", len(expected), "FILES", len(copied), flush=True)
 
 

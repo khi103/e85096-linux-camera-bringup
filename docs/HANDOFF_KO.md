@@ -1,6 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-17 21:56 KST)
+## 현재 재개 지점 (2026-12-18 10:37 KST)
+- 179461f에서 만든 개인 설치본은 ISP 표시 라이브러리가 root:root 0600이라 신규 설치에 사용하지 않는다. 기존 정상 보드와 DVS는 변경하지 않는다. 692b52d 기준으로 배포 코드와 역할별 검사 R246을 수정하고 중간 tar를 검증했다. 다음은 같은 입력으로 PC 이미지 재조립과 ARM64 일반 계정 검증이다.
 - [실측 구성과 설치 준비](../release/ov5647/README.md) PC 설치본 조립과 확인을 마쳤다. [실습 절차](START_HERE_KO.md), [전체 구성](RELEASE_COMPOSITION_KO.md), [설치](../release/ov5647/INSTALL_KO.md), [첫 등록](../release/ov5647/REMOTE_KO.md)을 연결했다. 기존 실기 결과를 유지하고 새 보드에 쓰지 않았다.
 - [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 원본 보존 직후의 RAM 검증 부팅을 종료하고 74bba0b에서 사용자가 다시 POWER로 기존 Debian 및 원격 GUI 복귀를 확인했다. 실제 전원과 케이블은 다음 동작 전에 확인한다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
 - [증거 자료](REPORT_EVIDENCE_KO.md). UART 원본과 Minicom 구간은 WSL 개인 보관소에 있고 사용자 촬영 사진은 사용자가 보유한다. 원본·키·장치 고유값은 공개하지 않는다.

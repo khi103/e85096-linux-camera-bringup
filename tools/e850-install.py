@@ -328,8 +328,11 @@ def populate(root, paths, debs, system, cams):
         add_bytes(root, "initramfs/" + name, data, 0o755 if name == "bin/busybox" else 0o644)
     isp = root / "rootfs/opt/e850-isp"
     for name, data in cams.items():
-        if name.endswith((".bin", ".so")):
-            add_bytes(isp, ("firmware/" if name.endswith(".bin") else "") + name, data, 0o600)
+        if name.endswith(".bin"):
+            add_bytes(isp, "firmware/" + name, data, 0o600)
+        elif name.endswith(".so"):
+            # Xfce loads only the display converter. The capture service runs as root.
+            add_bytes(isp, name, data, 0o644 if name == "e850-nv12.so" else 0o600)
         elif not name.endswith(".service"):
             add_bytes(isp, name, data)
     # The active broker owns both sockets. An older module pair can only pass
@@ -345,6 +348,36 @@ def populate(root, paths, debs, system, cams):
     return {"system_packages": sorted(system), "services": chosen,
             "wifi_sha256": digest, "camera_files": len(cams),
             "status": "HOST_PAYLOAD", "target_writes": False}
+
+
+DESKTOP_FILES = (
+    "usr/local/bin/e850-desktop.py", "usr/local/bin/e850-xfce.py",
+    "opt/e850-camera/install-icon.py", "opt/e850-camera/OV5647.desktop",
+    "opt/e850-camera/e850-preview.py", "opt/e850-isp/install-icon.py",
+    "opt/e850-isp/OV5647-ISP.desktop", "opt/e850-isp/e850-preview.py",
+    "opt/e850-isp/e850-nv12.so", "opt/e850-power/install-icon.py",
+    "opt/e850-power/PowerOff.desktop", "opt/e850-power/e850-power.py",
+)
+CAPTURE_FILES = (
+    "opt/e850-isp/isp.so", "opt/e850-isp/firmware/is_lib.bin",
+    "opt/e850-isp/firmware/is_rta.bin", "opt/e850-isp/firmware/setfile_ov5647.bin",
+)
+
+
+def check_desktop_access(entries, prefix=""):
+    # Check the installed root:root modes, not os.access() as the staging user.
+    required = {name: ("file", 0o644) for name in DESKTOP_FILES}
+    for name in DESKTOP_FILES:
+        for parent in PurePosixPath(name).parents:
+            if parent.parts:
+                required[str(parent)] = ("dir", 0o755)
+    required["opt/e850-isp/firmware"] = ("dir", 0o700)
+    required.update({name: ("file", 0o600) for name in CAPTURE_FILES})
+    for name, (kind, mode) in required.items():
+        entry = entries.get(prefix + name)
+        need(entry and tuple(entry[:2]) == (kind, mode),
+             f"Xfce/ISP 설치 권한 /{name} expected {kind} {mode:04o}")
+    return required.keys()
 
 
 def catalog(root):
@@ -367,6 +400,7 @@ def catalog(root):
             need(mode in (0o600, 0o644, 0o755), "파일 권한 " + name)
             with p.open("rb") as src:
                 result[name] = ["file", mode, hashlib.file_digest(src, "sha256").hexdigest()]
+    check_desktop_access(result, "rootfs/")
     return result
 
 
