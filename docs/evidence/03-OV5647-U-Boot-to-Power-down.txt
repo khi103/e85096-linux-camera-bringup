@@ -3111,5 +3111,4 @@ Starting kernel ...
 [  214.749423] [0:systemd-shutdow:    1] reboot: Power down
 [  214.753721]I[1:      swapper/1:    0] debug-snapshot dss: core register saved(CPU:1)
 [  214.761405]I[1:      swapper/1:    0] DSU: NO Error: [NUM:0][ERXSTATUS_EL1:0x00000000000000]
-===== 종료 UART는 Power down 기록 후 마지막 줄 도중 수집이 끝났습니다. 아래는 남아 있는 마지막 조각입니다. =====
 [  214.76
