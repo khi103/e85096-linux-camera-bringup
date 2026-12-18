@@ -31,6 +31,8 @@ WSL Ubuntu에서 본인 전용 사본을 `less ~/.local/share/e850-evidence/e850
 
 ## U-Boot부터 전원 종료까지의 통합 기록
 
+**[03 통합 로그 전체 열기](evidence/03-OV5647-U-Boot-to-Power-down.txt)** · [카메라 준비](evidence/03-OV5647-U-Boot-to-Power-down.txt#L2286-L2287) · [시스템 기동 완료](evidence/03-OV5647-U-Boot-to-Power-down.txt#L2765) · [종료](evidence/03-OV5647-U-Boot-to-Power-down.txt#L3111)
+
 12월 17일 기본 설정으로 재부팅했을 때 **RAW와 ISP를 모두 사용할 수 있는 상태까지** 확인했다. 실제 영상은 아래의 별도 촬영 기록에서 확인한다.
 
 | 확인한 내용 | 증거 |
@@ -55,7 +57,7 @@ WSL Ubuntu에서 본인 전용 사본을 `less ~/.local/share/e850-evidence/e850
 
 ### 기록 범위와 원본 보관
 
-[03 통합본의 암호화 사본](evidence/03-OV5647-U-Boot-to-Power-down.txt.gpg)은 3,115행이다. 식별 정보와 로그 쓰기용 비밀값이 포함되어 파일 전체를 암호화했다. 복호화한 내용은 WSL의 `03-OV5647-U-Boot-to-Power-down.txt`와 바이트 단위로 같다. 개인 키 파일은 저장소에 포함하지 않는다.
+[통합본](evidence/03-OV5647-U-Boot-to-Power-down.txt)은 3,115행의 일반 텍스트다. 원본의 행 번호와 줄바꿈을 유지하고 2961행의 로그 쓰기용 비밀값 한 곳만 `[LOG_WRITE_ID_REMOVED]`로 바꾸었다. 개인 계정, 기기 및 네트워크 식별 정보가 남아 있어 이 파일은 비공개 저장소 안에서만 열람한다. 외부 공유에는 위 발췌와 비식별 UART 기록을 사용한다.
 
 - [수집기](archive/20261217-isp-vblank_KO.md#L2528-L2537)가 초기 부팅 조건을 확인하고 10초와 45초를 추가 수신했다. 53.655414초는 이 파일의 마지막 부팅 UART 메시지 시각이다. 기동 완료 시각은 systemd의 44.653초다.
 - 보관한 eMMC 사본에서 같은 부팅 ID의 저널 2개를 찾아 2,990건을 읽었다. UART와 중복되는 2,398건을 한 번만 표시하고 592건에 `[J]`를 붙였다. 첫 번째 시각은 저널의 단조 시각이고, 두 번째는 기록된 경우에 한해 커널 원본 시각이다. 서로 다른 시계의 인접 행 순서는 근사다.
