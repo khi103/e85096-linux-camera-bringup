@@ -6017,3 +6017,20 @@ R245. 기존 문서와 초기 셸 도구에서 Fastboot 고유값 53곳을 확�
 OV5647-ISP.desktop → e850-preview.py --isp → isp → convert_frame → ctypes.CDLL은 e850 계정으로 동작한다. e850-isp@.service → e850-isp.py의 검사와 ctypes.CDLL은 root로 isp.so를 연다. 표시 라이브러리만 0644로 변경했다. 관리자 전용 4개는 0600, firmware 디렉터리는 0700이다. R246에서 사용자 파일, 상위 디렉터리와 전용 경로를 검사한다. tools/e850-install.py SHA-256 77756c03553a32861c3c114fed135dfdf29c5057279300c736a9a1178242d8a6, tools/e850_image.py 5e6641b18af701357624018dae177e9b33667f98e2c3cbf311e7cc08ae5d0386.
 
 WSL Ubuntu에서 기존 목록 거부, 표시 파일 모드만 고친 목록 2개 경로 허용, 24개 항목 각각 잘못된 모드·누락·링크 대체 72개 거부. 실제 prepare --offline은 INPUTS_OK 401, CAMERA_MATCH 15, HOST_PAYLOAD 294492160 B SHA-256 05800ff18023d2536cd16d0207dad676ded5fb6cd349ee33d1eb45069eb92673. 이는 중간 tar 검사다. 다음 단계는 검증된 통합 커널과 Debian, Arm 원본을 사용한 PC 이미지 재조립이다. 보드 또는 DVS에 접근하지 않았다.
+
+## 2026-12-18 10:39~10:49 KST · d194a8a 이미지 재조립 및 비관리자 표시 변환 시험
+
+WSL Ubuntu에서 [구현 d194a8a86d9a62dfd6286d60b7d41b20926e828c](https://github.com/khi103/e85096-linux-camera-bringup/commit/d194a8a86d9a62dfd6286d60b7d41b20926e828c)의 `python3 -IB tools/e850-install.py image --work "$work" --offline --kernel-dir "$kernel" --mali "$mali"`를 사용했다. 각각 401개 입력과 Debian tar를 보유한 작업 디렉터리, 검증한 통합 커널 빌드, 개인 보유 Arm 원본을 지정했다. 신규 환경의 취득 및 조립 방법은 [처음 설치하기](START_HERE_KO.md)에 있다.
+
+- DPKG_TREE_OK 375, DEBIAN_TREE_OK 29620, GPU_PRIVATE_RUNTIME 5 LINKS 10 DRM_OK, MODULES_VERIFIED 77, INITRAMFS_OK 131 2674593, FACTORY_ACCOUNT_AND_UNITS_OK 14. 이전 설치 목록 528항목과 비교해 표시 라이브러리 모드와 재생성한 initramfs의 해시만 달랐다. module-build.json은 동일했다. initramfs SHA-256 `f1df2bb0e42ebf27a4081efa87aa03ed704ea04fa97be0be40a8e3242290d680`, verify 및 boot의 길이 `0x28cfa1`을 확인했다.
+- DESKTOP_ACCESS_OK 12 CAPTURE_PRIVATE 4, EXT4_READBACK_OK 555 FILES 325 (루트 포함), e2fsck -fn 5단계 통과. sparse 127개 청크에서 3 GiB를 복원해 일치했다. HOST_IMAGE_OK, TARGET_INSTALL_NOT_RUN. SHA256SUMS 10개 일치, PC에서 HOST_REFERENCE_OK 192, UART_NOT_OPENED. 새 읽기 기준표는 같은 조립본에만 해당한다.
+- `e850-ov5647.ext4` 3,221,225,472 B SHA-256 `e51d0a0534b8cb9e743652e74a22219fd5ff5d6283a2a876bfe5aacfa2c5fbd6`, `e850-ov5647.simg` 1,051,195,192 B `8b15da5b3b6fdd137787a04ecbf9fa5247da0aa4cfe9f8f03fd1ce0d70f5cff9`, `rootfs-readback.tsv` `1400f4e75f02ef515704c3045b1b98d8d4e88b3028e563747858824f735a5bb0`. 같은 WSL 파일시스템에서 별도 개인 폴더로 이동하고 12+1개 파일의 장치, inode, 길이, 수정 시각, 소유자와 0600을 확인했다. 구본 보존. 민감한 초기 암호와 라이선스 제한 파일을 포함한 설치본은 GitHub에 넣지 않았다.
+
+### 실제 ARM64 사용자 공간 시험 (PC, 센서 미사용)
+
+두 ext4에서 debugfs 읽기 전용으로 ARM64 Python 3.11과 필요한 라이브러리, 표시 프로그램 및 변환기를 추출했다. 임시 chroot에서 `--userspec=1000:1000 --groups=1000`과 `qemu-aarch64-static`으로 `e850-preview.py`의 `convert_frame(..., False)`를 실행했다. 전용 파일 4개는 실물 ext4에서 메타데이터를 검사하고 chroot에는 같은 모드의 빈 대체 파일만 두었다. 두 경우 모두 이 파일들의 읽기가 거부됐다.
+
+1. 179461f의 0600은 READ False, ctypes.CDLL에서 Permission denied 재현. d194a8a의 0644는 READ True, 쓰기는 불가하고 라이브러리 로드 성공.
+2. 첫 출력 비교에서 시험 코드가 헤더의 LF를 두 문자로 구성해 실패했다. R247에 따라 기대 바이트만 수정했다. 640×480 전체에 (Y,U,V)=(0,128,128), (255,128,128), (76,85,255)를 넣어 헤더와 매 화소 RGB가 각각 (0,0,0), (255,255,255), (254,0,0)임을 확인했다. 1바이트 짧은 입력도 거부했다. 최종 `CDLL_OK NV12_RGB_OK 3x640x480 SHORT_FRAME_REJECTED`.
+3. 보고서의 독립 판독기에서 구본 거부, 신본 12/12와 전용 4개, 상위 경로 7개 일치. 배포 자료 401개, 소스 변경 경로 93개, 심벌 15,329개 및 부팅 설정 대조. 문서 명령을 작성하던 임시 셸에서 내부 PY 표식과 종료 표식이 겹쳐 고유 표식으로 바꿨다. 첫 조판은 제한된 환경에서 종료 코드 1, 별도 임시 프로필로 허용된 환경에서 재변환해 본문 검사를 통과했다.
+4. 확인 범위는 PC 조립과 사용자 공간 변환이다. 실물 설치, 부팅, 새로운 촬영이나 DVS 조작은 하지 않았다. 기존 보드의 Xfce 및 독립 부팅 실측은 종전 근거를 사용한다.

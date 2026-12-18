@@ -131,6 +131,10 @@ WSL 비공개 e850-cam-qos-3l24cm42는 기본 부팅 31208d08…에서 변경된
 
 ## PC 설치 파일 확인 근거
 
+2026-12-18 KST. [수정 조립 코드](https://github.com/khi103/e85096-linux-camera-bringup/commit/d194a8a86d9a62dfd6286d60b7d41b20926e828c)의 `e850-ov5647.ext4`와 `e850-ov5647.simg`를 대조했다. 표시 파일의 내용은 동일하다. root 소유 0600이던 구본은 Xfce 계정에서 열리지 않았고, 0644인 수정본은 실제 ARM64 Python으로 로드하고 640×480 시험 영상 3개의 모든 픽셀을 변환했다. [실험 기록](EXPERIMENT_LOG.md)에서 PC 검증과 실기 촬영을 구분한다. 관리자 전용 파일 4개는 0600을 유지했다.
+
+### 과거 PC 조립본 (신규 설치 사용 금지)
+
 2026-12-17 21:37~21:39 KST. [179461f 조립 코드](https://github.com/khi103/e85096-linux-camera-bringup/tree/179461fcb994b6c5b64cf42f059ef544d00458fb)와 [d6772d8 검사 기록](https://github.com/khi103/e85096-linux-camera-bringup/commit/d6772d8813c51150a04dd56aa275e1f891bfefb2)을 사용한다. 파일별 해시는 [실험 로그](EXPERIMENT_LOG.md)에 있다.
 
 | 비공개 자료 | 조건과 결과 | 보고서 활용 |

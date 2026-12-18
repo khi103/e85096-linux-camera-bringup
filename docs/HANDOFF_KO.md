@@ -1,7 +1,7 @@
 # E850-96 Bring-up: 최신 체크포인트
 
-## 현재 재개 지점 (2026-12-18 10:37 KST)
-- 179461f에서 만든 개인 설치본은 ISP 표시 라이브러리가 root:root 0600이라 신규 설치에 사용하지 않는다. 기존 정상 보드와 DVS는 변경하지 않는다. 692b52d 기준으로 배포 코드와 역할별 검사 R246을 수정하고 중간 tar를 검증했다. 다음은 같은 입력으로 PC 이미지 재조립과 ARM64 일반 계정 검증이다.
+## 현재 재개 지점 (2026-12-18 10:49 KST)
+- [d194a8a](https://github.com/khi103/e85096-linux-camera-bringup/commit/d194a8a86d9a62dfd6286d60b7d41b20926e828c)에서 Xfce용 e850-nv12.so만 0644로 고치고 PC 이미지를 재생성했다. 일반 계정의 ARM64 시험에서 구본의 Permission denied를 재현하고 수정본의 실제 로드와 NV12 세 색 변환을 확인했다. 데스크톱 12개와 관리자 전용 4개를 검사했다. 기존 정상 보드에 권한 변경이나 재설치를 하지 않는다.
 - [실측 구성과 설치 준비](../release/ov5647/README.md) PC 설치본 조립과 확인을 마쳤다. [실습 절차](START_HERE_KO.md), [전체 구성](RELEASE_COMPOSITION_KO.md), [설치](../release/ov5647/INSTALL_KO.md), [첫 등록](../release/ov5647/REMOTE_KO.md)을 연결했다. 기존 실기 결과를 유지하고 새 보드에 쓰지 않았다.
 - [최종 ISP·RAW와 기본 부팅 기록](archive/20261217-isp-vblank_KO.md), [실험 기록](EXPERIMENT_LOG.md), [원본을 비식별 처리한 UART 로그](evidence/ov5647-default-uart-20261217.log#L232). 29d7031의 재부팅과 8d700b8의 DC 단독 부팅은 별도다. 원본 보존 직후의 RAM 검증 부팅을 종료하고 74bba0b에서 사용자가 다시 POWER로 기존 Debian 및 원격 GUI 복귀를 확인했다. 실제 전원과 케이블은 다음 동작 전에 확인한다. 자료 정리를 위해 통과한 시험을 반복하지 않는다.
 - [증거 자료](REPORT_EVIDENCE_KO.md). UART 원본과 Minicom 구간은 WSL 개인 보관소에 있고 사용자 촬영 사진은 사용자가 보유한다. 원본·키·장치 고유값은 공개하지 않는다.
@@ -16,7 +16,7 @@
 
 ## 설치 파일과 작업 경계
 
-- [조립 및 검사](START_HERE_KO.md)에서 179461f 기준의 PC 조립을 마쳤다. WSL 개인 폴더 `~/.local/share/e850-releases/ov5647-179461f/`에는 새 설치본 12개가 있다. 조립 경로에서 기본 커널·통합 모듈과 Debian을 각각 빌드해 재사용했다. 새 PC에서 명령 한 번으로 전 과정을 다시 실행한 결과는 없다.
+- [조립 및 검사](START_HERE_KO.md)의 수정 설치본 12개는 WSL 개인 폴더 `~/.local/share/e850-releases/ov5647-d194a8a/`, PC 읽기 기준은 형제 폴더 `readback-d194a8a/`에 있다. 179461f는 결함 재현용으로만 보존한다. 새 UUID, 암호, 부팅 설정과 기준표는 같은 조립 결과끼리 사용한다. 검증한 통합 빌드와 Debian 캐시를 재사용했다. 새 PC에서 한 번에 빌드한 실적은 없다.
 - d6772d8의 [읽기 도구](../tools/debian-rootfs/e850-verify-installed-rootfs.py)는 새 파일로 PC 기준 192개를 만들었고 기존 UART 응답을 재생했다. [신규 설치](../release/ov5647/INSTALL_KO.md)와 [첫 로그인·접속](../release/ov5647/REMOTE_KO.md)은 실물 미시험이다. 사용자 지시로 새 보드 설치·복구 실증을 진행하지 않는다.
 - 기존 장비의 개인 복사본 `~/.local/share/e850-evidence/E850-96-Original.ext4`는 p24 앞의 Linux 3 GiB다. 전체 파티션이나 U-Boot·환경의 원본으로 사용하지 않는다. 기존 정상 보드의 설정을 덮어쓰거나 자료 정리를 위해 다시 부팅하지 않는다.
 

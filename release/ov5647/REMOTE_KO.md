@@ -29,6 +29,22 @@ date -u
 - 온도는 1/1000°C 단위다. LITTLE0·LITTLE1·G3D를 확인한다. 새 등록 도구는 세 영역 모두 활성, 5000 이상 76000 미만, 초기 대체값 10000 제외 및 에뮬레이션 해제를 검사한다. 76°C 이상이나 실제 이상 징후가 있으면 부하를 중단한다. 보호 기능을 바꾸지 않는다.
 - `sudo journalctl -b -u e850-platform.service --no-pager`와 `sudo tail -n 60 /run/e850-platform-startup.log`로 실패 지점을 확인한다. 프로필이나 승인 파일을 기다리는 유닛과 실행 후 실패한 유닛을 구분한다.
 
+신규 장비의 **대상 Linux 셸**에서 `e850`으로 로그인한 상태로 표시 변환기를 확인한다. `sudo`는 사용하지 않는다. 이 검사는 센서를 열지 않는다.
+
+```bash
+lib=/opt/e850-isp/e850-nv12.so
+stat -c '%U %G %a %s %h' "$lib"
+python3 -IB - "$lib" <<'PY'
+import ctypes, os, sys
+if os.geteuid() != 1000:
+    raise SystemExit("Check e850 login")
+ctypes.CDLL(sys.argv[1]).e850_nv12_rgb
+print("DISPLAY_LIBRARY_OK")
+PY
+```
+
+정상 출력은 `root root 644 69144 1`과 `DISPLAY_LIBRARY_OK`다. `Permission denied`가 발생하면 `id`와 `ls -ld /opt /opt/e850-isp`로 계정과 경로를 확인하고 이미지의 `build.json`과 조립 결과를 비교한다. 별도 권한 변경은 필요 없다. 촬영 서비스 전용 `isp.so`와 펌웨어는 0600으로 유지한다.
+
 DC가 완전히 끊어지면 RTC가 과거로 돌아갈 수 있다. **WSL Ubuntu**에서 시각이 정확한지 확인하고 `date -u +%s`를 실행한다. **대상 Linux 셸**에서 실제 시각이 틀렸을 때만 다음을 실행한다. 인증서의 유효기간 검사에 필요하다.
 
 ```bash

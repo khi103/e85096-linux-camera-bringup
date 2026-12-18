@@ -125,7 +125,7 @@ INSTALLED ROOTFS READBACK: PASS (NOT BOOT TESTED)
 | --- | --- | --- |
 | `/boot/Image-r3` | `0x80000000` | 46,926,148 B |
 | `/boot/e850-r3-tmu-trial/ov5647.dtb` | `0x8c000000` | 161,854 B |
-| `/boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz` | `0x8c300000` | 2,674,594 B |
+| `/boot/e850-r3-tmu-trial/trial-initramfs.cpio.gz` | `0x8c300000` | 2,674,593 B |
 
 `ext4load mmc 0:18`의 `18`은 16진수로 Linux p24다. `0:24`는 36번이다. [booti](https://docs.u-boot.org/en/latest/usage/cmd/booti.html)의 두 번째 인수는 initramfs 주소와 **해당 파일의 실제 길이**를 사용한다. 새 빌드의 `filesize`와 생성된 설정이 맞아야 한다.
 

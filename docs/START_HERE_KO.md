@@ -74,7 +74,10 @@ python3 -I tools/e850-install.py image --engine wsl --jobs 3 --mali "$HOME/e850-
 | `DEBIAN_BUILD_LOG` | 처음에는 Debian 설치가 오래 걸릴 수 있다. 표시된 로그 경로를 다른 WSL 창에서 `tail -f`로 확인한다. |
 | `DPKG_TREE_OK 375`, `DEBIAN_TREE_OK` | 설치 패키지·버전·아키텍처·상태와 루트 구조가 일치한다. |
 | `GPU_PRIVATE_RUNTIME 5 LINKS 10 DRM_OK`, `MODULES_VERIFIED 77`, `INITRAMFS_OK 131` | 사설 라이브러리 경로, 모듈의 심벌·의존성 및 초기 RAM 구조를 확인했다. |
+| `DESKTOP_ACCESS_OK 12 CAPTURE_PRIVATE 4` | Xfce 계정이 표시 파일을 읽을 수 있고 촬영용 라이브러리와 세 펌웨어의 관리자 전용 권한이 유지된다. |
 | `EXT4_READBACK_OK`, `SPARSE_ROUNDTRIP_OK`, `HOST_IMAGE_OK` | PC에서 이미지 내부와 원상 복원을 확인했다. `TARGET_INSTALL_NOT_RUN`은 정상 출력이다. |
+
+이 검사를 추가한 구현은 `d194a8a`이다. 이전 `179461f` 산출물은 Xfce에서 표시 라이브러리를 열 수 없다. 신규 설치에는 수정된 소스로 조립한 파일 세트를 사용한다. 이미 만든 ext4만 수정하면 sparse와 읽기 기준이 달라진다. [첫 로그인 확인](../release/ov5647/REMOTE_KO.md)에서는 일반 사용자로 라이브러리를 연다.
 
 조립 완료 후 WSL Ubuntu에서 다음을 수행한다.
 

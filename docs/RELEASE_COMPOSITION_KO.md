@@ -89,6 +89,8 @@ Linux 설치 영역은 p24의 앞 3 GiB다. 기존 Android p15 boot와 p17 recov
 
 ## OV5647 사용자 앱
 
+`/opt/e850-isp`는 root:root 0755이다. Xfce의 `e850-preview.py --isp`는 촬영 요청 전에 `ctypes.CDLL`로 NV12 표시 변환기 `e850-nv12.so`를 연다. 실기 배치와 동일한 root:root 0644로 설치해야 일반 계정이 읽을 수 있다. root로 실행하는 `e850-isp@e850`만 여는 `isp.so`와 `firmware/{is_lib,is_rta,setfile_ov5647}.bin`은 0600으로, 전용 폴더는 0700으로 유지한다. `tools/e850-install.py`가 조립 시 역할별 권한을 검사하고 `tools/e850_image.py`가 완성된 ext4 구조와 실제 접근 경로를 확인한다.
+
 [카메라 서비스](../tools/desktop/e850-isp@.service)가 두 경로의 소켓과 센서 사용권을 관리한다. [아이콘 설치기](../tools/desktop/e850-isp-icon@.service)가 두 실행 항목을 만든다. Xfce 접속만으로 촬영이 시작되지는 않는다.
 
 | 경로 | 처리 순서 | 기존 보드 실측 |
